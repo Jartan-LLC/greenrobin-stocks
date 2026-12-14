@@ -432,7 +432,7 @@ def test_the_key_file_name_is_the_session_files_with_its_suffix_replaced(
     assert keyfile.key_file_path(harness_run.client._state, None) == key_dir / DEFAULT_NAME
 
 
-# Loading a key file that isn't private warns once and still loads (A-8)
+# Loading a key file that isn't private warns once and still loads
 
 
 @posix_modes

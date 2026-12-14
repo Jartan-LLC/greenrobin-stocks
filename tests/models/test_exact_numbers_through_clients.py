@@ -127,7 +127,7 @@ def test_a_quantity_echoed_to_a_floats_precision_still_matches(client: Client, h
     assert result.quantity != sent
 
 
-# A routine that rebuilds the payload around the decoded leaves (E-9)
+# A routine that rebuilds the payload around the decoded leaves
 
 
 def test_a_history_point_rebuilt_by_its_routine_reads_every_digit(client: Client, http: HttpMock):

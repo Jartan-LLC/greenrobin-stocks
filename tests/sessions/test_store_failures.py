@@ -21,7 +21,7 @@ from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.sessions import renewal_support, support
 from tests.sessions.renewal_support import GuardedClient
-from tests.sessions.support import CHECK_URL, PLANTED_PASSWORD, TOKEN_URL, USERNAME
+from tests.sessions.support import CHECK_URL, PLANTED_PASSWORD, TOKEN_URL, USERNAME, requests_sent
 
 pytestmark = pytest.mark.unit
 
@@ -106,10 +106,6 @@ def break_store(monkeypatch: pytest.MonkeyPatch, failure: str) -> BreakStore:
         monkeypatch.setattr(module, name, failing)
 
     return break_it
-
-
-def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
-    return [(call.request.method, str(call.request.url)) for call in http.calls]
 
 
 def log_in_from_file(

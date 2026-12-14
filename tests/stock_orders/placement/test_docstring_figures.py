@@ -22,6 +22,8 @@ from greenrobin_stocks._stock_orders._placement.increments import (
 from tests.client.reference_page_support import words
 from tests.stock_orders.placement.support import METHODS
 
+pytestmark = pytest.mark.unit
+
 NAMES = (*METHODS, "order_sell_tax_lot")
 CLIENTS = (Client, AsyncClient)
 

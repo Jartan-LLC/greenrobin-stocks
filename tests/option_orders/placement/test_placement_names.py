@@ -1,43 +1,26 @@
 """The single-leg order methods on both clients, and the placement names the package keeps.
 
-Each check goes through ``greenrobin_stocks`` and the clients, so a private module of the
-placement code can move or be renamed without failing one.
+The methods are read from the clients. The stage names are every name the ``_placement``
+sub-package binds, read at run time, so the list stays complete wherever its modules sit.
 """
 
 import inspect
+from types import ModuleType
 
 import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks._option_orders import _placement
 from tests.option_orders.placement.support import METHODS
 
 pytestmark = pytest.mark.unit
 
-# The placement stage names, private to the option orders.
-STAGE_NAMES = (
-    "POSITION_EFFECTS",
-    "DIRECTIONS",
-    "SIDES",
-    "OPTION_TYPES",
-    "TIMES_IN_FORCE",
-    "Side",
-    "OrderKind",
-    "check_whole_quantity",
-    "check_price",
-    "check_choice",
-    "check_contract_target",
-    "ContractTarget",
-    "IdTarget",
-    "SingleLegSpec",
-    "RawContract",
-    "SingleLegArgs",
-    "single_leg_order",
-    "OrderLeg",
-    "build_order_body",
-    "find_option",
-    "send_option_order",
-    "place_single_leg",
+# The placement stage names, private to the option orders: all but dunders and its modules.
+STAGE_NAMES = sorted(
+    name
+    for name, value in vars(_placement).items()
+    if not name.startswith("__") and not isinstance(value, ModuleType)
 )
 
 

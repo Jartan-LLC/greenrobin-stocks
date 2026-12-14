@@ -7,6 +7,11 @@ an order back until it rests, fills or ends, cancels it and confirms the cancel,
 refusal or failure into the step's skip, its answer or the run's stop. Every safeguard a section
 takes, a session, a far price, settled cash, a terminal, is one of its checks; each refusal skips
 the step with its reason, except a non-terminal input, which stops the run.
+
+Robinhood may keep a cancelled order's cash held for a while after the cancel. So the desk
+records the gate account's held cash from before each buy it sends and the run cancels, and the
+next buy's cash check first waits, for at most ``RELEASE_SECONDS``, for the held cash to fall back
+to that record. Only held cash is watched: settled cash a fill or a transfer spent plays no part.
 """
 
 import enum
@@ -16,6 +21,7 @@ from decimal import Decimal
 from typing import Final, NamedTuple, NoReturn, TypeVar
 
 from greenrobin_stocks import (
+    Account,
     Client,
     CryptoOrder,
     OptionInstrument,
@@ -74,6 +80,15 @@ MARKET: Final = "XNYS"
 """The market whose hours decide whether a step's session is open."""
 OUTSIDE_SESSION: Final = "outside its session"
 CASH_SHORT: Final = "settled cash short"
+RELEASE_SECONDS: Final = 60
+"""How long a buy's cash check waits for held cash an earlier order of the run left."""
+WAIT_LINE: Final = (
+    f"waiting up to {RELEASE_SECONDS} seconds for the gate account's held cash to fall back"
+)
+NOT_BACK_LINE: Final = (
+    f"held cash not back to its level from before the earlier order after {RELEASE_SECONDS} "
+    "seconds; the step's checks go on"
+)
 XSP_HELD_BACK: Final = "round trip unfinished or order open"
 ENDED: Final = frozenset({OrderState.REJECTED, OrderState.FAILED})
 """The states Robinhood ends an order in itself; at a spread, a line, not a stop."""
@@ -145,6 +160,34 @@ class RefusalEnding(NamedTuple):
 
     ends_section: bool
     ran: Ran
+
+
+def cash_short_of(most: Decimal, account: Account | None) -> str | None:
+    """Why the gate account's settled cash doesn't cover ``most``; ``None`` when it does.
+
+    Args:
+        most: The most the buy can cost.
+        account: The gate account, read just before the buy, or ``None`` when the read failed.
+
+    Returns:
+        :data:`CASH_SHORT` unless the read gave settled cash of at least ``most``.
+    """
+    settled = None if account is None else settled_cash(account)
+    return None if covers(most, settled) else CASH_SHORT
+
+
+def held_back(account: Account, before: Decimal) -> bool:
+    """Whether the account's held cash is still above ``before``; a missing figure counts as back.
+
+    Args:
+        account: The gate account, as just read.
+        before: Its held cash from before the earlier order.
+
+    Returns:
+        ``True`` when ``cash_held_for_orders`` is present and more than ``before``.
+    """
+    held = account.cash_held_for_orders
+    return held is not None and held > before
 
 
 def refusal_ending(step: Step, exc: BaseException, on_refusal: OnRefusal) -> RefusalEnding | None:
@@ -268,6 +311,8 @@ class OrderDesk:
         self._type = ""
         self._level: str | None = None
         self._others: Mapping[str, str] = {}
+        self._held_candidate: Decimal | None = None
+        self._held_before: Decimal | None = None
         self.ledger = Ledger()
         """The lists the run ends with, and each step's outcome."""
 
@@ -314,19 +359,55 @@ class OrderDesk:
             raise Skip(refusal)
 
     def check_cash(self, most: Decimal) -> None:
-        """Skip the step unless the gate account's settled cash covers ``most``."""
-        short = self.cash_short(most)
+        """Skip the step unless the gate account's settled cash covers ``most``.
+
+        While the desk holds a record of held cash from before an earlier order, the check first
+        waits for the held cash to fall back to it (:meth:`_await_release`), then checks the last
+        read. The record is cleared once the account is read, and the held cash of the read the
+        check takes is kept for :meth:`send` to record. A failed first read keeps the record for
+        the next buy and skips the step as short.
+        """
+        account = attempt(self._gate_account, lambda _exc: None)
+        if account is not None:
+            before, self._held_before = self._held_before, None
+            if before is not None and held_back(account, before):
+                account = self._await_release(account, before)
+            self._held_candidate = account.cash_held_for_orders
+        short = cash_short_of(most, account)
         if short is not None:
             raise Skip(short)
 
+    def _await_release(self, account: Account, before: Decimal) -> Account:
+        """Re-read the gate account until its held cash is back to ``before``, or the time is up.
+
+        Args:
+            account: The read whose held cash is above ``before``.
+            before: The held cash from before the earlier order.
+
+        Returns:
+            The last read: the first whose held cash is back, or the one at the end of
+            :data:`RELEASE_SECONDS`.
+
+        Raises:
+            Skip: A re-read failed, as ``gate account not read, <error kind>``.
+        """
+        self.write([WAIT_LINE])
+        deadline = self._clock.now() + RELEASE_SECONDS
+        while self._clock.now() < deadline:
+            self._clock.sleep(POLL_SECONDS)
+            account = self.skip_unless_read(self._gate_account, "gate account")
+            if not held_back(account, before):
+                return account
+        self.write([NOT_BACK_LINE])
+        return account
+
     def cash_short(self, most: Decimal) -> str | None:
         """Why the gate account's settled cash doesn't cover ``most``; ``None`` when it does."""
-        account = attempt(
-            lambda: self._client.load_account_profile(account_number=self._number),
-            lambda _exc: None,
-        )
-        settled = None if account is None else settled_cash(account)
-        return None if covers(most, settled) else CASH_SHORT
+        return cash_short_of(most, attempt(self._gate_account, lambda _exc: None))
+
+    def _gate_account(self) -> Account:
+        """The gate account, read from the account listing now."""
+        return self._client.load_account_profile(account_number=self._number)
 
     def check_terminal(self, step: Step) -> None:
         """Stop the run at its first prompt when the owner's input isn't a terminal."""
@@ -375,8 +456,12 @@ class OrderDesk:
             on_approve=lambda: self.ledger.still_open.add(step.name),
             on_interrupt=lambda window: self.note_interrupted(step, window),
         )
+        candidate, self._held_candidate = self._held_candidate, None
         if not isinstance(sent, NotSent):
             self.ledger.still_open.add(step.name)
+            # Only a buy the run cancels can leave cash held into the next buy's check.
+            if screen.most_cost is not None and screen.ending is not Ending.NO_CANCEL:
+                self._held_before = candidate
             return sent
         if sent.error is None:
             raise StepDeclined

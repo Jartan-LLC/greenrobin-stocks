@@ -1,12 +1,12 @@
-"""Tell a release from a pre-release, and order releases, for the release workflows.
+"""Tell a release from a pre-release, for the release workflows.
 
 A tag's version may be written under PEP 440 or SemVer. A version both schemes
 accept is read as PEP 440, as PyPI reads it.
 
 `release_notes.py --prerelease` imports `is_prerelease` for `release.yml`, and
-`tests/ci/test_signature_versions.py` compares `_read` with the signature check's
-copy. Standard library only, so the workflows need nothing but the runner's
-``python3``.
+`tests/ci/test_signature_versions.py` compares `_read`, its key included, with the
+signature check's copy, which orders releases by that key. Standard library only, so the
+workflows need nothing but the runner's ``python3``.
 """
 
 import re

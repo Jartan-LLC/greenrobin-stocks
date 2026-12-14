@@ -57,10 +57,6 @@ def checked(monkeypatch: pytest.MonkeyPatch) -> Counter[tuple[str, str]]:
     return counts
 
 
-def answer_single_leg(http: HttpMock, name: str) -> None:
-    single.answer_placement(http, name)
-
-
 def answer_mixed_spread(http: HttpMock) -> None:
     """Answer the mixed spread: the contract leg's lookup, the id leg's read, listing, POST."""
     spreads.answer_instrument(http)
@@ -79,10 +75,6 @@ def counts(checked: Counter[tuple[str, str]], *keys: tuple[str, str]) -> list[in
     return [checked[key] for key in keys]
 
 
-def posted(http: HttpMock) -> int:
-    return sum(call.request.method == "POST" for call in http.calls)
-
-
 # Each value checked once
 
 
@@ -90,7 +82,7 @@ def posted(http: HttpMock) -> int:
 def test_a_single_leg_contracts_date_and_strike_are_each_checked_once(
     client: Any, http: HttpMock, checked: Counter[tuple[str, str]], name: str
 ):
-    answer_single_leg(http, name)
+    single.answer_placement(http, name)
 
     single.call(client, name)
 
@@ -98,19 +90,19 @@ def test_a_single_leg_contracts_date_and_strike_are_each_checked_once(
         1,
         1,
     ]
-    assert posted(http) == 1
+    assert single.posted(http) == 1
 
 
 @pytest.mark.parametrize("name", single.ID_METHODS)
 def test_a_single_legs_option_id_is_checked_once(
     client: Any, http: HttpMock, checked: Counter[tuple[str, str]], name: str
 ):
-    answer_single_leg(http, name)
+    single.answer_placement(http, name)
 
     single.call(client, name)
 
     assert counts(checked, ("check_instrument_id", single.OPTION_ID)) == [1]
-    assert posted(http) == 1
+    assert single.posted(http) == 1
 
 
 def test_a_spread_contract_legs_date_and_strike_and_an_id_legs_id_are_each_checked_once(
@@ -126,7 +118,7 @@ def test_a_spread_contract_legs_date_and_strike_and_an_id_legs_id_are_each_check
         ("check_number", spreads.STRIKE),
         ("check_instrument_id", spreads.SECOND_ID),
     ) == [1, 1, 1]
-    assert posted(http) == 1
+    assert single.posted(http) == 1
 
 
 # No order reaches the lookups' own contract check or search entry
@@ -149,11 +141,11 @@ def lookup_entries_refused(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_each_single_leg_order_posts_without_the_lookups_contract_check(
     client: Any, http: HttpMock, name: str
 ):
-    answer_single_leg(http, name)
+    single.answer_placement(http, name)
 
     single.call(client, name)
 
-    assert posted(http) == 1
+    assert single.posted(http) == 1
 
 
 @pytest.mark.usefixtures("lookup_entries_refused")
@@ -171,4 +163,4 @@ def test_each_spread_posts_without_the_lookups_contract_check(
 
     client.order_option_spread("aapl", 2, "debit", "0.35", spread=legs())
 
-    assert posted(http) == 1
+    assert single.posted(http) == 1

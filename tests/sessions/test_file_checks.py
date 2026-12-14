@@ -8,6 +8,7 @@ session file in a temporary directory.
 """
 
 import logging
+import os
 import re
 from pathlib import Path
 
@@ -29,8 +30,11 @@ from tests.sessions.support import (
     privacy_warnings,
     token_answer,
 )
+from tests.support import posix_only
 
 pytestmark = pytest.mark.unit
+
+windows_separators_unused = posix_only("a backslash is a path separator on Windows")
 
 READABLE = "readable by group or others"
 NOT_OWNED = "not owned by the effective user"
@@ -197,6 +201,36 @@ def test_a_session_name_holding_a_slash_or_two_dots_raises_value_error(
         kind(session_path=session_path, session_name=name)
 
     assert not session_path.exists()
+
+
+@pytest.mark.parametrize("name", ["a\\b", "\\x"])
+@pytest.mark.parametrize("kind", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_a_session_name_holding_the_systems_other_separator_raises_value_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: type[Client] | type[AsyncClient],
+    name: str,
+) -> None:
+    # GIVEN Windows' separators: ``\`` and the alternative ``/``
+    session_path = tmp_path / "s"
+    monkeypatch.setattr(os, "sep", "\\")
+    monkeypatch.setattr(os, "altsep", "/")
+
+    with pytest.raises(
+        ValueError,
+        match="^" + re.escape("session_name must hold no '/' and no '\\' and no '..'"),
+    ):
+        kind(session_path=session_path, session_name=name)
+
+    assert not session_path.exists()
+
+
+@windows_separators_unused
+def test_a_backslash_is_part_of_the_name_where_it_separates_nothing(tmp_path: Path) -> None:
+    with Client(session_path=tmp_path, session_name="a\\b") as client:
+        session_file = client._state.get(SessionState).settings.session_file
+
+    assert session_file == tmp_path / "robinhooda\\b.session.json"
 
 
 @pytest.mark.parametrize("name", ["", "-work", ".x", "a.b"])

@@ -1,8 +1,9 @@
 """Index spread refusals: ambiguity across chains, the net price, and the spread leg rules.
 
 On both clients: a contract leg two chains of SPX list raises ``AmbiguousOptionError``; a
-net price below 3.00 off the legs' tick is refused after their lookups; every spread refusal family, one
-representative case each, holds on ``"SPX"`` and sends nothing, the ``indexes/`` read included.
+net price below 3.00 off the legs' tick is refused after their lookups; every spread refusal
+family, one representative case each, holds on ``"SPX"`` and sends nothing, the ``indexes/``
+read included.
 """
 
 from typing import Any

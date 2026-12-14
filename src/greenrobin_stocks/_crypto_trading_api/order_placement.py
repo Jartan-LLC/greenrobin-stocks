@@ -509,14 +509,15 @@ class SyncMethods(SyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+            CryptoApiOrderSentError: The order's POST was sent or tried, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
                 answer that isn't a readable order, or that names on a field the request
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
-                Whatever the failure, the order may have been placed: before placing it again,
-                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
+                Unless the connection failed before the POST went out, the order may have
+                been placed: before placing it again, look for ``client_order_id`` in
+                ``get_all_crypto_api_orders(symbol=...)``.
         """
         return self._run(
             place(
@@ -583,14 +584,15 @@ class SyncMethods(SyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+            CryptoApiOrderSentError: The order's POST was sent or tried, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
                 answer that isn't a readable order, or that names on a field the request
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
-                Whatever the failure, the order may have been placed: before placing it again,
-                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
+                Unless the connection failed before the POST went out, the order may have
+                been placed: before placing it again, look for ``client_order_id`` in
+                ``get_all_crypto_api_orders(symbol=...)``.
         """
         return self._run(
             place(
@@ -666,14 +668,15 @@ class SyncMethods(SyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+            CryptoApiOrderSentError: The order's POST was sent or tried, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
                 answer that isn't a readable order, or that names on a field the request
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
-                Whatever the failure, the order may have been placed: before placing it again,
-                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
+                Unless the connection failed before the POST went out, the order may have
+                been placed: before placing it again, look for ``client_order_id`` in
+                ``get_all_crypto_api_orders(symbol=...)``.
         """
         return self._run(
             place(
@@ -754,14 +757,15 @@ class SyncMethods(SyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+            CryptoApiOrderSentError: The order's POST was sent or tried, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
                 answer that isn't a readable order, or that names on a field the request
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
-                Whatever the failure, the order may have been placed: before placing it again,
-                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
+                Unless the connection failed before the POST went out, the order may have
+                been placed: before placing it again, look for ``client_order_id`` in
+                ``get_all_crypto_api_orders(symbol=...)``.
         """
         return self._run(
             place(
@@ -832,14 +836,15 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+            CryptoApiOrderSentError: The order's POST was sent or tried, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
                 answer that isn't a readable order, or that names on a field the request
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
-                Whatever the failure, the order may have been placed: before placing it again,
-                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
+                Unless the connection failed before the POST went out, the order may have
+                been placed: before placing it again, look for ``client_order_id`` in
+                ``get_all_crypto_api_orders(symbol=...)``.
         """
         return await self._run(
             place(
@@ -906,14 +911,15 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+            CryptoApiOrderSentError: The order's POST was sent or tried, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
                 answer that isn't a readable order, or that names on a field the request
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
-                Whatever the failure, the order may have been placed: before placing it again,
-                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
+                Unless the connection failed before the POST went out, the order may have
+                been placed: before placing it again, look for ``client_order_id`` in
+                ``get_all_crypto_api_orders(symbol=...)``.
         """
         return await self._run(
             place(
@@ -989,14 +995,15 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+            CryptoApiOrderSentError: The order's POST was sent or tried, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
                 answer that isn't a readable order, or that names on a field the request
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
-                Whatever the failure, the order may have been placed: before placing it again,
-                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
+                Unless the connection failed before the POST went out, the order may have
+                been placed: before placing it again, look for ``client_order_id`` in
+                ``get_all_crypto_api_orders(symbol=...)``.
         """
         return await self._run(
             place(
@@ -1077,14 +1084,15 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+            CryptoApiOrderSentError: The order's POST was sent or tried, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
                 answer that isn't a readable order, or that names on a field the request
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
-                Whatever the failure, the order may have been placed: before placing it again,
-                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
+                Unless the connection failed before the POST went out, the order may have
+                been placed: before placing it again, look for ``client_order_id`` in
+                ``get_all_crypto_api_orders(symbol=...)``.
         """
         return await self._run(
             place(

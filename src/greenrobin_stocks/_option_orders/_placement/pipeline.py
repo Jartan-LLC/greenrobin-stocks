@@ -5,14 +5,15 @@ steps: :func:`find_option` finds an order's or leg's option and applies the open
 (:func:`check_opening`) to an opening one, and :func:`place_order` reads the account, writes
 the body and sends it. The tick steps are ``ticks``': ``check_tick`` on a single leg's found
 option, ``check_spread_tick`` on a spread's legs. A single-leg placement sends, in this order,
-the lookup's reads, the account read and one POST, and nothing else. An opening order on an option that isn't active and
-tradable, or a price off the found option's tick, stops it after the lookup, with no account read
-and no POST. Any exception raised after the POST may follow an order Robinhood accepted; the order
-methods' docstrings and ``_request.entries``' ``PLACED_OUTCOME`` say what a caller does then.
-The send step posts with ``post_noting_outcome``, so a failure of the POST that
-``noting_outcome`` notes carries ``PLACED_OUTCOME`` as its note. It reads the reply with
-history's ``order_of_reply``, which raises a reply that holds no order with an id as
-``UnexpectedResponseError``, a ``RequestFailedError``, so that advice applies to it too.
+the lookup's reads, the account read and one POST, and nothing else. An opening order on an
+option that isn't active and tradable, or a price off the found option's tick, stops it after
+the lookup, with no account read and no POST. Any exception raised after the POST may follow an
+order Robinhood accepted; the order methods' docstrings and ``_request.entries``'
+``PLACED_OUTCOME`` say what a caller does then. The send step posts with
+``post_noting_outcome``, so a failure of the POST that ``noting_outcome`` notes carries
+``PLACED_OUTCOME`` as its note. It reads the reply with history's ``order_of_reply``, which
+raises a reply that holds no order with an id as ``UnexpectedResponseError``, a
+``RequestFailedError``, so that advice applies to it too.
 """
 
 from collections.abc import Sequence

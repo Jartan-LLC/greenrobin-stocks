@@ -163,7 +163,7 @@ def place_order(
     """
     account = yield from read_account(state)
     account_id = account_id_of(account, spec.symbol)
-    pair = yield from read_pair_by_symbol(state, spec.symbol)
+    pair = yield from read_pair_by_symbol(state, spec.code)
     terms = pair_terms(pair, spec.symbol)
     if isinstance(spec, LimitOrderSpec):
         check_on_increment(

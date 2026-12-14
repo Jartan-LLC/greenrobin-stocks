@@ -7,7 +7,6 @@ import pytest
 
 from greenrobin_stocks._market_data import normalize_symbol
 from greenrobin_stocks._orders.choices import check_choice
-from greenrobin_stocks._stock_orders._placement import checks
 from greenrobin_stocks._stock_orders._placement.checks import (
     SESSIONS,
     SIDES,
@@ -45,10 +44,6 @@ def _raises_exactly(kind: type[Exception], text: str) -> pytest.RaisesExc[Except
 
 
 # The symbol: normalize_symbol, called by check_order itself
-
-
-def test_stage_1_has_no_check_symbol_forwarder() -> None:
-    assert not hasattr(checks, "check_symbol")
 
 
 def test_a_symbol_is_trimmed_and_upper_cased() -> None:

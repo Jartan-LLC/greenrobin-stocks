@@ -1,4 +1,4 @@
-"""App crypto's pair-lookup errors name the asset code the lookup matched (A-83).
+"""App crypto's pair-lookup errors name the asset code the lookup matched.
 
 The lookup trims and upper-cases the symbol before comparing it with each pair's asset code,
 so the not-found error's ``symbol`` and the "has no id" error's subject are that code, not

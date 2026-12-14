@@ -32,7 +32,8 @@ class RequestFailedError(GreenrobinStocksError):
             shown as ``{id}``.
         status: The HTTP status Robinhood answered with, or ``None`` without an answer.
         body: The answer's body: the decoded JSON when it is JSON, else its text, ``""``
-            when empty; ``None`` without an answer.
+            when empty, except ``None`` for an empty success reply that can't be read as its
+            record; ``None`` without an answer.
     """
 
     _phrase: ClassVar[str] = "Request failed"

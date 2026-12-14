@@ -330,6 +330,10 @@ TARGETS: tuple[Target, ...] = (
     resting("XSP debit spread", (f"{XSP_RESTED[0]}, price kept: ",)),
     resting("SPX debit spread on the tick", (f"{XSP_RESTED[0]}, price kept: yes",)),
     resting(
+        "SPX debit spread off the tick",
+        (f"{XSP_RESTED[0]}, price kept: yes", f"{XSP_RESTED[0]}, price kept: no"),
+    ),
+    resting(
         "SPX debit spread at $3.05",
         (f"{XSP_RESTED[0]}, price kept: yes", f"{XSP_RESTED[0]}, price kept: no"),
     ),
@@ -441,13 +445,6 @@ NO_MONEY: Mapping[str, Reviewed] = {
         "skipped, no product step",
         "the rows of each product module are money and must be targets "
         "(test_every_product_module_has_its_matrix_rows); with none, the step only skips",
-    ),
-    "SPX debit spread off the tick": Reviewed(
-        0,
-        0,
-        "skipped, the library refuses a net price below 3.00",
-        "its price is off its legs' tick and within the $100 cap, so below 3.00, where the "
-        "library refuses it before sending: the step only skips",
     ),
 }
 """Each step of the table that places no order and moves no money, with why: reviewed, so a new
@@ -998,6 +995,7 @@ COSTS: tuple[Cost, ...] = (
     ),
     Cost(by_request("XSP debit spread"), schedules=(CENT_SCHEDULE,) * 3),
     Cost(by_request("SPX debit spread on the tick"), schedules=SPX_SCHEDULES),
+    Cost(by_request("SPX debit spread off the tick"), schedules=SPX_SCHEDULES),
     Cost(by_request("SPX debit spread at $3.05"), schedules=SPX_SCHEDULES),
     Cost(by_request("limit 1"), Decimal(1), read=api_limit, funds=Funds.BUYING_POWER),
     *(
@@ -1209,14 +1207,17 @@ SEND_CAPS: tuple[SendCap, ...] = (
         "2000.2",
         at_send=True,
     ),
-    SendCap(
-        by_request("SPX debit spread at $3.05"),
-        Decimal("310.00"),
-        {},
-        FINAL_GATE_SPX_DEEP_IDS,
-        "100",
-        "100.0032",
-        at_send=True,
+    *(
+        SendCap(
+            by_request(name),
+            Decimal("310.00"),
+            {},
+            FINAL_GATE_SPX_DEEP_IDS,
+            "100",
+            "100.0032",
+            at_send=True,
+        )
+        for name in ("SPX debit spread off the tick", "SPX debit spread at $3.05")
     ),
 )
 """Each buy capped at its send, at the cap and just over it; ``test_final_gate_spreads.py``
@@ -1366,6 +1367,7 @@ NEAR_MARKET: Mapping[str, Callable[[pytest.MonkeyPatch, str], None]] = {
         (
             "XSP debit spread",
             "SPX debit spread on the tick",
+            "SPX debit spread off the tick",
             "SPX debit spread at $3.05",
         ),
         spread_priced_near,

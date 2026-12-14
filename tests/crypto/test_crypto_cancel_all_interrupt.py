@@ -1,4 +1,4 @@
-"""A Ctrl-C or a task cancellation that reaches crypto cancel-all while a cancel is out (A-78).
+"""A Ctrl-C or a task cancellation that reaches crypto cancel-all while a cancel is out.
 
 ``HttpMock`` raises the interrupt from the transport, where it reaches the driver: a
 ``KeyboardInterrupt`` for ``Client``, an ``asyncio.CancelledError`` for ``AsyncClient``.

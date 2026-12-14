@@ -67,7 +67,9 @@ def historicals_url(crypto_id: str) -> str:
 def checked_path_id(value: object, name: str, noun: str) -> str:
     """Return a caller's id ``value`` unchanged when it can name one ``noun`` in a URL path.
 
-    ``name`` is the argument's name, which the messages give.
+    ``name`` is the argument's name, which the messages give. The id is held to the order-id
+    rule's pattern (``_orders.ids.is_order_id``), which keeps it one path segment, so a change
+    to that rule changes this check too.
 
     Raises:
         TypeError: ``value`` isn't a ``str``.

@@ -108,8 +108,9 @@ class ClientStateOn(Generic[_Http_co]):
     def keep_stream(self, connection: Connection) -> None:
         """Record ``connection`` as an open stream connection, ending no attempt.
 
-        A driver records this way a connection its run's open effect returned when the run
-        ends early, before the routine may have taken it, so the client's close ends it.
+        A driver records this way each connection an open effect returns, before the routine
+        resumes with it, so the client's close ends it whatever ends the run; the holder's
+        ``add_stream`` records it again.
         """
         with self._lock:
             self._streams[connection] = None

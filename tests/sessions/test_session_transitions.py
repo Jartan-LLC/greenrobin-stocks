@@ -2,7 +2,8 @@
 
 Each transition is checked on a session holding a record, a dead pair and a synced pair that
 differ, so a field it should keep and one it should set can't be confused. The last cases walk
-the sessions package with ``ast``: no module but the state module passes ``synced=``.
+the sessions package with ``ast``: no module but the state module passes ``synced``, by keyword,
+by position or by unpacking.
 """
 
 import ast
@@ -118,14 +119,39 @@ def test_a_change_returns_a_new_session_and_leaves_the_old_one(
 # Only the state module sets ``synced``
 
 
+# A positional argument at ``synced``'s place among ``Session``'s fields sets it.
+SYNCED_POSITION = [field.name for field in fields(Session)].index("synced")
+SETTERS = {"Session", "replace"}
+
+
+def called_name(call: ast.Call) -> str | None:
+    if isinstance(call.func, ast.Name):
+        return call.func.id
+    if isinstance(call.func, ast.Attribute):
+        return call.func.attr
+    return None
+
+
+def passes_synced(call: ast.Call) -> bool:
+    """Whether ``call`` may set ``synced``: by keyword, by position or by unpacking."""
+    if any(keyword.arg == "synced" for keyword in call.keywords):
+        return True
+    name = called_name(call)
+    if name not in SETTERS:
+        return False
+    if any(keyword.arg is None for keyword in call.keywords):
+        return True
+    return name == "Session" and (
+        len(call.args) > SYNCED_POSITION or any(isinstance(arg, ast.Starred) for arg in call.args)
+    )
+
+
 def synced_settings(source: str) -> list[int]:
-    """The lines of each call in ``source`` that passes a ``synced`` keyword."""
+    """The lines of each call in ``source`` that may set ``synced``."""
     return [
         node.lineno
         for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.Call)
-        for keyword in node.keywords
-        if keyword.arg == "synced"
+        if isinstance(node, ast.Call) and passes_synced(node)
     ]
 
 
@@ -146,10 +172,26 @@ def test_no_sessions_module_but_the_state_module_passes_synced() -> None:
         "Session(record, kind, path, synced=record)",
         "replace(current, synced=renewed)",
         "dataclasses.replace(current, record=found, synced=found)",
+        "Session(record, kind, path, None, record)",
+        "state.Session(*parts)",
+        "Session(**parts)",
+        "replace(current, **changes)",
     ],
 )
 def test_the_walk_finds_each_way_of_passing_synced(source: str) -> None:
     assert synced_settings(source) == [1]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "Session(record, kind, path, dead)",
+        "replace(current, dead=record)",
+        "report(*parts, **details)",
+    ],
+)
+def test_the_walk_passes_a_call_that_leaves_synced(source: str) -> None:
+    assert synced_settings(source) == []
 
 
 def test_the_state_module_is_where_synced_is_set() -> None:

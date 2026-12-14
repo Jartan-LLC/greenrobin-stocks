@@ -1,11 +1,11 @@
 """A spread's net price below 3.00 is held to the coarsest tick its legs give, on both clients.
 
-Through the three spread methods, with SPX legs named by id: each leg's tick is the one its
+Through each spread method, with SPX legs named by id: each leg's tick is the one its
 ``min_ticks`` gives at the net price, and the largest of them is the spread's. A net price off it
 is refused after the legs' by-id reads, before the ``indexes/`` read the leg-underlying check
 sends, the account read and the POST; every one of those is answered, so only the rule keeps them
 unsent. A leg whose ``min_ticks`` gives no tick is left out; with none giving one, whole cents is
-the whole rule. A net price at or above 3.00 is sent as before, whatever the legs' ticks.
+the whole rule. A net price at or above 3.00 is sent whatever the legs' ticks.
 """
 
 from typing import Any
@@ -124,7 +124,7 @@ def test_an_spx_spread_on_the_legs_tick_below_3_is_sent(client: Any, http: HttpM
 
 
 @pytest.mark.parametrize("name", SPREAD_METHODS)
-def test_an_spx_spread_at_3_05_off_the_legs_above_tick_is_sent_as_before(
+def test_an_spx_spread_at_3_05_off_the_legs_above_tick_is_still_sent(
     client: Any, http: HttpMock, name: str
 ):
     legs = [SPX_BUY, SPX_SELL]

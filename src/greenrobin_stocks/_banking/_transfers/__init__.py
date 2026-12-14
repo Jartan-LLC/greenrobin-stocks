@@ -91,9 +91,9 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
-                than the one asked for (its ``account_id``, or the number in its ``account``
-                URL, letter case ignored) raises it too, and the transfer may have been made:
-                see ``RequestFailedError``.
+                than the one asked for (its ``account_id``, or the account segment of its
+                ``account`` URL as sent, letter case ignored) raises it too, and the transfer
+                may have been made: see ``RequestFailedError``.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -179,9 +179,9 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
-                than the one asked for (its ``account_id``, or the number in its ``account``
-                URL, letter case ignored) raises it too, and the transfer may have been made:
-                see ``RequestFailedError``.
+                than the one asked for (its ``account_id``, or the account segment of its
+                ``account`` URL as sent, letter case ignored) raises it too, and the transfer
+                may have been made: see ``RequestFailedError``.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -304,9 +304,9 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
-                than the one asked for (its ``account_id``, or the number in its ``account``
-                URL, letter case ignored) raises it too, and the transfer may have been made:
-                see ``RequestFailedError``.
+                than the one asked for (its ``account_id``, or the account segment of its
+                ``account`` URL as sent, letter case ignored) raises it too, and the transfer
+                may have been made: see ``RequestFailedError``.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -392,9 +392,9 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
-                than the one asked for (its ``account_id``, or the number in its ``account``
-                URL, letter case ignored) raises it too, and the transfer may have been made:
-                see ``RequestFailedError``.
+                than the one asked for (its ``account_id``, or the account segment of its
+                ``account`` URL as sent, letter case ignored) raises it too, and the transfer
+                may have been made: see ``RequestFailedError``.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without

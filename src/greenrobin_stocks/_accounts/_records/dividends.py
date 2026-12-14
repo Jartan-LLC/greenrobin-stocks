@@ -18,7 +18,6 @@ from greenrobin_stocks._accounts._selection import (
     account_of_read,
     account_url_number,
     checked_account_numbers,
-    entry_field,
     read_accounts_asked,
 )
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
@@ -34,6 +33,7 @@ from greenrobin_stocks._models.base import (
     text_field,
     timestamp_field,
 )
+from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._request import JSONValue, paginate
 
 # The states whose amounts count toward a total.
@@ -298,7 +298,7 @@ def instrument_summary(instrument: str, dividend_data: object) -> Routine[Divide
 
 def _entry_account_number(entry: JSONValue) -> str:
     """Read the account number of a dividend as received, raising as ``Dividend`` would."""
-    url = entry_field(Dividend, entry, "account")
+    url = read_field(Dividend, entry, "account")
     number = account_url_number(url if isinstance(url, str) else None)
     if number is None:
         msg = "Dividend.account: expected an account URL"

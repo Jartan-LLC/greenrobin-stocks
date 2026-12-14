@@ -6,9 +6,11 @@ fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct
 
 Its method is ``stream_quotes``, a subscription to quote updates. Its modules:
 ``methods`` (the two mixins), ``opening`` (the checks, lookup, token read, upgrade and
-handshake), ``protocol`` (dxLink's messages), ``streams`` (the two stream classes),
-``models`` (the update model) and ``errors``. Each stream holds its own state; the
-construction hook sets up nothing.
+handshake), ``owner`` (the owner that holds each stream's connection and closes it),
+``protocol`` (dxLink's messages), ``streams`` (the two stream classes), ``models`` (the
+update model) and ``errors``. Each stream holds its own state, and the client's state
+records each open stream connection for the client's close; the construction hook sets up
+nothing.
 """
 
 from greenrobin_stocks._core import ClientState

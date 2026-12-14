@@ -54,9 +54,6 @@ CREATED_OWNER_MATCHES = (
     "created, reply Watchlist, fields id, display_name; owner matches profile: yes"
 )
 OTHER_OWNER_ID = "0f00000f-0000-4000-8000-00000000000f"
-"""A write's answer: a 201 with no body."""
-
-"""How the server answers a write: ``"ok"``, ``EMPTY``, a refusal, or a transport error."""
 
 
 @pytest.fixture

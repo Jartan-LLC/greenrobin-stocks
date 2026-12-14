@@ -2,24 +2,33 @@
 
 Each check goes through ``greenrobin_stocks``, the clients and the names the
 ``_option_orders`` root offers, so a private module of the package can move or be renamed
-without failing one.
+without failing one. The composition checks alone read the sub-packages, since the root's
+docstring states how it composes them.
 """
 
 import inspect
+from pathlib import Path
 
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks import AsyncClient, Client, _option_orders
 from greenrobin_stocks._option_orders import (
     OPTION_ORDERS_URL,
     OptionOrder,
+    _history,
+    _placement,
+    _spreads,
     list_option_order_items,
 )
+from tests.client.imports_support import imported, within
 from tests.option_orders.placement.support import METHODS as SINGLE_LEG_METHODS
 from tests.option_orders.spreads.support import METHOD_NAMES as SPREAD_METHODS
 
 pytestmark = pytest.mark.unit
+
+SUBPACKAGES = (_history, _placement, _spreads)
+SLOT_DIR = Path(_option_orders.__file__).parent
 
 EXPORTS = ("OptionOrder", "OptionOrderLeg", "OptionOrderExecution")
 HISTORY_METHODS = (
@@ -62,3 +71,33 @@ def test_the_slot_roots_package_private_names_are_never_exported():
 def test_each_method_is_on_both_clients_a_coroutine_on_async_client(name: str):
     assert not inspect.iscoroutinefunction(getattr(Client, name))
     assert inspect.iscoroutinefunction(getattr(AsyncClient, name))
+
+
+# The slot's composition: history, placement, spreads, in that order
+
+
+def test_the_mixins_derive_from_the_sub_packages_in_order():
+    assert _option_orders.SyncMethods.__bases__ == tuple(sub.SyncMethods for sub in SUBPACKAGES)
+    assert _option_orders.AsyncMethods.__bases__ == tuple(sub.AsyncMethods for sub in SUBPACKAGES)
+
+
+def test_the_exports_and_client_doc_merge_the_sub_packages_in_order():
+    assert _option_orders.__all__ == [name for sub in SUBPACKAGES for name in sub.__all__]
+    assert (
+        "\n\n".join(sub.CLIENT_DOC for sub in SUBPACKAGES if sub.CLIENT_DOC)
+        == _option_orders.CLIENT_DOC
+    )
+
+
+@pytest.mark.parametrize("sub", ["_history", "_placement", "_spreads"])
+def test_no_sub_package_imports_the_slot_root(sub: str):
+    for path in (SLOT_DIR / sub).rglob("*.py"):
+        assert "greenrobin_stocks._option_orders" not in list(imported(path)), path
+
+
+def test_history_imports_no_sibling_sub_package():
+    siblings = [f"greenrobin_stocks._option_orders.{sub}" for sub in ("_placement", "_spreads")]
+    for path in (SLOT_DIR / "_history").rglob("*.py"):
+        assert not [
+            name for name in imported(path) if any(within(name, sibling) for sibling in siblings)
+        ], path

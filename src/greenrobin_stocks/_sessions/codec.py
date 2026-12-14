@@ -48,7 +48,9 @@ def decode(data: bytes) -> SessionRecord | None:
     """
     try:
         payload: object = json.loads(data.decode("utf-8"))
-    except ValueError:  # UnicodeDecodeError and JSONDecodeError both are
+    except (ValueError, RecursionError):
+        # ValueError: UnicodeDecodeError and JSONDecodeError both are. RecursionError: nested
+        # deeper than the decoder goes.
         return None
     if not isinstance(payload, dict):
         return None

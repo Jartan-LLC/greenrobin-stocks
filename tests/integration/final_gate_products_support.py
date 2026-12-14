@@ -22,8 +22,7 @@ BID, ASK, TICK = "37.46", "37.52", "0.25"
 
 
 MULTIPLIER = Decimal(5)
-
-
+"""The test product's multiplier: its far price, 18.50, costs $92.50, under the $100 cap."""
 STEP_NAME = "product order"
 LINE_NAME = f"{STEP_NAME} ({PRODUCT})"
 

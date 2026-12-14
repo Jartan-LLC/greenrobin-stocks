@@ -114,14 +114,14 @@ def check_refresh(
         current.record, access_token=BROKEN_ACCESS_TOKEN, issued_at=state.clock.now()
     )
     broken = dataclasses.replace(current, record=record)
-    state.get(SessionState).make_current(state, broken)
+    sessions.make_current(state, broken)
 
     def renewed() -> None:
         with gate.refusing():
             client.load_user_profile()
 
     def not_renewed(exc: Exception) -> StepEnd:
-        state.get(SessionState).replace_current(state, broken, current)
+        sessions.replace_current(state, broken, current)
         return StepEnd(Outcome(failed(exc)), then=GoesOn.FAILS_RUN)
 
     refused = attempt(renewed, not_renewed)
@@ -129,7 +129,7 @@ def check_refresh(
         return refused
     after = sessions.current
     if after is None or after.record.access_token == BROKEN_ACCESS_TOKEN:
-        state.get(SessionState).replace_current(state, broken, current)
+        sessions.replace_current(state, broken, current)
         return StepEnd(Outcome(NOT_RENEWED), then=GoesOn.FAILS_RUN)
     rotated = after.record.refresh_token != current.record.refresh_token
     return StepEnd(Outcome(RENEWED_ROTATED if rotated else RENEWED_KEPT))

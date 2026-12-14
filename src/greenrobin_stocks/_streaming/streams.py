@@ -121,7 +121,7 @@ def next_updates(feed: _Feed) -> Routine[list[StockQuoteUpdate] | None]:
         kind, message = protocol.classify(received, feed.subscription.tokens)
         if kind is Kind.UNAUTHORIZED:
             raise QuoteStreamEndedError("session")
-        if message is not None and kind is Kind.DATA:
+        if kind is Kind.DATA:
             updates = protocol.quote_updates(message, feed.symbols)
             if updates:
                 return updates

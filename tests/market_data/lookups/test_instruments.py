@@ -28,6 +28,7 @@ from greenrobin_stocks import (
     UnknownSymbolError,
 )
 from greenrobin_stocks._market_data import _lookups
+from greenrobin_stocks._market_data._lookups import instruments
 from greenrobin_stocks._market_data._lookups.instruments import INSTRUMENT_SYMBOLS_BATCH
 from greenrobin_stocks._models.base import UnreadableFieldError, build, declared_fields
 from tests.conftest import HttpMock
@@ -150,6 +151,12 @@ def test_a_set_min_tick_size_reads_its_written_digits(client: Client, http: Http
 SYMBOLS = ["AAPL", "MSFT", "GOOG", "NVDA", "AMZN"]
 
 
+@pytest.fixture
+def batch_of_two(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fix the batch at two symbols, for the cases that ask three symbols to span two batches."""
+    monkeypatch.setattr(instruments, "INSTRUMENT_SYMBOLS_BATCH", 2)
+
+
 @pytest.mark.parametrize("count", [1, 2, 3, 5])
 def test_symbols_go_out_in_batches_of_the_constant_in_the_order_asked(
     client: Client, http: HttpMock, count: int
@@ -168,12 +175,12 @@ def test_symbols_go_out_in_batches_of_the_constant_in_the_order_asked(
     # THEN ceil(N / B) requests of at most B symbols, and one entry per symbol in order
     assert len(sent(http)) == math.ceil(count / INSTRUMENT_SYMBOLS_BATCH)
     assert sent(http) == [symbols_request(batch) for batch in batches]
-    assert all(len(batch) <= INSTRUMENT_SYMBOLS_BATCH for batch in batches)
     assert [
         entry.symbol if isinstance(entry, StockInstrument) else entry for entry in entries
     ] == asked
 
 
+@pytest.mark.usefixtures("batch_of_two")
 def test_an_unknown_symbol_among_several_is_marked_in_place(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
 ):
@@ -214,6 +221,7 @@ def test_an_unknown_symbol_answered_null_or_omitted_is_marked(
     assert sent(http) == [symbols_request(["AAPL", "ZZZZ"])]
 
 
+@pytest.mark.usefixtures("batch_of_two")
 def test_an_all_inactive_batch_marks_each_of_its_symbols(client: Client, http: HttpMock):
     answer_symbols(http, ["ZZZZ", "YYYY"], status=400, json=INACTIVE)
     answer_symbols(http, ["AAPL"], json=page(aapl()))
@@ -314,6 +322,7 @@ def test_a_failed_request_raises_for_the_whole_call(
     ],
     ids=["next-link", "extra-item", "unsent-symbol", "repeated-symbol"],
 )
+@pytest.mark.usefixtures("batch_of_two")
 def test_a_batch_answer_that_doesnt_match_its_symbols_raises_and_no_later_batch_goes_out(
     client: Client, http: HttpMock, answer: dict[str, Any], reason: str
 ):

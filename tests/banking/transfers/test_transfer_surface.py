@@ -28,6 +28,7 @@ from tests.banking.transfers.support import (
 )
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docs_build import WITHOUT_DOCS
 from tests.docstring_raises import entries
 
 pytestmark = pytest.mark.unit
@@ -90,9 +91,9 @@ ACCOUNT_PHRASES = [
     "move",
     "The call first reads the account listing",
     "After the request is sent, a success reply that can't be read, has no id, or names an "
-    "account other than the one asked for (its ``account_id``, or the number in its "
-    "``account`` URL, letter case ignored) raises it too, and the transfer may have been made: "
-    "see ``RequestFailedError``.",
+    "account other than the one asked for (its ``account_id``, or the account segment of its "
+    "``account`` URL as sent, letter case ignored) raises it too, and the transfer may have been "
+    "made: see ``RequestFailedError``.",
 ]
 # The page case before the POST stands first in its entry, before the reply case after it.
 LISTING_PAGE_CASE = (
@@ -218,10 +219,7 @@ def test_the_default_check_states_the_dated_rule():
     assert CHECKED_UP_TO in flat_doc(refuse_other_than_default)
 
 
-# Keyed to the site's conf.py, for the reason tests/client/test_reference_page.py gives.
-@pytest.mark.skipif(
-    not (ROOT / "docs" / "conf.py").is_file(), reason="the sdist ships no docs/ or CHANGELOG.md"
-)
+@pytest.mark.skipif(WITHOUT_DOCS, reason="the sdist ships no docs/ or CHANGELOG.md")
 @pytest.mark.parametrize("path", DATED_FILES)
 def test_the_changelog_and_the_guide_state_the_dated_rule(path: str):
     assert CHECKED_UP_TO in " ".join((ROOT / path).read_text(encoding="utf-8").split())

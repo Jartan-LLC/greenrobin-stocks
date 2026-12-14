@@ -109,12 +109,11 @@ RESTING_SELLS = ("limit sell", "stop-loss sell", "trailing-stop sell")
 OWN_SECTIONS = {GateSection.STOCK_ORDERS, GateSection.OPTION_ORDERS}
 OWN_STEPS = tuple(step.name for step in STEPS if step.section in OWN_SECTIONS)
 """The order steps of these sections; no test here asserts the other sections' rows."""
+CONTROL_SPREAD = "SPX debit spread on the tick"
 OFF_TICK_SPREAD = "SPX debit spread off the tick"
+XSP_SPREAD = "XSP debit spread"
 SCHEDULE_SPREAD = "SPX debit spread at $3.05"
-SENT_XSP_KEYS = tuple(key for key in FINAL_GATE_XSP_KEYS if key != OFF_TICK_SPREAD)
-"""The XSP part's orders a default run places: the off-tick spread prices below 3.00, where the
-library refuses a net price off its legs' tick before sending it, so its step is skipped."""
-OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *SENT_XSP_KEYS)
+OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *FINAL_GATE_XSP_KEYS)
 """The orders of those steps a default run places, a round trip's buy and sell apart."""
 RESTED = "rested, cancel confirmed"
 XSP_RESTED = "rested (state confirmed), cancel confirmed"
@@ -761,11 +760,13 @@ def test_declining_every_order_sends_nothing_and_exits_zero(
     # GIVEN the default scenario, in which every order step shows its screen
     ran = start(final_gate_setup, final_gate_scenario, "")
 
+    after_control = (OFF_TICK_SPREAD, SCHEDULE_SPREAD)
     assert OWN_STEPS[0] == "limit buy"
-    assert OWN_STEPS[-2:] == (OFF_TICK_SPREAD, SCHEDULE_SPREAD)
-    for name in OWN_STEPS[:-2]:
-        assert ran.outcome(name) == "declined", name
-    for name in OWN_STEPS[-2:]:
+    assert OWN_STEPS[-4:] == (CONTROL_SPREAD, OFF_TICK_SPREAD, XSP_SPREAD, SCHEDULE_SPREAD)
+    for name in OWN_STEPS:
+        if name not in after_control:
+            assert ran.outcome(name) == "declined", name
+    for name in after_control:
         assert ran.outcome(name) == (
             "skipped, the on-tick control didn't rest with its price kept"
         ), name
@@ -1199,7 +1200,7 @@ def test_the_xsp_buy_is_the_first_xsp_order_on_half_the_bid_with_its_cost_multip
     assert first["trigger"] == "immediate"
     screen = ran.lines[ran.lines.index("step: XSP buy limit") :]
     assert "most it can cost: 6.000000" in screen[: screen.index(SCREEN_CLOSE)]
-    xsp_ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *SENT_XSP_KEYS)]
+    xsp_ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *FINAL_GATE_XSP_KEYS)]
     assert cancelled_ids(http)[-len(xsp_ids) :] == xsp_ids
     assert ran.code == 0
 

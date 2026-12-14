@@ -1,9 +1,9 @@
 """The banking slot composed from ``_transfers`` and the other banking sub-packages.
 
-These cases pin the composition, the shared records' exports and the paged read's home only. The other
-sub-packages (``_internal_transfers``, ``_bank_reads``, which also adds ``BankAccount``'s
-fields, and ``_activity``) add members, exports and docstring sections, which keep every case
-here true.
+These cases pin the composition, the shared records' exports and the paged read's home only.
+The other sub-packages (``_internal_transfers``, ``_bank_reads``, which also adds
+``BankAccount``'s fields, and ``_activity``) add members, exports and docstring sections, which
+keep every case here true.
 """
 
 import ast

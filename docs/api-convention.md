@@ -292,7 +292,8 @@ takes a `datetime.date` or a `str` written `YYYY-MM-DD`. A `datetime.datetime` r
 A point in time, such as the earliest update an order-history read covers or the bounds on when
 a crypto record was created or updated, takes one of:
 
-- a `str`, sent as given; a blank string raises `ValueError`;
+- a `str`, sent as given with surrounding whitespace removed; a blank string raises
+  `ValueError`;
 - an aware `datetime.datetime`, converted to UTC and sent as `YYYY-MM-DDTHH:MM:SSZ`, with the
   microseconds added only when they aren't zero; a naive one raises `TypeError`;
 - a `datetime.date`, meaning midnight UTC at the start of that day.

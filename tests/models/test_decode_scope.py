@@ -116,7 +116,7 @@ def test_a_scope_is_closed_when_its_block_raises():
     assert twin_of(leaf) is None
 
 
-# One scope per driver call (E-12)
+# One scope per driver call
 
 
 def test_run_sync_runs_the_routine_in_a_scope_closed_once_it_returns(sync_state: ClientState):
@@ -215,7 +215,7 @@ def test_run_async_closes_its_scope_when_its_task_is_cancelled(async_state: Clie
     assert after == [(False, None)]
 
 
-# Calls at once and a call inside a call (E-13)
+# Calls at once and a call inside a call
 
 
 def test_two_threads_calling_at_once_each_see_only_their_own_pairs():

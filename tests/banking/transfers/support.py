@@ -37,6 +37,14 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 TRANSFERS_URL = f"{API}/ach/transfers/"
 
+# The outcome that ends a failure's message once the POST is sent, and the whole message for a
+# 200 reply naming another account.
+MAY_HAVE_BEEN_MADE = "the transfer may have been made: read the bank transfers before trying again"
+ANOTHER_ACCOUNT = (
+    f"Unexpected answer: POST {TRANSFERS_URL}, status 200: the reply can't be read as a "
+    f"BankTransfer (it names an account other than the one asked for); {MAY_HAVE_BEEN_MADE}"
+)
+
 # A synthetic ref_id for transfer replies.
 REPLY_REF_ID = "77777777-7777-4777-8777-777777777777"
 

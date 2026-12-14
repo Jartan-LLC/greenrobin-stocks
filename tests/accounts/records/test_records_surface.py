@@ -124,7 +124,7 @@ def test_the_mixins_compose_the_topics_in_order_and_define_no_member_of_their_ow
 
 
 @pytest.mark.parametrize("composed", [_records.SyncMethods, _records.AsyncMethods])
-def test_the_topics_define_their_methods_in_todays_order(composed: type):
+def test_the_topics_define_their_methods_in_client_order(composed: type):
     assert [name for mixin in composed.__bases__ for name in own_methods(mixin)] == list(
         TOPIC_ROUTINES
     )
@@ -141,7 +141,7 @@ def test_each_method_is_defined_beside_its_routine(cls: type, mixin: str, name: 
     assert owner is getattr(module, mixin)
 
 
-def test_the_records_methods_module_is_gone():
+def test_there_is_no_records_methods_module():
     assert importlib.util.find_spec(f"{_records.__name__}.methods") is None
 
 

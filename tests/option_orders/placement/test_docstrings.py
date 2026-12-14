@@ -32,7 +32,7 @@ from tests.option_orders.placement.support import (
     AFTER_THE_POST,
     CONTRACT_METHODS,
     ID_METHODS,
-    MARKET_METHODS,
+    MAY_HAVE_BEEN_PLACED,
     METHODS,
     PRICE_METHODS,
     STOP_LIMIT_METHODS,
@@ -42,14 +42,6 @@ pytestmark = pytest.mark.unit
 
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
-# The RequestFailedError entry's may-have-been-placed warning, with where to look.
-MAY_HAVE_BEEN_PLACED = [
-    'carries the note "The order may have been placed, so read the open orders and the recent '
-    'order history before placing it again."',
-    "The recent order history is ``get_all_option_orders``, called with the ``account_number`` "
-    "the order was placed with; an order that filled is no longer open, so the open orders "
-    "alone won't show it.",
-]
 # The day-order expiry warnings, in their paragraphs.
 LIMIT_EXPIRY = [
     'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '
@@ -92,8 +84,6 @@ def refused_before_sending(name: str) -> dict[str, str]:
     found = {error.__name__: NO_ORDER_SENT for error in raises - {RequestFailedError}}
     found["LoginRequiredError"] = NOTHING_SENT
     found["TypeError"] = NOTHING_SENT
-    if name in MARKET_METHODS:
-        found["ValueError"] = NOTHING_SENT
     return found
 
 

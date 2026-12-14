@@ -38,8 +38,8 @@ from greenrobin_stocks._stock_orders._history import (
     by_account_asked,
     list_order_items,
     order_of_reply,
+    order_url,
 )
-from greenrobin_stocks._stock_orders._history.vocabulary import order_url
 
 _CANCEL_ALL = CancelAllNames(
     method="cancel_all_stock_orders",

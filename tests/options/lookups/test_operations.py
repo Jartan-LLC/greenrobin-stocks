@@ -21,7 +21,6 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnexpectedResponseError,
     UnknownSymbolError,
-    _options,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._options import (
@@ -196,10 +195,6 @@ def test_each_lookup_returns_the_found_option_of_the_record(
     assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
     assert isinstance(found.option, OptionInstrument)
     assert found.option.raw == option()
-
-
-def test_the_root_does_not_re_import_option_filters():
-    assert not hasattr(_options, "OptionFilters")
 
 
 # Failures

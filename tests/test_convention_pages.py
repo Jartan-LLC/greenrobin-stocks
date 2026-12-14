@@ -5,7 +5,7 @@ name, and every entry of the migration guide's Functions and Arguments lists who
 row ends with a link to that row, in the form the guide's authoring comment gives. Every rule ID
 the page cites is a rule on the page. The page's input rule and its intro list point to the
 reference page's section on the numbers a method accepts, whose digit bound is the one the
-library applies. Sphinx's warnings-as-errors build checks that each link names an anchor that
+library applies. The rules on failures and empty results are marked for review. Sphinx's warnings-as-errors build checks that each link names an anchor that
 exists; these tests check that the links are there. The sdist ships no ``docs/``, so the module
 is skipped there.
 """
@@ -37,7 +37,8 @@ RULE_ID = re.compile(r"\b[NAR]-\d+\b")
 RULE_HEADING = re.compile(r"^### (?P<id>[NAR]-\d+) ", re.MULTILINE)
 NUMBERS_LINK = "(reference.md#numbers-a-method-accepts)"
 NUMBERS_HEADING = "## Numbers a method accepts"
-SPLIT_RULES = ("R-6", "R-8", "R-9", "R-10")
+# The rules on failures and empty results: no signature shows whether a method follows them.
+FAILURE_RULES = ("R-6", "R-8", "R-9", "R-10")
 
 
 def text(path: Path) -> str:
@@ -123,11 +124,11 @@ def test_every_rule_the_page_cites_is_a_rule_on_the_page():
     for prefix in "NAR":
         numbers = [int(rule[2:]) for rule in headings if rule.startswith(prefix)]
         assert numbers == sorted(numbers), f"{prefix}- rules out of ID order"
-    assert set(SPLIT_RULES) <= set(headings)
+    assert set(FAILURE_RULES) <= set(headings)
 
 
-@pytest.mark.parametrize("rule", SPLIT_RULES)
-def test_each_rule_of_the_split_is_marked_for_review(rule: str):
+@pytest.mark.parametrize("rule", FAILURE_RULES)
+def test_each_failure_rule_is_marked_for_review(rule: str):
     body = text(CONVENTION_PAGE).split(f"\n### {rule} ", 1)[1].split("\n### ", 1)[0]
 
     assert [line for line in body.splitlines() if line.startswith("**Mark")] == ["**Mark:** Review"]

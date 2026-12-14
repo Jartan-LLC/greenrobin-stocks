@@ -219,9 +219,9 @@ rh.login("<username>", "<password>")
   and neither reads, writes nor deletes a session file, so every login is a full one.
 - **A session file others can read warns; `session_name` is a name, not a path.** Loading a
   session file that group or others can read, or that you don't own, logs a WARNING naming the
-  file and `chmod 600`, and still loads it. A `pickle_name` holding `/` or `..` passed on as
-  `session_name` raises `ValueError` when the client is built: keep the directory in
-  `session_path`.
+  file and `chmod 600`, and still loads it. A `pickle_name` holding `/`, `..` or the system's
+  path separator (`\` on Windows) passed on as `session_name` raises `ValueError` when the
+  client is built: keep the directory in `session_path`.
 - **One session file per account.** 3.4.0 reused a stored session whatever username `login` was
   given. In 4.0.0 the file records the username of the full login that wrote it, and `login`
   given a username raises `SessionUsernameMismatchError` before sending anything when the file
@@ -671,7 +671,7 @@ buying_power = rh.load_account_profile().buying_power
 - `rh.load_phoenix_account()` reads Robinhood's bonfire host instead of phoenix.robinhood.com,
   which no longer answers, and returns one account's `UnifiedAccount` (the default account's, or
   `account_number=`'s) instead of the answer's dictionaries; amounts are `UnifiedAccountMoney`
-  models whose `amount` is text as Robinhood sends it.
+  models whose `amount` is a `Decimal`.
 
 ### Read the portfolio history from its points
 
@@ -785,9 +785,10 @@ except (
 - A crypto order-placement method returns `None` when Robinhood accepted the order with an empty
   reply: the order is placed, so read its id from the open orders, or from the order history once
   filled, and don't place it again.
-- A 307 or 308 redirect that would send an order's or transfer's POST, PATCH or DELETE, with its
-  body, to a URL other than an `https` Robinhood host raises `RequestRefusedError` with the
-  redirect's status, and nothing is sent to that URL. Robinhood got the request first, so the
+- A redirect that keeps the method (a 307 or 308, or a 301 to a PATCH or DELETE) and would
+  send an order's or transfer's POST, PATCH or DELETE, with its body, to a URL other than an
+  `https` Robinhood host raises `RequestRefusedError` with the redirect's status, and nothing is
+  sent to that URL. Robinhood got the request first, so the
   order or transfer may have been made: look as above before sending it again.
 - A bank deposit, bank withdrawal or internal transfer whose success reply names an account other
   than the one asked for raises `UnexpectedResponseError`, and the transfer may have been made:

@@ -8,8 +8,9 @@ to, every time, and takes only its ``account_number`` (``read_account_number``, 
 
 The order list reads every page, with the filters given as one ``OrderFilters``, which checks
 them and writes the list's query; the open orders are the unfiltered list's orders in every state
-not in ``ENDED_STATES``, read in pages of ``OPEN_ORDERS_PAGE_SIZE`` through v2's ``limit``, or at
-v2's default page size when Robinhood refuses the first page's ``limit``.
+not in ``ENDED_STATES``, read with a first page of ``OPEN_ORDERS_PAGE_SIZE`` through v2's
+``limit`` and the pages its ``next`` links lead to, or at v2's default page size when Robinhood
+refuses the first page's ``limit``.
 """
 
 import contextlib
@@ -42,9 +43,9 @@ from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import Answer
 from greenrobin_stocks._request.errors import RequestRefusedError, UnexpectedResponseError
 
-# The open orders' page size through v2's ``limit``: this goal's value, the official API's
-# symbol-list cap, revisable. Unmeasured live, and v2's published reference lists ``limit`` for
-# v1's order list only, so v2 may refuse it (the read falls back) or ignore it.
+# The open orders' first page size through v2's ``limit``: the official API's symbol-list cap,
+# revisable. Unmeasured live, and v2's published reference lists ``limit`` for v1's order list
+# only, so v2 may refuse it (the read falls back) or ignore it.
 OPEN_ORDERS_PAGE_SIZE = 100
 # The statuses of a refused ``limit``: the first page is then sent once more without it.
 _LIMIT_REFUSED = frozenset({400, 422})
@@ -138,8 +139,9 @@ def open_items(state: ClientState, *, page_size: int | None = None) -> Routine[l
     # are returned for building, so an ended order the model can't read doesn't stop the read.
     # The list is the account's whole crypto order history, the app's orders included, and each
     # page costs one GET against Robinhood's rate limit (100 requests a minute). With a
-    # ``page_size``, pages of that size are asked for through v2's ``limit``; without one,
-    # cancel-all's call, Robinhood's default page size.
+    # ``page_size``, the first page asks for that size through v2's ``limit`` and later pages
+    # follow its ``next`` link as given; without one, cancel-all's call, Robinhood's default
+    # page size.
     number = yield from read_account_number(state)
     on_account = {"account_number": number}
     if page_size is None:
@@ -308,12 +310,13 @@ class SyncMethods(SyncCore):
         ``open``, ``partially_filled``, and a state the API doesn't list or no state at all
         count as open.
 
-        The pages are asked for 100 orders at a time through v2's ``limit``, a size unmeasured
-        live and a parameter v2's published reference doesn't list for its order list. When
-        Robinhood refuses the first page's ``limit`` with 400 or 422, the first page is sent
-        again once without it, and the pages come at Robinhood's default size. Each page is one
-        GET against Robinhood's rate limit of 100 requests a minute, so about 100 pages of 100
-        orders a minute; a longer history fails on that limit.
+        The first page asks for 100 orders through v2's ``limit``, a size unmeasured live and a
+        parameter v2's published reference doesn't list for its order list; later pages follow
+        Robinhood's ``next`` links as given. When Robinhood refuses the first page's ``limit``
+        with 400 or 422, the first page is sent again once without it, and the pages come at
+        Robinhood's default size. Each page is one GET against Robinhood's rate limit of 100
+        requests a minute: past it, Robinhood answers 429, which the client waits out within
+        its ``max_retries`` as for any GET, and raises ``RetryLaterError`` once it can't.
 
         It includes the open orders placed in the Robinhood app or through the library's
         other crypto order methods, such as ``order_buy_crypto_limit``: Robinhood keeps them
@@ -367,7 +370,8 @@ class SyncMethods(SyncCore):
                 order id.
             IncompleteResponseError: The account answer has no ``account_number``, or an
                 empty one or one that isn't text.
-            UnreadableFieldError: The order holds a value its model can't read.
+            UnreadableFieldError: The answer isn't an object, or the order holds a value its
+                model can't read.
             RequestTimeoutError: The account read or the order read got no answer in time.
             ConnectionFailedError: The account read or the order read couldn't reach
                 Robinhood.
@@ -461,12 +465,13 @@ class AsyncMethods(AsyncCore):
         ``open``, ``partially_filled``, and a state the API doesn't list or no state at all
         count as open.
 
-        The pages are asked for 100 orders at a time through v2's ``limit``, a size unmeasured
-        live and a parameter v2's published reference doesn't list for its order list. When
-        Robinhood refuses the first page's ``limit`` with 400 or 422, the first page is sent
-        again once without it, and the pages come at Robinhood's default size. Each page is one
-        GET against Robinhood's rate limit of 100 requests a minute, so about 100 pages of 100
-        orders a minute; a longer history fails on that limit.
+        The first page asks for 100 orders through v2's ``limit``, a size unmeasured live and a
+        parameter v2's published reference doesn't list for its order list; later pages follow
+        Robinhood's ``next`` links as given. When Robinhood refuses the first page's ``limit``
+        with 400 or 422, the first page is sent again once without it, and the pages come at
+        Robinhood's default size. Each page is one GET against Robinhood's rate limit of 100
+        requests a minute: past it, Robinhood answers 429, which the client waits out within
+        its ``max_retries`` as for any GET, and raises ``RetryLaterError`` once it can't.
 
         It includes the open orders placed in the Robinhood app or through the library's
         other crypto order methods, such as ``order_buy_crypto_limit``: Robinhood keeps them
@@ -520,7 +525,8 @@ class AsyncMethods(AsyncCore):
                 order id.
             IncompleteResponseError: The account answer has no ``account_number``, or an
                 empty one or one that isn't text.
-            UnreadableFieldError: The order holds a value its model can't read.
+            UnreadableFieldError: The answer isn't an object, or the order holds a value its
+                model can't read.
             RequestTimeoutError: The account read or the order read got no answer in time.
             ConnectionFailedError: The account read or the order read couldn't reach
                 Robinhood.

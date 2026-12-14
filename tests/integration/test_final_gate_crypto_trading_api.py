@@ -108,10 +108,6 @@ RAW_REFUSED = "rejected, RequestRefusedError, status 400"
 COOKIE_VALUE = "planted-cookie-value-x9k"
 
 
-"""A client order id the run never sent, for an answer naming another order."""
-"""How the stand-in answers an order: ``"ok"``, a refusal, or an error its transport raises."""
-
-
 def other_order(state: str, index: int) -> dict[str, Any]:
     return {
         "id": f"0dd00000-0000-4000-8000-{index:012x}",
@@ -747,6 +743,26 @@ def test_a_cancel_that_fails_stops_at_the_cancel_with_the_limit_buy_still_open(
         f"still open: {LIMIT}",
     ]
     assert [order["state"] for order in api.placed] == ["open"]
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_cancel_answered_in_plain_text_stops_at_the_cancel_with_the_limit_buy_listed_open(
+    run_section: RunSection, api: OfficialApi
+) -> None:
+    # GIVEN a cancel Robinhood takes but answers with a text/plain sentence, which the library
+    # refuses as a reply it can't read
+    api.cancel_reply = "text"
+
+    ran = run_section()
+
+    # THEN the run can't tell the cancel was taken, so it stops and lists the order as open
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: cancel UnexpectedResponseError, status 200, the reply can't be "
+        "read as an order (it isn't JSON); the cancel may have been accepted, so read the order "
+        "back before cancelling it again",
+        f"still open: {LIMIT}",
+    ]
+    assert [order["state"] for order in api.placed] == ["canceled"]
     assert ran.code == FAILED_EXIT
 
 

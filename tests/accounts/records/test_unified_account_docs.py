@@ -9,15 +9,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.docs_build import WITHOUT_DOCS
+
 ROOT = Path(__file__).parents[3]
 
 pytestmark = [
     pytest.mark.unit,
-    # Keyed to the site's conf.py, for the reason tests/client/test_reference_page.py gives.
-    pytest.mark.skipif(
-        not (ROOT / "docs" / "conf.py").is_file(),
-        reason="the sdist ships no docs/ or CHANGELOG.md",
-    ),
+    pytest.mark.skipif(WITHOUT_DOCS, reason="the sdist ships no docs/ or CHANGELOG.md"),
 ]
 
 ONE_ACCOUNT = "### Read holdings and account profiles as models of one account"
@@ -35,14 +33,14 @@ def unreleased(heading: str) -> str:
     return section(section(changelog, "## [Unreleased]"), heading)
 
 
-def test_the_unreleased_removed_section_no_longer_names_load_phoenix_account():
+def test_the_unreleased_removed_section_doesnt_name_load_phoenix_account():
     assert "`load_phoenix_account`" not in unreleased("### Removed")
 
 
 # A code span opening on the name, so the call form `load_phoenix_account(...)` counts too.
 @pytest.mark.parametrize("name", ["load_phoenix_account", "UnifiedAccount"])
-def test_the_unreleased_added_section_names_the_read_and_its_model(name: str):
-    assert re.search(rf"`{name}\b", unreleased("### Added"))
+def test_the_unreleased_changed_section_names_the_read_and_its_model(name: str):
+    assert re.search(rf"`{name}\b", unreleased("### Changed"))
 
 
 def test_the_guides_one_account_section_calls_load_phoenix_account():

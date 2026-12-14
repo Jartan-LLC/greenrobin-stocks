@@ -15,14 +15,18 @@ The gate is armed with its resend refused, as for the deposit, so the request is
 twice, and a failure other than Robinhood's refusal, a 4xx other than a 408 or 409, is
 ``unconfirmed``, as the deposit's is. Afterwards the bank transfers are read and the
 withdrawal's record found by its id: an ``account_id`` or ``account`` naming the account it was
-made on passes; one naming another account stops the run, as the deposit's does, since Robinhood
-recorded the withdrawal against an account the run didn't name. The record doesn't show which
-account the money moved through. The step fails when the transfers can't be read back, or the
-record isn't found or names no account in either form.
+made on passes; one naming another account, by the library's rule for a transfer's reply
+(``bank_link.account_outcome``), stops the run, as the deposit's does, since Robinhood
+recorded the withdrawal against an account the run didn't name. The library refuses a reply
+naming another account with ``UnexpectedResponseError``: that withdrawal is ``unconfirmed`` and
+stops the run the same way, with no read-back. The record doesn't show which account the money
+moved through. The step fails when the transfers can't be read back, or the record isn't found
+or names no account in either form.
 
 As for the deposit, no value of a record reaches a step line.
 """
 
+import dataclasses
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import Final
@@ -31,14 +35,14 @@ from greenrobin_stocks import Account, BankTransfer, Client, FullLoginRequiredEr
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
-    ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     NO_RECORD,
     ROUTING_NOTE,
     TransferCall,
-    account_number_in,
+    account_outcome,
     not_sent,
     refusal_check,
+    refused_for_another_account,
     sent,
     transfer_link,
 )
@@ -88,32 +92,6 @@ def withdrawable(account: Account) -> bool:
     )
 
 
-def readback_outcome(record: BankTransfer, account_number: str) -> str:
-    """Word which account the record read back names.
-
-    Args:
-        record: The withdrawal's record, as the bank transfers read gives it.
-        account_number: The number of the account the withdrawal was made on.
-
-    Returns:
-        :data:`ACCOUNT_DIFFERS` when its ``account_id`` or the number in its ``account`` URL
-        is another account's; :data:`ACCOUNT_MATCHES` when one names ``account_number`` and
-        none another; :data:`ACCOUNT_NOT_SHOWN` when neither names an account.
-    """
-    account_id: object = record.raw.get("account_id")
-    named = [
-        number
-        for number in (
-            account_id if isinstance(account_id, str) and account_id else None,
-            account_number_in(record.raw.get("account")),
-        )
-        if number is not None
-    ]
-    if not named:
-        return ACCOUNT_NOT_SHOWN
-    return ACCOUNT_MATCHES if all(number == account_number for number in named) else ACCOUNT_DIFFERS
-
-
 def run_withdrawal(step: Step, context: TransferContext) -> StepEnd:
     """Withdraw $1 from the default account once, then read it back.
 
@@ -123,8 +101,9 @@ def run_withdrawal(step: Step, context: TransferContext) -> StepEnd:
             leaves.
 
     Returns:
-        How the step ended. The withdrawal method is called at most once, whatever happens
-        to it.
+        How the step ended. A record naming another account, read back or refused by the
+        library, stops the run with :data:`OTHER_ACCOUNT`. The withdrawal method is called at
+        most once, whatever happens to it.
 
     Raises:
         FullLoginRequiredError: The session can't be renewed before the withdrawal is
@@ -143,7 +122,10 @@ def run_withdrawal(step: Step, context: TransferContext) -> StepEnd:
         ),
     )
     if isinstance(record, NotSent):
-        return not_sent(record, account)
+        ended = not_sent(record, account)
+        if refused_for_another_account(record.error, account.number):
+            return dataclasses.replace(ended, then=Stops(OTHER_ACCOUNT))
+        return ended
     if record is None:
         return StepEnd(sent(NO_RECORD))
     try:
@@ -164,7 +146,7 @@ def _read_back(client: Client, record: BankTransfer, account_number: str) -> Ste
     found = _with_id(transfers, record.id)
     if found is None:
         return StepEnd(sent(NOT_FOUND), then=GoesOn.FAILS_RUN)
-    words = readback_outcome(found, account_number)
+    words = account_outcome(found, account_number)
     if words == ACCOUNT_DIFFERS:
         return StepEnd(sent(words), then=Stops(OTHER_ACCOUNT))
     if words == ACCOUNT_NOT_SHOWN:

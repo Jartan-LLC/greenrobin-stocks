@@ -7,7 +7,7 @@ gate account other than the default, each step first checks that refusal instead
 (:func:`refusal_check`): its screen shows the call, approved as an order is, and the call runs
 with the gate refusing every request but a read, so nothing can leave even if the library tried
 to. Both go through the one usable linked bank account (:func:`transfer_link`), word the account
-their record names with the same words, such as :data:`ACCOUNT_MATCHES`, and name a failed send
+their record names by the library's own rule (:func:`account_outcome`), and name a failed send
 with :func:`transfer_error`.
 
 Which account the money moves through isn't verified: the app doesn't show which brokerage
@@ -18,7 +18,7 @@ accounts. Each transfer's screen says so (:data:`ROUTING_NOTE`).
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, Protocol
+from typing import Final, Protocol, cast
 
 import httpx2
 
@@ -29,8 +29,14 @@ from greenrobin_stocks import (
     Client,
     DefaultAccountError,
     FullLoginRequiredError,
+    UnexpectedResponseError,
 )
-from greenrobin_stocks._banking._transfers.routines import NOT_DEFAULT_MESSAGE
+from greenrobin_stocks._accounts import account_url_segment
+from greenrobin_stocks._banking._transfers.routines import (
+    NOT_DEFAULT_MESSAGE,
+    _names_another_bank_account,
+)
+from greenrobin_stocks._request import JSONValue
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed
 from tests.integration.final_gate.output import (
@@ -108,25 +114,58 @@ def usable_link(links: Sequence[BankAccount]) -> BankAccount | None:
     return usable[0] if len(usable) == 1 else None
 
 
-def account_number_in(url: object) -> str | None:
-    """Read the account number in a brokerage account's URL.
+def account_outcome(record: BankTransfer, account_number: str) -> str:
+    """Word which account a bank transfer's record names, by the library's rule for its reply.
+
+    The rule is the one the library refuses a transfer's reply by: the record's ``account_id``,
+    and the account segment of its ``account`` URL as sent, letter case ignored; a value that
+    isn't a string counts as another account.
 
     Args:
-        url: A record's ``account`` value.
+        record: The transfer's record, as the transfer call returned it or a read gave it.
+        account_number: The number of the account the transfer was made on.
 
     Returns:
-        The number when ``url`` is text whose path is ``/accounts/<number>/``; ``None`` for
-        anything else.
+        :data:`ACCOUNT_DIFFERS` when either form names another account; otherwise
+        :data:`ACCOUNT_MATCHES` when one names ``account_number``, and
+        :data:`ACCOUNT_NOT_SHOWN` when neither names an account. The value itself is never
+        part of the outcome.
     """
-    try:
-        path = httpx2.URL(url).path if isinstance(url, str) else ""
-    except httpx2.InvalidURL:
-        return None
-    match [segment for segment in path.split("/") if segment]:
-        case ["accounts", number]:
-            return number
-        case _:
-            return None
+    if _names_another_bank_account(record.raw, account_number):
+        return ACCOUNT_DIFFERS
+    url = record.raw.get("account")
+    named = record.raw.get("account_id") is not None or (
+        isinstance(url, str) and account_url_segment(url) is not None
+    )
+    return ACCOUNT_MATCHES if named else ACCOUNT_NOT_SHOWN
+
+
+def refused_for_another_account(error: Exception | None, account_number: str) -> bool:
+    """Tell whether the library refused a transfer's success reply naming another account.
+
+    The library refuses a 2xx reply naming an account other than the one the transfer named with
+    ``UnexpectedResponseError``, the reply as its ``body``. The money may have moved in that
+    account, so the run stops on it as on a record naming another account.
+
+    Args:
+        error: What the transfer call raised, or ``None`` when it raised nothing.
+        account_number: The number of the account the transfer was made on.
+
+    Returns:
+        ``True`` when ``error`` is a 2xx ``UnexpectedResponseError`` whose body is an object
+        whose ``account`` URL or ``account_id`` names an account other than ``account_number``,
+        by the library's own rule for a transfer's reply.
+    """
+    if not (
+        isinstance(error, UnexpectedResponseError)
+        and error.status is not None
+        and httpx2.codes.is_success(error.status)
+    ):
+        return False
+    body: object = error.body
+    if not isinstance(body, dict):
+        return False
+    return _names_another_bank_account(cast("dict[str, JSONValue]", body), account_number)
 
 
 def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -> StepEnd:

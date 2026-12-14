@@ -1,8 +1,8 @@
 """The unified account's models: typed from the recorded shape only, and its edge cases.
 
-``FACT_PATHS`` is the path table of ``specs/class-a-cleanup/facts/A-25-bonfire-accounts-unified.md``,
-each path with the JSON type recorded for it, copied once: the models must declare exactly its
-paths but the null-only ones, each typed by its recorded JSON type. The edge cases run through
+``RECORDED_PATHS`` holds the paths and JSON types recorded from live bonfire ``accounts/unified/``
+answers, copied once: the models must declare exactly its paths but the null-only ones, each
+typed by its recorded JSON type, a decimal string as a ``Decimal``. The edge cases run through
 ``load_phoenix_account`` on both clients.
 """
 
@@ -10,7 +10,7 @@ import datetime
 import inspect
 import re
 import typing
-from typing import Any
+from decimal import Decimal
 
 import pytest
 
@@ -24,18 +24,23 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._models.base import Model, build, declared_fields
-from tests.accounts.records.support import SECOND, accounts, answer_listing, load
+from tests.accounts.records.support import (
+    SECOND,
+    UNIFIED,
+    accounts,
+    answer_listing,
+    unified_items,
+)
 from tests.conftest import HttpMock
 from tests.declared_keys import assert_kept_in_raw
 from tests.support import edited
 
 pytestmark = pytest.mark.unit
 
-UNIFIED = "https://bonfire.robinhood.com/accounts/unified/"
-
 # The recorded types; a path two captures disagree on is given the non-null type it was seen with.
 MONEY, TEXT, BOOL, TIME, OBJECT, NULL = "money", "string", "bool", "timestamp", "object", "null"
-FACT_PATHS: dict[str, str] = {
+NUMBER = "decimal string"
+RECORDED_PATHS: dict[str, str] = {
     "account_buying_power": MONEY,
     "account_number": TEXT,
     "advisory_account_variant": NULL,
@@ -73,7 +78,7 @@ FACT_PATHS: dict[str, str] = {
     "levered_amount": MONEY,
     "management_type": TEXT,
     "margin_health": OBJECT,
-    "margin_health.margin_buffer": TEXT,
+    "margin_health.margin_buffer": NUMBER,
     "margin_health.margin_buffer_amount": NULL,
     "margin_health.margin_health_state": TEXT,
     "near_margin_call": BOOL,
@@ -96,7 +101,7 @@ FACT_PATHS: dict[str, str] = {
     "uninvested_cash": MONEY,
     "withdrawable_cash": MONEY,
 }
-NULL_ONLY = tuple(path for path, kind in FACT_PATHS.items() if kind == NULL)
+NULL_ONLY = tuple(path for path, kind in RECORDED_PATHS.items() if kind == NULL)
 # The fields the captures disagree on: each may be absent or null in an item.
 DISAGREED = (
     "crypto",
@@ -121,19 +126,16 @@ MODELS = [
 ANNOTATIONS: dict[str, object] = {
     MONEY: UnifiedAccountMoney | None,
     TEXT: str | None,
+    NUMBER: Decimal | None,
     BOOL: bool | None,
     TIME: datetime.datetime | None,
 }
 
 
-def items() -> list[dict[str, Any]]:
-    return load("unified_accounts")["results"]
-
-
-def fact_fields(prefix: str | None) -> dict[str, str]:
-    """The fact's paths directly under ``prefix`` (``None`` for an item's top level), typed."""
+def recorded_fields(prefix: str | None) -> dict[str, str]:
+    """The recorded paths directly under ``prefix`` (``None`` for an item's top level), typed."""
     found: dict[str, str] = {}
-    for path, kind in FACT_PATHS.items():
+    for path, kind in RECORDED_PATHS.items():
         parent, _, name = path.rpartition(".")
         if (parent or None) == prefix:
             found[name] = kind
@@ -148,14 +150,14 @@ def model_of(prefix: str | None) -> type[Model]:
     return UnifiedAccount if prefix is None else NESTED[prefix]
 
 
-# Typed from the fact only
+# Typed from the recorded paths only
 
 
 @pytest.mark.parametrize("prefix", [None, *NESTED])
-def test_each_model_declares_exactly_its_fact_paths_but_the_null_only_in_fact_order(
+def test_each_model_declares_exactly_its_recorded_paths_but_the_null_only_in_recorded_order(
     prefix: str | None,
 ):
-    wanted = {name: kind for name, kind in fact_fields(prefix).items() if kind != NULL}
+    wanted = {name: kind for name, kind in recorded_fields(prefix).items() if kind != NULL}
     model = model_of(prefix)
     hints = typing.get_type_hints(model)
 
@@ -164,15 +166,14 @@ def test_each_model_declares_exactly_its_fact_paths_but_the_null_only_in_fact_or
         assert hints[name] == expected_annotation(name, kind), name
 
 
-def test_the_money_model_declares_its_three_text_fields():
+def test_the_money_model_declares_a_decimal_amount_and_two_text_fields():
     hints = typing.get_type_hints(UnifiedAccountMoney)
 
     assert declared_fields(UnifiedAccountMoney) == MONEY_FIELDS
-    for name in MONEY_FIELDS:
-        assert hints[name] == str | None, name
+    assert [hints[name] for name in MONEY_FIELDS] == [Decimal | None, str | None, str | None]
 
 
-def test_every_fact_path_but_the_null_only_is_declared_and_nothing_else():
+def test_every_recorded_path_but_the_null_only_is_declared_and_nothing_else():
     declared = {
         *declared_fields(UnifiedAccount),
         *(
@@ -182,15 +183,15 @@ def test_every_fact_path_but_the_null_only_is_declared_and_nothing_else():
         ),
     }
 
-    assert declared == set(FACT_PATHS) - set(NULL_ONLY)
+    assert declared == set(RECORDED_PATHS) - set(NULL_ONLY)
 
 
 def test_each_null_only_path_is_in_raw_only_and_named_by_its_models_docstring():
-    item = items()[0]
+    item = unified_items()[0]
     account = build(UnifiedAccount, item)
 
     for prefix in (None, *NESTED):
-        names = [name for name, kind in fact_fields(prefix).items() if kind == NULL]
+        names = [name for name, kind in recorded_fields(prefix).items() if kind == NULL]
         read = account if prefix is None else getattr(account, prefix)
         sent = item if prefix is None else item[prefix]
         assert_kept_in_raw(model_of(prefix), read, {name: sent[name] for name in names})
@@ -201,23 +202,27 @@ def test_each_null_only_path_is_in_raw_only_and_named_by_its_models_docstring():
 
 
 def test_each_declared_field_reads_its_fixture_value(client: Client, http: HttpMock):
-    item = items()[0]
+    item = unified_items()[0]
     answer_listing(http, accounts())
-    http.get(UNIFIED, json={"results": items()})
+    http.get(UNIFIED, json={"results": unified_items()})
 
     account = client.load_phoenix_account()
 
-    for path, kind in FACT_PATHS.items():
+    for path, kind in RECORDED_PATHS.items():
         parent, _, name = path.rpartition(".")
         holder = getattr(account, parent) if parent else account
         sent = item[parent][name] if parent else item[name]
         if kind == TEXT:
             assert getattr(holder, name) == sent, path
+        elif kind == NUMBER:
+            assert getattr(holder, name) == Decimal(sent), path
         elif kind == MONEY:
             money = getattr(holder, name)
             assert isinstance(money, UnifiedAccountMoney), path
-            assert [getattr(money, field) for field in MONEY_FIELDS] == [
-                sent[field] for field in MONEY_FIELDS
+            assert [money.amount, money.currency_code, money.currency_id] == [
+                Decimal(sent["amount"]),
+                sent["currency_code"],
+                sent["currency_id"],
             ], path
     utc = datetime.UTC
     assert account.created_at == datetime.datetime(2020, 1, 2, 3, 4, 5, 123456, tzinfo=utc)
@@ -233,14 +238,16 @@ def test_each_declared_field_reads_its_fixture_value(client: Client, http: HttpM
         account.sbloc_enabled,
     ] == [True, False, True, False, True]
     assert account.total_equity is not None
-    assert account.total_equity.amount == "2775.25"
+    assert account.total_equity.amount == Decimal("2775.25")
+    assert account.margin_health is not None
+    assert account.margin_health.margin_buffer == Decimal("0.7500")
 
 
 def test_the_fields_the_captures_disagree_on_read_none_when_null_or_absent(
     client: Client, http: HttpMock
 ):
     answer_listing(http, accounts())
-    http.get(UNIFIED, json={"results": items()})
+    http.get(UNIFIED, json={"results": unified_items()})
 
     account = client.load_phoenix_account(account_number=SECOND)
 
@@ -256,19 +263,10 @@ def test_the_fields_the_captures_disagree_on_read_none_when_null_or_absent(
 
 def read_with(client: Client, http: HttpMock, **fields: object) -> UnifiedAccount:
     """``load_phoenix_account()`` answered with the default's item edited by ``fields``."""
-    first, second = items()
+    first, second = unified_items()
     answer_listing(http, accounts())
     http.get(UNIFIED, json={"results": [edited(first, **fields), second]})
     return client.load_phoenix_account()
-
-
-def test_an_amount_that_isnt_a_decimal_number_reads_as_sent(client: Client, http: HttpMock):
-    money = {**items()[0]["total_equity"], "amount": "N/A"}
-
-    account = read_with(client, http, total_equity=money)
-
-    assert account.total_equity is not None
-    assert account.total_equity.amount == "N/A"
 
 
 def test_a_money_object_missing_a_field_reads_it_as_none_and_the_rest_as_sent(
@@ -279,7 +277,7 @@ def test_a_money_object_missing_a_field_reads_it_as_none_and_the_rest_as_sent(
     account = read_with(client, http, total_equity=money)
 
     assert account.total_equity is not None
-    assert account.total_equity.amount == "12.50"
+    assert account.total_equity.amount == Decimal("12.50")
     assert account.total_equity.currency_code == "USD"
     assert account.total_equity.currency_id is None
 
@@ -293,9 +291,19 @@ def test_a_money_object_missing_a_field_reads_it_as_none_and_the_rest_as_sent(
             id="money-not-an-object",
         ),
         pytest.param(
-            {"total_equity": {"amount": 12.5, "currency_code": "USD", "currency_id": "x"}},
-            "UnifiedAccount.total_equity.amount: expected a string",
-            id="amount-a-number",
+            {"total_equity": {"amount": "N/A", "currency_code": "USD", "currency_id": "x"}},
+            "UnifiedAccount.total_equity.amount: expected a decimal number",
+            id="amount-not-a-decimal-number",
+        ),
+        pytest.param(
+            {"margin_health": {"margin_buffer": "N/A", "margin_health_state": "healthy"}},
+            "UnifiedAccount.margin_health.margin_buffer: expected a decimal number",
+            id="margin-buffer-not-a-decimal-number",
+        ),
+        pytest.param(
+            {"total_equity": {"amount": "12.50", "currency_code": 840, "currency_id": "x"}},
+            "UnifiedAccount.total_equity.currency_code: expected a string",
+            id="currency-code-a-number",
         ),
         pytest.param(
             {"near_margin_call": "yes"},
@@ -309,7 +317,7 @@ def test_a_money_object_missing_a_field_reads_it_as_none_and_the_rest_as_sent(
         ),
     ],
 )
-def test_a_value_of_the_wrong_json_type_raises_naming_its_path(
+def test_a_value_its_field_cant_read_raises_naming_its_path(
     client: Client, http: HttpMock, fields: dict[str, object], message: str
 ):
     with pytest.raises(UnreadableFieldError) as raised:

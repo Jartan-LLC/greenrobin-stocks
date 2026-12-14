@@ -105,7 +105,7 @@ def test_a_refused_answers_body_holds_plain_floats():
     assert [type(leaf) for leaf in leaves(body)] == [str, int, float]
 
 
-# E-1: a JSON number in a field of another kind
+# A JSON number in a field of another kind
 
 
 class SampleText(Model):
@@ -142,7 +142,7 @@ def test_a_json_number_in_a_field_of_another_kind_is_unreadable(model: type[Mode
         build(model, decoded(f'{{"value": {LONG}}}'))
 
 
-# E-2, E-2b, E-3: refused numbers
+# Refused numbers
 
 
 @pytest.mark.usefixtures("scope")
@@ -183,7 +183,7 @@ def test_a_fraction_in_a_count_field_is_unreadable():
         read('{"volume": 1.5}')
 
 
-# E-4 to E-7: numbers read
+# Numbers read
 
 
 @pytest.mark.usefixtures("scope")
@@ -230,7 +230,7 @@ def test_integers_of_any_size_read_exactly_from_one_decode(monkeypatch: pytest.M
     assert sample.volume == big
 
 
-# E-8: the two decodes agree
+# The two decodes agree
 
 
 def fixture_bodies() -> list[Any]:
@@ -281,7 +281,7 @@ def test_a_disagreeing_exact_decode_is_a_library_defect(
     assert not isinstance(caught.value, UnexpectedResponseError)
 
 
-# E-10: the deepest nesting
+# The deepest nesting
 
 
 def nested(depth: int) -> str:
@@ -332,7 +332,7 @@ def test_an_exact_decode_past_the_recursion_limit_leaves_the_answer_unpaired(
     assert build(SampleNumbers, value).price == Decimal(repr(float(LONG)))
 
 
-# E-11: outside a client call
+# Outside a client call
 
 
 @pytest.mark.parametrize(

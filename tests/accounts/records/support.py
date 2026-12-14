@@ -29,6 +29,7 @@ POSITIONS = f"{API}/positions/"
 DIVIDENDS = f"{API}/dividends/"
 ACCOUNTS = f"{API}/accounts/"
 PORTFOLIOS = f"{API}/portfolios/"
+UNIFIED = "https://bonfire.robinhood.com/accounts/unified/"
 # Spelled out, so a listing request without both parameters matches no reply.
 LISTING_QUERY = {"default_to_all_accounts": "true", "include_multiple_individual": "true"}
 
@@ -41,6 +42,11 @@ Request = tuple[str, str, dict[str, str]]
 def load(name: str) -> Any:
     """A fresh parse of ``fixtures/<name>.json``."""
     return read_fixture(FIXTURES / f"{name}.json")
+
+
+def unified_items() -> list[dict[str, Any]]:
+    """The unified fixture's two items: ``FIRST``'s, holding every path, then ``SECOND``'s."""
+    return load("unified_accounts")["results"]
 
 
 def account_url(number: str) -> str:

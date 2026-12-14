@@ -57,7 +57,8 @@ class SyncCore(_StateOwner):
         stream's own close does: a wait for its next update ends with no update, and
         Robinhood gets close frame 1000. A stream still opening is closed too, once its
         connection is open, and its ``stream_quotes`` call raises ``ConnectionFailedError``;
-        one that would begin opening during the close raises it before anything is sent.
+        one that would begin opening during the close raises it before its WebSocket upgrade
+        is sent.
         The streams are closed also when the caller passed ``http_client``, which stays open
         for the caller to close; closing such an ``http_client`` directly, without this
         close, is outside the library's control and can leave a ``Client`` stream's read
@@ -119,7 +120,8 @@ class AsyncCore(_StateOwner):
         stream's own close does: a wait for its next update ends with no update, and
         Robinhood gets close frame 1000. A stream still opening is closed too, once its
         connection is open, and its ``stream_quotes`` call raises ``ConnectionFailedError``;
-        one that would begin opening during the close raises it before anything is sent.
+        one that would begin opening during the close raises it before its WebSocket upgrade
+        is sent.
         The streams are closed also when the caller passed ``http_client``, which stays open
         for the caller to close; closing such an ``http_client`` directly, without this
         close, is outside the library's control and can leave a ``Client`` stream's read

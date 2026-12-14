@@ -36,6 +36,7 @@ from tests.sessions.support import (
     TOKEN_URL,
     USERNAME,
     GuardedClient,
+    requests_sent,
     token_answer,
 )
 
@@ -64,10 +65,6 @@ def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]
 
 def stored(session_file: Path) -> dict[str, object]:
     return json.loads(session_file.read_bytes())
-
-
-def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
-    return [(call.request.method, str(call.request.url)) for call in http.calls]
 
 
 # A full login records its username; a token login records none

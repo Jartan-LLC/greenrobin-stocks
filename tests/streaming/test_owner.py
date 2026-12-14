@@ -8,7 +8,7 @@ routine's own code raises, just before it yields the effect), with an ``Exceptio
 close frame 1000, no open stream left on the client's state, and the injected exception
 itself raised. The steps before the upgrade open nothing.
 
-The connection's close waits for one already running (``c1``): a second close returns only
+The connection's close waits for one already running: a second close returns only
 once the first has released the connection, also when an interrupt lands at any line of the
 first close from the closing flag to the session close.
 """
@@ -248,6 +248,14 @@ def test_an_open_stream_is_recorded_on_its_clients_state_until_closed(subscriber
     assert_closed_and_forgotten(subscriber)
 
 
+def test_the_send_matrix_covers_every_send_of_a_successful_opening(subscriber: Subscriber):
+    subscriber.prepare()
+    subscriber.subscribe()
+
+    assert len(subscriber.stream.sent) == OPENING_SENDS
+    subscriber.close()
+
+
 # The interrupt matrix: the stream's steps
 
 
@@ -401,9 +409,11 @@ def test_the_state_records_open_streams_in_order_once_each_as_a_snapshot(
 
     assert snapshot == (first, second)
     assert state.open_streams() == (second,)
+    # Forgotten, so the client's collection finds no stream left open.
+    state.remove_stream(second)
 
 
-# A second close waits for the first to release the connection (c1)
+# A second close waits for the first to release the connection
 
 
 def _parked(thread: threading.Thread) -> bool:

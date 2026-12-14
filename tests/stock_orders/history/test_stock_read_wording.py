@@ -1,7 +1,6 @@
-"""``read_stock_orders`` is a read, so its docstring says nothing about what isn't sent (A-138).
+"""``read_stock_orders`` is a read, so its docstring says nothing about what isn't sent.
 
-R-165 keeps "nothing is sent" only on methods that act; this is an absence check, not a phrase
-pin.
+Only methods that act say "nothing is sent"; this is an absence check, not a phrase pin.
 """
 
 import inspect

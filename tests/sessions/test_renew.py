@@ -97,10 +97,8 @@ def session(client: GuardedClient) -> Session:
     return current
 
 
-def run_renew(
-    client: GuardedClient, stale: SessionRecord, trigger: Trigger = Trigger.REFRESH_TOKEN
-) -> RenewalOutcome:
-    return support.run_on(client, lambda state: renew(state, stale, trigger))
+def run_renew(client: GuardedClient, stale: SessionRecord) -> RenewalOutcome:
+    return support.run_on(client, lambda state: renew(state, stale, Trigger.REFRESH_TOKEN))
 
 
 def authorization(client: GuardedClient) -> str | None:
@@ -245,9 +243,8 @@ def test_a_successful_refresh_rotates_the_pair_and_records_the_saved_one_as_sync
     http.post(TOKEN_URL, json=refresh_answer())
     harness_run.clock.sleep(30)
 
-    # The trigger is any str: the public refresh will pass its own name.
     with caplog.at_level(logging.DEBUG):
-        run_renew(logged_out_client, stale, Trigger.REFRESH_TOKEN)
+        run_renew(logged_out_client, stale)
 
     renewed = session(logged_out_client)
     assert renewed.record == SessionRecord(

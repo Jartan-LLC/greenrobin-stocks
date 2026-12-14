@@ -22,6 +22,7 @@ from tests.crypto_trading_api.support import (
     pages,
     send,
 )
+from tests.docs_build import WITHOUT_DOCS
 
 pytestmark = pytest.mark.unit
 
@@ -141,10 +142,7 @@ def test_the_docstrings_state_the_route_characters_the_guard_takes():
     assert missing == []
 
 
-# Keyed to the site's conf.py, for the reason tests/client/test_reference_page.py gives.
-@pytest.mark.skipif(
-    not (ROOT / "docs" / "conf.py").is_file(), reason="the sdist ships no docs/ or CHANGELOG.md"
-)
+@pytest.mark.skipif(WITHOUT_DOCS, reason="the sdist ships no docs/ or CHANGELOG.md")
 def test_the_changelog_states_the_route_characters_the_guard_takes():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").replace("`", "``")
 

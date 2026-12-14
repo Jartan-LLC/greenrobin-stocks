@@ -6,12 +6,11 @@ an account number, an instrument id or an order id, each checked before it is pa
 
 from typing import Literal
 
-from greenrobin_stocks._accounts._selection import account_url
+from greenrobin_stocks._accounts._selection import API, account_url
 
 # The last segment of an order-lot path: the lots the order selected, or those it closed.
 OrderLotKind = Literal["selected", "closed"]
 
-API = "https://api.robinhood.com"
 USER = f"{API}/user/"
 BASIC_INFO = f"{API}/user/basic_info/"
 INVESTMENT_PROFILE = f"{API}/user/investment_profile/"

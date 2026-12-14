@@ -13,9 +13,8 @@ member two sub-packages define, or one defines beside the core base, and a class
 them export, fail naming it.
 
 Other slots import the account selection from here, where it is re-imported from
-``_selection``, and the order-id check, re-imported from ``_records``. The sub-packages import
-the selection from ``greenrobin_stocks._accounts._selection`` instead, since this module
-imports them.
+``_selection``. The sub-packages import the selection from
+``greenrobin_stocks._accounts._selection`` instead, since this module imports them.
 """
 
 from greenrobin_stocks._accounts import _history, _holdings, _records, _selection

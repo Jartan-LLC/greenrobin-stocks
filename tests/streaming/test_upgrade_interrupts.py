@@ -12,18 +12,18 @@ interrupt test does. A ``with`` line is reached again as the block ends, before 
 calls the lock's ``__exit__``; an interrupt there leaves any ``with``-held lock held, in
 this code or any other, so no accounting could survive it.
 
-Once the driver holds the 101 connection as the open effect's answer, it passes through the
-driver's resume and up the opening routine before the owner holds it. The driver's cleanup
-at an early end hands it to the client's close there, best effort: an interrupt before the
-driver holds it, inside the open routine or on its way back, is not covered, and no case
-interrupts there. An interrupt at each step of the covered stretch, a ``KeyboardInterrupt``
-on ``Client`` and also a cancellation on ``AsyncClient``, raised by a ``sys.settrace``
-opcode hook at each opcode the package's frames run there (the state's lock-held
-accounting, whose lines the first case interrupts, excepted), must propagate as raised and
-leave the connection to the client's close, which ends it: stopped, and its reader done,
-so on ``Client`` the reader thread, which isn't a daemon, can't keep the process from
-exiting. A ``Client.close()`` already waiting on the attempt when the interrupt lands ends
-it too. No case closes a connection itself.
+The driver records the 101 connection among the client's open streams as the open effect
+returns it; it then passes through the driver's resume and up the opening routine before the
+owner holds it. An interrupt before the driver records it, inside the open routine or on its
+way back, is not covered, and no case interrupts there. An interrupt at each step of the
+covered stretch, a ``KeyboardInterrupt`` on ``Client`` and also a cancellation on
+``AsyncClient``, raised by a ``sys.settrace`` opcode hook at each opcode the package's frames
+run there (the state's lock-held accounting, whose lines the first case interrupts,
+excepted), must propagate as raised and leave the connection to the client's close, which
+ends it: stopped, and its reader done, so on ``Client`` the reader thread, which isn't a
+daemon, can't keep the process from exiting. A ``Client.close()`` started as the interrupt
+lands, at any step, ends it too, also one the opening's own end of the attempt wakes before
+the interrupt reaches the driver. No case closes a connection itself.
 
 The opcode-hook cases run in a child process of the suite's interpreter, outside any tracer:
 CPython 3.12 can crash with a segmentation fault running that hook while coverage traces the
@@ -34,6 +34,7 @@ import asyncio
 import contextlib
 import dis
 import functools
+import gc
 import inspect
 import os
 import subprocess
@@ -325,11 +326,18 @@ def _traced(window: _Window) -> Generator[None, None, None]:
     here = sys._getframe()
     here.f_trace_opcodes = True
     here.f_trace_opcodes = False
+    # A collection due inside the window would run a finalizer, such as an earlier step's
+    # client's ``__del__``, in traced package frames: its opcodes would count as steps and
+    # take the interrupt, which CPython ignores in a finalizer.
+    collecting = gc.isenabled()
+    gc.disable()
     sys.settrace(window.trace)
     try:
         yield
     finally:
         sys.settrace(previous)
+        if collecting:
+            gc.enable()
 
 
 def _open_then_close_client(subscriber: Subscriber, window: _Window) -> BaseException | None:
@@ -457,11 +465,11 @@ def test_an_interrupt_between_the_drivers_hand_over_and_the_hold_leaves_the_conn
     _in_child(_interrupt_each_window_step, kind, interrupt_type.__name__)
 
 
-def _interrupt_with_a_close_waiting() -> None:
-    """The waiting-close case, run in a child process."""
-    # GIVEN a Client close on another thread waiting on the upgrade in flight when the
-    # interrupt lands just after the driver holds the connection, and finishing as soon as the
-    # opening's end of the attempt wakes it
+def _close_waiting_at(at: int, step: Step) -> None:
+    """Interrupt the opening at window step ``at`` with a ``Client`` close waiting on it."""
+    # GIVEN a Client close on another thread, started as the interrupt lands: waiting on the
+    # upgrade while it is in flight, and finishing as soon as the opening's end of the attempt
+    # wakes it, or already done once the hold has ended the attempt
     subscriber = _prepared()
     state = subscriber.state
     closer = threading.Thread(target=subscriber.client.close, daemon=True)
@@ -469,8 +477,8 @@ def _interrupt_with_a_close_waiting() -> None:
     def close_waiting() -> None:
         closer.start()
         deadline = time.monotonic() + LIMIT
-        while not _waiting(closer):
-            assert time.monotonic() < deadline, "the close never began waiting"
+        while closer.is_alive() and not _waiting(closer):
+            assert time.monotonic() < deadline, f"step {at} {step}: the close never began waiting"
             time.sleep(0.001)
 
     end_upgrade = state.end_upgrade
@@ -482,23 +490,33 @@ def _interrupt_with_a_close_waiting() -> None:
     with pytest.MonkeyPatch.context() as monkeypatch:
         monkeypatch.setattr(state, "end_upgrade", ended)
         interrupt = KeyboardInterrupt()
-        window = _Window(interrupt, 0, close_waiting)
+        window = _Window(interrupt, at, close_waiting)
         try:
             # WHEN the interrupt lands
             with pytest.raises(KeyboardInterrupt) as raised, _traced(window):
                 subscriber.client.stream_quotes(messages.SYMBOLS)
 
-            # THEN that close, woken by the attempt's end, ended the connection
-            assert window.fired, "the injection never fired"
-            assert raised.value is interrupt
-            assert not closer.is_alive(), "Client.close() never returned"
+            # THEN that close, woken by the attempt's end, ended the connection, and no
+            # closed connection is left recorded as open
+            assert window.fired == [step], f"step {at} {step}: the injection never fired"
+            assert raised.value is interrupt, f"step {at} {step}"
+            assert not closer.is_alive(), f"step {at} {step}: Client.close() never returned"
             connection = window.connection
-            assert connection is not None
-            assert connection.stopped, "the waiting close missed the connection"
-            assert _reader_done(connection)
+            assert connection is not None, f"step {at} {step}"
+            assert connection.stopped, f"step {at} {step}: the waiting close missed the connection"
+            assert _reader_done(connection), f"step {at} {step}: its reader is still running"
+            assert state.open_streams() == (), f"step {at} {step}"
         finally:
             subscriber.finish()
 
 
+def _interrupt_each_window_step_with_a_close_waiting() -> None:
+    """The waiting-close case at each step of the window, run in a child process."""
+    steps = _window_steps("Client")
+    assert len(steps) > 1, "the trace saw no step of the window"
+    for at, step in enumerate(steps):
+        _close_waiting_at(at, step)
+
+
 def test_a_client_close_waiting_on_the_upgrade_ends_a_connection_an_interrupt_left_unheld():
-    _in_child(_interrupt_with_a_close_waiting)
+    _in_child(_interrupt_each_window_step_with_a_close_waiting)

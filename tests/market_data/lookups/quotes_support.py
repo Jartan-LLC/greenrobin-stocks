@@ -1,6 +1,8 @@
-"""Quote payloads and builders shared by the quote and price-pick tests."""
+"""Quote payloads, builders and select_price's cases, shared by the quote and price-pick tests."""
 
 from typing import Any
+
+import pytest
 
 from tests.market_data.lookups.fixtures import AAPL_ID, MSFT_ID, MSFT_URL, load
 
@@ -38,3 +40,76 @@ NONE_OF_THE_TRADES = {
     "last_extended_hours_trade_price": None,
     "last_trade_price": None,
 }
+
+
+# select_price's rule: the quote fields set over SESSION_PRICES, the options, and the price it
+# picks.
+PICKS = [
+    pytest.param({}, {}, "123.450000", id="non-regular-later"),
+    pytest.param(
+        {"venue_last_non_reg_trade_time": "2026-01-02T16:00:00-05:00"},
+        {},
+        "123.450000",
+        id="non-regular-later-other-offset",
+    ),
+    pytest.param(
+        {"last_trade_price": None, "venue_last_non_reg_trade_time": None},
+        {},
+        "123.450000",
+        id="non-regular-no-last-trade",
+    ),
+    pytest.param(
+        {"venue_last_non_reg_trade_time": "2026-01-02T15:59:58-05:00"},
+        {},
+        "122.100000",
+        id="non-regular-earlier-other-offset",
+    ),
+    pytest.param(
+        {"venue_last_non_reg_trade_time": "2026-01-02T20:59:59Z"},
+        {},
+        "122.100000",
+        id="non-regular-same-time",
+    ),
+    pytest.param(
+        {"venue_last_non_reg_trade_time": None}, {}, "122.100000", id="non-regular-no-time"
+    ),
+    pytest.param({"venue_last_trade_time": None}, {}, "122.100000", id="regular-no-time"),
+    pytest.param(
+        {
+            "venue_last_non_reg_trade_time": "2026-01-02T09:00:00Z",
+            "last_extended_hours_trade_price": None,
+        },
+        {},
+        "121.000000",
+        id="non-regular-earlier-no-extended",
+    ),
+    pytest.param({"last_non_reg_trade_price": None}, {}, "122.100000", id="extended"),
+    pytest.param(
+        {"last_non_reg_trade_price": "", "last_extended_hours_trade_price": None},
+        {},
+        "121.000000",
+        id="last",
+    ),
+    pytest.param({}, {"include_extended_hours": False}, "121.000000", id="regular-hours"),
+    pytest.param(NONE_OF_THE_TRADES, {"price_type": "ask_price"}, "122.600000", id="ask"),
+    pytest.param(
+        NONE_OF_THE_TRADES,
+        {"price_type": "bid_price", "include_extended_hours": False},
+        "122.500000",
+        id="bid",
+    ),
+]
+
+# The quotes select_price raises for: the fields set over SESSION_PRICES, the options, and the
+# field it names.
+MISSING_FIELDS = [
+    pytest.param(NONE_OF_THE_TRADES, {}, "last_trade_price", id="no-trade"),
+    pytest.param(
+        {"last_trade_price": None},
+        {"include_extended_hours": False},
+        "last_trade_price",
+        id="no-last-trade",
+    ),
+    pytest.param({"ask_price": None}, {"price_type": "ask_price"}, "ask_price", id="no-ask"),
+    pytest.param({"bid_price": ""}, {"price_type": "bid_price"}, "bid_price", id="no-bid"),
+]

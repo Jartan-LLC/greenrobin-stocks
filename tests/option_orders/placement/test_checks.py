@@ -120,7 +120,7 @@ def test_building_a_spec_or_target_directly_runs_no_check():
     [(2, "2"), ("2", "2"), (Decimal(2), "2"), ("2.0", "2.0"), ("1E+1", "1E+1")],
 )
 def test_a_whole_quantity_is_returned_with_its_digits(value: object, expected: str):
-    checked = check_whole_quantity(value, "quantity")
+    checked = check_whole_quantity(value, "quantity", "contracts")
 
     assert type(checked) is Decimal
     assert str(checked) == expected
@@ -135,20 +135,20 @@ def test_a_zero_negative_or_fractional_quantity_is_refused(value: object, shown:
         ValueError,
         match=exactly(f"quantity must be a positive whole number of contracts, not {shown}"),
     ) as raised:
-        check_whole_quantity(value, "quantity")
+        check_whole_quantity(value, "quantity", "contracts")
 
     assert type(raised.value) is ValueError
 
 
 def test_the_quantity_label_is_shown_verbatim():
     with pytest.raises(ValueError, match=r"^spread\[0\]\.ratio_quantity must be a positive "):
-        check_whole_quantity("1.5", "spread[0].ratio_quantity")
+        check_whole_quantity("1.5", "spread[0].ratio_quantity", "contracts")
 
 
 @pytest.mark.parametrize("value", [True, 2.0, None, [2]])
 def test_a_quantity_of_a_refused_type_raises_the_numeric_rules_type_error(value: object):
     with pytest.raises(TypeError, match=r"^quantity must be a Decimal, a str or an int, not ") as e:
-        check_whole_quantity(value, "quantity")
+        check_whole_quantity(value, "quantity", "contracts")
 
     assert type(e.value) is TypeError
 
@@ -156,7 +156,7 @@ def test_a_quantity_of_a_refused_type_raises_the_numeric_rules_type_error(value:
 @pytest.mark.parametrize("value", ["abc", "NaN", "Infinity", ""])
 def test_a_quantity_that_isnt_a_finite_number_raises_the_numeric_rules_value_error(value: str):
     with pytest.raises(ValueError, match=r"^quantity ") as raised:
-        check_whole_quantity(value, "quantity")
+        check_whole_quantity(value, "quantity", "contracts")
 
     assert "whole number of contracts" not in str(raised.value)
 

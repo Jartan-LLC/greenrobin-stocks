@@ -1,8 +1,9 @@
 """How a step that its section ends on its own ended, and what that means for the run.
 
-The transfer steps and the refresh check each return a :class:`StepEnd`; the section that ran
-the step writes its line, the reason line when there is one, then the stop or the failure its
-``then`` gives.
+The transfer steps and the refresh check each return a :class:`StepEnd`. The transfer section
+writes the step's line, the reason line when there is one, then the stop or the failure its
+``then`` gives. The refresh check gives neither a reason line nor a stop, so its section reads
+only whether its ``then`` fails the run.
 """
 
 import enum

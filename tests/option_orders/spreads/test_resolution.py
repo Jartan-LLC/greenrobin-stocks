@@ -15,14 +15,11 @@ from greenrobin_stocks import (
     ConnectionFailedError,
     InactiveOptionError,
     IncompleteResponseError,
-    OptionInstrument,
     OptionNotFoundError,
 )
-from greenrobin_stocks._models.base import build
 from greenrobin_stocks._option_orders._spreads.legs import LegTarget, SpreadLeg, spread_order
 from greenrobin_stocks._option_orders._spreads.resolution import (
     check_distinct_options,
-    found_option_urls,
     resolve_spread_legs,
 )
 from greenrobin_stocks._options import FoundOption
@@ -46,6 +43,7 @@ from tests.option_orders.spreads.support import (
     by_id_read,
     contract_leg,
     contract_legs,
+    found_option,
     id_leg,
     id_legs,
     mixed_legs,
@@ -299,8 +297,7 @@ def test_an_id_leg_with_an_effect_other_than_close_gets_the_opening_rule(
 
 
 def option(**fields: str) -> FoundOption:
-    record = {**option_record(), **fields}
-    return FoundOption(build(OptionInstrument, record), record["id"], record["url"])
+    return found_option({**option_record(), **fields})
 
 
 def test_two_legs_finding_the_same_option_are_refused_naming_both():
@@ -312,7 +309,3 @@ def test_two_legs_finding_the_same_option_are_refused_naming_both():
 
 def test_distinct_found_options_pass():
     check_distinct_options(legs_of(mixed_legs()), [option(), option(id=SECOND_ID)])
-
-
-def test_found_option_urls_are_read_in_leg_order():
-    assert found_option_urls([option(url=SECOND_URL), option()]) == [SECOND_URL, OPTION_URL]

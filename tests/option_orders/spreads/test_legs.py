@@ -378,6 +378,26 @@ def test_a_bad_time_in_force_alone_is_refused():
     assert message.startswith("time_in_force must be one of 'gtc', 'gfd', 'ioc', 'opg'")
 
 
+# The quantity counts spreads; a leg's ratio counts contracts
+
+
+def test_a_fractional_spread_quantity_is_refused_as_a_number_of_spreads():
+    with pytest.raises(
+        ValueError, match=exactly("quantity must be a positive whole number of spreads, not 1.5")
+    ):
+        order(quantity="1.5")
+
+
+def test_a_fractional_ratio_quantity_is_refused_as_a_number_of_contracts():
+    with pytest.raises(
+        ValueError,
+        match=exactly(
+            "spread[1].ratio_quantity must be a positive whole number of contracts, not 1.5"
+        ),
+    ):
+        order(spread=with_leg(contract_leg(ratio_quantity="1.5")))
+
+
 # The net price
 
 

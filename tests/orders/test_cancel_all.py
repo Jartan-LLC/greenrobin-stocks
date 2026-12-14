@@ -1,5 +1,4 @@
-"""The one cancel-all run, its stop note and its interrupt guard, driven by a fake area (A-1,
-A-78, A-92, A-138).
+"""The one cancel-all run, its stop note and its interrupt guard, driven by a fake area.
 
 The fake area's cancels yield no effect, so a run is driven by one ``next``: it returns through
 ``StopIteration`` or raises what the run raises.
@@ -305,14 +304,14 @@ def test_unnamed_records_end_the_run_with_their_records_in_the_failure() -> None
     assert str(cause).endswith("open orders that can't be cancelled")
 
 
-def test_without_kept_records_every_unnamed_item_counts_and_the_failure_has_no_body() -> None:
+def test_without_kept_records_an_unnamed_order_listed_twice_counts_once_and_has_no_body() -> None:
     no_id = _item(None)
     area = _Area()
 
     with pytest.raises(CancelAllError) as raised:
         _run(_sorted([no_id, dict(no_id)], accounts=False, keep_records=False), area, CRYPTO_NAMES)
 
-    assert raised.value.uncancelled == 2
+    assert raised.value.uncancelled == 1
     cause = raised.value.__cause__
     assert isinstance(cause, UnexpectedResponseError)
     assert cause.body is None
@@ -329,10 +328,10 @@ def test_a_failed_cancel_is_the_cause_even_with_unnamed_orders() -> None:
     assert raised.value.uncancelled == 1
 
 
-# The sort (A-92)
+# The sort
 
 
-def test_the_sort_keeps_two_equal_unnamed_records_once_with_kept_records() -> None:
+def test_the_sort_keeps_two_equal_unnamed_records_once() -> None:
     no_id = _item(None)
 
     open_orders = _sorted([no_id, {"account": ACCOUNT, "id": None}, _item("a1")])
@@ -342,6 +341,14 @@ def test_the_sort_keeps_two_equal_unnamed_records_once_with_kept_records() -> No
     assert list(open_orders.by_id) == ["a1"]
 
 
+def test_the_sort_counts_two_equal_unnamed_records_once_without_kept_records() -> None:
+    no_id = _item(None)
+
+    open_orders = _sorted([no_id, dict(no_id), _item("a1")], keep_records=False)
+
+    assert (open_orders.unnamed, open_orders.unnamed_records) == (1, None)
+
+
 def test_the_sort_tells_records_apart_by_their_json() -> None:
     first: JSONValue = {"id": None, "n": 1}
     second: JSONValue = {"id": None, "n": 1.0}
@@ -349,14 +356,6 @@ def test_the_sort_tells_records_apart_by_their_json() -> None:
     open_orders = _sorted([first, second], accounts=False)
 
     assert open_orders.unnamed_records == (first, second)
-
-
-def test_the_sort_counts_every_unnamed_item_without_kept_records() -> None:
-    no_id = _item(None)
-
-    open_orders = _sorted([no_id, dict(no_id)], keep_records=False)
-
-    assert (open_orders.unnamed, open_orders.unnamed_records) == (2, None)
 
 
 def test_the_sort_records_the_owner_of_every_readable_order_and_keeps_a_named_id_once() -> None:
@@ -377,7 +376,7 @@ def test_the_sort_records_no_owner_without_accounts() -> None:
     assert _sorted([_item("a1")], accounts=False).owners == ()
 
 
-# The note (A-1, A-138)
+# The note
 
 
 def _note(names: CancelAllNames, **counts: Any) -> str:
@@ -474,7 +473,7 @@ def test_the_progress_has_no_note_before_its_run_starts() -> None:
         CancelAllProgress().note()
 
 
-# The guard (A-78)
+# The guard
 
 
 def _started(total: int = 3, uncancelled: int = 0) -> CancelAllProgress:

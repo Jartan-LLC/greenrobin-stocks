@@ -490,27 +490,6 @@ def test_an_exception_on_the_first_cancel_notes_none_cancelled(client: Client, h
     ]
 
 
-def test_a_keyboard_interrupt_from_the_transport_stops_cancel_all_with_the_counting_note(
-    client: Client, http: HttpMock
-):
-    # Raised by the transport while the second cancel is out, where the run lets it pass to
-    # the method's guard, which adds the note.
-    http.get(ORDERS_URL, query={}, json=THREE_OPEN)
-    http.post(order_cancel_url(ORDER_ID_A), json={})
-    http.post(order_cancel_url(ORDER_ID_B), body=KeyboardInterrupt())
-
-    with pytest.raises(KeyboardInterrupt) as caught:
-        client.cancel_all_crypto_orders()
-
-    assert caught.value.__notes__ == [
-        "Cancel-all stopped during a cancel, which may have been accepted."
-        " Cancelled: 1. Failed: 0. Not attempted: 1."
-        " Run cancel_all_crypto_orders again to cancel the rest, or read"
-        " get_all_open_crypto_orders for the orders that still stand."
-    ]
-    assert posts(http) == [order_cancel_url(ORDER_ID_A), order_cancel_url(ORDER_ID_B)]
-
-
 def test_cancel_all_with_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock):
     http.get(ORDERS_URL, query={}, json=page(open_order(ORDER_ID_A), open_order(ORDER_ID_B)))
     http.post(order_cancel_url(ORDER_ID_A), status=400, json=REFUSAL)

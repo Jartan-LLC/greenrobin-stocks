@@ -1,7 +1,8 @@
 """The futures reads' public surface: names, parameters, exports, the guard.
 
-Every assertion is about this package's own names. The whole-surface test (``tests/client/test_surface.py``) also checks every method and exported
-class here against the convention, and the two clients' parity, with no edit.
+Every assertion is about this package's own names. The whole-surface test
+(``tests/client/test_surface.py``) also checks every method and exported class here against
+the convention, and the two clients' parity, with no edit.
 """
 
 import dataclasses

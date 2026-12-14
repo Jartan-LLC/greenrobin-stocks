@@ -51,6 +51,7 @@ from tests.sessions.support import (
     PLANTED_REFRESH_TOKEN,
     SAVED_SCOPE,
     TOKEN_URL,
+    requests_sent,
 )
 
 pytestmark = pytest.mark.unit
@@ -88,10 +89,6 @@ def harness_clients(settings: dict[str, Any]) -> tuple[type[Client], type[AsyncC
 def _no_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     # Nothing here may ask on the terminal: a prompt fails the case.
     support.refuse_prompts(monkeypatch)
-
-
-def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
-    return [(call.request.method, str(call.request.url)) for call in http.calls]
 
 
 def log_in_from_file(

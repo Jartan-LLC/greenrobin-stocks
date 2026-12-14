@@ -38,8 +38,10 @@ class OrderSpec:
     """A crypto order's arguments once checked, those of every order kind.
 
     Attributes:
-        symbol: The symbol as the caller gave it, which the errors after the check name.
-        code: The pair's asset code: ``symbol`` trimmed and upper-cased.
+        symbol: The symbol as the caller gave it, which the errors about the account's, the
+            pair's or the quote's data name.
+        code: The pair's asset code: ``symbol`` trimmed and upper-cased. The pair is looked up
+            by it, so the error for an unknown pair names it.
         side: ``"buy"`` or ``"sell"``.
         amount_in: ``"quantity"`` or ``"price"`` (a dollar amount).
         amount: The amount, an exact ``Decimal`` greater than zero.

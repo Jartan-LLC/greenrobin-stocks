@@ -541,7 +541,7 @@ def quantity_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, 
 
     Raises:
         TypeError: The symbol or a number is of a refused type, a price ``named_kind``
-            sends is ``None``, or a price it doesn't send is given.
+            sends is ``None``, a price it doesn't send is given, or a choice isn't a ``str``.
         ValueError: Any other refusal, the first in the module's order.
     """
 
@@ -627,7 +627,7 @@ def dollar_order(
         The checked order, kind ``"market"``.
 
     Raises:
-        TypeError: The symbol or the amount is of a refused type.
+        TypeError: The symbol or the amount is of a refused type, or a choice isn't a ``str``.
         ValueError: Any other refusal, the first in the module's order.
     """
 
@@ -681,7 +681,7 @@ def trailing_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, 
         The checked order, kind ``"trailing_stop"``.
 
     Raises:
-        TypeError: The symbol or a number is of a refused type.
+        TypeError: The symbol or a number is of a refused type, or a choice isn't a ``str``.
         ValueError: Any other refusal, the first in the module's order.
     """
 

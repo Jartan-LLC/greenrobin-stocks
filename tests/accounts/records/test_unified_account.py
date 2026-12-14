@@ -20,21 +20,21 @@ from tests.accounts.records.support import (
     LISTING_REQUEST,
     NUMBERS,
     SECOND,
+    UNIFIED,
     accounts,
     answer_listing,
     default_last,
     get,
     lettered,
-    load,
     marked,
     sent,
+    unified_items,
 )
 from tests.conftest import HttpMock
 from tests.support import LETTERED, LETTERED_LOWER, edited
 
 pytestmark = pytest.mark.unit
 
-UNIFIED = "https://bonfire.robinhood.com/accounts/unified/"
 UNIFIED_REQUEST = get(UNIFIED)
 
 REFUSED = [
@@ -43,11 +43,6 @@ REFUSED = [
     pytest.param("AB 12", ValueError, id="space"),
     pytest.param(12345, TypeError, id="int"),
 ]
-
-
-def items() -> list[dict[str, Any]]:
-    """The fixture's two items: ``FIRST``'s, holding every path, then ``SECOND``'s."""
-    return load("unified_accounts")["results"]
 
 
 def answer(http: HttpMock, body: object) -> None:
@@ -70,24 +65,24 @@ def test_the_default_accounts_item_is_returned_after_the_listing(
     client: Client, http: HttpMock, listing: Any
 ):
     answer_listing(http, listing())
-    answer(http, {"results": items()})
+    answer(http, {"results": unified_items()})
 
     account = client.load_phoenix_account()
 
     assert isinstance(account, UnifiedAccount)
     assert account.account_number == FIRST
-    assert account.raw == items()[0]
+    assert account.raw == unified_items()[0]
     assert sent(http) == [LISTING_REQUEST, UNIFIED_REQUEST]
 
 
 def test_a_named_accounts_item_is_returned(client: Client, http: HttpMock):
     answer_listing(http, accounts())
-    answer(http, {"results": items()})
+    answer(http, {"results": unified_items()})
 
     account = client.load_phoenix_account(account_number=SECOND)
 
     assert account.account_number == SECOND
-    assert account.raw == items()[1]
+    assert account.raw == unified_items()[1]
     assert sent(http) == [LISTING_REQUEST, UNIFIED_REQUEST]
 
 
@@ -100,7 +95,7 @@ def test_a_named_accounts_item_is_returned(client: Client, http: HttpMock):
 def test_a_lettered_number_matches_its_item_ignoring_letter_case(
     client: Client, http: HttpMock, given: str, spelled: str
 ):
-    first, second = items()
+    first, second = unified_items()
     answer_listing(http, lettered())
     answer(http, {"results": [first, edited(second, account_number=spelled)]})
 
@@ -154,12 +149,12 @@ def test_no_single_default_raises_with_no_bonfire_request(
 
 
 def other_accounts_only() -> dict[str, Any]:
-    return {"results": [items()[1]]}
+    return {"results": [unified_items()[1]]}
 
 
 def the_default_twice() -> dict[str, Any]:
-    first, second = items()
-    return {"results": [first, second, items()[0]]}
+    first, second = unified_items()
+    return {"results": [first, second, unified_items()[0]]}
 
 
 @pytest.mark.parametrize(
@@ -192,7 +187,7 @@ def test_an_answer_without_one_item_for_the_account_raises(
 
 
 def test_two_items_for_a_lettered_account_in_either_case_raise(client: Client, http: HttpMock):
-    first, second = items()
+    first, second = unified_items()
     answer_listing(http, lettered())
     answer(
         http,
@@ -200,7 +195,7 @@ def test_two_items_for_a_lettered_account_in_either_case_raise(client: Client, h
             "results": [
                 first,
                 edited(second, account_number=LETTERED),
-                edited(items()[1], account_number=LETTERED_LOWER),
+                edited(unified_items()[1], account_number=LETTERED_LOWER),
             ]
         },
     )
@@ -216,7 +211,7 @@ def test_two_items_for_a_lettered_account_in_either_case_raise(client: Client, h
     [
         pytest.param("x", "UnifiedAccount: expected a JSON object", id="not-an-object"),
         pytest.param(
-            edited(items()[1], account_number=12345),
+            edited(unified_items()[1], account_number=12345),
             "UnifiedAccount.account_number: expected a string",
             id="number-not-text",
         ),
@@ -226,7 +221,7 @@ def test_an_item_whose_number_cant_be_read_raises_even_beside_the_asked_one(
     client: Client, http: HttpMock, entry: object, message: str
 ):
     answer_listing(http, accounts())
-    answer(http, {"results": [items()[0], entry]})
+    answer(http, {"results": [unified_items()[0], entry]})
 
     with pytest.raises(UnreadableFieldError) as raised:
         client.load_phoenix_account()
@@ -236,7 +231,7 @@ def test_an_item_whose_number_cant_be_read_raises_even_beside_the_asked_one(
 
 
 def test_an_item_with_no_number_is_another_accounts(client: Client, http: HttpMock):
-    first, second = items()
+    first, second = unified_items()
     answer_listing(http, accounts())
     answer(http, {"results": [edited(second, account_number=None), first]})
 

@@ -5,9 +5,9 @@ the client: a read blocked on another thread (or a pending ``anext()``) ends wit
 the server sees close frame 1000, with the client's own httpx2 client and with a caller's,
 which stays open. A stream close held inside its session close holds the client's close until
 it releases; an upgrade the server holds holds the client's close until its connection is
-held and closed, and an opening begun meanwhile is refused before sending. One case per edge
-the goal names (close twice, a stream closed before or after its client, an opening part way
-through its handshake), and the failure order of the close.
+held and closed, and an opening begun meanwhile is refused before sending. Then one case
+per edge of a close: closing twice, a stream closed before or after its client, an opening
+part way through its handshake, and the failure order of the close.
 """
 
 import asyncio
@@ -398,7 +398,8 @@ def test_an_upgrade_that_opens_nothing_is_no_longer_in_flight(
     assert state.open_streams() == ()
 
 
-# The goal's edges
+# Closing twice, a stream closed before or after its client, an opening part way through its
+# handshake
 
 
 def test_closing_twice_and_from_two_threads_at_once_closes_each_stream_once(

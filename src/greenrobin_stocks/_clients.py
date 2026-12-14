@@ -131,7 +131,7 @@ class Client(
         scope: str = "internal",
         keep_alive_age: float | None = 86400,
     ) -> None:
-        """Build a client, not logged in.
+        r"""Build a client, not logged in.
 
         The class docstring states the session settings, from ``session_path`` to
         ``keep_alive_age``: each one's type, default and the values it refuses.
@@ -143,8 +143,8 @@ class Client(
             timeout: The client's request timeout, in seconds.{timeout_doc}
             max_retries: The client's retry limit.{max_retries_doc}
             session_path: The directory the session file is kept in.
-            session_name: A suffix added to the session file's name, holding no ``/`` and
-                no ``..``.
+            session_name: A suffix added to the session file's name, holding no ``/``, no
+                ``..`` and not the system's path separator (``\`` on Windows).
             store_session: Whether the session is stored in that file.
             expires_in: The token lifetime asked for, in seconds.
             scope: The token scope asked for.
@@ -156,7 +156,8 @@ class Client(
                 message names it.
             ValueError: ``timeout`` or ``max_retries`` is outside the range its entry above
                 states, a session setting outside the range the class docstring states, or
-                ``session_name`` holds ``/`` or ``..``; the message names it.
+                ``session_name`` holds ``/``, ``..`` or the system's path separator (``\``
+                on Windows); the message names it.
             RuntimeError: ``session_path`` names no directory and there is no home directory.
         """
         self._state = new_sync_state(http_client)
@@ -231,7 +232,7 @@ class AsyncClient(
         scope: str = "internal",
         keep_alive_age: float | None = 86400,
     ) -> None:
-        """Build a client, not logged in.
+        r"""Build a client, not logged in.
 
         The class docstring states the session settings, from ``session_path`` to
         ``keep_alive_age``: each one's type, default and the values it refuses.
@@ -243,8 +244,8 @@ class AsyncClient(
             timeout: The client's request timeout, in seconds.{timeout_doc}
             max_retries: The client's retry limit.{max_retries_doc}
             session_path: The directory the session file is kept in.
-            session_name: A suffix added to the session file's name, holding no ``/`` and
-                no ``..``.
+            session_name: A suffix added to the session file's name, holding no ``/``, no
+                ``..`` and not the system's path separator (``\`` on Windows).
             store_session: Whether the session is stored in that file.
             expires_in: The token lifetime asked for, in seconds.
             scope: The token scope asked for.
@@ -256,7 +257,8 @@ class AsyncClient(
                 message names it.
             ValueError: ``timeout`` or ``max_retries`` is outside the range its entry above
                 states, a session setting outside the range the class docstring states, or
-                ``session_name`` holds ``/`` or ``..``; the message names it.
+                ``session_name`` holds ``/``, ``..`` or the system's path separator (``\``
+                on Windows); the message names it.
             RuntimeError: ``session_path`` names no directory and there is no home directory.
         """
         # An own httpx2.AsyncClient has opened no connection yet, so a failing hook leaves

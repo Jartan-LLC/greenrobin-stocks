@@ -1,4 +1,4 @@
-"""The one reader of a POST's success reply and the outcome texts beside it (A-2, A-3)."""
+"""The one reader of a POST's success reply and the outcome texts beside it."""
 
 from dataclasses import dataclass
 
@@ -38,7 +38,7 @@ def _read(answer: Answer, outcome: str | None = OUTCOME) -> _Record:
     )
 
 
-def test_the_placed_outcome_is_the_text_the_three_placement_areas_gave() -> None:
+def test_the_placed_outcome_says_what_to_read_before_placing_again() -> None:
     assert PLACED_OUTCOME == (
         "the order may have been placed, so read the open orders and the recent order history "
         "before placing it again"

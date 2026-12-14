@@ -38,10 +38,6 @@ def refusal(option_id: str) -> str:
     )
 
 
-def without(record: dict[str, Any], field: str) -> dict[str, Any]:
-    return {name: value for name, value in record.items() if name != field}
-
-
 Change = Callable[[dict[str, Any]], dict[str, Any]]
 
 
@@ -54,14 +50,10 @@ def inactive(record: dict[str, Any]) -> dict[str, Any]:
 
 
 NO_TRADABILITY: dict[str, Change] = {
-    "removed": lambda record: without(record, "tradability"),
+    "removed": lambda record: single.without(record, "tradability"),
     "null": lambda record: {**record, "tradability": None},
     "empty": lambda record: {**record, "tradability": ""},
 }
-
-
-def posted(http: HttpMock) -> int:
-    return sum(call.request.method == "POST" for call in http.calls)
 
 
 # A single-leg order
@@ -143,7 +135,7 @@ def test_a_closing_order_is_sent_whatever_the_options_tradability(
 
     assert single.requests(http)[:-2] == single.lookup_requests(name)
     assert single.requests(http)[-2] == single.LISTING
-    assert posted(http) == 1
+    assert single.posted(http) == 1
 
 
 @pytest.mark.parametrize("effect", ["open", "close"])
@@ -272,7 +264,7 @@ def test_a_closing_leg_on_an_untradable_option_is_sent(
     spread(client, "order_option_spread", [spreads.contract_leg(), second_leg])
 
     assert spreads.requests(http)[-2] == spreads.LISTING
-    assert posted(http) == 1
+    assert single.posted(http) == 1
 
 
 def test_a_closing_leg_by_contract_on_an_inactive_option_finds_no_option(

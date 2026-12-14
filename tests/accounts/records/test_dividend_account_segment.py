@@ -10,6 +10,7 @@ import pytest
 
 from greenrobin_stocks import Client, UnreadableFieldError
 from tests.accounts.records.support import (
+    API,
     DIVIDENDS,
     FIRST,
     accounts,
@@ -18,17 +19,11 @@ from tests.accounts.records.support import (
     dividends,
 )
 from tests.conftest import HttpMock
-from tests.support import edited
+from tests.support import edited, encoded_last
 
 pytestmark = pytest.mark.unit
 
-API = "https://api.robinhood.com"
 READS = ["get_dividends", "get_total_dividends"]
-
-
-def encoded_last(number: str) -> str:
-    """``number`` with its last character percent-encoded: the same number once decoded."""
-    return f"{number[:-1]}%{ord(number[-1]):02X}"
 
 
 @pytest.mark.parametrize("read", READS)

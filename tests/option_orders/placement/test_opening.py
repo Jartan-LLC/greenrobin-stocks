@@ -26,16 +26,12 @@ pytestmark = pytest.mark.unit
 OTHER_OPTION_ID = "5a1e0000-0000-4000-8000-0000000000aa"
 
 
-def without(record: dict[str, Any], field: str) -> dict[str, Any]:
-    return {name: value for name, value in record.items() if name != field}
-
-
 INACTIVE: dict[str, Callable[[], dict[str, Any]]] = {
     "inactive": lambda: {**single.option_record(), "state": "inactive"},
     "expired": lambda: {**single.option_record(), "state": "expired"},
 }
 STATELESS: dict[str, Callable[[], dict[str, Any]]] = {
-    "removed": lambda: without(single.option_record(), "state"),
+    "removed": lambda: single.without(single.option_record(), "state"),
     "null": lambda: {**single.option_record(), "state": None},
     "empty": lambda: {**single.option_record(), "state": ""},
 }
@@ -45,10 +41,6 @@ def answer_single_leg(http: HttpMock, record: dict[str, Any]) -> None:
     single.answer_id_lookup(http, record)
     single.answer_listing(http)
     single.answer_post(http)
-
-
-def posted(http: HttpMock) -> int:
-    return sum(call.request.method == "POST" for call in http.calls)
 
 
 # A single-leg order by id
@@ -110,7 +102,7 @@ def test_a_closing_order_is_sent_whatever_the_options_state(
     single.place(client, name, position_effect="close")
 
     assert single.requests(http)[:-2] == single.ID_LOOKUP
-    assert posted(http) == 1
+    assert single.posted(http) == 1
 
 
 def test_the_reads_own_checks_raise_before_the_opening_rule(client: Any, http: HttpMock):
@@ -167,7 +159,7 @@ def test_an_inactive_opening_leg_after_a_contract_leg_is_refused_after_its_read(
 
 
 def test_an_opening_leg_without_state_raises_incomplete_response(client: Any, http: HttpMock):
-    answer_spread(http, without(spreads.option_record(), "state"), spreads.second_record())
+    answer_spread(http, single.without(spreads.option_record(), "state"), spreads.second_record())
 
     with pytest.raises(IncompleteResponseError) as raised:
         spread(client, spreads.id_legs())
@@ -190,4 +182,4 @@ def test_a_closing_leg_on_an_inactive_option_is_sent(client: Any, http: HttpMock
         spreads.search(spreads.STRIKE),
         spreads.by_id_read(spreads.SECOND_ID),
     ]
-    assert posted(http) == 1
+    assert single.posted(http) == 1

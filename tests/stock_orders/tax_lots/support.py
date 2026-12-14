@@ -1,6 +1,6 @@
 """The tax-lot sell tests' constants, fixtures, synthetic variants and replies.
 
-The files under ``fixtures/`` are recorded answers of Robinhood's with synthetic values.
+The fixtures ``load`` names are recorded answers of Robinhood's with synthetic values.
 ``accounts.json`` is a recorded ``load_account_profile`` listing with each entry's account
 number replaced by ``900000001``, ``900000002`` and ``900000003`` in listed order, in every
 string it appears in; its first account is the marked default. ``instrument.json`` and
@@ -9,8 +9,9 @@ to that buy, left resting, and ``rejection.json`` Robinhood's refusal of a stop-
 fixture holds a tax lot, so the lot ids are synthetic. Each loader parses its file afresh, so
 a case that edits its copy never changes another case's.
 
-A fixture ``tests/shared_fixtures.py``'s ``SHARED`` lists is read from its one copy in
-``tests/fixtures/``, since other packages answer with the same payload.
+Other packages answer with the same payloads, so none of these files sits under this
+package: ``load`` names each by its path under ``fixtures/`` and reads it through
+``tests.shared_fixtures.read_fixture``, which takes it from its one copy in ``tests/fixtures/``.
 """
 
 import datetime
@@ -110,7 +111,7 @@ def quote(*, ask: str | None = ASK, bid: str | None = BID) -> dict[str, Any]:
 
 
 def order_answer() -> dict[str, Any]:
-    """The recorded answer to an accepted order, ``fixtures/order.json``."""
+    """The recorded answer to an accepted order, the fixture ``order``."""
     return load("order")
 
 

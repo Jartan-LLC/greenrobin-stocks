@@ -27,7 +27,7 @@ from tests.option_orders.spreads.support import METHOD_NAMES as SPREAD_METHODS
 pytestmark = pytest.mark.unit
 
 CLIENTS = pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
-# The fifteen methods that place an option order.
+# Every method that places an option order.
 PLACING = SINGLE_LEG_METHODS + SPREAD_METHODS
 POINTER = "option-order rules"
 # A sentence ends at ., ? or ! followed by whitespace and a capital, a quote, a backtick or "(".

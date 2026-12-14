@@ -24,6 +24,13 @@ from greenrobin_stocks import (
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock, posts
 from tests.harness import SYNTHETIC_AUTHORIZATION
+from tests.option_orders.placement.support import (
+    NO_BODY,
+    NO_ID,
+    NOT_AN_OBJECT,
+    PLACED_NOTE,
+    PLACED_OUTCOME,
+)
 from tests.option_orders.spreads.support import (
     ACCOUNT_URLS,
     FOREIGN_ID,
@@ -47,10 +54,6 @@ from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 pytestmark = pytest.mark.unit
 
 NAMES = ["order_option_spread", "order_option_credit_spread"]
-PLACED_NOTE = (
-    "The order may have been placed, so read the open orders and the recent order history "
-    "before placing it again."
-)
 # Failures of the POST after it was sent, each with the kind it raises.
 SENT_FAILURES = [
     pytest.param({"status": 502, "body": "synthetic gateway page"}, RequestRefusedError, id="502"),
@@ -161,9 +164,6 @@ def order_without_id() -> dict[str, Any]:
     return order
 
 
-NOT_AN_OBJECT = "OptionOrder: expected a JSON object"
-NO_ID = "it has no id"
-NO_BODY = "it has no body"
 # Each: the reply as served, the status and body the error carries (None for no body), and the
 # reason its message gives.
 UNREADABLE_REPLIES = [
@@ -191,10 +191,6 @@ UNREADABLE_REPLIES = [
         id="order-without-id",
     ),
 ]
-PLACED_OUTCOME = (
-    "the order may have been placed, so read the open orders and the recent order history "
-    "before placing it again"
-)
 
 
 @pytest.mark.parametrize(("reply", "status", "body", "reason"), UNREADABLE_REPLIES)

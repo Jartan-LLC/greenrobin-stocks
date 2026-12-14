@@ -22,11 +22,11 @@ in the calling thread and ``AsyncClient`` awaits it in the calling task; the cal
 the connection between steps. ``Connection.stop`` from another thread (``Client``) or task
 (``AsyncClient``) ends a pending wait with no message. A wait or a send never closes the
 connection: the holder closes it, through ``close_stream_sync`` or ``close_stream_async``,
-which also drop it from the state's open stream connections. When a cancellation or
-``KeyboardInterrupt`` ends a run whose open effect returned a connection the routine may not
-have taken, the driver records it among those connections for the client's close, best
-effort: one landing inside the connection's construction, or before the driver holds it,
-leaves it unrecorded.
+which also drop it from the state's open stream connections. The driver records each
+connection an open effect returns among those connections before the routine resumes with
+it, so the client's close ends it whatever ends the run, best effort: a cancellation or
+``KeyboardInterrupt`` landing inside the connection's construction, or before the driver
+records it, leaves it unrecorded.
 
 Concurrency: one ``Client`` may be used from several threads at once, so its state must
 tolerate concurrent method calls. ``ClientState`` changes a header in one step under its lock,

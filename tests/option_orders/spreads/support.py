@@ -15,7 +15,10 @@ import re
 from pathlib import Path
 from typing import Any, TypeAlias
 
+from greenrobin_stocks import OptionInstrument
 from greenrobin_stocks._accounts._selection.operations import LISTING_PARAMS
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._options import FoundOption
 from tests.conftest import HttpMock
 from tests.shared_fixtures import read_fixture
 
@@ -77,6 +80,11 @@ def option_record() -> dict[str, Any]:
 def second_record() -> dict[str, Any]:
     """The second option's record, read by id."""
     return _read("second_option.json")
+
+
+def found_option(record: dict[str, Any]) -> FoundOption:
+    """``record`` as a lookup returns the option it found, with its ``id`` and ``url``."""
+    return FoundOption(build(OptionInstrument, record), record["id"], record["url"])
 
 
 def foreign_record() -> dict[str, Any]:

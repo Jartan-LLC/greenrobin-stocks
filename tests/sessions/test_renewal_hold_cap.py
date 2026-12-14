@@ -14,18 +14,17 @@ from pathlib import Path
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, RetryLaterError
-from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._sessions import renewal
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.sessions import renewal_support, support
 from tests.sessions.renewal_support import (
-    NEW_ACCESS_TOKEN,
     SAMPLE_URL,
     GuardedClient,
-    refresh_answer,
+    assert_held_off,
+    assert_the_call_renews,
 )
-from tests.sessions.support import TOKEN_URL
+from tests.sessions.support import TOKEN_URL, requests_sent
 
 pytestmark = pytest.mark.unit
 
@@ -61,10 +60,6 @@ def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]
 @pytest.fixture(autouse=True)
 def _no_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     support.refuse_prompts(monkeypatch)
-
-
-def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
-    return [(call.request.method, str(call.request.url)) for call in http.calls]
 
 
 def log_in(
@@ -125,31 +120,6 @@ SET_BY = pytest.mark.parametrize(
 )
 
 
-def assert_held(client: GuardedClient, http: HttpMock, left: float) -> None:
-    """A call within the hold: retry later with ``left`` seconds of it, nothing sent."""
-    http.reset()
-
-    with pytest.raises(RetryLaterError) as excinfo:
-        client.fetch_sample()
-
-    assert requests_sent(http) == []
-    error = excinfo.value
-    assert (error.method, error.url) == ("POST", redacted_url(TOKEN_URL))
-    assert (error.status, error.body, error.retry_after) == (None, None, left)
-
-
-def assert_the_call_renews(client: GuardedClient, http: HttpMock) -> None:
-    """A call that sends the refresh, Robinhood accepting it, then goes out with the new token."""
-    http.reset()
-    http.post(TOKEN_URL, json=refresh_answer())
-    http.get(SAMPLE_URL, json=SAMPLE_ANSWER)
-
-    assert client.fetch_sample() == SAMPLE_ANSWER
-
-    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
-    assert http.calls[-1].request.headers["Authorization"] == f"Bearer {NEW_ACCESS_TOKEN}"
-
-
 @SET_BY
 @HOLDS
 def test_a_refresh_answered_429_holds_renewal_off_for_retry_after_within_its_bounds(  # noqa: PLR0913, PLR0917 -- pytest fixtures
@@ -166,9 +136,9 @@ def test_a_refresh_answered_429_holds_renewal_off_for_retry_after_within_its_bou
 
     # WHEN a call needs a renewal 1 s later, and 1 s before the hold ends, THEN each is held off
     harness_run.clock.sleep(1)
-    assert_held(logged_out_client, http, left=hold - 1)
+    assert_held_off(logged_out_client, http, left=hold - 1)
     harness_run.clock.sleep(hold - 2)
-    assert_held(logged_out_client, http, left=1)
+    assert_held_off(logged_out_client, http, left=1)
 
     # AND the first call once the hold ends sends the refresh
     harness_run.clock.sleep(1)

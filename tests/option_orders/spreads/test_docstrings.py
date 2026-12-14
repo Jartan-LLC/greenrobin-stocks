@@ -1,4 +1,4 @@
-"""The three methods' docstrings: their safety warnings and section names, never the whole text.
+"""Each spread method's docstring: its safety warnings and section names, never the whole text.
 
 Whitespace is collapsed and only the warnings are checked, so a rewrap doesn't break the
 test. Each method's Raises section also names ``InactiveOptionError``.
@@ -24,24 +24,12 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from tests.docstring_raises import entries, raised
+from tests.option_orders.placement.support import AFTER_THE_POST, MAY_HAVE_BEEN_PLACED
 from tests.option_orders.spreads.support import METHOD_NAMES
 
 pytestmark = pytest.mark.unit
 
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
-# The RequestFailedError entry's may-have-been-placed warning, with where to look.
-MAY_HAVE_BEEN_PLACED = [
-    'carries the note "The order may have been placed, so read the open orders and the recent '
-    'order history before placing it again."',
-    "The recent order history is ``get_all_option_orders``, called with the ``account_number`` "
-    "the order was placed with; an order that filled is no longer open, so the open orders "
-    "alone won't show it.",
-]
-# The UnexpectedResponseError entry's may-have-been-placed warning, for a reply to the POST.
-AFTER_THE_POST = (
-    "After the POST, a reply that can't be read as an order, or holds no order id, raises it "
-    "too, and the order may have been placed: see ``RequestFailedError``."
-)
 # The day-order expiry warning.
 DAY_ORDER_EXPIRY = [
     'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '

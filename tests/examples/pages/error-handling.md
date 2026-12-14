@@ -16,7 +16,7 @@ pages raises and returns nothing, never the pages it got.
 | [`GreenrobinStocksError`](#greenrobinstockserror) | Every exception the library defines, and none from your own code. |
 | [`RequestFailedError`](#requestfailederror) | Every failed request, and every answer a call can't use as a whole. |
 | [`QuoteStreamError`](#quotestreamerror) | A quote stream that ended without you stopping it. |
-| [`CryptoApiOrderSentError`](#cryptoapiordersenterror) | Every failure after an official Crypto Trading API order's POST went out. |
+| [`CryptoApiOrderSentError`](#cryptoapiordersenterror) | Every failure once an official Crypto Trading API order's POST was sent or tried. |
 | [`TypeError`, `ValueError`](#values-refused-before-sending) | An argument the library refuses. These are built-in and derive from none of the above. |
 
 Two exceptions about Robinhood's data are not a `RequestFailedError`:
@@ -508,8 +508,10 @@ Robinhood gives a usable increment.
 ### CryptoApiOrderSentError
 
 [`CryptoApiOrderSentError`](project:#greenrobin_stocks.CryptoApiOrderSentError) derives from
-`GreenrobinStocksError`. An official Crypto Trading API order's POST went out, then the call
-failed, so Robinhood may have placed the order. The order is never sent again. Each exception
+`GreenrobinStocksError`. An official Crypto Trading API order's POST was sent or tried, then
+the call failed, so Robinhood may have placed the order; only a connection that failed before
+the POST went out (refused, or a connect or pool timeout) rules that out. The order is never
+sent again. Each exception
 raised after the POST is one of the kinds below, and also the kind the library raises for that
 failure: `except RequestTimeoutError` still catches a timeout, and one
 `except CryptoApiOrderSentError` catches them all.

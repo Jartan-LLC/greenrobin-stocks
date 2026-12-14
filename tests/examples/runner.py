@@ -40,6 +40,9 @@ _OPENING_FENCE = re.compile(r"^( *)(`{3,}|~{3,})(.*)$")
 _COLON_FENCE = re.compile(r"^ *:{3,}(\{.*)$")
 # Sphinx highlights a block in any of these as Python.
 _PYTHON_LEXERS = frozenset({"python", "py", "py3", "python3", "pycon", "python-console"})
+# MyST directives whose body is shown as written; every other directive's body is parsed as
+# Markdown, so a fence inside it renders.
+_LITERAL_DIRECTIVES = frozenset({"{code-block}", "{sourcecode}", "{code}", "{code-cell}"})
 
 
 @dataclass(frozen=True)
@@ -123,7 +126,8 @@ def walk(markdown: str) -> Walk:
 
     An unrun Python fence is one named for a Python lexer other than ``python``, or a MyST
     directive fence whose argument is one: ```` ```{code-block} python ```` or
-    ``:::{code-block} python``.
+    ``:::{code-block} python``. The body of a backtick or tilde directive fence other than a
+    code directive is walked too, as MyST renders it; its lines don't count as outside.
     """
     lines = markdown.splitlines()
     blocks: list[Runnable] = []
@@ -142,8 +146,6 @@ def walk(markdown: str) -> Walk:
         indent, run, info = len(opening[1]), opening[2], opening[3].strip()
         body: list[str] = []
         while index < len(lines) and not closes(lines[index], run):
-            if colon := _COLON_FENCE.match(lines[index]):
-                infos.append(colon[1].strip())
             body.append(_dedent(lines[index], indent) + "\n")
             index += 1
         index += 1
@@ -151,8 +153,13 @@ def walk(markdown: str) -> Walk:
         if words[:1] == ["python"]:
             name = words[1] if len(words) > 1 else None
             blocks.append(Runnable(len(blocks) + 1, name, "".join(body)))
-        else:
-            infos.append(info)
+            continue
+        infos.append(info)
+        if info.startswith("{") and words[0] not in _LITERAL_DIRECTIVES:
+            inner = walk("".join(body))
+            start = len(blocks)
+            blocks += [Runnable(start + b.number, b.name, b.text) for b in inner.blocks]
+            infos += inner.unrun
     return Walk(tuple(blocks), tuple(i for i in infos if _is_unrun_python(i)), tuple(outside))
 
 

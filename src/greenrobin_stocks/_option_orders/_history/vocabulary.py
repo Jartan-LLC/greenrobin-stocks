@@ -95,8 +95,8 @@ def list_option_orders(
     Raises:
         TypeError: An argument of a type ``checked_account_numbers`` or ``check_instant``
             refuses.
-        ValueError: A value either check refuses; or a number
-            ``read_accounts_asked`` refuses after the listing read.
+        ValueError: A value either check refuses; or a number ``read_accounts_asked`` refuses
+            after the listing read.
         DefaultAccountError: Without ``account_number``, the listing names no default.
         RequestFailedError: A request failed.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's

@@ -85,8 +85,8 @@ def sized_context(*operands: Decimal) -> Context:
         *operands: The step's finite operands.
 
     Returns:
-        A context sized so that every quotient, remainder and product of the operands is
-        exact, trapping ``Inexact``, ``InvalidOperation``, ``DivisionByZero`` and
+        A context sized so that every integer quotient, remainder and product of the
+        operands is exact, trapping ``Inexact``, ``InvalidOperation``, ``DivisionByZero`` and
         ``Overflow``.
 
     Raises:
@@ -143,8 +143,9 @@ def finite_exponent(value: Decimal, name: str) -> int:
 
 
 def _precision(*operands: Decimal) -> int:
-    # Every operand is a multiple of 10**-places below 10**top, so every quotient,
-    # remainder and product formed from them has at most 2 * digits + 1 digits.
+    # Every operand is a multiple of 10**-fraction below 10**top, so it has at most
+    # top + fraction digits, and every integer quotient, remainder and product of two of them
+    # has at most 2 * (top + fraction) + 1.
     # The margin over that bound means a slip in that count still gives the exact result
     # rather than raising Inexact, and extra digits change no exact result.
     # Ceiling: the precision grows with the spread of the operands' exponents, so an

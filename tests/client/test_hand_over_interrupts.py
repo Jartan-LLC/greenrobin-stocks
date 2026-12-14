@@ -1,14 +1,14 @@
 """An interrupt at a driver's hand-over: the untaken connection goes to the client's close.
 
-At an early end a driver first hands the connection an open effect returned, if the routine
-may not have taken it yet, to the client's close, then closes the routine and, on ``Client``,
-frees the named locks its ledger still holds. The first tests interrupt the run just as the
-driver resumes the routine with that connection, by patching ``drivers._resume``: a
-``KeyboardInterrupt`` on ``Client``, a cancellation on ``AsyncClient``. The others make
-``drivers._hand_over`` itself raise a second Ctrl-C. Both patch with ``monkeypatch`` rather
-than a trace, so they run under coverage on every supported Python. The raised exception is
-kept alive, as a REPL keeps ``sys.last_exc``, so the run's frame, and the named lock its
-ledger holds, stay alive too.
+A driver records the connection an open effect returns among the client's open streams
+before the routine resumes with it, so an early end leaves it to the client's close; the
+driver then closes the routine and, on ``Client``, frees the named locks its ledger still
+holds. The tests interrupt the run just as the driver resumes the routine with that
+connection, by patching ``drivers._resume``: a ``KeyboardInterrupt`` on ``Client``, a
+cancellation on ``AsyncClient``. They patch with ``monkeypatch`` rather than a trace, so they
+run under coverage on every supported Python. The raised exception is kept alive, as a REPL
+keeps ``sys.last_exc``, so the run's frame, and the named lock its ledger holds, stay alive
+too.
 """
 
 import asyncio
@@ -27,12 +27,9 @@ from greenrobin_stocks._core import (
     SyncConnection,
     drivers,
     lock,
-    new_async_state,
-    new_sync_state,
     open_connection,
     run_async,
     run_sync,
-    send,
 )
 from tests.harness import ScriptedStream, build_client
 
@@ -44,33 +41,8 @@ STREAM_URL = "wss://stream.example.test/feed/"
 LIMIT = 10.0
 
 
-def interrupt(_: httpx2.Request) -> httpx2.Response:
-    raise KeyboardInterrupt("first")
-
-
-def interrupt_again(_state: ClientState, _answer: object) -> None:
-    raise KeyboardInterrupt("second")
-
-
 def refuse(request: httpx2.Request) -> httpx2.Response:
     raise AssertionError(f"only the opening is sent: {request.url}")
-
-
-class Interrupted:
-    """A routine taking a named lock before its ``try``, then sending; records its finally."""
-
-    def __init__(self, state: ClientState, name: str | None) -> None:
-        self.finished: list[str] = []
-        self.routine = self._run(state, name)
-
-    def _run(self, state: ClientState, name: str | None) -> Routine[None]:
-        if name is not None:
-            # Released by nothing in the routine: only the driver's ledger frees it.
-            yield from lock(name)
-        try:
-            yield from send(state.http.build_request("GET", URL))
-        finally:
-            self.finished.append("finally ran")
 
 
 class Opening:
@@ -190,45 +162,3 @@ def test_a_cancellation_as_the_async_driver_hands_over_a_connection_leaves_it_to
             await drivers.async_http(state).aclose()
 
     asyncio.run(main())
-
-
-def take_and_release(name: str) -> Routine[None]:
-    handle = yield from lock(name)
-    handle.release()
-
-
-def test_a_second_interrupt_in_the_sync_hand_over_still_closes_the_routine_and_frees_its_lock(
-    monkeypatch: pytest.MonkeyPatch,
-):
-    name = "hand-over-interrupts-sync"
-    named = drivers._thread_lock(name)
-    state = new_sync_state(httpx2.Client(transport=httpx2.MockTransport(interrupt)))
-    run = Interrupted(state, name)
-    monkeypatch.setattr(drivers, "_hand_over", interrupt_again)
-
-    with pytest.raises(KeyboardInterrupt, match="second") as raised:
-        run_sync(state, run.routine)
-
-    assert raised.value.__context__ is not None
-    assert run.finished == ["finally ran"]
-    assert not named.locked()
-    run_sync(state, take_and_release(name))
-    assert not named.locked()
-
-
-def test_a_second_interrupt_in_the_async_hand_over_still_closes_the_routine(
-    monkeypatch: pytest.MonkeyPatch,
-):
-    state = new_async_state(httpx2.AsyncClient(transport=httpx2.MockTransport(interrupt)))
-    run = Interrupted(state, None)
-    monkeypatch.setattr(drivers, "_hand_over", interrupt_again)
-
-    async def main() -> pytest.ExceptionInfo[KeyboardInterrupt]:
-        with pytest.raises(KeyboardInterrupt, match="second") as raised:
-            await run_async(state, run.routine)
-        return raised
-
-    raised = asyncio.run(main())
-
-    assert raised.value.__context__ is not None
-    assert run.finished == ["finally ran"]

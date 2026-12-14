@@ -1,8 +1,9 @@
-"""The account URL builder and parser, and the strict entry reader, in ``_selection``.
+"""The account URL builder and parser in ``_selection``, and the one-field reads the accounts use.
 
 The parser reads the path as sent: a percent-encoded account segment stays encoded, so it
-isn't ASCII letters and digits and the URL names no account. The reader reads one field of an
-entry through its model, with the model's own value and message, and nothing else of it.
+isn't ASCII letters and digits and the URL names no account. The accounts read an entry's
+``is_default`` and a dividend's ``account`` with ``read_field``: one field of an entry through
+its model, with the model's own value and message, and nothing else of it.
 """
 
 import pytest
@@ -14,9 +15,9 @@ from greenrobin_stocks._accounts._selection import (
     account_url,
     account_url_number,
     account_url_segment,
-    entry_field,
 )
 from greenrobin_stocks._models.base import Model
+from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._request import JSONValue
 
 pytestmark = pytest.mark.unit
@@ -87,7 +88,7 @@ def test_the_reader_raises_the_models_own_message(
     model: type[Model], entry: JSONValue, name: str, expected: str
 ):
     with pytest.raises(UnreadableFieldError) as raised:
-        entry_field(model, entry, name)
+        read_field(model, entry, name)
 
     assert str(raised.value) == expected
     assert raised.value.__context__ is None
@@ -106,7 +107,7 @@ def test_the_reader_raises_the_models_own_message(
 def test_the_reader_returns_the_value_as_the_model_reads_it(
     model: type[Model], entry: JSONValue, name: str, expected: object
 ):
-    assert entry_field(model, entry, name) == expected
+    assert read_field(model, entry, name) == expected
 
 
 def test_the_reader_reads_only_its_one_field():
@@ -119,7 +120,7 @@ def test_the_reader_reads_only_its_one_field():
     }
 
     # WHEN one readable field is read THEN nothing else of the entry fails it
-    assert entry_field(Dividend, entry, "account") == f"{API}/accounts/5RH01/"
+    assert read_field(Dividend, entry, "account") == f"{API}/accounts/5RH01/"
 
 
 @pytest.mark.parametrize("name", ["account_url_segment", "account_url_number"])
@@ -129,7 +130,6 @@ def test_the_parser_is_one_object_on_both_import_paths_and_never_exported(name: 
         assert name not in namespace.__all__
 
 
-@pytest.mark.parametrize("name", ["account_url", "entry_field"])
-def test_the_builder_and_the_reader_are_never_exported(name: str):
+def test_the_builder_is_never_exported():
     for namespace in (_accounts, _selection, greenrobin_stocks):
-        assert name not in namespace.__all__
+        assert "account_url" not in namespace.__all__

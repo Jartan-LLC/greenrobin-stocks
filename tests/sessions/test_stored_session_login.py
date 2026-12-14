@@ -43,6 +43,7 @@ from tests.sessions.support import (
     TOKEN_URL,
     USERNAME,
     GuardedClient,
+    requests_sent,
     token_answer,
 )
 from tests.support import posix_only
@@ -118,10 +119,6 @@ FILE_FORMATS = pytest.mark.parametrize(
     ids=["full-login-file", "four-key-file"],
 )
 WriteFile = Callable[[HarnessRun, Path], None]
-
-
-def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
-    return [(call.request.method, str(call.request.url)) for call in http.calls]
 
 
 def current_record(run: HarnessRun) -> SessionRecord | None:

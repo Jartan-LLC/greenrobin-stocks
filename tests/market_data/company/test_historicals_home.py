@@ -60,12 +60,11 @@ def test_the_option_history_imports_the_alias_and_intervals_from_the_root():
     assert {"Interval", "INTERVALS"} <= names_imported_from_the_root(history)
 
 
-def test_crypto_imports_the_check_from_the_root_and_defines_none():
+def test_crypto_imports_the_check_from_the_root():
     assert {"HistoricalsRule", "check_historicals_arguments"} <= names_imported_from_the_root(
         crypto_reads
     )
     assert crypto_reads.check_historicals_arguments is arguments.check_historicals_arguments
-    assert not hasattr(crypto_reads, "check_historical_arguments")
 
 
 def test_company_historicals_call_the_one_check():

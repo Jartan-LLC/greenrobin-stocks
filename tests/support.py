@@ -2,6 +2,7 @@
 
 - ``REMOVED`` and ``edited``: a payload field set to ``REMOVED`` is left out.
 - ``posix_only``: the one marker that skips a test on Windows.
+- ``encoded_last``: an account number spelled with its last character percent-encoded.
 - The lettered-account set: synthetic account numbers holding letters, as some Robinhood
   accounts are numbered. Fixture files and expected requests hold these values, so they stay.
 - ``documentation_url``: the published guide's base URL, read when a test runs, not at import.
@@ -36,6 +37,11 @@ def edited(payload: dict[str, Any], /, **fields: object) -> dict[str, Any]:
 def posix_only(reason: str) -> pytest.MarkDecorator:
     """Return a marker that skips the test on Windows, giving ``reason``."""
     return pytest.mark.skipif(sys.platform == "win32", reason=reason)
+
+
+def encoded_last(number: str) -> str:
+    """``number`` with its last character percent-encoded: the same number once decoded."""
+    return f"{number[:-1]}%{ord(number[-1]):02X}"
 
 
 def documentation_url() -> str:

@@ -199,10 +199,8 @@ def read_message(text: str) -> Mapping[str, Any] | None:
     return decoded if isinstance(decoded.get("type"), str) else None
 
 
-def kind_of(message: Mapping[str, Any] | None) -> Kind:
+def kind_of(message: Mapping[str, Any]) -> Kind:
     """Say what a decoded message is; an unrecorded type is logged at DEBUG by its type."""
-    if message is None:
-        return Kind.UNREADABLE
     kind = message["type"]
     if kind == "AUTH_STATE":
         return _AUTH_STATES.get(str(message.get("state")), Kind.LIFE)
@@ -268,12 +266,12 @@ def masked(text: str, secrets: Iterable[str]) -> str:
 
 
 def ended_by(
-    kind: Kind, message: Mapping[str, Any] | None, secrets: Iterable[str]
+    kind: Kind, message: Mapping[str, Any], secrets: Iterable[str]
 ) -> QuoteStreamEndedError | None:
     """Return the end a message of ``kind`` means at any time, or ``None`` for no end.
 
     A closed feed channel is Robinhood's end, an ``ERROR`` a refused message (its type and
-    masked message kept in ``reason``) and unreadable text an unreadable message. An
+    masked message kept in ``reason``) and a malformed feed message an unreadable message. An
     ``UNAUTHORIZED`` state is the caller's to judge: during the opening it is the initial
     state, after it the session's end.
     """
@@ -281,7 +279,7 @@ def ended_by(
         return QuoteStreamEndedError("robinhood")
     if kind is Kind.UNREADABLE:
         return QuoteStreamEndedError("unreadable")
-    if kind is not Kind.ERROR or message is None:
+    if kind is not Kind.ERROR:
         return None
     raw, text = message.get("error"), message.get("message")
     error = "" if raw is None else str(raw)
@@ -289,7 +287,7 @@ def ended_by(
     return QuoteStreamEndedError("refused", reason=masked(reason, secrets), error=error)
 
 
-def classify(text: str, secrets: Iterable[str]) -> tuple[Kind, Mapping[str, Any] | None]:
+def classify(text: str, secrets: Iterable[str]) -> tuple[Kind, Mapping[str, Any]]:
     """Read a received text, say what it is, and raise the end it means at any time.
 
     Args:
@@ -297,12 +295,15 @@ def classify(text: str, secrets: Iterable[str]) -> tuple[Kind, Mapping[str, Any]
         secrets: The tokens to mask in an end's reason.
 
     Returns:
-        The message's kind, and the message, ``None`` if unreadable.
+        The message's kind, and the message.
 
     Raises:
-        QuoteStreamEndedError: The message ends the stream, as ``ended_by`` says.
+        QuoteStreamEndedError: The message ends the stream, as ``ended_by`` says; unreadable
+            text always does.
     """
     message = read_message(text)
+    if message is None:
+        raise QuoteStreamEndedError("unreadable")
     kind = kind_of(message)
     end = ended_by(kind, message, secrets)
     if end is not None:

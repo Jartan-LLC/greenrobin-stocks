@@ -192,7 +192,7 @@ def test_no_method_keeps_the_option_type_type_error_as_it_is():
 
 @pytest.mark.parametrize("method", ["find_x", None])
 def test_a_method_leads_only_the_type_error_it_names(method: str | None):
-    # The value rules outside the option vocabulary keep their own message.
+    # The option type's ValueError keeps its own message; only its TypeError is led by the method.
     with pytest.raises(ValueError, match=r"^option_type must be 'call' or 'put'$"):
         check_filters(option_type="both", method=method)
 

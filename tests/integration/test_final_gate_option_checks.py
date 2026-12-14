@@ -81,9 +81,10 @@ RESTED = "rested, cancel confirmed"
 XSP_RESTED = "rested (state confirmed), cancel confirmed"
 SPREAD_RESTED = f"{XSP_RESTED}, price kept: yes"
 HELD_NOTE = "it is held for 30 seconds after it rests, then cancelled"
-CONTRACT_BUY, QUANTITY_BUY, STOP_LIMIT, SPREAD = FINAL_GATE_XSP_KEYS[:4]
+CONTRACT_BUY, QUANTITY_BUY, STOP_LIMIT = FINAL_GATE_XSP_KEYS[:3]
+SPREAD = "XSP debit spread"
 RESTING_XSP = (CONTRACT_BUY, QUANTITY_BUY, STOP_LIMIT, SPREAD)
-"""The later XSP orders; ``test_final_gate_spreads.py`` covers the SPX spreads after them."""
+"""The later XSP orders; ``test_final_gate_spreads.py`` covers the SPX spreads among them."""
 LINES = {
     CONTRACT_BUY: XSP_RESTED,
     QUANTITY_BUY: XSP_RESTED,
@@ -326,9 +327,7 @@ def test_the_later_xsp_orders_each_rest_through_its_screen_and_are_cancelled_at_
         note = HELD_NOTE if name == SPREAD else "it is cancelled at once after it rests"
         assert note in screen, name
         assert len(sent[name]) == 1, name
-    # The off-tick spread prices below 3.00, which the library refuses before sending it
-    sent_keys = [key for key in FINAL_GATE_XSP_KEYS if key != "SPX debit spread off the tick"]
-    ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *sent_keys)]
+    ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *FINAL_GATE_XSP_KEYS)]
     assert cancelled_ids(http)[-len(ids) :] == ids
     assert ran.code == 0
 
@@ -486,7 +485,7 @@ def test_a_declined_later_xsp_order_sends_nothing_and_the_next_one_goes_on(
     declined: str,
 ) -> None:
     # GIVEN every screen approved but the declined order's
-    position = RESTING_XSP.index(declined)
+    position = FINAL_GATE_XSP_KEYS.index(declined)
     typed = APPROVE * (SCREENS_BEFORE_XSP + 1 + position) + "no\n" + APPROVE_ALL
 
     ran = start(final_gate_setup, final_gate_scenario, typed)

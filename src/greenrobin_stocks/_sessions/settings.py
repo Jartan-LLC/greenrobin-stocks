@@ -37,7 +37,7 @@ class SessionSettings:
 
 
 def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
-    """Validate the session settings and resolve the file's path.
+    r"""Validate the session settings and resolve the file's path.
 
     Args:
         settings: The constructor's session settings.
@@ -48,7 +48,8 @@ def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
     Raises:
         TypeError: A setting has a type it doesn't accept; the message names it.
         ValueError: A setting is outside the range ``CLIENT_DOC`` states, or ``session_name``
-            holds ``/`` or ``..``; the message names it.
+            holds ``/``, ``..`` or the system's path separator (``\`` on Windows); the
+            message names it.
         RuntimeError: ``session_path`` names no directory and there is no home directory.
     """
     session_file = _directory(settings["session_path"]) / _file_name(settings["session_name"])
@@ -90,8 +91,11 @@ def _directory(value: object) -> Path:
 def _file_name(value: object) -> str:
     if not isinstance(value, str):
         raise _refuse("session_name", "a str", value)
-    if "/" in value or ".." in value:
-        msg = "session_name must hold no '/' and no '..': it is part of the session file's name"
+    # ``/`` on every system, plus the running system's own separators (``\`` on Windows).
+    separators = list(dict.fromkeys(s for s in ("/", os.sep, os.altsep) if s))
+    if ".." in value or any(s in value for s in separators):
+        refused = " and no ".join(f"'{s}'" for s in [*separators, ".."])
+        msg = f"session_name must hold no {refused}: it is part of the session file's name"
         raise ValueError(msg)
     return f"robinhood{value}{SESSION_FILE_SUFFIX}"
 

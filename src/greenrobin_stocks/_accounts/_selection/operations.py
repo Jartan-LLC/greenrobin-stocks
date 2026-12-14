@@ -8,6 +8,7 @@ the caller unchanged.
 
 from greenrobin_stocks._accounts._selection.models import Account, Portfolio
 from greenrobin_stocks._accounts._selection.rules import (
+    API,
     AccountsAsked,
     OrderAccount,
     check_account_number,
@@ -21,7 +22,6 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import JSONValue, paginate, request
 
-API = "https://api.robinhood.com"
 ACCOUNTS_URL = f"{API}/accounts/"
 PORTFOLIOS_URL = f"{API}/portfolios/"
 # Strings, so every client sends exactly this query.

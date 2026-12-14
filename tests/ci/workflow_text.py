@@ -48,10 +48,15 @@ def workflow_lines(name: str) -> list[str]:
     return (WORKFLOWS / name).read_text(encoding="utf-8").splitlines()
 
 
+def is_pinned(line: str) -> bool:
+    """Return whether a ``uses:`` line pins its action to a full commit SHA, its version beside it."""
+    return _PINNED.match(line) is not None
+
+
 def uses_lines(name: str) -> tuple[list[str], list[str]]:
     """Return a workflow's ``uses:`` lines, and those of them not pinned to a commit SHA."""
     uses = [line for line in workflow_lines(name) if "uses:" in line]
-    return uses, [line for line in uses if not _PINNED.match(line)]
+    return uses, [line for line in uses if not is_pinned(line)]
 
 
 def top_block(name: str, key: str) -> list[str]:

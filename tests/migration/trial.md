@@ -194,13 +194,9 @@ stored login had expired, so that one process was given an API key through `ANTH
   script to its end, every request answered, each `no` row's requests sent as the sample meant,
   and no order request for the OCGN caller-decision call.
 
-The project's operator ran run 2, since the CLI the agents could reach had no login. The
-operator used the means A flags as written, from the new empty directory above (still empty
-after the run), with the environment cleared:
-`env -i HOME=/home/vscode PATH=/home/vscode/.local/bin:/usr/bin:/bin CLAUDE_CONFIG_DIR=<a new
-empty directory, deleted after> ANTHROPIC_BASE_URL=<the operator session's proxy>
-ANTHROPIC_CUSTOM_HEADERS=<the operator session's proxy> claude -p ...`. The
-CLI's stored login had expired; the empty `CLAUDE_CONFIG_DIR` kept the CLI off it, and the
-proxy authenticated the call instead, so the `init` event's `apiKeySource` is `none`. The two
-proxy values are not recorded, and the transcript holds neither. Two earlier attempts failed
-authentication before any model call; they are not runs and are not in the archive.
+Run 2 used the means A command as written, from the new directory above, which was still empty
+after the run, with the environment cleared but for what the CLI needs to run and authenticate.
+The CLI's stored login had expired. The CLI ran with a new, empty configuration directory, deleted
+after the run, so it read no stored login; the call was authenticated by the API endpoint the
+environment named, so the `init` event's `apiKeySource` is `none`. No credential is recorded here,
+and the transcript holds none.

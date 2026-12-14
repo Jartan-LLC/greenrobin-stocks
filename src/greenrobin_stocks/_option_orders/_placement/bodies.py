@@ -66,7 +66,7 @@ def build_order_body(  # noqa: PLR0913 -- one argument per order body field
         legs: The legs, in the order they are sent.
         order_type: ``"limit"`` or ``"market"``.
         trigger: ``"immediate"``, or ``"stop"`` for a stop-limit order.
-        quantity: The checked number of contracts.
+        quantity: The checked number of contracts, or of spreads for a spread.
         price: The limit price; ``None`` leaves the field out, as for a market order.
         stop_price: The stop price; ``None`` leaves the field out.
 

@@ -14,6 +14,7 @@ import pytest
 from greenrobin_stocks import BankTransfer, Client, UnexpectedResponseError
 from tests.banking.transfers.listing import INDIVIDUAL_NUMBER, register_listing, the_post
 from tests.banking.transfers.support import (
+    ANOTHER_ACCOUNT,
     RELATIONSHIP_URL,
     TRANSFER_NAMES,
     TRANSFERS_URL,
@@ -23,19 +24,9 @@ from tests.banking.transfers.support import (
     transfer_reply,
 )
 from tests.conftest import API, HttpMock
+from tests.support import encoded_last
 
 pytestmark = pytest.mark.unit
-
-MAY_HAVE_BEEN_MADE = "the transfer may have been made: read the bank transfers before trying again"
-ANOTHER_ACCOUNT = (
-    f"Unexpected answer: POST {TRANSFERS_URL}, status 200: the reply can't be read as a "
-    f"BankTransfer (it names an account other than the one asked for); {MAY_HAVE_BEEN_MADE}"
-)
-
-
-def encoded_last(number: str) -> str:
-    """``number`` with its last character percent-encoded: the same number once decoded."""
-    return f"{number[:-1]}%{ord(number[-1]):02X}"
 
 
 def send(client: Client, http: HttpMock, name: str, reply: dict[str, Any]) -> BankTransfer | None:

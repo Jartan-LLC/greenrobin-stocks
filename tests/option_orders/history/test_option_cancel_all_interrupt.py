@@ -1,4 +1,4 @@
-"""A Ctrl-C or a task cancellation that reaches option cancel-all while a cancel is out (A-78).
+"""A Ctrl-C or a task cancellation that reaches option cancel-all while a cancel is out.
 
 ``HttpMock`` raises the interrupt from the transport, where it reaches the driver: a
 ``KeyboardInterrupt`` for ``Client``, an ``asyncio.CancelledError`` for ``AsyncClient``.
@@ -15,6 +15,7 @@ from tests.option_orders.history.fixtures import (
     LISTING_REQUEST,
     OPTION_ORDERS_URL,
     REFUSAL,
+    STOPPED_NOTE,
     account_query,
     cancel_request,
     open_order,
@@ -32,17 +33,6 @@ def _interrupt(harness_run: HarnessRun) -> BaseException:
     return KeyboardInterrupt() if harness_run.kind == "Client" else asyncio.CancelledError()
 
 
-def _note(counts: str) -> str:
-    return (
-        f"Cancel-all stopped during a cancel, which may have been accepted. {counts}"
-        " Run cancel_all_option_orders again with the same account_number to cancel the rest,"
-        " or read get_all_option_orders with the same account_number for the orders that still"
-        " have a cancel_url."
-        " That read raises UnreadableFieldError if any order in the account's history can't be"
-        " read, and running cancel_all_option_orders again still works then."
-    )
-
-
 def _cancel_url(order_id: str) -> str:
     return f"{OPTION_ORDERS_URL}{order_id}/cancel/"
 
@@ -50,8 +40,8 @@ def _cancel_url(order_id: str) -> str:
 @pytest.mark.parametrize(
     ("first_reply", "counts"),
     [
-        ({"json": {}}, "Cancelled: 1. Failed: 0. Not attempted: 1."),
-        ({"status": 400, "json": REFUSAL}, "Cancelled: 0. Failed: 1. Not attempted: 1."),
+        ({"json": {}}, (1, 0, 1)),
+        ({"status": 400, "json": REFUSAL}, (0, 1, 1)),
     ],
     ids=["first-cancelled", "first-failed"],
 )
@@ -60,7 +50,7 @@ def test_an_interrupt_while_the_second_cancel_is_out_propagates_with_the_countin
     http: HttpMock,
     harness_run: HarnessRun,
     first_reply: dict[str, object],
-    counts: str,
+    counts: tuple[int, int, int],
 ):
     interrupt = _interrupt(harness_run)
     orders = [open_order(n) for n in (0, 2, 4)]
@@ -75,7 +65,7 @@ def test_an_interrupt_while_the_second_cancel_is_out_propagates_with_the_countin
         client.cancel_all_option_orders()
 
     assert raised.value is interrupt
-    assert raised.value.__notes__ == [_note(counts)]
+    assert raised.value.__notes__ == [STOPPED_NOTE.format(*counts)]
     assert requests(http) == [
         LISTING_REQUEST,
         WHOLE_READ,

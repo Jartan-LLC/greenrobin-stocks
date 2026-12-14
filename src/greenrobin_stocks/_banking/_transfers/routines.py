@@ -3,9 +3,9 @@
 Every check of an argument runs before the routine's first effect, so a refused argument
 sends nothing. Neither routine logs or remembers anything. Each sends its POST through
 ``post_noting_outcome``, whose docstring says which failures get a note, and reads the success
-reply with ``record_of_reply``, whose docstring gives the reply rule. ``check_transfer_account`` reads
-the account listing before every transfer, and a transfer's reply naming another account than the
-one sent raises (``names_another_account``).
+reply with ``record_of_reply``, whose docstring gives the reply rule. ``check_transfer_account``
+reads the account listing before every transfer, and a transfer's reply naming another account
+than the one sent raises (``_bank_records.names_another_account``).
 """
 
 from collections.abc import Mapping, Sequence
@@ -22,6 +22,7 @@ from greenrobin_stocks._accounts import (
     listed_entries,
 )
 from greenrobin_stocks._banking._bank_records import (
+    ANOTHER_ACCOUNT_REASON,
     RELATIONSHIPS_URL,
     TRANSFERS_URL,
     BankAccount,
@@ -29,6 +30,7 @@ from greenrobin_stocks._banking._bank_records import (
     check_amount,
     check_bank_id,
     check_relationship_url,
+    names_another_account,
     refuse_ira,
 )
 from greenrobin_stocks._core import ClientState, Routine
@@ -48,8 +50,6 @@ TRANSFER_OUTCOME = "the transfer may have been made: read the bank transfers bef
 UNLINK_OUTCOME = (
     "the account may have been unlinked: read the linked bank accounts before trying again"
 )
-# The reason a transfer's reply naming another account gives; it names no account.
-ANOTHER_ACCOUNT_REASON = "it names an account other than the one asked for"
 
 _Record = TypeVar("_Record", BankTransfer, BankAccount)
 
@@ -229,25 +229,6 @@ def transfer(
             outcome=TRANSFER_OUTCOME,
         )
     return record
-
-
-def names_another_account(value: JSONValue | None, sent: str) -> bool:
-    """Whether a reply's account value names an account other than ``sent``.
-
-    ``None`` names none. A string names the account it holds, letter case ignored, as a listed
-    number is matched. Any other value can't be shown to name ``sent``, so it counts as
-    another.
-
-    >>> names_another_account("5rx00001", "5RX00001"), names_another_account(None, "1")
-    (False, False)
-    >>> names_another_account("2", "1"), names_another_account(1, "1")
-    (True, True)
-    """
-    if value is None:
-        return False
-    if isinstance(value, str):
-        return value.casefold() != sent.casefold()
-    return True
 
 
 def _names_another_bank_account(raw: Mapping[str, JSONValue], sent: str) -> bool:
