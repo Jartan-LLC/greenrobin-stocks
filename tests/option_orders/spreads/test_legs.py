@@ -1,10 +1,11 @@
-"""Stage 1 of a spread: pure, so no client is needed.
+"""A spread's argument checks: pure, so no client is needed.
 
 ``spread_order`` is called as a method calls it; each refusal is asserted with its exact
 built-in class and the required parts of its message.
 """
 
 import dataclasses
+import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -16,6 +17,7 @@ from greenrobin_stocks._option_orders._spreads.legs import (
     SpreadSpec,
     spread_order,
 )
+from greenrobin_stocks._options import CheckedContract
 from tests.option_orders.spreads.support import (
     EXPIRATION,
     OPTION_ID,
@@ -83,22 +85,23 @@ def test_the_spec_holds_the_checked_values_of_contract_legs():
     )
     assert (spec.time_in_force, spec.account_number) == ("gtc", None)
     assert spec.legs == (
-        SpreadLeg(0, ContractTarget("AAPL", EXPIRATION, Decimal(STRIKE), "call"), "open", "buy", 2),
-        SpreadLeg(
-            1,
-            ContractTarget("AAPL", EXPIRATION, Decimal(SECOND_STRIKE), "call"),
-            "close",
-            "sell",
-            1,
-        ),
+        SpreadLeg(0, contract_target(STRIKE), "open", "buy", 2),
+        SpreadLeg(1, contract_target(SECOND_STRIKE), "close", "sell", 1),
     )
     assert type(spec.legs[0].ratio_quantity) is int
-    assert str(spec.legs[0].target.strike) == STRIKE  # type: ignore[union-attr]
+    assert str(spec.legs[0].target.contract.strike_price) == STRIKE  # type: ignore[union-attr]
 
 
-def test_the_spec_holds_id_legs_and_mixed_legs_as_given():
+def contract_target(strike: str) -> ContractTarget:
+    """The checked target of the base spread's AAPL call of ``strike``."""
+    day = datetime.date.fromisoformat(EXPIRATION)
+    return ContractTarget("AAPL", CheckedContract(day, Decimal(strike), "call"))
+
+
+def test_the_spec_holds_id_legs_and_mixed_legs_with_each_id_checked_and_lower_cased():
     spec = order(
-        spread=[contract_leg(), id_leg(SECOND_ID, action="sell")], account_number="900000002"
+        spread=[contract_leg(), id_leg(SECOND_ID.upper(), action="sell")],
+        account_number="900000002",
     )
 
     assert spec.legs[1] == SpreadLeg(1, IdTarget(SECOND_ID), "open", "sell", 1)
@@ -114,7 +117,7 @@ def test_a_generator_of_legs_is_read_once():
 
 def test_leg_and_spec_are_frozen_and_built_directly_with_no_check():
     leg = SpreadLeg(-1, IdTarget("not an id"), "sideways", "buy", 0)
-    spec = SpreadSpec("", Decimal(-1), "both", Decimal("0.001"), (leg,), "day", "AB 12")
+    spec = SpreadSpec("", Decimal(-1), "both", Decimal("0.001"), (leg,), "day", "AB 12")  # pyright: ignore[reportArgumentType]
 
     with pytest.raises(dataclasses.FrozenInstanceError):
         leg.index = 0  # type: ignore[misc]
@@ -303,10 +306,10 @@ def test_legs_differing_in_type_date_or_strike_are_accepted(other: dict[str, obj
     assert len(order(spread=[contract_leg(), other]).legs) == 2
 
 
-def test_a_non_str_id_gets_no_repeat_key_and_is_left_to_the_lookup():
-    spec = order(spread=[id_leg(7), id_leg(7)])
+def test_a_non_str_id_gets_no_repeat_key_and_is_left_to_the_id_check():
+    message = refused(TypeError, spread=[id_leg(7), id_leg(7)])
 
-    assert spec.legs[0].target == IdTarget(7)
+    assert message == "option_id must be a str, not int"
 
 
 # Check order: the first failure wins
@@ -336,6 +339,16 @@ def test_a_non_str_id_gets_no_repeat_key_and_is_left_to_the_lookup():
             "spread[0] and spread[1]",
         ),
         ({"account_number": "AB 12", "time_in_force": "day"}, ValueError, "account_number"),
+        (
+            {"spread": [id_leg("not-an-id"), id_leg(SECOND_ID)], "time_in_force": "day"},
+            ValueError,
+            "time_in_force",
+        ),
+        (
+            {"spread": [id_leg(SECOND_ID), id_leg("not-an-id"), id_leg(7)]},
+            ValueError,
+            "option_id must be an instrument id",
+        ),
     ],
     ids=[
         "symbol-type-before-quantity",
@@ -347,6 +360,8 @@ def test_a_non_str_id_gets_no_repeat_key_and_is_left_to_the_lookup():
         "leg-before-account-number",
         "repeat-before-time-in-force",
         "account-number-before-time-in-force",
+        "time-in-force-before-ids",
+        "ids-in-leg-order",
     ],
 )
 def test_the_checks_run_in_signature_order(
@@ -397,5 +412,5 @@ def test_a_float_net_price_is_refused_by_the_numeric_rule():
 
 
 @pytest.mark.parametrize("price", ["0.37", "0.370"])
-def test_a_whole_cents_net_price_takes_no_tick_at_stage_one(price: str):
+def test_a_whole_cents_net_price_takes_no_tick_in_the_argument_checks(price: str):
     assert str(order(price=price).price) == price

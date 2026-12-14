@@ -13,7 +13,6 @@ import pytest
 from greenrobin_stocks import (
     AmbiguousOptionError,
     Client,
-    InactiveOptionError,
     IncompleteResponseError,
     NoTradableChainError,
     OptionChain,
@@ -176,13 +175,9 @@ FOUND_LOOKUPS: dict[str, tuple[Callable[[HttpMock], None], Operation]] = {
         lambda state: find_contract(state, "AAPL", check_contract(*CONTRACT, method=None)),
     ),
     "option_for_id": (answer_by_id, lambda state: option_for_id(state, OPTION_ID)),
-    "order-opening": (
+    "option_for_order_by_id": (
         answer_by_id,
-        lambda state: option_for_order_by_id(state, OPTION_ID, opening=True),
-    ),
-    "order-closing": (
-        answer_by_id,
-        lambda state: option_for_order_by_id(state, OPTION_ID, opening=False),
+        lambda state: option_for_order_by_id(state, OPTION_ID),
     ),
 }
 
@@ -200,16 +195,6 @@ def test_each_lookup_returns_the_found_option_of_the_record(
     assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
     assert isinstance(found.option, OptionInstrument)
     assert found.option.raw == option()
-
-
-@pytest.mark.parametrize("value", [7, None, b"58ed3651-0ef6-5622-97ba-9152a88f9150"])
-@pytest.mark.parametrize("opening", [True, False])
-def test_an_order_read_by_id_refuses_an_id_other_than_a_str_before_any_request(
-    logged_out_client: Client, http: HttpMock, value: object, opening: bool
-):
-    with pytest.raises(TypeError, match=r"^option_id"):
-        run(logged_out_client, option_for_order_by_id, value, opening=opening)
-    assert http.calls == []
 
 
 def test_the_root_does_not_re_import_option_filters():
@@ -286,73 +271,25 @@ def test_option_for_id_failure_propagates_unchanged(logged_out_client: Client, h
     assert raised.value.status == 403
 
 
-# The read by id for an order. The states other than "active" are synthetic: every
-# captured option record is "active".
+# The read by id for an order: an id the order side checked, read as it is. The opening rule
+# is the order side's (tests/option_orders/placement/test_opening.py). The states other than
+# "active" are synthetic: every captured option record is "active".
 
 
 def without(record: dict[str, Any], field: str) -> dict[str, Any]:
     return {name: value for name, value in record.items() if name != field}
 
 
-def test_an_opening_read_by_id_returns_an_active_option_after_one_request(
-    logged_out_client: Client, http: HttpMock
-):
-    http.get(OPTION_URL, json=option())
-
-    found = run(logged_out_client, option_for_order_by_id, OPTION_ID, opening=True)
-
-    assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
-    assert sent(http) == [("GET", OPTION_URL, {})]
-
-
-@pytest.mark.parametrize("value", ["inactive", "expired"])
-def test_an_opening_read_by_id_refuses_an_inactive_option_after_one_request(
-    logged_out_client: Client, http: HttpMock, value: str
-):
-    http.get(OPTION_URL, json={**option(), "state": value})
-
-    with pytest.raises(InactiveOptionError) as raised:
-        run(logged_out_client, option_for_order_by_id, OPTION_ID, opening=True)
-    assert (raised.value.option_id, raised.value.state) == (OPTION_ID, value)
-    assert sent(http) == [("GET", OPTION_URL, {})]
-
-
-def test_an_opening_read_by_id_names_the_id_lower_cased(logged_out_client: Client, http: HttpMock):
-    http.get(OPTION_URL, json={**option(), "state": "inactive"})
-
-    with pytest.raises(InactiveOptionError) as raised:
-        run(logged_out_client, option_for_order_by_id, OPTION_ID.upper(), opening=True)
-    assert raised.value.option_id == OPTION_ID
-
-
-@pytest.mark.parametrize(
-    "record",
-    [
-        pytest.param(lambda: without(option(), "state"), id="removed"),
-        pytest.param(lambda: {**option(), "state": None}, id="null"),
-        pytest.param(lambda: {**option(), "state": ""}, id="empty"),
-    ],
-)
-def test_an_opening_read_by_id_refuses_a_record_without_state(
-    logged_out_client: Client, http: HttpMock, record: Callable[[], dict[str, Any]]
-):
-    http.get(OPTION_URL, json=record())
-
-    with pytest.raises(IncompleteResponseError) as raised:
-        run(logged_out_client, option_for_order_by_id, OPTION_ID, opening=True)
-    assert (raised.value.field, raised.value.subject) == ("state", OPTION_ID)
-    assert sent(http) == [("GET", OPTION_URL, {})]
-
-
 @pytest.mark.parametrize(
     ("record", "state"),
     [
+        pytest.param(option, "active", id="active"),
         pytest.param(lambda: {**option(), "state": "inactive"}, "inactive", id="inactive"),
         pytest.param(lambda: {**option(), "state": "expired"}, "expired", id="expired"),
         pytest.param(lambda: without(option(), "state"), None, id="removed"),
     ],
 )
-def test_a_closing_read_by_id_returns_the_option_whatever_its_state(
+def test_an_order_read_by_id_returns_the_option_whatever_its_state_after_one_request(
     logged_out_client: Client,
     http: HttpMock,
     record: Callable[[], dict[str, Any]],
@@ -360,9 +297,9 @@ def test_a_closing_read_by_id_returns_the_option_whatever_its_state(
 ):
     http.get(OPTION_URL, json=record())
 
-    found = run(logged_out_client, option_for_order_by_id, OPTION_ID, opening=False)
+    found = run(logged_out_client, option_for_order_by_id, OPTION_ID)
 
-    assert (found.id, found.option.state) == (OPTION_ID, state)
+    assert (found.id, found.url, found.option.state) == (OPTION_ID, OPTION_URL, state)
     assert sent(http) == [("GET", OPTION_URL, {})]
 
 
@@ -382,16 +319,15 @@ READ_CHECKS: dict[str, tuple[int, Callable[[], dict[str, Any]], type[Exception]]
 }
 
 
-@pytest.mark.parametrize("opening", [True, False])
 @pytest.mark.parametrize("case", READ_CHECKS)
-def test_an_order_read_by_id_raises_the_read_checks_first(
-    logged_out_client: Client, http: HttpMock, case: str, opening: bool
+def test_an_order_read_by_id_raises_the_read_checks(
+    logged_out_client: Client, http: HttpMock, case: str
 ):
     status, record, error = READ_CHECKS[case]
     http.get(OPTION_URL, status=status, json=record())
 
     with pytest.raises(error) as raised:
-        run(logged_out_client, option_for_order_by_id, OPTION_ID, opening=opening)
+        run(logged_out_client, option_for_order_by_id, OPTION_ID)
     if isinstance(raised.value, OptionNotFoundError):
         assert raised.value.option_id == OPTION_ID
     if isinstance(raised.value, IncompleteResponseError):
@@ -429,10 +365,6 @@ REFUSED: dict[str, tuple[Operation, str]] = {
         "expiration_date",
     ),
     "id": (lambda state: option_for_id(state, "not-an-id"), "option_id"),
-    "order-id": (
-        lambda state: option_for_order_by_id(state, "not-an-id", opening=True),
-        "option_id",
-    ),
 }
 
 

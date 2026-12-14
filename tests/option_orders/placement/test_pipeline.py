@@ -6,6 +6,7 @@ operations over copied fixtures; the whole request list is asserted, never a pre
 """
 
 import dataclasses
+import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -23,6 +24,8 @@ from greenrobin_stocks._option_orders._placement import (
     IdTarget,
     OrderKind,
     RawContract,
+    RawOptionId,
+    RawPrice,
     Side,
     SingleLegArgs,
     SingleLegSpec,
@@ -32,7 +35,7 @@ from greenrobin_stocks._option_orders._placement import (
     send_option_order,
     single_leg_order,
 )
-from greenrobin_stocks._options import FoundOption
+from greenrobin_stocks._options import CheckedContract, FoundOption
 from tests.conftest import HttpMock
 from tests.option_orders.placement.support import (
     ACCOUNT_URLS,
@@ -62,7 +65,9 @@ from tests.option_orders.placement.support import (
 pytestmark = pytest.mark.unit
 
 REF_ID = "00000000-0000-4000-8000-000000000000"
-CONTRACT = ContractTarget(SYMBOL, EXPIRATION, Decimal(STRIKE), "call")
+CONTRACT = ContractTarget(
+    SYMBOL.upper(), CheckedContract(datetime.date(2026, 1, 2), Decimal(STRIKE), "call")
+)
 BODY: dict[str, Any] = {
     "account": ACCOUNT_URLS[0],
     "direction": "debit",
@@ -77,6 +82,8 @@ BODY: dict[str, Any] = {
     "ref_id": REF_ID,
 }
 
+LIMIT_PRICE = RawPrice("price", "0.35")
+
 
 @pytest.fixture
 def fixed_ref_id(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -88,12 +95,12 @@ def spec(
     kind: OrderKind = "limit",
     *,
     by_id: bool = False,
-    limit_price: tuple[str, object] | None = ("price", "0.35"),
-    stop_price: tuple[str, object] | None = None,
+    limit_price: RawPrice | None = LIMIT_PRICE,
+    stop_price: RawPrice | None = None,
     **arguments: object,
 ) -> SingleLegSpec:
     """A spec built by the maker, as a method builds one."""
-    target = IdTarget(OPTION_ID) if by_id else RawContract(SYMBOL, EXPIRATION, STRIKE, "call")
+    target = RawOptionId(OPTION_ID) if by_id else RawContract(SYMBOL, EXPIRATION, STRIKE, "call")
     values: dict[str, object] = {
         "quantity": 2,
         "position_effect": "open",
@@ -229,8 +236,8 @@ def test_a_placement_sends_the_lookup_the_listing_and_one_post(client: Client, h
         pytest.param(
             {
                 "kind": "stop_limit",
-                "limit_price": ("limit_price", "0.40"),
-                "stop_price": ("stop_price", "0.35"),
+                "limit_price": RawPrice("limit_price", "0.40"),
+                "stop_price": RawPrice("stop_price", "0.35"),
             },
             {"trigger": "stop", "price": "0.40", "stop_price": "0.35"},
             id="buy-stop-limit",
@@ -254,7 +261,7 @@ def test_a_placement_sends_the_lookup_the_listing_and_one_post(client: Client, h
             id="sell-market",
         ),
         pytest.param(
-            {"limit_price": ("price", "0.350"), "quantity": "2.0", "time_in_force": "opg"},
+            {"limit_price": RawPrice("price", "0.350"), "quantity": "2.0", "time_in_force": "opg"},
             {"price": "0.350", "quantity": "2.0", "time_in_force": "opg"},
             id="digits-kept",
         ),
@@ -316,12 +323,12 @@ def test_the_default_account_is_the_marked_one_listed_last(client: Client, http:
 @pytest.mark.parametrize(
     ("order", "refused"),
     [
-        pytest.param({"limit_price": ("price", "0.37")}, "price is 0.37", id="limit"),
+        pytest.param({"limit_price": RawPrice("price", "0.37")}, "price is 0.37", id="limit"),
         pytest.param(
             {
                 "kind": "stop_limit",
-                "limit_price": ("limit_price", "0.40"),
-                "stop_price": ("stop_price", "1.62"),
+                "limit_price": RawPrice("limit_price", "0.40"),
+                "stop_price": RawPrice("stop_price", "1.62"),
             },
             "stop_price is 1.62",
             id="stop-price",
@@ -329,8 +336,8 @@ def test_the_default_account_is_the_marked_one_listed_last(client: Client, http:
         pytest.param(
             {
                 "kind": "stop_limit",
-                "limit_price": ("limit_price", "0.37"),
-                "stop_price": ("stop_price", "1.62"),
+                "limit_price": RawPrice("limit_price", "0.37"),
+                "stop_price": RawPrice("stop_price", "1.62"),
             },
             "limit_price is 0.37",
             id="limit-price-first",
@@ -363,8 +370,8 @@ def test_each_stop_limit_price_is_checked_against_its_own_band(client: Client, h
                 spec(
                     kind="stop_limit",
                     by_id=True,
-                    limit_price=("limit_price", "0.37"),
-                    stop_price=("stop_price", "3.01"),
+                    limit_price=RawPrice("limit_price", "0.37"),
+                    stop_price=RawPrice("stop_price", "3.01"),
                 ),
             )
         )
@@ -378,7 +385,7 @@ def test_an_option_without_ticks_takes_any_whole_cent_price(client: Client, http
     answer_listing(http)
     answer_post(http)
 
-    client._run(place_single_leg(client._state, spec(limit_price=("price", "0.37"))))
+    client._run(place_single_leg(client._state, spec(limit_price=RawPrice("price", "0.37"))))
 
     assert requests(http) == [*CONTRACT_LOOKUP, LISTING, order_post({**BODY, "price": "0.37"})]
 

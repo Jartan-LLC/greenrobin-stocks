@@ -83,8 +83,8 @@ LIMIT_PRICE = "30000.01"
 STOP_PRICE = "90150.03"
 """One and a half times the ask, ceiled to the pair's quote increment."""
 SMALLEST = "0.00001"
-TEXT_REPLY = "cancelled, reply text/plain, status 200; read back canceled"
-RESTED = "rested, cancel confirmed, reply text/plain, status 200; time in force answered: {}"
+CANCELLED_REPLY = "cancelled, reply application/json, status 200; read back canceled"
+RESTED = "rested, cancel confirmed, reply application/json, status 200; time in force answered: {}"
 REFUSED = "rejected, CryptoApiOrderRefusedError, status 400"
 RAW_RESTED = (
     "rested, cancel confirmed, reply application/json, status 200; time in force answered: gtc"
@@ -111,9 +111,9 @@ class OfficialApi:
     Orders are placed on v1's path and listed, read by id and cancelled on v2's, which
     refuses a read whose ``account_number`` isn't the account's. ``duplicate`` answers the
     second order with the first's client order id: ``"refuse"``, ``"new"`` (a second order) or
-    ``"first"`` (the first order again). ``cancel_reply`` is ``"text"`` (a ``text/plain``
-    sentence), ``"empty"``, ``"json"`` (the order), ``"string"`` (a JSON string, as v2
-    answers) or ``"refuse"`` (a 400, the order left open). ``refused_reads`` refuses the GETs
+    ``"first"`` (the first order again). ``cancel_reply`` is ``"string"`` (a JSON string, as
+    v2 answers, the default), ``"text"`` (a ``text/plain`` sentence), ``"empty"``, ``"json"``
+    (the order) or ``"refuse"`` (a 400, the order left open). ``refused_reads`` refuses the GETs
     of the URLs it holds. ``placed_state`` is the state a placed order is answered in, unless
     ``placed_states`` gives the next orders' states in turn; ``cancel_takes`` says whether a
     cancel leaves the order cancelled, and ``cancel_fill`` the quantity it shows filled; ``bid``
@@ -130,7 +130,7 @@ class OfficialApi:
     http: HttpMock
     limit: Answer = "ok"
     duplicate: str = "refuse"
-    cancel_reply: str = "text"
+    cancel_reply: str = "string"
     stops: Mapping[str, Answer] = field(default_factory=dict[str, Answer])
     default_time_in_force: str | None = "gtc"
     filters_state: bool = True
@@ -481,7 +481,7 @@ def test_the_section_places_reads_cancels_and_counts_on_the_owners_keys(
     assert ran.outcome(STATE_FILTER) == (
         "open: lists it; partially_filled: doesn't list it; orders with its client order id: 1"
     )
-    assert ran.outcome(CANCEL) == TEXT_REPLY
+    assert ran.outcome(CANCEL) == CANCELLED_REPLY
     for step in STOPS:
         assert ran.outcome(step) == RESTED.format(step.rsplit(" ", 1)[1]), step
     assert ran.outcome(COOKIES) == "none set"
@@ -573,10 +573,10 @@ def test_an_accepted_duplicate_is_a_second_order_cancelled_at_once(
 
     ran = run_section()
 
-    assert ran.outcome(DUPLICATE) == f"accepted as a second order; {TEXT_REPLY}"
+    assert ran.outcome(DUPLICATE) == f"accepted as a second order; {CANCELLED_REPLY}"
     first, second, *_ = api.orders
     assert ran.cancelled()[:2] == [second, first]
-    assert ran.outcome(CANCEL) == TEXT_REPLY
+    assert ran.outcome(CANCEL) == CANCELLED_REPLY
     assert not any(line.startswith("still open") for line in ran.outside)
     assert ran.code == 0
 
@@ -642,7 +642,7 @@ def test_a_duplicate_answered_with_the_first_order_places_nothing_more(
     ran = run_section()
 
     assert ran.outcome(DUPLICATE) == "accepted, answered with the first order"
-    assert ran.outcome(CANCEL) == TEXT_REPLY
+    assert ran.outcome(CANCEL) == CANCELLED_REPLY
     # One order per write but the duplicate
     assert len(api.orders) == len(WRITES) - 1
     assert not any(line.startswith("still open") for line in ran.outside)
@@ -1313,7 +1313,7 @@ def test_a_cancelled_order_with_nothing_filled_is_cancelled_cleanly(
 
     ran = run_section()
 
-    assert ran.outcome(CANCEL) == TEXT_REPLY
+    assert ran.outcome(CANCEL) == CANCELLED_REPLY
     assert ran.code == 0
 
 
@@ -1774,8 +1774,10 @@ def raw_order_read(api: OfficialApi, request: httpx2.Request) -> bool:
     return by_id(request) and any(order_id in str(request.url) for order_id in api.raw_ids)
 
 
-RAW_TEXT_REPLY = "cancel confirmed, reply text/plain, status 200; time in force answered: gtc"
-"""How the raw v2 limit buy's line ends after a cancel answered with a sentence."""
+RAW_CANCEL_REPLY = (
+    "cancel confirmed, reply application/json, status 200; time in force answered: gtc"
+)
+"""How the raw v2 limit buy's line ends after a cancel answered with a JSON string."""
 
 
 @pytest.mark.parametrize("state", ["pending", "queued"])
@@ -1787,7 +1789,7 @@ def test_a_raw_v2_order_answered_in_a_state_neither_open_nor_ended_is_cancelled_
 
     ran = run_section()
 
-    assert ran.outcome(RAW) == f"{state} when placed; {state} before its cancel, {RAW_TEXT_REPLY}"
+    assert ran.outcome(RAW) == f"{state} when placed; {state} before its cancel, {RAW_CANCEL_REPLY}"
     assert len(raw_cancels(ran, api)) == 1
     assert api.orders[raw_id(api)]["state"] == "canceled"
     assert not any(line.startswith(("still open", "round trip")) for line in ran.outside)
@@ -1829,7 +1831,7 @@ def test_a_raw_v2_order_found_pending_before_its_cancel_is_cancelled_anyway(
 
     ran = run_section()
 
-    assert ran.outcome(RAW) == f"pending before its cancel, {RAW_TEXT_REPLY}"
+    assert ran.outcome(RAW) == f"pending before its cancel, {RAW_CANCEL_REPLY}"
     assert len(raw_cancels(ran, api)) == 1
     assert not any(line.startswith(("still open", "round trip")) for line in ran.outside)
     assert ran.code == 0
@@ -1874,7 +1876,7 @@ def test_a_raw_v2_order_not_read_before_its_cancel_is_cancelled_anyway(
     ran = run_section()
 
     assert ran.outcome(RAW) == (
-        f"not read before its cancel, RequestRefusedError, status 404, {RAW_TEXT_REPLY}"
+        f"not read before its cancel, RequestRefusedError, status 404, {RAW_CANCEL_REPLY}"
     )
     assert len(raw_cancels(ran, api)) == 1
     assert api.orders[raw_id(api)]["state"] == "canceled"

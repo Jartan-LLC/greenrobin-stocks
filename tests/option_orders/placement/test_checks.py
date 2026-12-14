@@ -1,6 +1,7 @@
 """The option-order vocabulary and argument checks, each pure and run directly."""
 
 import dataclasses
+import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -15,6 +16,7 @@ from greenrobin_stocks._option_orders._placement.checks import (
     CallerPrice,
     ContractTarget,
     IdTarget,
+    LimitPrices,
     OrderKind,
     Side,
     SingleLegSpec,
@@ -23,6 +25,7 @@ from greenrobin_stocks._option_orders._placement.checks import (
     check_price,
     check_whole_quantity,
 )
+from greenrobin_stocks._options import CheckedContract
 from tests.option_orders.placement.support import OPTION_ID, exactly
 
 pytestmark = pytest.mark.unit
@@ -47,13 +50,11 @@ def test_the_aliases_name_the_sides_and_the_kinds():
 def spec(**changes: Any) -> SingleLegSpec:
     values: dict[str, Any] = {
         "side": "buy",
-        "kind": "limit",
         "target": IdTarget(OPTION_ID),
         "quantity": Decimal(2),
         "position_effect": "open",
         "direction": "debit",
-        "limit_price": CallerPrice("price", Decimal("0.35")),
-        "stop_price": None,
+        "prices": LimitPrices(CallerPrice("price", Decimal("0.35"))),
         "time_in_force": "gtc",
         "account_number": None,
     }
@@ -64,7 +65,12 @@ def spec(**changes: Any) -> SingleLegSpec:
 @pytest.mark.parametrize(
     ("instance", "field"),
     [
-        (ContractTarget("aapl", "2026-01-02", Decimal("122.5555"), "call"), "strike"),
+        (
+            ContractTarget(
+                "AAPL", CheckedContract(datetime.date(2026, 1, 2), Decimal("122.5555"), "call")
+            ),
+            "contract",
+        ),
         (IdTarget(OPTION_ID), "option_id"),
         (spec(), "quantity"),
     ],
@@ -75,28 +81,32 @@ def test_targets_and_spec_are_frozen(instance: object, field: str):
         setattr(instance, field, None)
 
 
+# A symbol and a contract no check would pass, of the types the target holds.
+UNCHECKED_TARGET = ContractTarget(
+    "", CheckedContract(datetime.date(2026, 1, 2), Decimal(-5), "both")
+)
+
+
 def test_building_a_spec_or_target_directly_runs_no_check():
     unchecked = spec(
         side="buy",
         direction="credit",
         quantity=Decimal(-1),
         position_effect="both",
-        limit_price=CallerPrice("price", Decimal("0.355")),
+        prices=LimitPrices(CallerPrice("price", Decimal("0.355"))),
         time_in_force="day",
-        target=ContractTarget("", "not-a-date", Decimal(-5), "both"),
+        target=UNCHECKED_TARGET,
     )
 
     assert unchecked.quantity == Decimal(-1)
-    assert unchecked.target == ContractTarget("", "not-a-date", Decimal(-5), "both")
+    assert unchecked.target == UNCHECKED_TARGET
     assert [field.name for field in dataclasses.fields(SingleLegSpec)] == [
         "side",
-        "kind",
         "target",
         "quantity",
         "position_effect",
         "direction",
-        "limit_price",
-        "stop_price",
+        "prices",
         "time_in_force",
         "account_number",
     ]

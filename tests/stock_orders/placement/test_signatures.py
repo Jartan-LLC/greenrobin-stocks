@@ -11,7 +11,6 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, StockOrder
 from greenrobin_stocks._stock_orders import _placement
-from greenrobin_stocks._stock_orders._placement import methods
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.stock_orders.placement.support import (
@@ -20,6 +19,7 @@ from tests.stock_orders.placement.support import (
     answer_placement,
     taking,
 )
+from tests.stock_orders.placement.test_placement_surface import KIND_MODULES
 
 pytestmark = pytest.mark.unit
 
@@ -90,12 +90,17 @@ NUMBER_PARAMETERS = {"quantity", "amount_in_dollars", "limit_price", "stop_price
 CHOICE_PARAMETERS = {"side", "trail_type", "time_in_force", "market_hours"}
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 MIXINS = [
-    pytest.param(methods.SyncMethods, id="SyncMethods"),
-    pytest.param(methods.AsyncMethods, id="AsyncMethods"),
+    pytest.param(_placement.SyncMethods, id="SyncMethods"),
+    pytest.param(_placement.AsyncMethods, id="AsyncMethods"),
 ]
 PLACEMENT_DIR = Path(_placement.__file__).parent
 SIZE_NOQA = re.compile(r"noqa: [^\n]*\b(PLR0911|PLR0912|PLR0915|C901)\b")
 ARGUMENTS_NOQA = re.compile(r"noqa: PLR0913(.*)$", re.MULTILINE)
+
+
+def kind_mixins(mixin: type) -> list[type]:
+    """The kind modules' mixins of ``mixin``'s driver, ``SyncMethods`` or ``AsyncMethods``."""
+    return [getattr(module, mixin.__name__) for module in KIND_MODULES]
 
 
 def described(method: object) -> list[tuple[str, object, object]]:
@@ -141,7 +146,8 @@ def test_each_async_twin_is_a_coroutine_and_the_sync_one_isnt(name: str):
 def test_placements_own_order_methods_are_exactly_the_signature_table(mixin: type):
     own = {
         name
-        for name, value in vars(mixin).items()
+        for kind in kind_mixins(mixin)
+        for name, value in vars(kind).items()
         if (name == "order" or name.startswith("order_")) and callable(value)
     }
 
@@ -151,13 +157,15 @@ def test_placements_own_order_methods_are_exactly_the_signature_table(mixin: typ
 @pytest.mark.parametrize(
     ("cls", "mixin"),
     [
-        pytest.param(Client, methods.SyncMethods, id="Client"),
-        pytest.param(AsyncClient, methods.AsyncMethods, id="AsyncClient"),
+        pytest.param(Client, _placement.SyncMethods, id="Client"),
+        pytest.param(AsyncClient, _placement.AsyncMethods, id="AsyncClient"),
     ],
 )
 @pytest.mark.parametrize("name", sorted(SIGNATURES))
 def test_each_client_method_is_placements(cls: type, mixin: type, name: str):
-    assert getattr(cls, name) is vars(mixin)[name]
+    owners = [vars(kind)[name] for kind in kind_mixins(mixin) if name in vars(kind)]
+
+    assert owners == [getattr(cls, name)]
 
 
 @pytest.mark.parametrize("mixin", MIXINS)
@@ -237,7 +245,9 @@ def test_every_argument_count_noqa_names_the_convention_rules(path: Path):
 
 
 def test_the_methods_with_more_arguments_than_ruff_allows_carry_the_noqa():
-    source = (PLACEMENT_DIR / "methods.py").read_text(encoding="utf-8")
+    source = "".join(
+        Path(module.__file__ or "").read_text(encoding="utf-8") for module in KIND_MODULES
+    )
     # Two twins per method over ruff's limit of five arguments after self.
     expected = 2 * sum(len(signature) > 5 for signature in SIGNATURES.values())
 

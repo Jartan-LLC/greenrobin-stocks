@@ -12,12 +12,13 @@ caller sees.
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
+from greenrobin_stocks._crypto_trading_api.order_echo import differing_field
 from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
 from greenrobin_stocks._crypto_trading_api.order_reads import open_items, read_order_answer
 from greenrobin_stocks._crypto_trading_api.order_vocabulary import ORDERS_PATH
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._crypto_trading_api.signed import signed_exchange
-from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._models.base import build
 from greenrobin_stocks._orders.cancel_all import (
     CancelAllNames,
     CancelAllProgress,
@@ -27,70 +28,68 @@ from greenrobin_stocks._orders.cancel_all import (
 )
 from greenrobin_stocks._orders.ids import check_order_id, is_order_id
 from greenrobin_stocks._request import UnexpectedResponseError
+from greenrobin_stocks._request.entries import CANCEL_OUTCOME, reply_record, unreadable_reply
 
 
 def _cancel_path(order_id: str) -> str:
     return f"{ORDERS_PATH}{order_id}/cancel/"
 
 
-def _unconfirmed_cancel(
-    order_id: str, *, status: int | None, body: object, reason: str
-) -> UnexpectedResponseError:
-    return UnexpectedResponseError(
-        method="POST",
-        url=OFFICIAL_HOST + _cancel_path(order_id),
-        status=status,
-        body=body,
-        detail=f"the cancel may have been accepted, but its reply {reason}",
-    )
-
-
 def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | None]:
     """Send the cancel of ``order_id``, already checked, once, and read its answer.
 
     The one place that decides what a cancel's 2xx answer means, for one cancel and for
-    cancel-all alike.
+    cancel-all alike. An order in the answer is compared with ``order_id`` by
+    ``differing_field``, so the same id in another letter case names the same order.
 
     Returns:
-        The order Robinhood answers with; ``None`` for an answer that holds no order: no
-        body, ``{}``, a ``text/plain`` answer or a JSON string, as v2 answers.
+        The order Robinhood answers with, as it wrote it; ``None`` for an answer that holds
+        no order: no body, ``{}`` or a JSON string, as v2 answers.
 
     Raises:
-        UnexpectedResponseError: The answer can't be decoded, is neither JSON nor
-            ``text/plain``, is JSON other than a string that can't be read as an order, or
+        UnexpectedResponseError: The answer can't be decoded, isn't JSON (a ``text/plain``
+            answer included), is JSON other than a string that can't be read as an order, or
             is a non-empty object with no order ``id`` or another order's; the cancel may
             have been accepted. ``status`` and ``body`` hold the answer, or ``None`` when it
             can't be decoded.
     """
     # v2 answers a cancel it took with a JSON string, not the order its spec gives, so a 2xx
-    # JSON string is success, as an empty answer and a 2xx text/plain answer that isn't JSON
-    # are; neither is read for what it says. Only here is such an answer success. Any other
-    # body, such as a gateway's HTML page, may have come after the cancel was accepted.
+    # JSON string is success, as an empty answer is; neither is read for what it says. Only
+    # here is such an answer success. Any other body, a text/plain sentence or a gateway's
+    # HTML page, may have come after the cancel was accepted.
+    path = _cancel_path(order_id)
+    url = OFFICIAL_HOST + path
     try:
-        answer = yield from signed_exchange(
-            state, "POST", _cancel_path(order_id), plain_text_ok=True
-        )
+        answer = yield from signed_exchange(state, "POST", path)
     except UnexpectedResponseError as error:
-        # With no status, httpx2 couldn't decode the answer's content encoding.
-        reason = "can't be decoded" if error.status is None else "is neither JSON nor text/plain"
-        raise _unconfirmed_cancel(
-            order_id, status=error.status, body=error.body, reason=reason
+        # The request path raises before there is an ``Answer`` for ``unreadable_reply``, so
+        # its one form is written out here. With no status, httpx2 couldn't decode the
+        # answer's content encoding.
+        reason = "it can't be decoded" if error.status is None else "it isn't JSON"
+        raise UnexpectedResponseError(
+            method="POST",
+            url=url,
+            status=error.status,
+            body=error.body,
+            detail=f"the reply can't be read as an order ({reason}); {CANCEL_OUTCOME}",
         ) from error
     if answer.value is None or answer.value == {} or isinstance(answer.value, str):
         return None
-    try:
-        order = build(CryptoApiOrder, answer.value)
-    except UnreadableFieldError as error:
-        raise _unconfirmed_cancel(
-            order_id, status=answer.status, body=answer.value, reason=f"can't be read: {error}"
-        ) from error
-    if not order.id:
-        raise _unconfirmed_cancel(
-            order_id, status=answer.status, body=answer.value, reason="has no order id"
-        )
-    if order.id != order_id:
-        raise _unconfirmed_cancel(
-            order_id, status=answer.status, body=answer.value, reason="names another order"
+    order = reply_record(
+        answer,
+        lambda value: build(CryptoApiOrder, value),
+        lambda read: read.id,
+        url=url,
+        record="an order",
+        outcome=CANCEL_OUTCOME,
+    )
+    if differing_field(order, {"id": order_id}) is not None:
+        raise unreadable_reply(
+            answer,
+            url=url,
+            record="an order",
+            reason="it names another order",
+            outcome=CANCEL_OUTCOME,
         )
     return order
 
@@ -205,11 +204,11 @@ class SyncMethods(SyncCore):
                 answer.
             UnexpectedResponseError: The account or order answer isn't JSON, or the account
                 answer isn't an object, and no cancel is sent; or Robinhood answered the
-                cancel 2xx with a body that is neither JSON nor ``text/plain``, such as a
+                cancel 2xx with a body that isn't JSON, such as a ``text/plain`` sentence or a
                 gateway's HTML page, or with JSON other than a string that can't be read as
-                an order or is a non-empty object with no order ``id`` or another order's;
-                the cancel may have been accepted. Its ``status`` and ``body`` hold the
-                answer.
+                an order or is a non-empty object with no order ``id`` or another order's, an
+                id in another letter case naming the same order; the cancel may have been
+                accepted. Its ``status`` and ``body`` hold the answer.
             RequestTimeoutError: The account read or the order read got no answer in time,
                 and no cancel is sent; or the cancel got none, and it may have been accepted.
             ConnectionFailedError: The account read or the order read couldn't reach
@@ -320,11 +319,11 @@ class AsyncMethods(AsyncCore):
                 answer.
             UnexpectedResponseError: The account or order answer isn't JSON, or the account
                 answer isn't an object, and no cancel is sent; or Robinhood answered the
-                cancel 2xx with a body that is neither JSON nor ``text/plain``, such as a
+                cancel 2xx with a body that isn't JSON, such as a ``text/plain`` sentence or a
                 gateway's HTML page, or with JSON other than a string that can't be read as
-                an order or is a non-empty object with no order ``id`` or another order's;
-                the cancel may have been accepted. Its ``status`` and ``body`` hold the
-                answer.
+                an order or is a non-empty object with no order ``id`` or another order's, an
+                id in another letter case naming the same order; the cancel may have been
+                accepted. Its ``status`` and ``body`` hold the answer.
             RequestTimeoutError: The account read or the order read got no answer in time,
                 and no cancel is sent; or the cancel got none, and it may have been accepted.
             ConnectionFailedError: The account read or the order read couldn't reach

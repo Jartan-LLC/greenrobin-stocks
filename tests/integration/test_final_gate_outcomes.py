@@ -288,14 +288,14 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         "crypto API state filter reads": (
             "open: lists it; partially_filled: doesn't list it; orders with its client order id: 1"
         ),
-        "crypto API cancel": "cancelled, reply text/plain, status 200; read back canceled",
+        "crypto API cancel": "cancelled, reply application/json, status 200; read back canceled",
         **{
-            stop: "rested, cancel confirmed, reply text/plain, status 200; time in force"
+            stop: "rested, cancel confirmed, reply application/json, status 200; time in force"
             f" answered: {stop.rsplit(' ', 1)[1]}"
             for stop in API_STOPS
         },
         "crypto API raw v2 limit buy": (
-            "rested, cancel confirmed, reply text/plain, status 200; time in force answered: gtc"
+            "rested, cancel confirmed, reply application/json, status 200; time in force answered: gtc"
         ),
         "crypto API cookies": "none set",
         "crypto API order states": "canceled 6; outside the five known: none",

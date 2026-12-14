@@ -657,6 +657,20 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   one sent; the message names the field, not the values. A field the reply leaves out isn't
   compared, ids and words compare without regard to letter case, and numbers by value, so
   `"0.10"` and `0.1` are the same price.
+- `cancel_crypto_api_order` returns the order when Robinhood's reply names its id in another
+  letter case (it raised `UnexpectedResponseError`), and raises `UnexpectedResponseError`, the
+  cancel may have been accepted, for a 2xx `text/plain` reply instead of returning `None`. A 2xx
+  JSON string, as v2 answers, still returns `None`, and `post_crypto_api_raw` still returns
+  `None` for a `text/plain` reply. In `cancel_all_crypto_api_orders`, a cancel answered with
+  `text/plain` counts as failed.
+- `Client.close()`, `await AsyncClient.close()` and leaving the client's `with` or `async with`
+  block close every quote stream the client opened, also when you passed `http_client`: the
+  stream's loop ends without an exception and Robinhood gets a normal close. Before, a
+  `QuoteStream` outlived its client, an `AsyncQuoteStream` raised `QuoteStreamEndedError`, and
+  with your own `http_client` the close ended neither. An `http_client` you passed still stays
+  open for you to close; closing it yourself, without the client's `close()`, can leave a
+  `QuoteStream` read blocked. A `stream_quotes` call whose opening the client's close stops
+  raises `ConnectionFailedError`.
 
 ### Removed
 
@@ -759,6 +773,9 @@ what to change.
   it was sent with `account_id: null` (#90)
 - The app-approval wait stops checking as soon as the approval succeeds. Before, it kept
   polling (#91)
+- Closing a `Client` while one of its quote streams is open ends the stream, and the process
+  exits. Before, a read blocked on another thread waited until the stream's next keepalive, and
+  the process hung at exit (#193)
 
 [Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/commits/main
 [migration guide]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html

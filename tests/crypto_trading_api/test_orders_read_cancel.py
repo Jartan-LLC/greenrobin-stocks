@@ -3,9 +3,8 @@
 The read is the account read, then one signed GET of the v2 order with the account's number.
 The cancel sends the same two reads first, the order's only to learn that v2 knows its id, then
 one signed POST to v2 with no body; a failed read sends no POST. The cancel takes a 2xx JSON
-string, as v2 answers, and a 2xx ``text/plain`` answer that isn't JSON as success; the read
-still raises for a ``text/plain`` answer, and the cancel raises for a non-JSON answer of any
-other type.
+string, as v2 answers, as success; the read and the cancel raise for a non-JSON answer of any
+type, ``text/plain`` included (``test_orders_cancel_reply.py``).
 """
 
 import re
@@ -26,6 +25,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._request.entries import CANCEL_OUTCOME
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
     ACCOUNT_READ,
@@ -49,7 +49,6 @@ ORDER_URL = f"{ORDERS_URL}{ORDER_ID}/"
 CANCEL_URL = f"{ORDERS_URL}{ORDER_ID}/cancel/"
 # A refusal's body, shaped as v2 answers an id it doesn't know: an object keyed type and errors.
 NOT_FOUND = {"type": "client_error", "errors": [{"attr": None, "detail": "Not found."}]}
-SUBMITTED = f"Cancel request has been submitted for order {ORDER_ID}"
 # The requests a cancel sends before its POST, and the POST itself.
 CANCEL_READS = [ACCOUNT_READ, ("GET", on_account(f"{ORDERS}{ORDER_ID}/"))]
 CANCEL_POST = ("POST", f"{ORDERS}{ORDER_ID}/cancel/")
@@ -170,11 +169,6 @@ def test_an_order_whose_read_holds_a_value_the_model_cant_read_is_still_cancelle
 @pytest.mark.parametrize(
     "reply",
     [
-        pytest.param({"body": SUBMITTED}, id="text"),
-        pytest.param(
-            {"body": SUBMITTED, "headers": {"Content-Type": "Text/Plain; charset=utf-8"}},
-            id="text-with-charset",
-        ),
         pytest.param({"body": ""}, id="empty"),
         pytest.param({"json": {}}, id="empty-object"),
         pytest.param({"json": None}, id="null"),
@@ -230,9 +224,7 @@ def test_a_cancel_answer_that_cant_be_read_says_the_cancel_may_have_been_accepte
         200,
         answer,
     )
-    assert str(error).endswith(
-        f"the cancel may have been accepted, but its reply can't be read: {reason}"
-    )
+    assert str(error).endswith(f"the reply can't be read as an order ({reason}); {CANCEL_OUTCOME}")
     assert "synthetic" not in str(error)
     assert isinstance(error.__cause__, UnreadableFieldError)
     assert methods_sent(http) == [*CANCEL_READS, CANCEL_POST]
@@ -263,7 +255,9 @@ def test_a_cancel_answer_with_no_order_id_says_the_cancel_may_have_been_accepted
         200,
         answer,
     )
-    assert str(error).endswith("the cancel may have been accepted, but its reply has no order id")
+    assert str(error).endswith(
+        f"the reply can't be read as an order (it has no id); {CANCEL_OUTCOME}"
+    )
     assert methods_sent(http) == [*CANCEL_READS, CANCEL_POST]
 
 
@@ -281,7 +275,7 @@ def test_a_cancel_answer_naming_another_order_says_the_cancel_may_have_been_acce
     assert type(error) is UnexpectedResponseError
     assert (error.status, error.body) == (200, answer)
     assert str(error).endswith(
-        "the cancel may have been accepted, but its reply names another order"
+        f"the reply can't be read as an order (it names another order); {CANCEL_OUTCOME}"
     )
     assert methods_sent(http) == [*CANCEL_READS, CANCEL_POST]
 
@@ -305,7 +299,7 @@ def test_a_cancel_answer_neither_json_nor_text_says_the_cancel_may_have_been_acc
         text,
     )
     assert str(error).endswith(
-        "the cancel may have been accepted, but its reply is neither JSON nor text/plain"
+        f"the reply can't be read as an order (it isn't JSON); {CANCEL_OUTCOME}"
     )
     assert methods_sent(http) == [*CANCEL_READS, CANCEL_POST]
 
@@ -319,7 +313,9 @@ def test_a_cancel_answer_that_cant_be_decoded_says_so(client: Client, http: Http
 
     error = raised.value
     assert (error.status, error.body) == (None, None)
-    assert str(error).endswith("the cancel may have been accepted, but its reply can't be decoded")
+    assert str(error).endswith(
+        f"the reply can't be read as an order (it can't be decoded); {CANCEL_OUTCOME}"
+    )
 
 
 # A failed cancel raises its kind and is never resent

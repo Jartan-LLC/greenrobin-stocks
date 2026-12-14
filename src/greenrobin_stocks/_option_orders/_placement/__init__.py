@@ -23,13 +23,17 @@ from greenrobin_stocks._option_orders._placement.checks import ContractTarget as
 from greenrobin_stocks._option_orders._placement.checks import IdTarget as IdTarget
 from greenrobin_stocks._option_orders._placement.checks import OrderKind as OrderKind
 from greenrobin_stocks._option_orders._placement.checks import RawContract as RawContract
+from greenrobin_stocks._option_orders._placement.checks import RawOptionId as RawOptionId
+from greenrobin_stocks._option_orders._placement.checks import RawPrice as RawPrice
 from greenrobin_stocks._option_orders._placement.checks import Side as Side
 from greenrobin_stocks._option_orders._placement.checks import SingleLegArgs as SingleLegArgs
 from greenrobin_stocks._option_orders._placement.checks import SingleLegSpec as SingleLegSpec
+from greenrobin_stocks._option_orders._placement.checks import TimeInForce as TimeInForce
 from greenrobin_stocks._option_orders._placement.checks import check_choice as check_choice
 from greenrobin_stocks._option_orders._placement.checks import (
     check_contract_target as check_contract_target,
 )
+from greenrobin_stocks._option_orders._placement.checks import check_option_id as check_option_id
 from greenrobin_stocks._option_orders._placement.checks import check_price as check_price
 from greenrobin_stocks._option_orders._placement.checks import (
     check_whole_quantity as check_whole_quantity,
@@ -38,6 +42,7 @@ from greenrobin_stocks._option_orders._placement.checks import single_leg_order 
 from greenrobin_stocks._option_orders._placement.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._option_orders._placement.methods import SyncMethods as SyncMethods
 from greenrobin_stocks._option_orders._placement.pipeline import find_option as find_option
+from greenrobin_stocks._option_orders._placement.pipeline import place_order as place_order
 from greenrobin_stocks._option_orders._placement.pipeline import (
     place_single_leg as place_single_leg,
 )

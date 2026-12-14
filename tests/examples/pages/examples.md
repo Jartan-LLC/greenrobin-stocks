@@ -89,8 +89,8 @@ asyncio.run(main())
 stream; iterating it gives one
 [`StockQuoteUpdate`](project:#greenrobin_stocks.StockQuoteUpdate) per update, as it arrives. An
 update holds only the fields its message carries, so a field it doesn't carry reads `None`. The
-loop below stops after three updates; leaving the `with` block closes the stream, which must
-happen before the client closes. A share-class symbol such as `BRK.B` may get no update
+loop below stops after three updates; leaving the `with` block closes the stream, as closing the
+client would. A share-class symbol such as `BRK.B` may get no update
 ([Limitations](project:limitations.md#quote-streams)).
 
 ```python stream-quotes-client

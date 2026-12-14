@@ -98,6 +98,7 @@ PROVIDERS = {
 }
 SHARED = {
     "greenrobin_stocks._core",
+    "greenrobin_stocks._core.files",
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.base",
     "greenrobin_stocks._documents._keys",

@@ -485,11 +485,11 @@ tokens Robinhood issued.
 
 **Mark:** Review
 
-### R-7 A result that arrives over time is a stream the caller closes
+### R-7 A result that arrives over time is a stream the caller may close; closing its client ends it
 
 A call whose results arrive over time on a connection it keeps open, such as a subscription to
 quote updates, returns a stream: an open connection the caller reads one model at a time and
-closes when they are done.
+may close when they are done. Closing the client that opened it ends it.
 
 - **The call.** Calling the `Client` method, or awaiting the `AsyncClient` method, checks and
   looks up its input, opens the connection, sends every symbol of the set in one subscription
@@ -512,17 +512,23 @@ closes when they are done.
   stopping again does nothing.
   - `close()` may be called from another thread while the loop waits, and `aclose()` from
     another task: the wait ends at once, with no model. A second stop from another thread or
-    task returns at once, possibly before the first has released the connection.
+    task returns once the first has released the connection.
+  - Closing the client (`close()` on `Client`, awaiting `close()` on `AsyncClient`), or leaving
+    its `with` or `async with` block, ends every stream the client opened as a stop does, also
+    when the caller passed `http_client`. An `http_client` the caller passed stays open for them
+    to close; closing it directly, without the client's `close()`, is outside the library's
+    control and can leave a `Client` stream's read blocked.
+  - A call whose opening the client's close stops raises `ConnectionFailedError`.
   - Cancelling the task that waits on an `AsyncClient` stream closes the connection, and the
     cancellation propagates.
   - When the caller's code raises inside the block or leaves it, the connection is closed and
     the caller sees their own exception.
-- **Failures (R-6).** The loop ends normally only after the caller stops the stream. Every other
-  end raises from the loop: a refused message, a stream that Robinhood ends or whose connection
-  is lost, a stream silent for longer than the method's documented bound. An unknown symbol
-  raises, naming it, before the stream is opened; R-8's one-entry-per-symbol exception doesn't
-  apply. A symbol the lookup knows but the stream answers under another spelling isn't caught:
-  its events don't match the symbol sent, and the stream doesn't update.
+- **Failures (R-6).** The loop ends normally only after the caller stops the stream or closes its
+  client. Every other end raises from the loop: a refused message, a stream that Robinhood ends
+  or whose connection is lost, a stream silent for longer than the method's documented bound. An
+  unknown symbol raises, naming it, before the stream is opened; R-8's one-entry-per-symbol
+  exception doesn't apply. A symbol the lookup knows but the stream answers under another
+  spelling isn't caught: its events don't match the symbol sent, and the stream doesn't update.
 - **Waiting.** On `Client`, the calling thread waits for each update. On `AsyncClient`, every
   wait (the lookup, the opening, each update and the close) is awaited, so other tasks run
   meanwhile and nothing blocks the event loop.
@@ -589,8 +595,9 @@ apart:
 - Where the method's return type includes `None`, a reply with no body returns `None`, and so
   does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the record
   raises the same `UnexpectedResponseError` for such a reply instead. The official Crypto
-  Trading API's cancel also returns `None` for a 2xx `text/plain` body and a 2xx JSON string: v2
-  answers a cancel it took with a JSON string.
+  Trading API's cancel also returns `None` for a 2xx JSON string, since v2 answers a cancel it
+  took with one; a 2xx `text/plain` body raises `UnexpectedResponseError`, as for every other
+  typed POST.
   `post_crypto_api_raw` reads no reply as a record: it returns the decoded JSON, and `None` for
   an empty or 2xx `text/plain` reply.
 - The POST is sent once, and sent again only after a 401 that renews the session (the official

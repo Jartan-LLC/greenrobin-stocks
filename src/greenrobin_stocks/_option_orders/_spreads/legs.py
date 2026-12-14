@@ -8,9 +8,10 @@ raw arguments. Building a spec directly runs no check.
 A leg names its option either by ``option_id`` or by its contract (``expiration_date``,
 ``strike``, ``option_type``), never both, and always gives ``effect``, ``action`` and
 ``ratio_quantity``. Every refusal of a leg names it by its position, ``spread[i]``. A leg's
-``expiration_date`` is checked here with the caller date rule and held as its ``YYYY-MM-DD``
-text; its ``option_id`` is held as given, and ``resolve_spread_legs`` checks it, for every leg,
-before any leg's request.
+contract is checked when the leg is (:func:`check_leg`), with the caller date rule for its
+``expiration_date``; its ``option_id`` is held as given until :func:`spread_order`'s last check,
+which checks every leg's id, in leg order, after ``time_in_force``. Nothing later checks either
+again.
 
 >>> leg = {"option_id": "58ed3651-0ef6-5622-97ba-9152a88f9150", "effect": "open",
 ...        "action": "buy", "ratio_quantity": 1}
@@ -25,7 +26,7 @@ ValueError: spread[1] has the key 'optionType', renamed 'option_type' in 4.0.0
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, cast
+from typing import Final, Generic, TypeVar, cast
 
 from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._market_data import normalize_symbol
@@ -37,9 +38,12 @@ from greenrobin_stocks._option_orders._placement import (
     ContractTarget,
     IdTarget,
     RawContract,
+    RawOptionId,
     Side,
+    TimeInForce,
     check_choice,
     check_contract_target,
+    check_option_id,
     check_price,
     check_whole_quantity,
 )
@@ -67,10 +71,18 @@ CONTRACT_KEYS: Final[tuple[str, ...]] = ("expiration_date", "strike", "option_ty
 _EVERY_LEG_KEYS: Final = ("effect", "action", "ratio_quantity")
 _MIN_LEGS: Final = 2
 
+LegTarget = ContractTarget | IdTarget
+"""A checked leg's option: by checked contract or by checked id."""
+
+UncheckedLegTarget = ContractTarget | RawOptionId
+"""A leg's option before :func:`spread_order` checks its id: an id leg's id is held as given."""
+
+_Target = TypeVar("_Target", LegTarget, UncheckedLegTarget)
+
 
 @dataclass(frozen=True, slots=True)
-class SpreadLeg:
-    """One checked leg of a spread.
+class SpreadLeg(Generic[_Target]):
+    """One leg of a spread, checked but, before :func:`spread_order` ends, for its option id.
 
     Attributes:
         index: The leg's position in the caller's ``spread``.
@@ -81,7 +93,7 @@ class SpreadLeg:
     """
 
     index: int
-    target: ContractTarget | IdTarget
+    target: _Target
     position_effect: str
     side: Side
     ratio_quantity: int
@@ -89,10 +101,9 @@ class SpreadLeg:
 
 @dataclass(frozen=True, slots=True)
 class SpreadSpec:
-    """One spread order, checked by :func:`spread_order` but for each leg's option id.
+    """One spread order, every value checked by :func:`spread_order`.
 
-    A leg's ``option_id`` is held as given; ``resolve_spread_legs`` checks it before any leg's
-    request. Building one directly runs no check.
+    Building one directly runs no check.
 
     Attributes:
         symbol: The symbol, trimmed and upper-cased.
@@ -108,8 +119,8 @@ class SpreadSpec:
     quantity: Decimal
     direction: str
     price: Decimal
-    legs: tuple[SpreadLeg, ...]
-    time_in_force: str
+    legs: tuple[SpreadLeg[LegTarget], ...]
+    time_in_force: TimeInForce
     account_number: str | None
 
 
@@ -127,7 +138,8 @@ def spread_order(  # noqa: PLR0913 -- one argument per order_option_spread param
 
     The checks run in this order, raising at the first failure: ``symbol``, ``quantity``,
     ``direction``, ``price``, ``spread`` as a whole, each leg in order, the legs naming one
-    option twice, ``account_number`` when given, ``time_in_force``.
+    option twice, ``account_number`` when given, ``time_in_force``, then each leg's
+    ``option_id``, in leg order.
 
     Args:
         symbol: The caller's ``symbol``.
@@ -160,7 +172,7 @@ def spread_order(  # noqa: PLR0913 -- one argument per order_option_spread param
         quantity=checked_quantity,
         direction=checked_direction,
         price=checked_price,
-        legs=legs,
+        legs=tuple(_with_checked_id(leg) for leg in legs),
         time_in_force=checked_time,
         account_number=checked_number,
     )
@@ -191,7 +203,13 @@ def read_legs(spread: object) -> tuple[object, ...]:
     return legs
 
 
-def check_leg(index: int, leg: object, symbol: str) -> SpreadLeg:
+def _with_checked_id(leg: SpreadLeg[UncheckedLegTarget]) -> SpreadLeg[LegTarget]:
+    """The leg with its option id checked; a contract leg as it is."""
+    target = check_option_id(leg.target) if isinstance(leg.target, RawOptionId) else leg.target
+    return SpreadLeg(leg.index, target, leg.position_effect, leg.side, leg.ratio_quantity)
+
+
+def check_leg(index: int, leg: object, symbol: str) -> SpreadLeg[UncheckedLegTarget]:
     """Check one leg: its type, its keys, its form, then its values.
 
     Args:
@@ -200,7 +218,7 @@ def check_leg(index: int, leg: object, symbol: str) -> SpreadLeg:
         symbol: The spread's checked symbol, which a contract leg's lookup uses.
 
     Returns:
-        The checked leg.
+        The checked leg, an id leg's ``option_id`` held as given.
 
     Raises:
         TypeError: The leg isn't a mapping, or a value is of a type its rule refuses.
@@ -219,13 +237,12 @@ def check_leg(index: int, leg: object, symbol: str) -> SpreadLeg:
         if key not in keys:
             msg = f"{label} is missing the key {key!r}"
             raise ValueError(msg)
-    target: ContractTarget | IdTarget
+    target: UncheckedLegTarget
     if by_id:
-        # ``resolve_spread_legs`` checks the id before any leg's request.
-        target = IdTarget(keys["option_id"])
+        target = RawOptionId(keys["option_id"])
     else:
         contract = RawContract(symbol, keys["expiration_date"], keys["strike"], keys["option_type"])
-        target = check_contract_target(contract, f"{label}.")
+        target = ContractTarget(symbol, check_contract_target(contract, f"{label}."))
     effect = check_choice(keys["effect"], f"{label}.effect", POSITION_EFFECTS)
     side: Side = check_choice(keys["action"], f"{label}.action", SIDES)
     ratio = check_whole_quantity(keys["ratio_quantity"], f"{label}.ratio_quantity")
@@ -257,14 +274,13 @@ def _check_form(label: str, leg: Mapping[object, object]) -> bool:
     return "option_id" in leg
 
 
-def check_distinct_targets(legs: Sequence[SpreadLeg]) -> None:
+def check_distinct_targets(legs: Sequence[SpreadLeg[UncheckedLegTarget]]) -> None:
     """Refuse two legs whose own values name the same option, before any request.
 
     Two contract legs name one option when their checked expiration dates are the same day
     (``"2026-12-18"`` and ``datetime.date(2026, 12, 18)``), their strikes are equal by value
-    (``122.5`` and ``122.50``) and their types the same; two id legs, when their ids are equal
-    once lower-cased, as the by-id lookup reads them. An id of a type the lookup refuses gets
-    no key; the lookup refuses it.
+    (``122.5`` and ``122.50``) and their types the same; two id legs, when their ids give the
+    same :func:`option_key`. An id that isn't a ``str`` gets no key; the id check refuses it.
 
     Args:
         legs: The checked legs, in order.
@@ -282,11 +298,23 @@ def check_distinct_targets(legs: Sequence[SpreadLeg]) -> None:
         seen[key] = leg.index
 
 
-def _target_key(target: ContractTarget | IdTarget) -> tuple[object, ...] | None:
-    if isinstance(target, IdTarget):
+def _target_key(target: UncheckedLegTarget) -> tuple[object, ...] | None:
+    if isinstance(target, RawOptionId):
         option_id = target.option_id
-        return ("id", option_id.lower()) if isinstance(option_id, str) else None
-    return ("contract", target.expiration_date, target.strike, target.option_type)
+        return ("id", option_key(option_id)) if isinstance(option_id, str) else None
+    return ("contract", target.contract)
+
+
+def option_key(option_id: str) -> str:
+    """The form two option ids compare by: lower-cased, as an id is sent.
+
+    Args:
+        option_id: A caller's id, or a found option's ``id``.
+
+    Returns:
+        The key.
+    """
+    return option_id.lower()
 
 
 def repeated_option(first: int, second: int) -> ValueError:

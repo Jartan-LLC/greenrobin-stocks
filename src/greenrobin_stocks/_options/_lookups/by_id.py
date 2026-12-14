@@ -6,9 +6,8 @@
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import check_instrument_id
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._options._lookups.errors import InactiveOptionError, OptionNotFoundError
+from greenrobin_stocks._options._lookups.errors import OptionNotFoundError
 from greenrobin_stocks._options._lookups.models import FoundOption, OptionInstrument
-from greenrobin_stocks._options._lookups.search import is_active
 from greenrobin_stocks._options._lookups.urls import option_instrument_url
 from greenrobin_stocks._request import (
     IncompleteResponseError,
@@ -57,44 +56,27 @@ def option_for_id(state: ClientState, option_id: str) -> Routine[FoundOption]:
     return (yield from _option_for_checked_id(state, sent))
 
 
-def option_for_order_by_id(
-    state: ClientState, option_id: object, *, opening: bool
-) -> Routine[FoundOption]:
-    """Read one option by its id for an order, refusing an inactive one when opening.
+def option_for_order_by_id(state: ClientState, option_id: str) -> Routine[FoundOption]:
+    """Read one option by an id the order side has checked, with one request.
 
-    The read and its checks are ``option_for_id``'s. A close skips the ``state`` check, for
-    Robinhood to decide.
+    The caller checks the id with ``check_instrument_id`` first and passes the id it returns;
+    nothing here checks it again. The read and its checks are ``option_for_id``'s.
 
     Args:
         state: The client's state.
-        option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case; sent
-            lower-cased. Any type is taken, and one other than ``str`` refused.
-        opening: Whether the order or leg opens a position.
+        option_id: The checked id, lower-cased: the form sent.
 
     Returns:
         The found option, as ``option_for_id`` returns it.
 
     Raises:
-        TypeError: As ``option_for_id``.
-        ValueError: As ``option_for_id``.
         OptionNotFoundError: As ``option_for_id``.
         UnexpectedResponseError: As ``option_for_id``.
-        IncompleteResponseError: As ``option_for_id``; or, when opening, the record has no
-            ``state``.
-        InactiveOptionError: When opening, the option's ``state`` isn't ``"active"``.
+        IncompleteResponseError: As ``option_for_id``.
         UnreadableFieldError: As ``option_for_id``.
         RequestFailedError: As ``option_for_id``.
     """
-    sent = check_instrument_id(option_id, argument="option_id")
-    found = yield from _option_for_checked_id(state, sent)
-    if not opening:
-        return found
-    option = found.option
-    if option.state is None:
-        raise IncompleteResponseError("state", subject=sent)
-    if not is_active(option):
-        raise InactiveOptionError(sent, option.state)
-    return found
+    return (yield from _option_for_checked_id(state, option_id))
 
 
 def _option_for_checked_id(state: ClientState, sent: str) -> Routine[FoundOption]:
