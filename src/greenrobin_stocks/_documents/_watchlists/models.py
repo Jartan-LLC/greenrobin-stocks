@@ -13,6 +13,7 @@ from greenrobin_stocks._models.base import (
     text_field,
     timestamp_field,
 )
+from greenrobin_stocks._models.money import Money
 
 
 class Watchlist(Model):
@@ -106,23 +107,6 @@ class WatchlistItem(Model):
     holdings: bool | None = boolean_field()
 
 
-class OptionWatchlistPrice(Model):
-    """A price on an options watchlist item: an amount and its currency.
-
-    Every field may be ``None`` when Robinhood leaves it out or sends it empty. Fields not
-    listed here stay reachable through ``.raw``.
-
-    Attributes:
-        amount: The amount.
-        currency_code: The currency's code, such as ``"USD"``.
-        currency_id: The currency's id.
-    """
-
-    amount: Decimal | None = number_field()
-    currency_code: str | None = text_field()
-    currency_id: str | None = id_field()
-
-
 class OptionWatchlistItem(Model):
     """One item of an options watchlist: an option strategy, with its prices.
 
@@ -159,9 +143,9 @@ class OptionWatchlistItem(Model):
     created_at: datetime.datetime | None = timestamp_field()
     updated_at: datetime.datetime | None = timestamp_field()
     weight: Decimal | None = number_field()
-    open_price: OptionWatchlistPrice | None = model_field(OptionWatchlistPrice)
+    open_price: Money | None = model_field(Money)
     open_price_direction: str | None = text_field()
-    open_price_without_tvm: OptionWatchlistPrice | None = model_field(OptionWatchlistPrice)
+    open_price_without_tvm: Money | None = model_field(Money)
 
 
 class WatchlistEdit(Model):

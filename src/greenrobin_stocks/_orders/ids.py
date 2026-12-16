@@ -1,11 +1,10 @@
 """The order-id rule every order area shares: one pattern, its check and its predicate.
 
 Tax lots, stock orders, option orders, app crypto and the official Crypto Trading API check a
-caller's order id with :func:`check_order_id` before it goes into a request's path. The stock,
-app-crypto and Crypto Trading API cancel-alls judge an open order's id with
-:func:`is_order_id`, which raises nothing. The option cancel-all doesn't: it puts the id of
-each open order into the cancel's path unchecked, relying on the option order model reading
-an id only as a hyphenated UUID, so loosening that model's id rule would reach the path.
+caller's order id with :func:`check_order_id` before it goes into a request's path. Every
+cancel-all judges an open order's id with :func:`is_order_id`, which raises nothing, in the
+shared run's ``_orders.cancel_all.sort_open_orders``, so no area's model decides what reaches a
+cancel's path.
 """
 
 import re
@@ -58,7 +57,7 @@ def check_order_id(value: object) -> str:
     ValueError: order_id must be one or more ASCII letters, digits or '-'
     """
     if not isinstance(value, str):
-        msg = "order_id must be a string"
+        msg = f"order_id must be a str, not {type(value).__name__}"
         raise TypeError(msg)
     if not is_order_id(value):
         msg = "order_id must be one or more ASCII letters, digits or '-'"

@@ -18,6 +18,7 @@ from greenrobin_stocks._banking._bank_records import (
 from greenrobin_stocks._banking._paged_read import read_records
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import build
+from greenrobin_stocks._orders.choices import match_choice
 from greenrobin_stocks._request import request
 
 RECEIVED_TRANSFERS_URL: Final[str] = "https://api.robinhood.com/ach/received/transfers/"
@@ -28,9 +29,6 @@ DIRECTION_MESSAGE: Final[str] = 'direction must be None or "received"'
 def transfers_url(direction: object) -> str:
     """Return the URL of the bank-transfer list ``direction`` names, or raise.
 
-    A comparison, not a lookup table: a table would hash the value first, so an unhashable
-    ``direction`` would raise ``TypeError`` instead of the fixed ``ValueError``.
-
     Args:
         direction: ``None`` for the transfers made from Robinhood, ``"received"`` for the
             transfers Robinhood received.
@@ -39,14 +37,16 @@ def transfers_url(direction: object) -> str:
         One of the two bank-transfer URLs.
 
     Raises:
-        ValueError: ``direction`` is anything else; the message never holds the value.
+        TypeError: ``direction`` is neither ``None`` nor a ``str``; the message names its
+            type, never the value.
+        ValueError: ``direction`` is a ``str`` other than ``"received"``; the message never
+            holds the value.
     """
     if direction is None:
         return TRANSFERS_URL
-    # A non-str's own __eq__ runs first: it could claim a match or raise its own error.
-    if isinstance(direction, str) and direction == "received":
-        return RECEIVED_TRANSFERS_URL
-    raise ValueError(DIRECTION_MESSAGE)
+    if match_choice(direction, "direction", ("received",)) is None:
+        raise ValueError(DIRECTION_MESSAGE)
+    return RECEIVED_TRANSFERS_URL
 
 
 def read_linked_bank_accounts(state: ClientState) -> Routine[list[BankAccount]]:

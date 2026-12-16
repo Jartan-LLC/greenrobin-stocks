@@ -117,4 +117,5 @@ such as a page of the account listing that isn't a page of results or links off 
 hosts. ``UnreadableFieldError`` means a read answered with a value a field can't read, such as
 an account listing entry that isn't a JSON object, an ``is_default`` that can't be read (without
 ``account_number``), an ``account_number`` that isn't a string (given ``account_number``), or
-an account with no URL, no number, or a number that isn't ASCII letters and digits."""
+an account with no URL, no number, a number that isn't ASCII letters and digits, or a URL that
+doesn't name its number."""

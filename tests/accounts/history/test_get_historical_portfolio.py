@@ -216,8 +216,6 @@ REFUSED = [
     pytest.param("1year", id="1year"),
     pytest.param("Week", id="Week"),
     pytest.param("", id="empty"),
-    pytest.param(None, id="None"),
-    pytest.param(5, id="int"),
 ]
 
 

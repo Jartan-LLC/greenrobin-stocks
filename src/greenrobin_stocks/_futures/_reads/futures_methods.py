@@ -50,8 +50,9 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: The answer, or its ``result``, isn't an object.
             UnknownContractError: No futures contract has the symbol: Robinhood answers
-                404, or with no contract.
+                404, chained as the ``__cause__``, or with no contract.
             IncompleteResponseError: The contract found has no id; ``subject`` is the
                 symbol, trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
@@ -76,8 +77,9 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: The answer isn't an object.
             UnknownContractError: No futures contract has the id: Robinhood answers 404,
-                or with no contract.
+                chained as the ``__cause__``, or with no contract.
             IncompleteResponseError: The contract found has no id; ``subject`` is the id,
                 trimmed and lower-cased.
             TypeError: ``contract_id`` isn't a ``str``.
@@ -96,8 +98,8 @@ class SyncMethods(SyncCore):
         """List the futures contracts by contract ids or by product ids.
 
         Give one criterion, not both; a criterion counts as given when it isn't ``None``,
-        even when it holds no id. A criterion is one id or several, sent in one request.
-        Every page is read.
+        even when it holds no id. A criterion is one id or several, sent in one request per
+        page, and every page is read.
 
         Args:
             contract_ids: Contract ids, as a contract's ``id`` gives them.
@@ -112,6 +114,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             TypeError: Neither or both criteria are given, or the one given isn't a ``str``
                 or an iterable of ``str``.
             ValueError: An id is empty once trimmed, or can't be sent as given, such as
@@ -138,9 +142,13 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnknownContractError: No futures contract has the symbol, or Robinhood has no
-                quote for the contract found; either way ``symbol`` is set and
-                ``contract_id`` is ``None``.
+            UnexpectedResponseError: The lookup's answer, or its ``result``, isn't an
+                object; or the quotes answer has no ``data`` list, an item holds no quote, a
+                quote names no id or an id not asked, or two quotes name one id.
+            UnknownContractError: ``symbol`` is set either way. No futures contract has the
+                symbol: ``contract_id`` is ``None``. The contract found has no quote:
+                ``contract_id`` is its id, and the message says it has no quote. A 404 is
+                chained as the ``__cause__``.
             IncompleteResponseError: The contract found has no id; ``subject`` is the
                 symbol, trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
@@ -165,9 +173,12 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the answer holds a quote for an id not
-                asked, or two quotes for one id.
-            UnknownContractError: Robinhood answers 404, or with no quote for the id.
+            UnexpectedResponseError: The answer has no ``data`` list, an item holds no
+                quote, a quote names no id or an id not asked, or two quotes name one id.
+            UnknownContractError: Robinhood answers 404, saying no futures contract has the id,
+                with the 404 chained as the ``__cause__``; or answers with no quote for the
+                id, saying no quote was found, with no ``__cause__``. Robinhood's answer
+                doesn't tell an id no contract has from a contract with no quote.
             TypeError: ``contract_id`` isn't a ``str``.
             ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
                 as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
@@ -194,8 +205,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the answer holds a quote for an id not
-                asked, or two quotes for one id.
+            UnexpectedResponseError: The answer has no ``data`` list, an item holds no
+                quote, a quote names no id or an id not asked, or two quotes name one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``.
             ValueError: An id is empty once trimmed, or can't be sent as given, such as
                 ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
@@ -314,8 +325,9 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: The answer, or its ``result``, isn't an object.
             UnknownContractError: No futures contract has the symbol: Robinhood answers
-                404, or with no contract.
+                404, chained as the ``__cause__``, or with no contract.
             IncompleteResponseError: The contract found has no id; ``subject`` is the
                 symbol, trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
@@ -340,8 +352,9 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: The answer isn't an object.
             UnknownContractError: No futures contract has the id: Robinhood answers 404,
-                or with no contract.
+                chained as the ``__cause__``, or with no contract.
             IncompleteResponseError: The contract found has no id; ``subject`` is the id,
                 trimmed and lower-cased.
             TypeError: ``contract_id`` isn't a ``str``.
@@ -360,8 +373,8 @@ class AsyncMethods(AsyncCore):
         """List the futures contracts by contract ids or by product ids.
 
         Give one criterion, not both; a criterion counts as given when it isn't ``None``,
-        even when it holds no id. A criterion is one id or several, sent in one request.
-        Every page is read.
+        even when it holds no id. A criterion is one id or several, sent in one request per
+        page, and every page is read.
 
         Args:
             contract_ids: Contract ids, as a contract's ``id`` gives them.
@@ -376,6 +389,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             TypeError: Neither or both criteria are given, or the one given isn't a ``str``
                 or an iterable of ``str``.
             ValueError: An id is empty once trimmed, or can't be sent as given, such as
@@ -402,9 +417,13 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnknownContractError: No futures contract has the symbol, or Robinhood has no
-                quote for the contract found; either way ``symbol`` is set and
-                ``contract_id`` is ``None``.
+            UnexpectedResponseError: The lookup's answer, or its ``result``, isn't an
+                object; or the quotes answer has no ``data`` list, an item holds no quote, a
+                quote names no id or an id not asked, or two quotes name one id.
+            UnknownContractError: ``symbol`` is set either way. No futures contract has the
+                symbol: ``contract_id`` is ``None``. The contract found has no quote:
+                ``contract_id`` is its id, and the message says it has no quote. A 404 is
+                chained as the ``__cause__``.
             IncompleteResponseError: The contract found has no id; ``subject`` is the
                 symbol, trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
@@ -429,9 +448,12 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the answer holds a quote for an id not
-                asked, or two quotes for one id.
-            UnknownContractError: Robinhood answers 404, or with no quote for the id.
+            UnexpectedResponseError: The answer has no ``data`` list, an item holds no
+                quote, a quote names no id or an id not asked, or two quotes name one id.
+            UnknownContractError: Robinhood answers 404, saying no futures contract has the id,
+                with the 404 chained as the ``__cause__``; or answers with no quote for the
+                id, saying no quote was found, with no ``__cause__``. Robinhood's answer
+                doesn't tell an id no contract has from a contract with no quote.
             TypeError: ``contract_id`` isn't a ``str``.
             ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
                 as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
@@ -458,8 +480,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the answer holds a quote for an id not
-                asked, or two quotes for one id.
+            UnexpectedResponseError: The answer has no ``data`` list, an item holds no
+                quote, a quote names no id or an id not asked, or two quotes name one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``.
             ValueError: An id is empty once trimmed, or can't be sent as given, such as
                 ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.

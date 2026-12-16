@@ -673,7 +673,7 @@ def test_an_abandoned_attempt_frees_the_file_lock_once_it_completes(
     started, proceed, finished = threading.Event(), threading.Event(), threading.Event()
     attempt = locking._attempt
 
-    def blocked_attempt(lock_path: Path, holder: locking.AttemptHolder) -> int | None:
+    def blocked_attempt(lock_path: locking.LockFile, holder: locking.AttemptHolder) -> int | None:
         started.set()
         proceed.wait(10)
         try:

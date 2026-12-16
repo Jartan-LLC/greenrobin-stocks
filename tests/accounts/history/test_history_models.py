@@ -14,7 +14,7 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
-    PortfolioHistoricalAmount,
+    Money,
     PortfolioHistoricalPoint,
     PortfolioHistoricalSeries,
     PortfolioHistoricalSpan,
@@ -189,7 +189,7 @@ def test_each_amount_is_a_money_model_of_the_received_object(
 
     for point, written in zip(points, expected, strict=True):
         amount = getattr(point, name)
-        assert type(amount) is PortfolioHistoricalAmount
+        assert type(amount) is Money
         assert type(amount.amount) is Decimal
         assert amount.amount == Decimal(written["amount"])
         assert (amount.currency_code, amount.currency_id) == (

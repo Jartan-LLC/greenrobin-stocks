@@ -66,8 +66,9 @@ def prepare_order(
             marks none or several as the default.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The instrument has no ``url`` or has a ``min_tick_size``
-            not above zero, or the quote lacks a price the order needs or holds a zero or
-            negative one the order is computed from.
+            not above zero, or the quote price the order is computed from is absent, zero or
+            negative: a market or by-dollar buy's ask, a by-dollar sell's bid, or a trailing
+            stop's last trade price.
         UnreadableFieldError: A record holds a value its model can't read.
         RequestFailedError: A read failed.
     """

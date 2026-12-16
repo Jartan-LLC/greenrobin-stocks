@@ -8,9 +8,6 @@ futures product's request base, its name, header and account, is ``futures_reque
 mixins derive from the products' in that order, and ``__all__`` merges ``errors``' then each
 product's models'. At import, a member two products define, or one defines beside the core
 base, and a class two of them export, fail naming it.
-
-The futures orders (``_orders``) import the futures request base's names from this
-package, where they are re-exported; none is in ``__all__``.
 """
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
@@ -41,11 +38,6 @@ from greenrobin_stocks._futures._reads.futures_models import (
     FuturesPnl as FuturesPnl,
     FuturesPosition as FuturesPosition,
     FuturesQuote as FuturesQuote,
-)
-from greenrobin_stocks._futures._reads.futures_requests import (
-    PRODUCT as PRODUCT,
-    futures_post as futures_post,
-    resolve_futures_account as resolve_futures_account,
 )
 
 _EXPORTERS = (errors, futures_models, event_contract_models)

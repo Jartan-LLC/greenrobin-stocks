@@ -71,6 +71,15 @@ class Panel(Model):
     shades: list[Shade] | None = model_list_field(Shade)
 
 
+class Badge(Model, keys={"badge_tone": "badgeTone"}):
+    badge_tone: str | None = text_field()
+
+
+class Sign(Model, keys={"sign_title": "signTitle", "sign_badge": "signBadge"}):
+    sign_title: str | None = text_field()
+    sign_badge: Badge | None = model_field(Badge)
+
+
 @dataclass(frozen=True)
 class Board:
     """A composite: a non-model dataclass holding models, as ``QuotedOption`` does."""
@@ -205,6 +214,35 @@ def test_paths_are_sorted_and_listed_once() -> None:
 
     assert comparison is not None
     assert comparison.not_declared == ("alpha", "mid", "zeta")
+
+
+def test_a_keyed_models_received_keys_are_neither_not_declared_nor_not_received() -> None:
+    value = build(Sign, {"signTitle": PLANTED_TITLE, "signBadge": {"badgeTone": PLANTED_TONE}})
+
+    assert compare(value) == Comparison((), ())
+
+
+def test_a_keyed_models_snake_case_duplicate_is_not_declared() -> None:
+    # GIVEN both the declared camelCase key and a snake_case one named as the attribute
+    value = build(
+        Sign,
+        {
+            "signTitle": PLANTED_TITLE,
+            "sign_title": PLANTED_TITLE,
+            "signBadge": {"badgeTone": PLANTED_TONE, "badge_tone": PLANTED_TONE},
+        },
+    )
+
+    assert compare(value) == Comparison(("signBadge.badge_tone", "sign_title"), ())
+
+
+def test_a_keyed_models_paths_are_payload_key_paths() -> None:
+    # GIVEN the attribute-named keys only: none of the declared keys is received
+    value = build(Sign, {"sign_title": PLANTED_TITLE, "signBadge": {"badge_tone": PLANTED_TONE}})
+
+    assert compare(value) == Comparison(
+        ("signBadge.badge_tone", "sign_title"), ("signBadge.badgeTone", "signTitle")
+    )
 
 
 @pytest.mark.parametrize("value", [[], (), 3, {"k": 1}, "text", None, {}, [3, "x"]])

@@ -17,6 +17,7 @@ from greenrobin_stocks import (
     UnknownCryptoPairError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._crypto.reads import CryptoBounds, CryptoInterval, CryptoSpan
 from tests.conftest import HttpMock
 from tests.crypto.support import (
     FAILURES,
@@ -95,7 +96,7 @@ def test_the_bars_keep_robinhoods_order_and_carry_the_series_symbol(client: Clie
 
 
 @pytest.mark.parametrize("interval", INTERVALS)
-def test_every_interval_is_accepted(client: Client, http: HttpMock, interval: str):
+def test_every_interval_is_accepted(client: Client, http: HttpMock, interval: CryptoInterval):
     query = {**DEFAULTS, "interval": interval}
     register(http, series(), query)
 
@@ -106,7 +107,7 @@ def test_every_interval_is_accepted(client: Client, http: HttpMock, interval: st
 
 
 @pytest.mark.parametrize("span", SPANS)
-def test_every_span_is_accepted(client: Client, http: HttpMock, span: str):
+def test_every_span_is_accepted(client: Client, http: HttpMock, span: CryptoSpan):
     query = {**DEFAULTS, "span": span}
     register(http, series(), query)
 
@@ -115,7 +116,9 @@ def test_every_span_is_accepted(client: Client, http: HttpMock, span: str):
 
 
 @pytest.mark.parametrize("bounds", BOUNDS)
-def test_every_bounds_is_accepted_with_span_day(client: Client, http: HttpMock, bounds: str):
+def test_every_bounds_is_accepted_with_span_day(
+    client: Client, http: HttpMock, bounds: CryptoBounds
+):
     query = {"interval": "5minute", "span": "day", "bounds": bounds}
     register(http, series(), query)
 
@@ -127,7 +130,7 @@ def test_every_bounds_is_accepted_with_span_day(client: Client, http: HttpMock, 
 
 @pytest.mark.parametrize("bounds", ["24_7", "regular"])
 def test_bounds_other_than_extended_and_trading_take_any_span(
-    client: Client, http: HttpMock, bounds: str
+    client: Client, http: HttpMock, bounds: CryptoBounds
 ):
     query = {"interval": "day", "span": "year", "bounds": bounds}
     register(http, series(), query)
@@ -156,14 +159,6 @@ BOUNDS_LIST = ", ".join(BOUNDS)
             {"interval": "HOUR"},
             f"interval must be one of {INTERVAL_LIST}; got 'HOUR'",
             id="interval-case",
-        ),
-        pytest.param(
-            {"interval": 5}, f"interval must be one of {INTERVAL_LIST}; got 5", id="interval-int"
-        ),
-        pytest.param(
-            {"interval": None},
-            f"interval must be one of {INTERVAL_LIST}; got None",
-            id="interval-None",
         ),
         pytest.param(
             {"span": "decade"}, f"span must be one of {SPAN_LIST}; got 'decade'", id="span"

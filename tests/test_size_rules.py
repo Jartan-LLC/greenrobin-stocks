@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src" / "greenrobin_stocks"
 FAMILIES = (
     "_sessions",
+    "_option_orders/_cancels",
     "_option_orders/_history",
     "_stock_orders/_cancels",
     "_stock_orders/_history",
@@ -130,6 +131,7 @@ def test_the_scan_flags_a_planted_per_file_ignore_of_a_size_rule(
     [
         "_sessions/login.py",
         "_option_orders/__init__.py",
+        "_option_orders/_cancels/__init__.py",
         "_option_orders/_history/__init__.py",
         "_stock_orders/__init__.py",
         "_stock_orders/_cancels/__init__.py",

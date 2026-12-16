@@ -4,8 +4,9 @@ What greenrobin-stocks promises about Python versions, platforms, fixes, depreca
 type-only changes. Semantic versioning covers the public names, as the API convention's
 [N-7](api-convention.md#n-7-public-names-are-the-exported-ones) defines them. From 4.0.0 on,
 a minor or patch release doesn't break a public signature. CI compares the exported names, the
-client methods' signatures and the exported exception and type classes' constructors with the
-last release's;
+client methods' signatures and the constructors of `UnknownSymbol`, `NoPrice` and
+`UnknownContract`, which callers build for test doubles, with the last release's; the
+constructors of the exported exceptions, models and streams are private (N-7);
 [CONTRIBUTING.md](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CONTRIBUTING.md#conventions)
 says what the check skips.
 

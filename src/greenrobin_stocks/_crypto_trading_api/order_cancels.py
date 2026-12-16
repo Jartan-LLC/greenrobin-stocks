@@ -26,7 +26,7 @@ from greenrobin_stocks._orders.cancel_all import (
     run,
     sort_open_orders,
 )
-from greenrobin_stocks._orders.ids import check_order_id, is_order_id
+from greenrobin_stocks._orders.ids import check_order_id
 from greenrobin_stocks._request import UnexpectedResponseError
 from greenrobin_stocks._request.entries import CANCEL_OUTCOME, reply_record, unreadable_reply
 
@@ -150,19 +150,14 @@ def _cancel_all(
             ``CryptoApiKeysRefusedError``, or at least one open order was counted; it is
             raised after the last cancel, chained to the first failed cancel, or, when none
             failed, to an ``UnexpectedResponseError`` for the open orders that can't be
-            cancelled.
+            cancelled, whose ``body`` holds their records.
     """
     open_orders = sort_open_orders(
         (((), item) for item in (yield from open_items(state))),
         build=lambda item: build(CryptoApiOrder, item),
-        order_id=_order_id,
+        order_id=lambda order: order.id,
     )
     return (yield from run(state, open_orders, _send_cancel, _CANCEL_ALL, progress))
-
-
-def _order_id(order: CryptoApiOrder) -> str | None:
-    """Return the id cancel-all cancels ``order`` by, or ``None`` when it can't name an order."""
-    return order.id if order.id is not None and is_order_id(order.id) else None
 
 
 class SyncMethods(SyncCore):

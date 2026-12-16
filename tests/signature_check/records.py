@@ -18,8 +18,9 @@ ParameterKind = Literal[
 ]
 _Kind = TypeVar("_Kind", ExportKind, ParameterKind)
 _EXPORT_KINDS = cast("tuple[ExportKind, ...]", get_args(ExportKind))
-# The kinds whose constructors the child reads and the rule compares; a model's never is.
-CONSTRUCTED_KINDS: tuple[ExportKind, ...] = ("exception", "type")
+# The exports whose constructors the child reads and the rule compares, whatever their kind:
+# callers build these for test doubles. Every other exported constructor is private (N-7).
+CALLER_BUILT: tuple[str, ...] = ("UnknownSymbol", "NoPrice", "UnknownContract")
 _PARAMETER_KINDS = cast("tuple[ParameterKind, ...]", get_args(ParameterKind))
 
 # A problem that concerns only an annotation hides nothing the rule compares, so it doesn't

@@ -29,7 +29,7 @@ TRUE = GitResult(0, b"true\n", "")
 FALSE = GitResult(0, b"false\n", "")
 
 # A made-up package the reader can import: both clients, a model, an exception with its own
-# constructor, a type with one and a type without.
+# constructor, a caller-built type with one and a type without.
 SOURCE_BODY = """\
 from greenrobin_stocks._models.model import Model
 
@@ -45,7 +45,7 @@ class Oops(Exception):
         super().__init__(message)
 
 
-class Window:
+class NoPrice:
     def __init__(self, size: int = 3) -> None:
         self.size = size
 
@@ -70,7 +70,7 @@ class AsyncClient:
         return Thing()
 
 
-__all__ = ["Client", "AsyncClient", "Thing", "Oops", "Window", "Plain"]
+__all__ = ["Client", "AsyncClient", "Thing", "Oops", "NoPrice", "Plain"]
 """
 
 

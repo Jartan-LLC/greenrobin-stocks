@@ -13,7 +13,7 @@ Every name `greenrobin_stocks` exports, the names in its `__all__`. Import each 
 ```{eval-rst}
 .. automodule:: greenrobin_stocks
    :members:
-   :inherited-members: BaseException, Exception, dict, object
+   :inherited-members: BaseException, Exception, ImportError, dict, object
 ```
 
 ## Numbers a method accepts

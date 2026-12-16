@@ -297,9 +297,10 @@ class SyncMethods(SyncCore):
             quote has no value for the price read. ``[]`` for no symbols.
 
         Raises:
-            ValueError: ``price_type`` isn't one of the values accepted, or a symbol is empty
-                after trimming or holds a comma.
-            TypeError: ``input_symbols`` or an item of it isn't a ``str``.
+            ValueError: ``price_type`` is a ``str`` other than the values accepted, or a
+                symbol is empty after trimming or holds a comma.
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``, or ``price_type``
+                is neither ``None`` nor a ``str``.
             UnexpectedResponseError: A request's quotes don't match its symbols one to one.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -588,9 +589,10 @@ class AsyncMethods(AsyncCore):
             quote has no value for the price read. ``[]`` for no symbols.
 
         Raises:
-            ValueError: ``price_type`` isn't one of the values accepted, or a symbol is empty
-                after trimming or holds a comma.
-            TypeError: ``input_symbols`` or an item of it isn't a ``str``.
+            ValueError: ``price_type`` is a ``str`` other than the values accepted, or a
+                symbol is empty after trimming or holds a comma.
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``, or ``price_type``
+                is neither ``None`` nor a ``str``.
             UnexpectedResponseError: A request's quotes don't match its symbols one to one.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.

@@ -7,6 +7,7 @@ module, so it shows the check flags what it looks for.
 
 import importlib
 import types
+import typing
 
 import pytest
 
@@ -49,6 +50,9 @@ VOCABULARY = {
     "ORDER_TYPES",
     "ORDER_STATES",
     "ENDED_STATES",
+    "CryptoApiSide",
+    "CryptoApiOrderType",
+    "CryptoApiOrderState",
 }
 JOB_IDS = [job.__name__.rsplit(".", 1)[1] for job in JOBS]
 
@@ -110,7 +114,12 @@ def test_the_binding_check_flags_a_planted_job_module_and_mixin():
 
 
 def test_the_vocabulary_module_holds_the_shared_names_and_no_mixin():
-    defined = {name for name in vars(order_vocabulary) if not name.startswith("__")}
+    # The typing names the module imports to write its Literal aliases are not its own.
+    defined = {
+        name
+        for name, value in vars(order_vocabulary).items()
+        if not name.startswith("__") and getattr(typing, name, None) is not value
+    }
 
     assert defined == VOCABULARY
     assert not any(isinstance(vars(order_vocabulary)[name], type) for name in defined)

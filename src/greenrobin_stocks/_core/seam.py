@@ -43,10 +43,20 @@ name in ``REMOVED_NAMES``, a listed name the slot doesn't bind, and a function: 
 exports classes only, and its API lives on ``Client`` and ``AsyncClient``. Each refusal
 raises ``TypeError`` naming the name; ``RemovedNameError`` is what the package root raises
 when a caller asks for a name in ``REMOVED_NAMES``.
+
+After the checks, the package root runs ``set_public_module`` on its ``__all__``: every
+exported class reports ``greenrobin_stocks`` as its ``__module__``, so tracebacks, pickles
+and the API reference name the public path, not the private module a release may move. A
+question about where an exported class is defined, from a test or the docs build, goes
+through ``defined_in``, which reads the module recorded before the relabel. A tool that reads
+a class's source through ``__module__`` reads the root's instead: Sphinx's autodoc finds no
+attribute docstring, so an exported class describes its attributes in its docstring's
+``Attributes:`` section, and ``typing.get_type_hints`` resolves a string annotation against the
+root's names.
 """
 
 import inspect
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 
 from greenrobin_stocks._core.removed import REMOVED_NAMES
 
@@ -146,3 +156,54 @@ def check_exports(groups: Iterable[tuple[str, Mapping[str, object], Sequence[str
                 msg = f"{owner} exports {name!r}, a function; the package exports no functions"
                 raise TypeError(msg)
             owners[name] = owner
+
+
+_DEFINED_IN: dict[type, str] = {}
+
+
+def set_public_module(
+    module_name: str, namespace: Mapping[str, object], names: Sequence[str]
+) -> None:
+    """Give each exported class ``module_name`` as its ``__module__``, recording where it is defined.
+
+    Pickle finds a class by its ``__module__`` and ``__qualname__``, so each exported class
+    must be bound under its ``__qualname__`` in ``namespace``. All of them are checked before
+    any is relabelled, so a refused import leaves no class half relabelled. A class keeps the
+    defining module recorded the first time, so running the step again changes no record.
+
+    Args:
+        module_name: The public module's name, which the classes then report.
+        namespace: The public module's namespace, which binds every name in ``names``.
+        names: The names the public module exports; values that aren't classes are left as
+            they are.
+
+    Raises:
+        TypeError: Naming the first export whose ``__qualname__`` ``namespace`` doesn't bind
+            to that class, such as a nested class or an alias.
+    """
+    classes = {name: value for name in names if isinstance(value := namespace[name], type)}
+    for name, cls in classes.items():
+        if namespace.get(cls.__qualname__) is not cls:
+            msg = (
+                f"{module_name} exports {name!r}, but doesn't bind the class's own name "
+                f"{cls.__qualname__!r} to it, so the class can't be pickled by reference"
+            )
+            raise TypeError(msg)
+    for cls in classes.values():
+        _DEFINED_IN.setdefault(cls, cls.__module__)
+        cls.__module__ = module_name
+
+
+def defined_in(obj: type | Callable[..., object]) -> str:
+    """Return the name of the module that defines a class or function.
+
+    Args:
+        obj: The class or function.
+
+    Returns:
+        For a class ``set_public_module`` relabelled, the module recorded before the relabel;
+        otherwise ``obj.__module__``.
+    """
+    if isinstance(obj, type) and obj in _DEFINED_IN:
+        return _DEFINED_IN[obj]
+    return obj.__module__

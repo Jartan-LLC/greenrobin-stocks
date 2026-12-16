@@ -69,7 +69,11 @@ def test_the_slot_root_binds_no_other_name_of_holdings():
     from_holdings = [
         name
         for name, value in vars(accounts_slot).items()
-        if getattr(value, "__module__", "").startswith(f"{HOLDINGS}.")
+        if (
+            core_seam.defined_in(value)
+            if isinstance(value, type)
+            else getattr(value, "__module__", "")
+        ).startswith(f"{HOLDINGS}.")
     ]
 
     assert from_holdings == ["Holding"]

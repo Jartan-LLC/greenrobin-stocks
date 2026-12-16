@@ -9,7 +9,6 @@ sub-package follows are in ``greenrobin_stocks._banking``.
 from greenrobin_stocks._banking._activity.models import (
     CardTransaction,
     InterestPayment,
-    InterestPaymentAmount,
     MarginInterestCharge,
     NotificationDevice,
     Referral,
@@ -35,7 +34,6 @@ from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 __all__: list[str] = [  # noqa: RUF022
     "CardTransaction",
     "StockLoanPayment",
-    "InterestPaymentAmount",
     "InterestPayment",
     "MarginInterestCharge",
     "SubscriptionFeeRefund",

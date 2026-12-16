@@ -26,6 +26,7 @@ from greenrobin_stocks._orders.increments import (
     places,
     sized_context,
 )
+from greenrobin_stocks._stock_orders._placement import increments as stock_increments
 
 pytestmark = pytest.mark.unit
 
@@ -173,6 +174,45 @@ def test_is_multiple_raises_rather_than_rounds_on_an_undersized_precision(
     # The integer quotient, 1, fits in three digits; the remainder, 0.23456, would round.
     with pytest.raises(Inexact):
         is_multiple(Decimal("1.23456"), Decimal(1))
+
+
+# The sizing helpers' one home
+
+SIZING_HELPERS = {"round_up", "round_down", "by_dollar_quantity"}
+
+
+def test_the_sizing_helpers_are_defined_only_here() -> None:
+    # GIVEN every function definition in the package's source files
+    defined = sorted(
+        (path.relative_to(PACKAGE).as_posix(), node.name)
+        for path in sorted(PACKAGE.rglob("*.py"))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name in SIZING_HELPERS
+    )
+
+    # THEN each helper is defined once, in the shared module
+    assert defined == sorted(("_orders/increments.py", name) for name in SIZING_HELPERS)
+
+
+def test_stock_dollar_quantity_sizes_through_the_shared_helper_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN the stock module's sizer, recorded around the shared function
+    assert stock_increments.by_dollar_quantity is increments.by_dollar_quantity
+    calls: list[tuple[Decimal, Decimal, Decimal]] = []
+
+    def recording(amount: Decimal, reference: Decimal, step: Decimal) -> Decimal:
+        calls.append((amount, reference, step))
+        return increments.by_dollar_quantity(amount, reference, step)
+
+    monkeypatch.setattr(stock_increments, "by_dollar_quantity", recording)
+
+    # WHEN a by-dollar stock quantity is sized
+    result = stock_increments.dollar_quantity(Decimal(10), Decimal("2.50"))
+
+    # THEN the shared helper ran once, at the stock quantity step, and the result is unchanged
+    assert calls == [(Decimal(10), Decimal("2.50"), Decimal("0.000001"))]
+    assert str(result) == "4.000000"
 
 
 # Imports

@@ -15,23 +15,7 @@ from greenrobin_stocks._models.base import (
     text_field,
     timestamp_field,
 )
-
-
-class StockOrderNotional(Model):
-    """A dollar amount Robinhood gives on a stock order, such as its executed notional.
-
-    Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood
-    sends is in ``.raw``.
-
-    Attributes:
-        amount: The amount.
-        currency_code: The currency, such as ``"USD"``.
-        currency_id: The currency's id.
-    """
-
-    amount: Decimal | None = number_field()
-    currency_code: str | None = text_field()
-    currency_id: str | None = id_field()
+from greenrobin_stocks._models.money import Money
 
 
 class StockOrderExecution(Model):
@@ -172,9 +156,9 @@ class StockOrder(Model):
     taf_fees: Decimal | None = number_field()
     cat_fees: Decimal | None = number_field()
     executions: list[StockOrderExecution] | None = model_list_field(StockOrderExecution)
-    executed_notional: StockOrderNotional | None = model_field(StockOrderNotional)
-    dollar_based_amount: StockOrderNotional | None = model_field(StockOrderNotional)
-    total_notional: StockOrderNotional | None = model_field(StockOrderNotional)
+    executed_notional: Money | None = model_field(Money)
+    dollar_based_amount: Money | None = model_field(Money)
+    total_notional: Money | None = model_field(Money)
     created_at: datetime.datetime | None = timestamp_field()
     updated_at: datetime.datetime | None = timestamp_field()
     last_transaction_at: datetime.datetime | None = timestamp_field()

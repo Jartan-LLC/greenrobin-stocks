@@ -17,6 +17,7 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, Document, _documents
 from greenrobin_stocks._core import AsyncCore, SyncCore
+from greenrobin_stocks._core.seam import defined_in
 from greenrobin_stocks._documents import _account_documents, _export, _watchlists
 from tests.docstring_raises import raised
 
@@ -118,7 +119,8 @@ def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
 def test_document_is_exported_from_the_package():
     assert greenrobin_stocks.Document is Document
     assert "Document" in greenrobin_stocks.__all__
-    assert Document.__module__.startswith("greenrobin_stocks._documents._account_documents")
+    assert defined_in(Document).startswith("greenrobin_stocks._documents._account_documents")
+    assert Document.__module__ == greenrobin_stocks.__name__
 
 
 # One composition over the sub-packages

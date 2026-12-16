@@ -49,7 +49,7 @@ from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, NoReturn, TypeVar, cast
+from typing import Final, Literal, NoReturn, TypeVar, cast
 from urllib.parse import quote_plus, urlencode
 
 import httpx2
@@ -433,7 +433,14 @@ class CryptoTradingApiSection:
         return Outcome("; ".join([*parts, f"orders with its client order id: {same_id}"]))
 
     def _lists(self, first: CryptoApiOrder, state: str) -> str:
-        found = attempt(lambda: self._client.get_all_crypto_api_orders(state=state), failed)
+        found = attempt(
+            lambda: self._client.get_all_crypto_api_orders(
+                state=cast(
+                    'Literal["open", "canceled", "partially_filled", "filled", "failed"]', state
+                )
+            ),
+            failed,
+        )
         if isinstance(found, str):
             return found
         return "lists it" if any(order.id == first.id for order in found) else "doesn't list it"

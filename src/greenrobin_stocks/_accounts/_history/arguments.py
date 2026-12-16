@@ -6,6 +6,8 @@ check below. The methods' docstrings list them, and a test holds that list to ``
 
 from typing import Final, Literal, get_args
 
+from greenrobin_stocks._orders.choices import check_choice
+
 # No 5year: in the reads so far, Robinhood answered it with one day's chart labelled 5year.
 Span = Literal["day", "week", "month", "3month", "ytd", "year", "all"]
 
@@ -15,20 +17,16 @@ SPANS: Final[tuple[str, ...]] = get_args(Span)
 def check_history_arguments(span: object) -> str:
     """Refuse a ``span`` outside its list.
 
-    Membership is exact: no trimming and no case folding, and a value that isn't a ``str``,
-    ``None`` included, is in no list.
+    Membership is exact: no trimming and no case folding.
 
     Args:
         span: The caller's ``span``.
 
     Returns:
-        ``span``, unchanged.
+        The member of ``SPANS`` equal to ``span``.
 
     Raises:
-        ValueError: ``span`` is outside its list.
+        TypeError: ``span`` isn't a ``str``, ``None`` included.
+        ValueError: ``span`` is a ``str`` outside its list.
     """
-    if not isinstance(span, str) or span not in SPANS:
-        listed = ", ".join(repr(item) for item in SPANS)
-        msg = f"span must be one of {listed}, not {span!r}"
-        raise ValueError(msg)
-    return span
+    return check_choice(span, "span", SPANS)

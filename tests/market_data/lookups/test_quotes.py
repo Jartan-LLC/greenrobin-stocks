@@ -591,7 +591,7 @@ def test_an_asked_price_type_gives_that_price(
     assert prices == [Decimal(expected)]
 
 
-@pytest.mark.parametrize("price_type", ["last_price", "", 5, "ASK_PRICE"])
+@pytest.mark.parametrize("price_type", ["last_price", "", "ASK_PRICE"])
 def test_a_bad_price_type_is_refused_before_any_request(
     client: Client, http: HttpMock, price_type: object
 ):

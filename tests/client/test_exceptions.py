@@ -18,6 +18,7 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, GreenrobinStocksError, LoginRequiredError
 from greenrobin_stocks._core import ClientState, RemovedNameError, Routine, requires_login, send
+from greenrobin_stocks._core.seam import defined_in
 from tests.client.exceptions_support import ROUND_TRIPS
 from tests.conftest import API, HttpMock
 
@@ -62,7 +63,7 @@ def exception_classes_not_on_base(modules: Iterable[ModuleType]) -> list[type[Ba
         for module in modules
         for value in vars(module).values()
         if isinstance(value, type)
-        and value.__module__ == module.__name__
+        and defined_in(value) == module.__name__
         and issubclass(value, BaseException)
         and not issubclass(value, GreenrobinStocksError)
     ]
@@ -70,7 +71,7 @@ def exception_classes_not_on_base(modules: Iterable[ModuleType]) -> list[type[Ba
 
 def assert_on_base(modules: Iterable[ModuleType]) -> None:
     off_base = exception_classes_not_on_base(modules)
-    names = [f"{cls.__module__}.{cls.__qualname__}" for cls in off_base]
+    names = [f"{defined_in(cls)}.{cls.__qualname__}" for cls in off_base]
     assert not names, f"exception classes not deriving from GreenrobinStocksError: {names}"
 
 

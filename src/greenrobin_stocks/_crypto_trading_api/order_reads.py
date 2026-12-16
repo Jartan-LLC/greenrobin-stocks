@@ -25,6 +25,9 @@ from greenrobin_stocks._crypto_trading_api.order_vocabulary import (
     ORDER_TYPES,
     ORDERS_PATH,
     SIDES,
+    CryptoApiOrderState,
+    CryptoApiOrderType,
+    CryptoApiSide,
 )
 from greenrobin_stocks._crypto_trading_api.reads import read_account_number
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST, checked_path
@@ -235,9 +238,9 @@ class SyncMethods(SyncCore):
         updated_at_start: str | datetime.date | None = None,
         updated_at_end: str | datetime.date | None = None,
         symbol: str | None = None,
-        side: str | None = None,
-        order_type: str | None = None,
-        state: str | None = None,
+        side: CryptoApiSide | None = None,
+        order_type: CryptoApiOrderType | None = None,
+        state: CryptoApiOrderState | None = None,
     ) -> list[CryptoApiOrder]:
         """Read every crypto order on the API's account, or those matching the filters you give.
 
@@ -390,9 +393,9 @@ class AsyncMethods(AsyncCore):
         updated_at_start: str | datetime.date | None = None,
         updated_at_end: str | datetime.date | None = None,
         symbol: str | None = None,
-        side: str | None = None,
-        order_type: str | None = None,
-        state: str | None = None,
+        side: CryptoApiSide | None = None,
+        order_type: CryptoApiOrderType | None = None,
+        state: CryptoApiOrderState | None = None,
     ) -> list[CryptoApiOrder]:
         """Read every crypto order on the API's account, or those matching the filters you give.
 

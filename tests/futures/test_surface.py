@@ -31,7 +31,6 @@ from greenrobin_stocks import (
     _futures,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
-from greenrobin_stocks._futures import _reads
 from greenrobin_stocks._futures._reads import (
     checks,
     event_contract_routines,
@@ -76,12 +75,13 @@ _READ_RAISES: Raised = {
     ValueError,
     UnreadableFieldError,
 }
-_LOOKUP_RAISES: Raised = _READ_RAISES | {IncompleteResponseError, UnknownContractError}
+_LISTING_RAISES: Raised = _READ_RAISES | {UnexpectedResponseError}
+_LOOKUP_RAISES: Raised = _LISTING_RAISES | {IncompleteResponseError, UnknownContractError}
 _QUOTES_RAISES: Raised = _READ_RAISES | {UnexpectedResponseError}
 METHOD_RAISES: dict[str, Raised] = {
     "get_futures_contract": _LOOKUP_RAISES,
     "get_futures_contract_by_id": _LOOKUP_RAISES,
-    "get_futures_contracts": _READ_RAISES,
+    "get_futures_contracts": _LISTING_RAISES,
     "get_futures_quote": _LOOKUP_RAISES,
     "get_futures_quote_by_id": _QUOTES_RAISES | {UnknownContractError},
     "get_futures_quotes_by_id": _QUOTES_RAISES,
@@ -331,7 +331,6 @@ def test_the_report_is_a_frozen_dataclass():
     assert dataclasses.is_dataclass(UnknownContract)
     assert [f.name for f in dataclasses.fields(UnknownContract)] == [
         "product",
-        "symbol",
         "contract_id",
     ]
     with pytest.raises(dataclasses.FrozenInstanceError):
@@ -369,9 +368,7 @@ def test_the_futures_name_header_and_account_read_share_one_module():
     home = futures_requests.__name__
 
     assert futures_routines.resolve_futures_account.__module__ == home
-    assert _reads.resolve_futures_account is futures_requests.resolve_futures_account
     assert futures_routines.PRODUCT is futures_requests.PRODUCT
-    assert _reads.PRODUCT is futures_requests.PRODUCT
     assert dict(futures_requests.HEADERS) == {"Rh-Contract-Protected": "true"}
     assert [m.__name__ for m in _futures_modules() if hasattr(m, "HEADERS")] == [home]
 
@@ -455,8 +452,10 @@ def test_the_exception_for_an_id():
 @pytest.mark.parametrize(
     "arguments", [{}, {"symbol": "ESZ26", "contract_id": ID}], ids=["neither", "both"]
 )
-def test_the_exception_and_the_report_take_exactly_one_value(arguments: dict[str, str]):
-    with pytest.raises(TypeError, match=r"^give exactly one of symbol and contract_id$"):
+def test_the_exception_for_a_missing_contract_takes_exactly_one_value(
+    arguments: dict[str, Any],
+):
+    with pytest.raises(
+        TypeError, match=r"^give exactly one of symbol and contract_id for a missing contract$"
+    ):
         UnknownContractError(product="futures", **arguments)
-    with pytest.raises(TypeError, match=r"^give exactly one of symbol and contract_id$"):
-        UnknownContract("futures", **arguments)

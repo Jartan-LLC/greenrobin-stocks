@@ -22,7 +22,7 @@ from tests.conftest import HttpMock
 pytestmark = pytest.mark.unit
 
 REFUSED_BANK_IDS = ["", RELATIONSHIP_URL, "../transfers", "ab/cd", "ab?x=1", "ab cd", "%2F", "ab\n"]
-REFUSED_DIRECTIONS: list[object] = ["", "RECEIVED", "receive", "deposit", "withdraw", 1, True, []]
+REFUSED_DIRECTIONS = ["", "RECEIVED", "receive", "deposit", "withdraw"]
 
 
 @pytest.fixture(autouse=True)

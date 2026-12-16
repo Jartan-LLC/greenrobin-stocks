@@ -86,7 +86,8 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             RequestRefusedError: No order has that id (a 404).
             UnexpectedResponseError: Robinhood answered with an object that has no order id.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, or with a
+                success answer that isn't a JSON object, such as an empty body.
         """
         return self._run(read_stock_order(self._state, order_id))
 
@@ -215,7 +216,8 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             RequestRefusedError: No order has that id (a 404).
             UnexpectedResponseError: Robinhood answered with an object that has no order id.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, or with a
+                success answer that isn't a JSON object, such as an empty body.
         """
         return await self._run(read_stock_order(self._state, order_id))
 

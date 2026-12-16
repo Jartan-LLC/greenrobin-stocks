@@ -18,7 +18,7 @@ import datetime
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, cast
+from typing import Final, Literal, cast
 
 from greenrobin_stocks import (
     Client,
@@ -92,7 +92,9 @@ def market_data_batches(client: Client, contract: Contract) -> str:
         when Robinhood doesn't know the symbol.
     """
     found = client.find_options_by_expiration(
-        contract.symbol, contract.expiration_date, option_type=contract.option_type
+        contract.symbol,
+        contract.expiration_date,
+        option_type=cast('Literal["call", "put"]', contract.option_type),
     )
     options = _quoted(found)
     if options is None:
@@ -117,7 +119,9 @@ def finder_by_strike(client: Client, contract: Contract) -> str:
         doesn't know the symbol.
     """
     found = client.find_options_by_strike(
-        contract.symbol, contract.strike, option_type=contract.option_type
+        contract.symbol,
+        contract.strike,
+        option_type=cast('Literal["call", "put"]', contract.option_type),
     )
     options = _quoted(found)
     if options is None:

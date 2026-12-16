@@ -25,6 +25,9 @@ from greenrobin_stocks._crypto.models import (
 from greenrobin_stocks._crypto.order_checks import check_order
 from greenrobin_stocks._crypto.placement import place_order
 from greenrobin_stocks._crypto.reads import (
+    CryptoBounds,
+    CryptoInterval,
+    CryptoSpan,
     checked_crypto_id,
     read_account,
     read_historicals,
@@ -198,7 +201,12 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def get_crypto_historicals(
-        self, symbol: str, *, interval: str = "hour", span: str = "week", bounds: str = "24_7"
+        self,
+        symbol: str,
+        *,
+        interval: CryptoInterval = "hour",
+        span: CryptoSpan = "week",
+        bounds: CryptoBounds = "24_7",
     ) -> list[CryptoHistoricalBar]:
         """Read the historical bars of one crypto asset, matched by its asset code.
 
@@ -226,7 +234,7 @@ class SyncMethods(SyncCore):
                 can't read.
             UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
                 code looked for, the symbol trimmed and upper-cased.
-            TypeError: ``symbol`` isn't a ``str``.
+            TypeError: ``symbol``, ``interval``, ``span`` or ``bounds`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed, an ``interval``, ``span`` or
                 ``bounds`` is outside its list, or ``extended`` or ``trading`` bounds come with
                 another span.
@@ -283,7 +291,7 @@ class SyncMethods(SyncCore):
     @requires_login
     def order_buy_crypto_by_quantity(
         self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a market order to buy a quantity of a crypto asset.
 
         The price sent is the ask rounded up to the pair's price increment, so the price sent never
@@ -305,9 +313,7 @@ class SyncMethods(SyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -331,9 +337,10 @@ class SyncMethods(SyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -356,7 +363,7 @@ class SyncMethods(SyncCore):
     @requires_login
     def order_buy_crypto_by_price(
         self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a market order to buy a dollar amount of a crypto asset.
 
         The price sent is the ask rounded up to the pair's price increment, so the price sent never
@@ -379,9 +386,7 @@ class SyncMethods(SyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -405,9 +410,10 @@ class SyncMethods(SyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -435,7 +441,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a limit order to buy a quantity of a crypto asset.
 
         The limit price and quantity are sent exactly as written: one off the pair's increment
@@ -456,9 +462,7 @@ class SyncMethods(SyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -482,9 +486,10 @@ class SyncMethods(SyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -512,7 +517,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a limit order to buy a dollar amount of a crypto asset.
 
         The limit price is sent exactly as written: one off the pair's price increment
@@ -536,9 +541,7 @@ class SyncMethods(SyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -563,9 +566,10 @@ class SyncMethods(SyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -588,7 +592,7 @@ class SyncMethods(SyncCore):
     @requires_login
     def order_sell_crypto_by_quantity(
         self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a market order to sell a quantity of a crypto asset.
 
         The price sent is the bid rounded down to the pair's price increment, so the price sent
@@ -610,9 +614,7 @@ class SyncMethods(SyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -636,9 +638,10 @@ class SyncMethods(SyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -661,7 +664,7 @@ class SyncMethods(SyncCore):
     @requires_login
     def order_sell_crypto_by_price(
         self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a market order to sell a dollar amount of a crypto asset.
 
         The price sent is the bid rounded down to the pair's price increment, so the price sent
@@ -686,9 +689,7 @@ class SyncMethods(SyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -712,9 +713,10 @@ class SyncMethods(SyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -742,7 +744,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a limit order to sell a quantity of a crypto asset.
 
         The limit price and quantity are sent exactly as written: one off the pair's increment
@@ -763,9 +765,7 @@ class SyncMethods(SyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -789,9 +789,10 @@ class SyncMethods(SyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -819,7 +820,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a limit order to sell a dollar amount of a crypto asset.
 
         The limit price is sent exactly as written: one off the pair's price increment
@@ -845,9 +846,7 @@ class SyncMethods(SyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -872,9 +871,10 @@ class SyncMethods(SyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -904,7 +904,7 @@ class SyncMethods(SyncCore):
         amount_in: str = "quantity",
         limit_price: Decimal | str | int | None = None,
         time_in_force: str = "gtc",
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a crypto order: market or limit, by quantity or by dollar amount.
 
         A limit order sends its limit price as written. A market order's price is, for a buy, the
@@ -940,9 +940,7 @@ class SyncMethods(SyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -969,9 +967,10 @@ class SyncMethods(SyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1082,11 +1081,14 @@ class SyncMethods(SyncCore):
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
                 a digit or ``-``; nothing is sent.
-            RequestFailedError: A request failed. A reply to the POST that isn't an order
-                object, holds a value a field can't read, or is a non-empty object with no order
-                id, raises ``UnexpectedResponseError``, with the reply as ``body``: Robinhood may
-                have cancelled the order. After any failure once the POST was sent, the cancel
-                may have been accepted: read the order before cancelling it again.
+            RequestFailedError: A request failed. Once the POST was sent, a failure Robinhood may
+                have acted on (a 5xx, a timeout, a dropped connection, a 408 or a 409) carries a
+                note that the cancel may have been accepted, so read the order back before
+                cancelling it again; a refusal, or a failure before the POST was sent, carries none.
+                A reply to the POST that isn't an order object, holds a value a field can't read,
+                or is a non-empty object with no order id, raises ``UnexpectedResponseError``, with
+                the reply as ``body``: Robinhood may have cancelled the order. The same outcome
+                ends its message, with no note.
         """
         return self._run(cancel_order(self._state, order_id))
 
@@ -1298,7 +1300,12 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_crypto_historicals(
-        self, symbol: str, *, interval: str = "hour", span: str = "week", bounds: str = "24_7"
+        self,
+        symbol: str,
+        *,
+        interval: CryptoInterval = "hour",
+        span: CryptoSpan = "week",
+        bounds: CryptoBounds = "24_7",
     ) -> list[CryptoHistoricalBar]:
         """Read the historical bars of one crypto asset, matched by its asset code.
 
@@ -1326,7 +1333,7 @@ class AsyncMethods(AsyncCore):
                 can't read.
             UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
                 code looked for, the symbol trimmed and upper-cased.
-            TypeError: ``symbol`` isn't a ``str``.
+            TypeError: ``symbol``, ``interval``, ``span`` or ``bounds`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed, an ``interval``, ``span`` or
                 ``bounds`` is outside its list, or ``extended`` or ``trading`` bounds come with
                 another span.
@@ -1383,7 +1390,7 @@ class AsyncMethods(AsyncCore):
     @requires_login
     async def order_buy_crypto_by_quantity(
         self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a market order to buy a quantity of a crypto asset.
 
         The price sent is the ask rounded up to the pair's price increment, so the price sent never
@@ -1405,9 +1412,7 @@ class AsyncMethods(AsyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1431,9 +1436,10 @@ class AsyncMethods(AsyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1456,7 +1462,7 @@ class AsyncMethods(AsyncCore):
     @requires_login
     async def order_buy_crypto_by_price(
         self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a market order to buy a dollar amount of a crypto asset.
 
         The price sent is the ask rounded up to the pair's price increment, so the price sent never
@@ -1479,9 +1485,7 @@ class AsyncMethods(AsyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1505,9 +1509,10 @@ class AsyncMethods(AsyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1535,7 +1540,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a limit order to buy a quantity of a crypto asset.
 
         The limit price and quantity are sent exactly as written: one off the pair's increment
@@ -1556,9 +1561,7 @@ class AsyncMethods(AsyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1582,9 +1585,10 @@ class AsyncMethods(AsyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1612,7 +1616,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a limit order to buy a dollar amount of a crypto asset.
 
         The limit price is sent exactly as written: one off the pair's price increment
@@ -1636,9 +1640,7 @@ class AsyncMethods(AsyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1663,9 +1665,10 @@ class AsyncMethods(AsyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1688,7 +1691,7 @@ class AsyncMethods(AsyncCore):
     @requires_login
     async def order_sell_crypto_by_quantity(
         self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a market order to sell a quantity of a crypto asset.
 
         The price sent is the bid rounded down to the pair's price increment, so the price sent
@@ -1710,9 +1713,7 @@ class AsyncMethods(AsyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1736,9 +1737,10 @@ class AsyncMethods(AsyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1761,7 +1763,7 @@ class AsyncMethods(AsyncCore):
     @requires_login
     async def order_sell_crypto_by_price(
         self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a market order to sell a dollar amount of a crypto asset.
 
         The price sent is the bid rounded down to the pair's price increment, so the price sent
@@ -1786,9 +1788,7 @@ class AsyncMethods(AsyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1812,9 +1812,10 @@ class AsyncMethods(AsyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1842,7 +1843,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a limit order to sell a quantity of a crypto asset.
 
         The limit price and quantity are sent exactly as written: one off the pair's increment
@@ -1863,9 +1864,7 @@ class AsyncMethods(AsyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1889,9 +1888,10 @@ class AsyncMethods(AsyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1919,7 +1919,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a limit order to sell a dollar amount of a crypto asset.
 
         The limit price is sent exactly as written: one off the pair's price increment
@@ -1945,9 +1945,7 @@ class AsyncMethods(AsyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1972,9 +1970,10 @@ class AsyncMethods(AsyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -2004,7 +2003,7 @@ class AsyncMethods(AsyncCore):
         amount_in: str = "quantity",
         limit_price: Decimal | str | int | None = None,
         time_in_force: str = "gtc",
-    ) -> CryptoOrder | None:
+    ) -> CryptoOrder:
         """Place a crypto order: market or limit, by quantity or by dollar amount.
 
         A limit order sends its limit price as written. A market order's price is, for a buy, the
@@ -2040,9 +2039,7 @@ class AsyncMethods(AsyncCore):
                 orders accept, in any case, surrounding spaces ignored.
 
         Returns:
-            The order as Robinhood answered it, or ``None`` when Robinhood accepted the order with
-            a reply that has no body: the order is placed. Find its id in the open orders, or in
-            the order history once it has filled. Don't place it again.
+            The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -2069,9 +2066,10 @@ class AsyncMethods(AsyncCore):
                 placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
                 POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a reply that can't be read as an order,
-                or holds no order id, raises it too, and the order may have been placed: read the
-                open orders and the recent order history before placing it again.
+                hosts; no order is sent. After the POST, a success reply with no body, one that
+                can't be read as an order, or one holding no order id raises it too, and the order
+                may have been placed: read the open orders and the recent order history before
+                placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -2182,11 +2180,14 @@ class AsyncMethods(AsyncCore):
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
                 a digit or ``-``; nothing is sent.
-            RequestFailedError: A request failed. A reply to the POST that isn't an order
-                object, holds a value a field can't read, or is a non-empty object with no order
-                id, raises ``UnexpectedResponseError``, with the reply as ``body``: Robinhood may
-                have cancelled the order. After any failure once the POST was sent, the cancel
-                may have been accepted: read the order before cancelling it again.
+            RequestFailedError: A request failed. Once the POST was sent, a failure Robinhood may
+                have acted on (a 5xx, a timeout, a dropped connection, a 408 or a 409) carries a
+                note that the cancel may have been accepted, so read the order back before
+                cancelling it again; a refusal, or a failure before the POST was sent, carries none.
+                A reply to the POST that isn't an order object, holds a value a field can't read,
+                or is a non-empty object with no order id, raises ``UnexpectedResponseError``, with
+                the reply as ``body``: Robinhood may have cancelled the order. The same outcome
+                ends its message, with no note.
         """
         return await self._run(cancel_order(self._state, order_id))
 

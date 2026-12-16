@@ -30,6 +30,7 @@ from greenrobin_stocks._market_data._shared import (
     record_symbol,
 )
 from greenrobin_stocks._models.base import build
+from greenrobin_stocks._orders.choices import match_choice
 from greenrobin_stocks._request import IncompleteResponseError, request
 
 _T = TypeVar("_T")
@@ -45,8 +46,9 @@ _QUOTES_ENDPOINT = SymbolsEndpoint(QUOTES, QUOTES_BATCH)
 def _check_price_type(price_type: object) -> PriceType | None:
     if price_type is None:
         return None
-    if isinstance(price_type, str) and price_type in PRICE_TYPES:
-        return cast("PriceType", price_type)
+    member = match_choice(price_type, "price_type", PRICE_TYPES)
+    if member is not None:
+        return cast("PriceType", member)
     listed = ", ".join(repr(value) for value in PRICE_TYPES)
     msg = f"price_type must be {listed} or None"
     raise ValueError(msg)
@@ -145,7 +147,9 @@ def select_price(
         The price.
 
     Raises:
-        ValueError: ``price_type`` is none of ``"ask_price"``, ``"bid_price"`` and ``None``.
+        TypeError: ``price_type`` is neither ``None`` nor a ``str``.
+        ValueError: ``price_type`` is a ``str`` other than ``"ask_price"`` and
+            ``"bid_price"``.
         IncompleteResponseError: The quote has no such price, naming the asked field, or
             ``last_trade_price`` when no trade price is present.
     """
@@ -278,7 +282,9 @@ def price_or_no_price(
         trade price is present.
 
     Raises:
-        ValueError: ``price_type`` is none of ``"ask_price"``, ``"bid_price"`` and ``None``.
+        TypeError: ``price_type`` is neither ``None`` nor a ``str``.
+        ValueError: ``price_type`` is a ``str`` other than ``"ask_price"`` and
+            ``"bid_price"``.
     """
     return _price_or_marker(
         quote.symbol or "", quote, _check_price_type(price_type), include_extended_hours

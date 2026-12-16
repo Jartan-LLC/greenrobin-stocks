@@ -40,7 +40,6 @@ MIXINS = [_activity.SyncMethods, _activity.AsyncMethods]
 MODELS = [
     "CardTransaction",
     "StockLoanPayment",
-    "InterestPaymentAmount",
     "InterestPayment",
     "MarginInterestCharge",
     "SubscriptionFeeRefund",
@@ -54,6 +53,7 @@ ALLOWED_IMPORTS = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.base",
+    "greenrobin_stocks._models.money",
     "greenrobin_stocks._banking._paged_read",
     "greenrobin_stocks._banking._activity",
 )

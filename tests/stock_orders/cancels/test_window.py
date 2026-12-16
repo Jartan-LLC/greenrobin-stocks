@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client
-from greenrobin_stocks._stock_orders._cancels.window import window_start
+from greenrobin_stocks._orders.window import open_window_start
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, HarnessRun
 from tests.shared_fixtures import shared_paths
@@ -112,7 +112,7 @@ DST_ROWS = [
 def test_the_bound_lies_between_366_and_365_eastern_days_back(
     now: str, bound: str, back_365: str, back_366: str
 ):
-    written = window_start(at(now).timestamp())
+    written = open_window_start(at(now).timestamp())
 
     assert written == bound
     assert at(back_366) <= at(written) <= at(back_365)
@@ -126,15 +126,17 @@ def test_the_rows_offsets_are_eastern_ones():
 
 
 def test_the_default_fake_clocks_bound_is_the_documented_one():
-    assert window_start(1_700_000_000.0) == BOUND
+    assert open_window_start(1_700_000_000.0) == BOUND
 
 
 def test_the_fraction_of_now_is_dropped():
-    assert window_start(1_700_000_000.9) == BOUND
+    assert open_window_start(1_700_000_000.9) == BOUND
 
 
 def test_the_bound_is_utc_with_whole_seconds_and_a_z():
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", window_start(1_700_000_000.25))
+    assert re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", open_window_start(1_700_000_000.25)
+    )
 
 
 # The window through the harness

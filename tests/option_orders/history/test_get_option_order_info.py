@@ -64,7 +64,9 @@ def test_an_order_id_that_would_change_the_url_raises_and_sends_nothing(
 def test_an_order_id_that_isnt_a_string_raises_and_sends_nothing(
     client: Client, http: HttpMock, order_id: object
 ):
-    with pytest.raises(TypeError, match=r"^order_id must be a string$"):
+    with pytest.raises(
+        TypeError, match=rf"^order_id must be a str, not {type(order_id).__name__}$"
+    ):
         client.get_option_order_info(order_id)  # pyright: ignore[reportArgumentType]
 
     assert http.calls == []

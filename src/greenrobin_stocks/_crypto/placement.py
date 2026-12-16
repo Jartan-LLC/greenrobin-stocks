@@ -16,12 +16,7 @@ from decimal import Decimal
 from typing import Literal
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._crypto.arithmetic import (
-    by_dollar_quantity,
-    round_down,
-    round_up,
-    shortest,
-)
+from greenrobin_stocks._crypto.arithmetic import shortest
 from greenrobin_stocks._crypto.models import CryptoOrder
 from greenrobin_stocks._crypto.order_checks import (
     TIME_IN_FORCE,
@@ -39,6 +34,7 @@ from greenrobin_stocks._crypto.order_errors import ROUNDS_TO_ZERO, UnusableCrypt
 from greenrobin_stocks._crypto.orders import ORDERS_URL, order_of_reply
 from greenrobin_stocks._crypto.reads import read_account, read_pair_by_symbol, read_quote_by_id
 from greenrobin_stocks._inputs.numeric_input import plain_decimal
+from greenrobin_stocks._orders.increments import by_dollar_quantity, round_down, round_up
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_noting_outcome
 
@@ -128,30 +124,25 @@ def order_body(  # noqa: PLR0913 -- the body's keys, each passed by name
     }
 
 
-def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[CryptoOrder | None]:
+def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[CryptoOrder]:
     """POST the order and read Robinhood's reply.
 
     Returns:
-        The order as Robinhood answered it, or ``None`` when Robinhood accepted the order
-        with a reply that has no body: the order is placed, so it must not be placed again.
+        The order as Robinhood answered it.
 
     Raises:
         RequestFailedError: The POST failed. A failure that ``noting_outcome`` notes carries
             ``_request.entries``' ``PLACED_OUTCOME`` as its note.
-        UnexpectedResponseError: The reply can't be read as an order, or has no order id;
-            Robinhood may have placed it, and ``body`` holds the reply. It is a
+        UnexpectedResponseError: The reply has no body, can't be read as an order, or has no
+            order id; Robinhood may have placed it, and ``body`` holds the reply. It is a
             ``RequestFailedError``, so the order methods' advice for one applies: read the
             open orders and the recent order history before placing it again.
     """
     answer = yield from post_noting_outcome(state, ORDERS_URL, json=body, outcome=PLACED_OUTCOME)
-    if answer.value is None:
-        return None
     return order_of_reply(answer, url=ORDERS_URL, outcome=PLACED_OUTCOME)
 
 
-def place_order(
-    state: ClientState, spec: MarketOrderSpec | LimitOrderSpec
-) -> Routine[CryptoOrder | None]:
+def place_order(state: ClientState, spec: MarketOrderSpec | LimitOrderSpec) -> Routine[CryptoOrder]:
     """Place one checked crypto order: read the account, pair and (market) quote, then POST.
 
     Args:
@@ -159,7 +150,7 @@ def place_order(
         spec: The order as ``check_order`` returned it; its kind decides market or limit.
 
     Returns:
-        Robinhood's reply as a ``CryptoOrder``, or ``None`` for a reply with no body.
+        Robinhood's reply as a ``CryptoOrder``.
     """
     account = yield from read_account(state)
     account_id = account_id_of(account, spec.symbol)

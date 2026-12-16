@@ -27,16 +27,16 @@ class SyncMethods(SyncCore):
         amount: Decimal | str | int,
         *,
         account_number: str | None = None,
-    ) -> BankTransfer | None:
+    ) -> BankTransfer:
         """Deposit money from a linked bank account into the brokerage account.
 
         This call moves real money. Its request is sent once, and never sent twice after a
         timeout, a lost connection or any answer but a 401; after a 401 it is sent once more
         with the renewed session.
 
-        After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
-        result, the transfer may have been made: read the bank transfers before calling
-        again, or the money may move twice. The same holds for an ``AsyncClient`` call
+        After a timeout, a dropped connection, a 5xx, an unreadable reply or an empty one,
+        the transfer may have been made: read the bank transfers before calling again, or the
+        money may move twice. The same holds for an ``AsyncClient`` call
         cancelled once its request was sent, under ``asyncio.timeout`` for example: the
         ``CancelledError`` carries no note.
 
@@ -57,8 +57,7 @@ class SyncMethods(SyncCore):
                 IRA included, the money may move into that account, which these checks don't cover.
 
         Returns:
-            The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
-            the transfer may then have been made.
+            The ``BankTransfer`` Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -84,16 +83,17 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
                 transfer may have been made, a 5xx, a read or write timeout and a dropped connection
-                among them: read the bank transfers before calling again. A success reply that isn't
-                a JSON object, holds a value a field can't read or has no ``id`` raises
-                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
+                among them: read the bank transfers before calling again. A success reply that has
+                no body, isn't a JSON object, holds a value a field can't read or has no ``id``
+                raises ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, letter case ignored) raises it too, and the transfer
-                may have been made: see ``RequestFailedError``.
+                may have been made: see ``RequestFailedError``. A success reply with no body,
+                a 204 included, raises it as well, and the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -114,16 +114,16 @@ class SyncMethods(SyncCore):
         amount: Decimal | str | int,
         *,
         account_number: str | None = None,
-    ) -> BankTransfer | None:
+    ) -> BankTransfer:
         """Withdraw money from the brokerage account to a linked bank account.
 
         This call moves real money. Its request is sent once, and never sent twice after a
         timeout, a lost connection or any answer but a 401; after a 401 it is sent once more
         with the renewed session.
 
-        After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
-        result, the transfer may have been made: read the bank transfers before calling
-        again, or the money may move twice. The same holds for an ``AsyncClient`` call
+        After a timeout, a dropped connection, a 5xx, an unreadable reply or an empty one,
+        the transfer may have been made: read the bank transfers before calling again, or the
+        money may move twice. The same holds for an ``AsyncClient`` call
         cancelled once its request was sent, under ``asyncio.timeout`` for example: the
         ``CancelledError`` carries no note.
 
@@ -145,8 +145,7 @@ class SyncMethods(SyncCore):
                 cover.
 
         Returns:
-            The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
-            the transfer may then have been made.
+            The ``BankTransfer`` Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -172,16 +171,17 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
                 transfer may have been made, a 5xx, a read or write timeout and a dropped connection
-                among them: read the bank transfers before calling again. A success reply that isn't
-                a JSON object, holds a value a field can't read or has no ``id`` raises
-                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
+                among them: read the bank transfers before calling again. A success reply that has
+                no body, isn't a JSON object, holds a value a field can't read or has no ``id``
+                raises ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, letter case ignored) raises it too, and the transfer
-                may have been made: see ``RequestFailedError``.
+                may have been made: see ``RequestFailedError``. A success reply with no body,
+                a 204 included, raises it as well, and the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -240,16 +240,16 @@ class AsyncMethods(AsyncCore):
         amount: Decimal | str | int,
         *,
         account_number: str | None = None,
-    ) -> BankTransfer | None:
+    ) -> BankTransfer:
         """Deposit money from a linked bank account into the brokerage account.
 
         This call moves real money. Its request is sent once, and never sent twice after a
         timeout, a lost connection or any answer but a 401; after a 401 it is sent once more
         with the renewed session.
 
-        After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
-        result, the transfer may have been made: read the bank transfers before calling
-        again, or the money may move twice. The same holds for an ``AsyncClient`` call
+        After a timeout, a dropped connection, a 5xx, an unreadable reply or an empty one,
+        the transfer may have been made: read the bank transfers before calling again, or the
+        money may move twice. The same holds for an ``AsyncClient`` call
         cancelled once its request was sent, under ``asyncio.timeout`` for example: the
         ``CancelledError`` carries no note.
 
@@ -270,8 +270,7 @@ class AsyncMethods(AsyncCore):
                 IRA included, the money may move into that account, which these checks don't cover.
 
         Returns:
-            The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
-            the transfer may then have been made.
+            The ``BankTransfer`` Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -297,16 +296,17 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
                 transfer may have been made, a 5xx, a read or write timeout and a dropped connection
-                among them: read the bank transfers before calling again. A success reply that isn't
-                a JSON object, holds a value a field can't read or has no ``id`` raises
-                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
+                among them: read the bank transfers before calling again. A success reply that has
+                no body, isn't a JSON object, holds a value a field can't read or has no ``id``
+                raises ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, letter case ignored) raises it too, and the transfer
-                may have been made: see ``RequestFailedError``.
+                may have been made: see ``RequestFailedError``. A success reply with no body,
+                a 204 included, raises it as well, and the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -327,16 +327,16 @@ class AsyncMethods(AsyncCore):
         amount: Decimal | str | int,
         *,
         account_number: str | None = None,
-    ) -> BankTransfer | None:
+    ) -> BankTransfer:
         """Withdraw money from the brokerage account to a linked bank account.
 
         This call moves real money. Its request is sent once, and never sent twice after a
         timeout, a lost connection or any answer but a 401; after a 401 it is sent once more
         with the renewed session.
 
-        After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
-        result, the transfer may have been made: read the bank transfers before calling
-        again, or the money may move twice. The same holds for an ``AsyncClient`` call
+        After a timeout, a dropped connection, a 5xx, an unreadable reply or an empty one,
+        the transfer may have been made: read the bank transfers before calling again, or the
+        money may move twice. The same holds for an ``AsyncClient`` call
         cancelled once its request was sent, under ``asyncio.timeout`` for example: the
         ``CancelledError`` carries no note.
 
@@ -358,8 +358,7 @@ class AsyncMethods(AsyncCore):
                 cover.
 
         Returns:
-            The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
-            the transfer may then have been made.
+            The ``BankTransfer`` Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -385,16 +384,17 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
                 transfer may have been made, a 5xx, a read or write timeout and a dropped connection
-                among them: read the bank transfers before calling again. A success reply that isn't
-                a JSON object, holds a value a field can't read or has no ``id`` raises
-                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
+                among them: read the bank transfers before calling again. A success reply that has
+                no body, isn't a JSON object, holds a value a field can't read or has no ``id``
+                raises ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, letter case ignored) raises it too, and the transfer
-                may have been made: see ``RequestFailedError``.
+                may have been made: see ``RequestFailedError``. A success reply with no body,
+                a 204 included, raises it as well, and the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without

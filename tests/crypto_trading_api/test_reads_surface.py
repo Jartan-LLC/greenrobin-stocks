@@ -10,6 +10,7 @@ import importlib
 import inspect
 from collections.abc import Iterable
 from decimal import Decimal
+from typing import Literal
 
 import pytest
 
@@ -34,6 +35,7 @@ from greenrobin_stocks import (
     _crypto_trading_api,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
+from greenrobin_stocks._core.seam import defined_in
 from greenrobin_stocks._crypto_trading_api import reads
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._models.base import Model
@@ -62,7 +64,7 @@ METHODS: dict[str, tuple[list[tuple[str, object]], object]] = {
         list[CryptoApiBidAsk | UnknownSymbol],
     ),
     "get_crypto_api_estimated_price": (
-        [("symbol", str), ("quantity", Decimal | str | int), ("side", str)],
+        [("symbol", str), ("quantity", Decimal | str | int), ("side", Literal["bid", "ask"])],
         CryptoApiEstimatedPrice,
     ),
 }
@@ -160,7 +162,9 @@ def test_no_module_level_name_of_the_reads_is_a_removed_name(module: str):
     defined = {
         name
         for name, value in namespace.items()
-        if getattr(value, "__module__", full) == full and not name.startswith("__")
+        if (defined_in(value) if isinstance(value, type) else getattr(value, "__module__", full))
+        == full
+        and not name.startswith("__")
     }
 
     assert defined.isdisjoint(REMOVED_NAMES)

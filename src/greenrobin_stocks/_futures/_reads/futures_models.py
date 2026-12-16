@@ -48,11 +48,12 @@ def read_time_of_day(value: Any) -> datetime.time:
 
 
 class FuturesContract(Model):
-    """One futures contract, as ``get_futures_contract`` and the listing read it.
+    """One futures contract, as the contract reads return it.
 
-    Robinhood's contract carries no price tick or quantity step. Every field is ``None``
-    when Robinhood leaves it out, sends ``null`` or sends ``""``; every other key stays in
-    ``.raw``.
+    The contract reads are ``get_futures_contract``, ``get_futures_contract_by_id`` and
+    ``get_futures_contracts``. Robinhood's contract carries no price tick or quantity step.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``; every
+    other key stays in ``.raw``.
 
     Attributes:
         id: The contract's id, a hyphenated UUID: the ``contract_id`` other methods take.
@@ -160,7 +161,7 @@ class FuturesPosition(Model):
 
 
 class FuturesOrder(Model):
-    """One futures order, as ``get_all_futures_orders`` reads it.
+    """One futures order, as ``get_all_futures_orders`` and ``cancel_futures_order`` return it.
 
     Only ``orderId`` is modelled; every other key stays in ``.raw``. ``orderId`` is ``None``
     when Robinhood leaves it out, sends ``null`` or sends ``""``. Robinhood's ``averagePrice``,

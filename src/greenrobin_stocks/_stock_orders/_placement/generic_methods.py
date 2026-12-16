@@ -82,8 +82,10 @@ class SyncMethods(SyncCore):
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
-                zero, or the quote lacks a price the order needs, or its ask is zero or negative on
-                a market buy; no order is sent.
+                zero, or, for a market buy, the quote's ``ask_price``, which the collar is set from,
+                is absent, zero or negative; no order is sent. The other kinds use neither the ask
+                nor the bid, and each kind sends a side it doesn't use as quoted, ``null`` when
+                absent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -100,8 +102,9 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read, such as an account listing entry that isn't a JSON object, an ``is_default``
                 that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, or a number
-                that isn't ASCII letters and digits; no order is sent.
+                string (given ``account_number``), or an account with no URL, no number, a number
+                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
+                is sent.
         """
         spec = quantity_order(
             symbol,
@@ -182,8 +185,10 @@ class AsyncMethods(AsyncCore):
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
-                zero, or the quote lacks a price the order needs, or its ask is zero or negative on
-                a market buy; no order is sent.
+                zero, or, for a market buy, the quote's ``ask_price``, which the collar is set from,
+                is absent, zero or negative; no order is sent. The other kinds use neither the ask
+                nor the bid, and each kind sends a side it doesn't use as quoted, ``null`` when
+                absent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -200,8 +205,9 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read, such as an account listing entry that isn't a JSON object, an ``is_default``
                 that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, or a number
-                that isn't ASCII letters and digits; no order is sent.
+                string (given ``account_number``), or an account with no URL, no number, a number
+                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
+                is sent.
         """
         spec = quantity_order(
             symbol,

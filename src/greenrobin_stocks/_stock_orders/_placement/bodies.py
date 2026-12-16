@@ -31,15 +31,17 @@ the trailing stops sends ``ask_price``, ``bid_price``, ``bid_ask_timestamp`` and
 instead. A tax-lot sell has its market or limit sell body built here with its own
 ``order_form_version``, then adds its lot and fee fields.
 
-A quote side the order isn't sized, collared or computed from is sent as Robinhood quoted it,
-rounded on its band, whatever its sign: refusing a zero or negative one would block an order
-that never uses it, such as a buy on a thinly traded symbol whose bid is zero.
+Only the quote side an order is sized or collared from must be present and above zero: the ask
+for a market buy and a by-dollar buy, the bid for a by-dollar sell. A side the order isn't sized,
+collared or computed from is sent as Robinhood quoted it: rounded on its band, whatever its sign,
+or ``null`` when the quote has none. Refusing it would block an order that never uses it, such
+as a buy on a thinly traded symbol whose bid is zero or absent.
 """
 
 import datetime
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, assert_never
+from typing import Final, Literal, assert_never
 
 from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._market_data import StockQuote, select_price
@@ -117,10 +119,10 @@ def build_body(
         A new body for each call, which the caller may extend.
 
     Raises:
-        IncompleteResponseError: The quote lacks a price the order needs, or the quote price
-            a by-dollar order is sized at, a market buy's collar is set from, or a trailing
-            stop is computed from is zero or negative. A zero or negative side the order
-            isn't computed from raises nothing and is sent as quoted.
+        IncompleteResponseError: The quote price a by-dollar order is sized at, a market buy's
+            collar is set from, or a trailing stop is computed from is absent, zero or
+            negative. A side the order isn't computed from raises nothing and is sent as
+            quoted, ``null`` when absent.
         ValueError: A trailing sell's stop price would be at or below zero; a trailing stop's
             rounded stop price isn't below the last trade price for a sell or above it for a
             buy.
@@ -150,27 +152,34 @@ QuotedSpec = MarketSpec | DollarSpec | LimitSpec | StopLossSpec | StopLimitSpec
 
 
 def _quoted_fields(spec: QuotedSpec, reads: Reads, order_form_version: int) -> dict[str, JSONValue]:
-    ask = select_price(reads.quote, price_type="ask_price")
-    bid = select_price(reads.quote, price_type="bid_price")
-    sized_price, sized_field = (ask, "ask_price") if spec.side == "buy" else (bid, "bid_price")
-    # A side the order isn't computed from skips _usable, as the module docstring says; a
-    # negative one is rounded on the below-$1 band, to the nearest like any other.
     fields: dict[str, JSONValue] = {
-        "ask_price": plain_decimal(shape_price(ask, "half_up")),
-        "bid_price": plain_decimal(shape_price(bid, "half_up")),
+        "ask_price": _as_quoted(reads.quote.ask_price),
+        "bid_price": _as_quoted(reads.quote.bid_price),
         "bid_ask_timestamp": bid_ask_timestamp(reads.now),
-        "quantity": _quantity(spec, price=sized_price, field=sized_field),
+        "quantity": _quantity(spec, reads.quote),
         "order_form_version": order_form_version,
     }
-    fields.update(_kind_fields(spec, ask, reads.tick))
+    fields.update(_kind_fields(spec, reads.quote, reads.tick))
     return fields
 
 
-def _quantity(spec: QuotedSpec, *, price: Decimal, field: str) -> str:
+def _as_quoted(side: Decimal | None) -> str | None:
+    # A side sent as quoted skips _usable, as the module docstring says; a negative one is
+    # rounded on the below-$1 band, to the nearest like any other.
+    return None if side is None else plain_decimal(shape_price(side, "half_up"))
+
+
+def _needed(
+    spec: QuotedSpec, quote: StockQuote, field: Literal["ask_price", "bid_price"]
+) -> Decimal:
+    """Return the side an order is sized or collared from, refusing one absent or not above zero."""
+    return _usable(spec, price=select_price(quote, price_type=field), field=field)
+
+
+def _quantity(spec: QuotedSpec, quote: StockQuote) -> str:
     if isinstance(spec, DollarSpec):
-        return plain_decimal(
-            dollar_quantity(spec.amount_in_dollars, _usable(spec, price=price, field=field))
-        )
+        field = "ask_price" if spec.side == "buy" else "bid_price"
+        return plain_decimal(dollar_quantity(spec.amount_in_dollars, _needed(spec, quote, field)))
     return plain_decimal(spec.quantity)
 
 
@@ -185,14 +194,12 @@ def _usable(spec: OrderSpec, *, price: Decimal, field: str) -> Decimal:
     return price
 
 
-def _kind_fields(spec: QuotedSpec, ask: Decimal, tick: Decimal | None) -> dict[str, JSONValue]:
+def _kind_fields(spec: QuotedSpec, quote: StockQuote, tick: Decimal | None) -> dict[str, JSONValue]:
     match spec:
         case MarketSpec() | DollarSpec():
             if spec.side == "sell":
                 return {"type": "market", "trigger": "immediate"}
-            collar = plain_decimal(
-                shape_price(_usable(spec, price=ask, field="ask_price"), "up", tick=tick)
-            )
+            collar = plain_decimal(shape_price(_needed(spec, quote, "ask_price"), "up", tick=tick))
             return {
                 "type": "limit",
                 "trigger": "immediate",

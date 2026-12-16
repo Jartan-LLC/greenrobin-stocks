@@ -25,6 +25,7 @@ pytestmark = pytest.mark.unit
 POSITIONAL = Parameter.POSITIONAL_OR_KEYWORD
 KEYWORD = Parameter.KEYWORD_ONLY
 STRIKE = Decimal | str | int
+OPTION_TYPE = Literal["call", "put"]
 REQUIRED = Parameter.empty
 FINDS = list[QuotedOption | UnknownSymbol]
 # Each method's parameters after self, as (name, kind, default, annotation), and its result.
@@ -35,7 +36,7 @@ METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
             ("input_symbols", POSITIONAL, REQUIRED, Symbols),
             ("expiration_date", POSITIONAL, REQUIRED, str | datetime.date),
             ("strike_price", POSITIONAL, REQUIRED, STRIKE),
-            ("option_type", POSITIONAL, REQUIRED, str),
+            ("option_type", POSITIONAL, REQUIRED, OPTION_TYPE),
         ],
         list[OptionQuote | UnknownSymbol],
     ),
@@ -43,7 +44,7 @@ METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
         [
             ("input_symbols", POSITIONAL, REQUIRED, Symbols),
             ("expiration_date", POSITIONAL, REQUIRED, str | datetime.date),
-            ("option_type", KEYWORD, None, str | None),
+            ("option_type", KEYWORD, None, OPTION_TYPE | None),
         ],
         FINDS,
     ),
@@ -51,7 +52,7 @@ METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
         [
             ("input_symbols", POSITIONAL, REQUIRED, Symbols),
             ("strike_price", POSITIONAL, REQUIRED, STRIKE),
-            ("option_type", KEYWORD, None, str | None),
+            ("option_type", KEYWORD, None, OPTION_TYPE | None),
         ],
         FINDS,
     ),
@@ -60,7 +61,7 @@ METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
             ("input_symbols", POSITIONAL, REQUIRED, Symbols),
             ("expiration_date", POSITIONAL, REQUIRED, str | datetime.date),
             ("strike_price", POSITIONAL, REQUIRED, STRIKE),
-            ("option_type", KEYWORD, None, str | None),
+            ("option_type", KEYWORD, None, OPTION_TYPE | None),
         ],
         FINDS,
     ),
@@ -114,7 +115,7 @@ def test_the_keyword_class_has_six_optional_keys_typed_as_their_checks_accept():
     assert ProfitabilityKeywords.__annotations__ == {
         "expiration_date": str | datetime.date | None,
         "strike_price": STRIKE | None,
-        "option_type": str | None,
+        "option_type": OPTION_TYPE | None,
         "type_profit": Literal["chance_of_profit_short", "chance_of_profit_long"],
         "profit_floor": STRIKE,
         "profit_ceiling": STRIKE,

@@ -5,8 +5,12 @@ nothing from the caller's context, is sized from its operands so that products, 
 remainders are exact, and traps ``Inexact``, so a step that couldn't be exact raises instead
 of rounding. The caller's precision, rounding, traps and flags are neither read nor changed.
 
-The operands' ranges are each caller's to check, with its own messages: :func:`is_multiple`
-checks none.
+:func:`is_multiple` checks no operand's range: its callers do, with their own messages. The
+sizing helpers, :func:`round_up`, :func:`round_down` and :func:`by_dollar_quantity`, check
+their own through :func:`check_value` and :func:`check_positive`: each operand must be
+finite, a step or reference greater than zero, a value or amount zero or greater, and anything
+else raises the built-in ``ValueError`` naming the argument. Order code passes only checked
+values, so that refusal marks a library defect.
 
 >>> places(Decimal("0.38000")), places(Decimal("1E+3"))
 (2, 0)
@@ -76,6 +80,115 @@ def is_multiple(value: Decimal, step: Decimal) -> bool:
     """
     with localcontext(sized_context(value, step)):
         return not value % step
+
+
+def round_up(value: Decimal, step: Decimal) -> Decimal:
+    """Round a value up to the next whole multiple of a step.
+
+    Args:
+        value: The value rounded, zero or greater.
+        step: The step, greater than zero.
+
+    Returns:
+        The smallest whole multiple of ``step`` that is ``value`` or more.
+
+    Raises:
+        ValueError: An operand is not finite, or outside the range above.
+
+    >>> round_up(Decimal("0.05555555"), Decimal("0.000001000000000000"))
+    Decimal('0.055556000000000000')
+    """
+    check_value("value", value)
+    check_positive("step", step)
+    with localcontext(sized_context(value, step)):
+        quotient, remainder = divmod(value, step)
+        return (quotient + (1 if remainder else 0)) * step
+
+
+def round_down(value: Decimal, step: Decimal) -> Decimal:
+    """Round a value down to a whole multiple of a step.
+
+    Args:
+        value: The value rounded, zero or greater.
+        step: The step, greater than zero.
+
+    Returns:
+        The largest whole multiple of ``step`` that is ``value`` or less.
+
+    Raises:
+        ValueError: An operand is not finite, or outside the range above.
+
+    >>> round_down(Decimal("0.05555555"), Decimal("0.000001000000000000"))
+    Decimal('0.055555000000000000')
+    """
+    check_value("value", value)
+    check_positive("step", step)
+    with localcontext(sized_context(value, step)):
+        quotient, _ = divmod(value, step)
+        return quotient * step
+
+
+def by_dollar_quantity(amount: Decimal, reference: Decimal, step: Decimal) -> Decimal:
+    """Size a by-dollar order: the fewest whole steps worth at least the amount.
+
+    Args:
+        amount: The dollar amount asked, zero or greater.
+        reference: The price the quantity is measured at, greater than zero.
+        step: The quantity step, greater than zero.
+
+    Returns:
+        The smallest whole multiple of ``step`` whose value at ``reference`` is
+        ``amount`` or more.
+
+    Raises:
+        ValueError: An operand is not finite, or outside the range above.
+        ArithmeticError: The result failed its exact check against ``amount`` at
+            ``reference``, a library defect.
+
+    >>> by_dollar_quantity(
+    ...     Decimal("1"), Decimal("0.05555555"), Decimal("0.100000000000000000")
+    ... )
+    Decimal('18.100000000000000000')
+    """
+    check_value("amount", amount)
+    check_positive("reference", reference)
+    check_positive("step", step)
+    with localcontext(sized_context(amount, reference, step)):
+        quotient, remainder = divmod(amount, step * reference)
+        quantity = (quotient + (1 if remainder else 0)) * step
+        if not (quantity * reference >= amount > (quantity - step) * reference):
+            raise ArithmeticError("by-dollar quantity bound failed")
+        return quantity
+
+
+def check_value(name: str, operand: Decimal) -> None:
+    """Refuse an operand that isn't finite, or is negative.
+
+    Args:
+        name: The argument's name, for the message.
+        operand: The operand checked.
+
+    Raises:
+        ValueError: ``operand`` isn't finite, or is below zero.
+    """
+    _check_finite(name, operand)
+    if operand < 0:
+        raise ValueError(f"{name} must be zero or greater; got {operand}")
+
+
+def check_positive(name: str, operand: Decimal) -> None:
+    """Refuse an operand that isn't finite, or isn't greater than zero.
+
+    Args:
+        name: The argument's name, for the message.
+        operand: The operand checked.
+
+    Raises:
+        ValueError: ``operand`` isn't finite, or is zero or below.
+    """
+    _check_finite(name, operand)
+    if operand <= 0:
+        raise ValueError(f"{name} must be greater than zero; got {operand}")
 
 
 def sized_context(*operands: Decimal) -> Context:
@@ -153,3 +266,8 @@ def _precision(*operands: Decimal) -> int:
     top = max(0, *(operand.adjusted() for operand in operands)) + 1
     fraction = max(max(-finite_exponent(operand, "value"), 0) for operand in operands)
     return 2 * (top + fraction) + 4
+
+
+def _check_finite(name: str, operand: Decimal) -> None:
+    if not operand.is_finite():
+        raise ValueError(f"{name} must be finite; got {operand}")

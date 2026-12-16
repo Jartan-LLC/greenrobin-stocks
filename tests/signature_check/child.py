@@ -7,8 +7,8 @@ Run from the directory holding the ``tests`` package::
 With ``SOURCE``, a directory holding a ``greenrobin_stocks`` package, that directory goes
 ahead of every other import path entry and the package read must come from it; without it,
 the installed package is read. The surface is read with the API diff report's reader, each
-client method with its coroutine flag, plus the constructors of the exported exceptions and
-other non-model classes, read by the same reader's per-class function. It writes the JSON on
+client method with its coroutine flag, plus the constructors of the exported classes
+``CALLER_BUILT`` names, read by the same reader's per-class function. It writes the JSON on
 stdout and exits 0, or writes the error on stderr and exits 1. Importing this module only
 defines names: the package and the reader are imported when it runs.
 """
@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from tests.signature_check.records import (
-    CONSTRUCTED_KINDS,
+    CALLER_BUILT,
     ClientMethod,
     Export,
     Param,
@@ -90,14 +90,14 @@ def read(source: Path | None) -> Surface:
     problems = list(surface.problems)
     for export in surface.exports:
         cls: object = getattr(greenrobin_stocks, export.name)
-        if export.kind not in CONSTRUCTED_KINDS or not isinstance(cls, type):
+        if export.name not in CALLER_BUILT or not isinstance(cls, type):
             continue
         methods, found = read_methods(
             cls, client=export.name, owned=package_owned, exported=exported
         )
         constructors += [_signature(m) for m in methods if m.name == "__init__"]
-        # Other methods of exported classes are never compared, so only the constructor's
-        # problems count.
+        # Other methods of these classes are never compared, so only the constructor's problems
+        # count.
         problems += [p for p in found if p.startswith(f"{export.name}.__init__: ")]
     version: object = greenrobin_stocks.__version__
     if not isinstance(version, str):

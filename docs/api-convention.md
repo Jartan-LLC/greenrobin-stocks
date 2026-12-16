@@ -146,6 +146,11 @@ with `_`. Every other name is private. Callers import public names from `greenro
   so is the base class the library's exceptions derive from, so a caller can catch them.
 - The base class of the models is private. Callers use the attributes each model documents,
   `.raw` included.
+- The constructors of the exported exceptions, models and streams, and of the other classes the
+  library builds for a caller to read, are private: a release may change how it builds them.
+  `UnknownSymbol`, `NoPrice` and `UnknownContract` keep public constructors, because callers
+  build them for test doubles. A docstring shows what a caller reads from an exception or
+  stream, not how to build one.
 - Dunder names such as `__version__` keep their usual Python meaning.
 - [Public names (#60)](#public-names-60) says which of 3.4.16's functions are public in 4.0.0.
 
@@ -160,8 +165,9 @@ private model base leaves the model machinery free to change.
 
 ## Arguments
 
-These rules apply to the methods of `Client` and `AsyncClient`, `__init__` included. Callers
-don't build models or library exceptions, so the constructors of those classes are outside them.
+These rules apply to the methods of `Client` and `AsyncClient`, `__init__` included. The
+constructors of the other exported classes are outside them;
+[N-7](#n-7-public-names-are-the-exported-ones) says which of those are public.
 
 ### A-1 Leading arguments come in one order
 
@@ -345,21 +351,42 @@ close to expire at.
 
 A choice argument takes one value from a fixed list of strings, such as an order's `side`,
 `time_in_force`, `market_hours`, `trail_type`, `amount_in`, `direction`, `position_effect` or
-`credit_or_debit`. A value that isn't a `str`, `None` included, raises `TypeError` naming the
-argument and the type given. A `str` outside the list raises `ValueError` naming the argument and
-the values it takes. Both are checked before anything is sent (R-6). The value is matched by its
-text as written, with no trimming or case folding, except a crypto order's `time_in_force` (A-6);
-a `str` subclass's own equality isn't used.
+`credit_or_debit`, or a read's `interval`, `span`, `bounds`, `price_type` or `option_type`. A
+value that isn't a `str` raises `TypeError` naming the argument and the type given; `None` is
+such a value too, except for a choice whose default is `None`, where it means no choice is made.
+A `str` outside the list raises `ValueError` naming the argument and the values it takes. Both are
+checked before anything is sent (R-6). The value is matched by its text as written, with no
+trimming or case folding, except a crypto order's `time_in_force` (A-6), the option reads'
+`option_type` and `get_top_movers_sp500`'s `direction`; a `str` subclass's own equality isn't
+used.
 
-**Applies to:** every choice argument of a public method that places a stock, option or crypto
-order, and of the official Crypto Trading API's methods (the `crypto_api` names).
+**Applies to:** every choice argument of every public method.
 
 **Reason:** a value of the wrong type is a mistake in the calling code, as a `float` or `bool`
 number is, and raises the same exception a number of the wrong type does. One exception for the
 wrong type and another for the wrong value tells the caller which mistake was made, the same in
-every order area.
+every area.
 
 **Mark:** Review
+
+### A-8 A read's choice is a Literal, an order's a str
+
+A choice argument (A-7) of a method that reads from Robinhood is annotated with a `Literal` of the
+values it takes, such as `interval: Interval` with `Interval = Literal["5minute", ...]`, or
+`option_type: OptionType | None` where `None` is its default. A choice argument of a method that
+places an order is annotated `str`. A choice taken through a `**` parameter, as a key of the
+`TypedDict` its `Unpack` names, follows the same rule. A method that does neither, such as
+`sign_crypto_api_request`, whose `method` is usually an HTTP library's `request.method`, keeps
+`str`.
+
+**Applies to:** every public method that reads from Robinhood or places an order.
+
+**Reason:** a `Literal` lets a type checker catch a mistyped read choice before the call runs. An
+order's choice stays `str` so that a caller holding the value in a `str` variable, read from a
+form or a file, places the order without a cast; the order method checks the value before
+anything is sent (A-7).
+
+**Mark:** Checked — constrains parameter annotation
 
 ## Returns and errors
 
@@ -381,8 +408,11 @@ The method, not its arguments, fixes what a call returns:
 - A call that places, changes or cancels something returns the model of the record Robinhood
   sends back for it. Where its return type includes `None`, it returns `None` when Robinhood's
   response has no body or, for a cancel, is an empty JSON object, `{}`; a call that always
-  returns the record raises `UnexpectedResponseError` instead (R-9). R-9 lists the further
-  replies for which the official Crypto Trading API's cancel returns `None`.
+  returns the record raises `UnexpectedResponseError` instead (R-9). Among the calls that place
+  or cancel an order or move money, only a cancel's return type includes `None`: every other one
+  raises for a response with no body. Unlinking a bank account returns `None` for a response
+  with no body. R-9 lists the further replies for which the official Crypto Trading API's cancel
+  returns `None`.
 - The official Crypto Trading API's raw methods return what their endpoint sends: the decoded
   JSON (`get_crypto_api_raw`, `post_crypto_api_raw`) or the signature headers
   (`sign_crypto_api_request`), not a model.
@@ -598,12 +628,13 @@ apart:
   has no ID, raises `UnexpectedResponseError`, a `RequestFailedError`, never
   `UnreadableFieldError`. Its `body` is the reply, and its message says the order may have
   been placed, the cancel accepted, the transfer made or the account unlinked.
-- Where the method's return type includes `None`, a reply with no body returns `None`, and so
-  does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the record
-  raises the same `UnexpectedResponseError` for such a reply instead. The official Crypto
-  Trading API's cancel also returns `None` for a 2xx JSON string, since v2 answers a cancel it
-  took with one; a 2xx `text/plain` body raises `UnexpectedResponseError`, as for every other
-  typed POST.
+- Among the typed POSTs that place or cancel an order or move money, only a cancel returns
+  `None`: for a reply with no body, and for an empty JSON object, `{}`. Every other one, an app
+  crypto order and a bank deposit or withdrawal included, raises the same
+  `UnexpectedResponseError` for a reply with no body, and for `{}`, which has no ID. Unlinking a
+  bank account returns `None` for a reply with no body. The official Crypto Trading API's cancel
+  also returns `None` for a 2xx JSON string, since v2 answers a cancel it took with one; a 2xx
+  `text/plain` body raises `UnexpectedResponseError`, as for every other typed POST.
   `post_crypto_api_raw` reads no reply as a record: it returns the decoded JSON, and `None` for
   an empty or 2xx `text/plain` reply.
 - The POST is sent once, and sent again only after a 401 that renews the session (the official
@@ -618,14 +649,17 @@ apart:
   again, look for what it did, such as an order's client_order_id in get_all_crypto_api_orders(),
   or a cancelled order's state through get_crypto_api_order_info(); whether those reads see an
   order placed through v2 is unchecked live, as the Limitations page says, so look in the
-  Robinhood app too." Each of these POSTs, and the one that unlinks a
+  Robinhood app too." A single cancel of a stock, option, app crypto or futures order carries
+  "The cancel may have been accepted, so read the order back before cancelling it again."; the
+  cancels a cancel-all sends carry none, since its run counts each failed cancel, and the official
+  Crypto Trading API's cancel carries none either. Each of these POSTs, and the one that unlinks a
   bank account, carries its note on a 408 or 409 too, since such an answer may come to a request
   Robinhood took; any other 4xx refusal and a POST never sent carry no note.
 - `transfer_funds_between_accounts`' docstring and the error guide say which of its
   `UnexpectedResponseError`s were raised before the transfer's create request was sent.
 - After a timeout or one of these failures, a caller reads the open orders and the recent
-  order history before placing the order again, the bank transfers before making the
-  transfer again, `get_unified_transfers()` before making a transfer between accounts again,
+  order history before placing the order again, the order, read back, before cancelling it
+  again, the bank transfers before making the transfer again, `get_unified_transfers()` before making a transfer between accounts again,
   or the linked bank accounts before unlinking again.
 
 **Applies to:** every public method that sends a POST that may act: one that places or

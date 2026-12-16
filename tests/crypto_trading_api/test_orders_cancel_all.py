@@ -65,10 +65,10 @@ def cancel_path(order_id: str) -> tuple[str, str]:
     return ("POST", f"{ORDERS}{order_id}/cancel/")
 
 
-def assert_the_others_cancelled_and_one_counted(error: CancelAllError) -> None:
+def assert_the_others_cancelled_and_one_counted(error: CancelAllError, record: object) -> None:
     assert (error.cancelled_ids, error.failed_ids, error.uncancelled) == (("A", "B"), (), 1)
     assert str(error).endswith(f": {ONE_UNCANCELLED}")
-    assert (error.method, error.status, error.body) == ("GET", None, None)
+    assert (error.method, error.status, error.body) == ("GET", None, [record])
     assert type(error.__cause__) is UnexpectedResponseError
     assert ORDER_ID not in str(error)
 
@@ -226,7 +226,7 @@ def test_cancel_all_cancels_the_rest_then_counts_an_open_order_the_model_cant_re
     with pytest.raises(CancelAllError) as raised:
         keyed(client).cancel_all_crypto_api_orders()
 
-    assert_the_others_cancelled_and_one_counted(raised.value)
+    assert_the_others_cancelled_and_one_counted(raised.value, unreadable)
     assert methods_sent(http) == [
         *READ,
         ("GET", f"{on_account(ORDERS)}&cursor=synthetic-c2"),
@@ -518,7 +518,7 @@ def test_cancel_all_cancels_the_rest_then_counts_an_open_order_with_no_usable_id
     with pytest.raises(CancelAllError) as raised:
         keyed(client).cancel_all_crypto_api_orders()
 
-    assert_the_others_cancelled_and_one_counted(raised.value)
+    assert_the_others_cancelled_and_one_counted(raised.value, without_id)
     assert methods_sent(http) == [*READ, cancel_path("A"), cancel_path("B")]
 
 

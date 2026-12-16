@@ -16,11 +16,11 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    Money,
     UnifiedAccount,
     UnifiedAccountCrypto,
     UnifiedAccountEquities,
     UnifiedAccountMarginHealth,
-    UnifiedAccountMoney,
     UnreadableFieldError,
 )
 from greenrobin_stocks._models.base import Model, build, declared_fields
@@ -121,10 +121,9 @@ MODELS = [
     UnifiedAccountEquities,
     UnifiedAccountCrypto,
     UnifiedAccountMarginHealth,
-    UnifiedAccountMoney,
 ]
 ANNOTATIONS: dict[str, object] = {
-    MONEY: UnifiedAccountMoney | None,
+    MONEY: Money | None,
     TEXT: str | None,
     NUMBER: Decimal | None,
     BOOL: bool | None,
@@ -167,9 +166,9 @@ def test_each_model_declares_exactly_its_recorded_paths_but_the_null_only_in_rec
 
 
 def test_the_money_model_declares_a_decimal_amount_and_two_text_fields():
-    hints = typing.get_type_hints(UnifiedAccountMoney)
+    hints = typing.get_type_hints(Money)
 
-    assert declared_fields(UnifiedAccountMoney) == MONEY_FIELDS
+    assert declared_fields(Money) == MONEY_FIELDS
     assert [hints[name] for name in MONEY_FIELDS] == [Decimal | None, str | None, str | None]
 
 
@@ -218,7 +217,7 @@ def test_each_declared_field_reads_its_fixture_value(client: Client, http: HttpM
             assert getattr(holder, name) == Decimal(sent), path
         elif kind == MONEY:
             money = getattr(holder, name)
-            assert isinstance(money, UnifiedAccountMoney), path
+            assert isinstance(money, Money), path
             assert [money.amount, money.currency_code, money.currency_id] == [
                 Decimal(sent["amount"]),
                 sent["currency_code"],

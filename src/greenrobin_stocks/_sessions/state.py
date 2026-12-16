@@ -34,16 +34,17 @@ AUTHORIZATION: Final = "Authorization"
 
 
 class LoginKind(StrEnum):
-    """How a client logged in; each value is its member's name in lower case."""
+    """How a client logged in; each value is its member's name in lower case.
+
+    Attributes:
+        FULL: A full login with the username and password, verified by app approval or SMS.
+        STORED_SESSION: A login from the session file an earlier login stored.
+        TOKEN: A login from an access or refresh token the caller held.
+    """
 
     FULL = auto()
-    """A full login with the username and password, verified by app approval or SMS."""
-
     STORED_SESSION = auto()
-    """A login from the session file an earlier login stored."""
-
     TOKEN = auto()
-    """A login from an access or refresh token the caller held."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

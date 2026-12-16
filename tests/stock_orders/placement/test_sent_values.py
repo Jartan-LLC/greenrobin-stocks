@@ -339,27 +339,10 @@ def test_a_market_buy_against_a_zero_or_negative_ask_raises_the_absent_price_err
     assert posts(http) == []
 
 
-# A trailing stop is computed from the last trade price and sends no bid or ask; every other
-# kind sends both.
+# A trailing stop is computed from the last trade price and sends no bid or ask. Every other
+# kind sends both, needing only the side it is sized or collared from (test_quote_sides.py).
 TRAILING = [name for name, _, _ in CALLS if "trailing" in name]
-QUOTED = [name for name, _, _ in CALLS if name not in TRAILING]
 QUOTE_SIDES = ["ask_price", "bid_price"]
-
-
-@pytest.mark.parametrize("field", QUOTE_SIDES)
-@pytest.mark.parametrize("name", QUOTED)
-def test_an_absent_quote_price_raises_the_lookups_error_with_no_post(
-    client: Client, http: HttpMock, name: str, field: str
-):
-    answer_listing(http)
-    answer_instrument(http)
-    answer_quote(http, **{field.removesuffix("_price"): None})
-
-    with pytest.raises(IncompleteResponseError) as raised:
-        place(client, name)
-
-    assert raised.value.field == field
-    assert posts(http) == []
 
 
 @pytest.mark.parametrize("field", QUOTE_SIDES)

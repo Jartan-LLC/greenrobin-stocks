@@ -85,11 +85,13 @@ class UnknownSymbolError(GreenrobinStocksError):
 
     Example:
         >>> from greenrobin_stocks import UnknownSymbolError
-        >>> error = UnknownSymbolError("ZZZZ")
-        >>> error.symbol
-        'ZZZZ'
-        >>> str(error)
-        "Robinhood doesn't know the symbol 'ZZZZ'"
+        >>> try:
+        ...     rh.get_name_by_symbol("ZZZZ")
+        ... except UnknownSymbolError as error:
+        ...     print(error.symbol)
+        ...     print(error)
+        ZZZZ
+        Robinhood doesn't know the symbol 'ZZZZ'
 
     Attributes:
         symbol: The symbol as it was sent: trimmed and upper-cased.

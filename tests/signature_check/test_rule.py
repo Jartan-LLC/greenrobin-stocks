@@ -7,7 +7,13 @@ unnamed, or was named as something else, fails the case.
 import pytest
 
 from tests.signature_check.conftest import TAG, method, param, release, sig, surface
-from tests.signature_check.records import ClientMethod, ExportKind, Param, ParameterKind
+from tests.signature_check.records import (
+    CALLER_BUILT,
+    ClientMethod,
+    ExportKind,
+    Param,
+    ParameterKind,
+)
 from tests.signature_check.rule import breaking_changes, judge
 
 pytestmark = pytest.mark.unit
@@ -112,8 +118,8 @@ def test_a_coroutine_change_is_named_before_the_method_s_parameter_changes() -> 
 
 @pytest.mark.parametrize("kind", ["exception", "type"])
 def test_a_constructor_on_one_side_only_names_the_class_and_the_side(kind: ExportKind) -> None:
-    exports: dict[str, ExportKind] = {"Oops": kind}
-    init = sig("Oops", "__init__", param("message"))
+    exports: dict[str, ExportKind] = {"NoPrice": kind}
+    init = sig("NoPrice", "__init__", param("message"))
 
     gone = breaking_changes(
         surface(exports=exports, constructors=(init,)),
@@ -124,20 +130,51 @@ def test_a_constructor_on_one_side_only_names_the_class_and_the_side(kind: Expor
         surface(exports=exports, constructors=(init,)),
     )
 
-    assert gone == ["Oops.__init__: the release defines a constructor, the current package doesn't"]
-    assert new == ["Oops.__init__: the current package defines a constructor, the release doesn't"]
+    assert gone == [
+        "NoPrice.__init__: the release defines a constructor, the current package doesn't"
+    ]
+    assert new == [
+        "NoPrice.__init__: the current package defines a constructor, the release doesn't"
+    ]
 
 
-def test_a_constructor_is_compared_as_a_signature() -> None:
+@pytest.mark.parametrize("name", CALLER_BUILT)
+def test_a_caller_built_type_s_constructor_is_compared_as_a_signature(name: str) -> None:
     before = surface(
-        exports={"Oops": "exception"},
-        constructors=(sig("Oops", "__init__", param("message"), param("code", KW, "0")),),
+        exports={name: "type"},
+        constructors=(sig(name, "__init__", param("message"), param("code", KW, "0")),),
     )
-    after = surface(exports={"Oops": "exception"}, constructors=(sig("Oops", "__init__"),))
+    after = surface(exports={name: "type"}, constructors=(sig(name, "__init__"),))
 
     assert breaking_changes(before, after) == [
-        "Oops.__init__: parameter message removed",
-        "Oops.__init__: parameter code removed",
+        f"{name}.__init__: parameter message removed",
+        f"{name}.__init__: parameter code removed",
+    ]
+
+
+@pytest.mark.parametrize(("name", "kind"), [("Oops", "exception"), ("Window", "type")])
+def test_a_changed_constructor_of_a_class_callers_dont_build_is_not_reported(
+    name: str, kind: ExportKind
+) -> None:
+    before = surface(
+        exports={name: kind},
+        constructors=(sig(name, "__init__", param("message"), param("code", KW, "0")),),
+    )
+    after = surface(exports={name: kind}, constructors=(sig(name, "__init__"),))
+
+    assert breaking_changes(before, after) == []
+    assert breaking_changes(before, surface(exports={name: kind})) == []
+
+
+def test_a_caller_built_type_whose_kind_changes_still_has_its_constructor_compared() -> None:
+    before = surface(
+        exports={"NoPrice": "type"}, constructors=(sig("NoPrice", "__init__", param("size")),)
+    )
+    after = surface(exports={"NoPrice": "model"}, constructors=(sig("NoPrice", "__init__"),))
+
+    assert breaking_changes(before, after) == [
+        "export NoPrice: kind changed from type to model",
+        "NoPrice.__init__: parameter size removed",
     ]
 
 

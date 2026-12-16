@@ -104,7 +104,7 @@ def test_type_profit_chooses_the_chance_compared(
     assert ids_of(results) == ([OPTION_ID] if kept else [])
 
 
-@pytest.mark.parametrize("type_profit", ["chance", 5, None, "CHANCE_OF_PROFIT_LONG"])
+@pytest.mark.parametrize("type_profit", ["chance", "CHANCE_OF_PROFIT_LONG"])
 def test_another_type_profit_is_refused_before_any_request(
     client: Client, http: HttpMock, type_profit: object
 ):

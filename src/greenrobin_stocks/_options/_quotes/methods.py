@@ -10,6 +10,7 @@ from typing import Unpack
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._market_data import Symbols, UnknownSymbol
+from greenrobin_stocks._options._lookups import OptionType
 from greenrobin_stocks._options._quotes.finders import (
     options_by_expiration,
     options_by_expiration_and_strike,
@@ -59,7 +60,7 @@ class SyncMethods(SyncCore):
         input_symbols: Symbols,
         expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
-        option_type: str,
+        option_type: OptionType,
     ) -> list[OptionQuote | UnknownSymbol]:
         """Read the market data of one contract on each ticker.
 
@@ -107,7 +108,7 @@ class SyncMethods(SyncCore):
         input_symbols: Symbols,
         expiration_date: str | datetime.date,
         *,
-        option_type: str | None = None,
+        option_type: OptionType | None = None,
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find each ticker's tradable options of one expiration date, with their market data.
 
@@ -150,7 +151,7 @@ class SyncMethods(SyncCore):
         input_symbols: Symbols,
         strike_price: Decimal | str | int,
         *,
-        option_type: str | None = None,
+        option_type: OptionType | None = None,
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find each ticker's tradable options of one strike, with their market data.
 
@@ -193,7 +194,7 @@ class SyncMethods(SyncCore):
         expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
         *,
-        option_type: str | None = None,
+        option_type: OptionType | None = None,
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find each ticker's tradable options of one expiration date and strike, with market data.
 
@@ -323,7 +324,7 @@ class AsyncMethods(AsyncCore):
         input_symbols: Symbols,
         expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
-        option_type: str,
+        option_type: OptionType,
     ) -> list[OptionQuote | UnknownSymbol]:
         """Read the market data of one contract on each ticker.
 
@@ -371,7 +372,7 @@ class AsyncMethods(AsyncCore):
         input_symbols: Symbols,
         expiration_date: str | datetime.date,
         *,
-        option_type: str | None = None,
+        option_type: OptionType | None = None,
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find each ticker's tradable options of one expiration date, with their market data.
 
@@ -414,7 +415,7 @@ class AsyncMethods(AsyncCore):
         input_symbols: Symbols,
         strike_price: Decimal | str | int,
         *,
-        option_type: str | None = None,
+        option_type: OptionType | None = None,
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find each ticker's tradable options of one strike, with their market data.
 
@@ -459,7 +460,7 @@ class AsyncMethods(AsyncCore):
         expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
         *,
-        option_type: str | None = None,
+        option_type: OptionType | None = None,
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find each ticker's tradable options of one expiration date and strike, with market data.
 

@@ -24,6 +24,7 @@ from greenrobin_stocks._options._lookups.chains import (
 from greenrobin_stocks._options._lookups.checks import (
     CheckedContract as CheckedContract,
     OptionFilters as OptionFilters,
+    OptionType as OptionType,
     check_contract as check_contract,
     check_filters as check_filters,
     refuse_none as refuse_none,

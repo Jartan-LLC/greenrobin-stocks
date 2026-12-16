@@ -22,6 +22,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnexpectedResponseError,
     UnreadableFieldError,
+    _option_orders,
 )
 from greenrobin_stocks._models.base import Model
 from greenrobin_stocks._option_orders import _history
@@ -103,7 +104,7 @@ def test_each_method_raises_on_a_logged_out_client_and_sends_nothing(
 # The convention and the signatures
 
 
-@pytest.mark.parametrize("mixin", [_history.SyncMethods, _history.AsyncMethods])
+@pytest.mark.parametrize("mixin", [_option_orders.SyncMethods, _option_orders.AsyncMethods])
 @pytest.mark.parametrize("name", METHODS)
 def test_each_method_follows_the_convention(mixin: type, name: str):
     assert_follows_convention(getattr(mixin, name))

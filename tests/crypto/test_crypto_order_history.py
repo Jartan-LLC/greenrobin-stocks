@@ -489,7 +489,9 @@ def test_a_non_str_order_id_is_refused_before_any_request(
 ):
     watch_logs(caplog)
 
-    with pytest.raises(TypeError, match=r"^order_id must be a string$"):
+    with pytest.raises(
+        TypeError, match=rf"^order_id must be a str, not {type(order_id).__name__}$"
+    ):
         call(client, order_id)
 
     assert http.calls == []

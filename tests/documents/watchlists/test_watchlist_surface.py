@@ -29,6 +29,7 @@ from greenrobin_stocks import (
     WatchlistKindError,
     _documents,
 )
+from greenrobin_stocks._core.seam import defined_in
 from greenrobin_stocks._documents import _watchlists
 from greenrobin_stocks._documents._watchlists import lists
 from greenrobin_stocks._models.base import build
@@ -124,7 +125,6 @@ EXPORTS = [
     "Watchlist",
     "WatchlistItem",
     "OptionWatchlistItem",
-    "OptionWatchlistPrice",
     "WatchlistEdit",
     "UnknownWatchlistError",
     "AmbiguousWatchlistError",
@@ -153,7 +153,7 @@ ALLOWED_PACKAGES = (
     "greenrobin_stocks._documents._watchlists",
 )
 # The slot root only: its sub-packages are reached through it.
-ALLOWED_MODULES = ("greenrobin_stocks._market_data",)
+ALLOWED_MODULES = ("greenrobin_stocks._market_data", "greenrobin_stocks._models.money")
 
 
 # The signatures, the same on both clients
@@ -215,7 +215,8 @@ def test_each_class_is_exported_from_the_package(name: str):
 
     assert getattr(greenrobin_stocks, name) is cls
     assert name in greenrobin_stocks.__all__
-    assert cls.__module__.startswith("greenrobin_stocks._documents._watchlists.")
+    assert defined_in(cls).startswith("greenrobin_stocks._documents._watchlists.")
+    assert cls.__module__ == greenrobin_stocks.__name__
 
 
 # The name errors

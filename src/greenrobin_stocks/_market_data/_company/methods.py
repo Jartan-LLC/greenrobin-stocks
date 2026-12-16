@@ -75,7 +75,8 @@ class SyncMethods(SyncCore):
             or ``UnknownSymbol`` when Robinhood doesn't know it. ``[]`` for no symbols.
 
         Raises:
-            TypeError: ``input_symbols`` or an item of it isn't a ``str``.
+            TypeError: ``input_symbols`` or an item of it, or an ``interval``, ``span`` or
+                ``bounds``, isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma, an option isn't one
                 of its values, or ``bounds`` needs ``span="day"``.
             UnexpectedResponseError: An answer doesn't match its request's symbols one to one.
@@ -242,7 +243,8 @@ class AsyncMethods(AsyncCore):
             or ``UnknownSymbol`` when Robinhood doesn't know it. ``[]`` for no symbols.
 
         Raises:
-            TypeError: ``input_symbols`` or an item of it isn't a ``str``.
+            TypeError: ``input_symbols`` or an item of it, or an ``interval``, ``span`` or
+                ``bounds``, isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma, an option isn't one
                 of its values, or ``bounds`` needs ``span="day"``.
             UnexpectedResponseError: An answer doesn't match its request's symbols one to one.

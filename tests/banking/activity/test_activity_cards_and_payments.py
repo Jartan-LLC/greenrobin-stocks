@@ -14,8 +14,8 @@ from greenrobin_stocks import (
     CardTransaction,
     Client,
     InterestPayment,
-    InterestPaymentAmount,
     MarginInterestCharge,
+    Money,
     StockLoanPayment,
     UnreadableFieldError,
 )
@@ -150,7 +150,7 @@ def test_the_captured_interest_page_reads_as_one_interest_payment(client: Client
         assert stamp is not None
         assert stamp.utcoffset() == UTC
     amount = payment.amount
-    assert type(amount) is InterestPaymentAmount
+    assert type(amount) is Money
     assert amount.amount == Decimal("0.55")
     assert amount.currency_code == record["amount"]["currency_code"]
     assert amount.currency_id == record["amount"]["currency_id"]

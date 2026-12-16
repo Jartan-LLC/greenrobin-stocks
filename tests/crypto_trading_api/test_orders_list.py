@@ -191,7 +191,7 @@ def test_every_filter_together(client: Client, http: HttpMock):
     serve_account(http)
     http.get(ORDERS_URL, query=query, json=page([order()]))
 
-    keyed(client).get_all_crypto_api_orders(**given)
+    keyed(client).get_all_crypto_api_orders(**given)  # pyright: ignore[reportArgumentType]
 
     _, call = http.calls
     assert dict(call.request.url.params) == query

@@ -63,13 +63,21 @@ from mocked Robinhood endpoints.
 - After a release, the pull request that first breaks a public name or signature, a model field
   or another public class attribute included, also sets `__version__` to the next major version
   (`5.0.0` after `4.x`). CI's signature check catches only some of these breaks (the docstring
-  of `tests/signature_check/rule.py` says which); set the version for every one. The signature
+  of `tests/signature_check/rule.py` says which); set the version for every one. Of the
+  exported classes' constructors, the signature check compares only those of `UnknownSymbol`,
+  `NoPrice` and `UnknownContract`, which callers build for test doubles; those of the
+  exceptions, models and streams are private
+  ([N-7](docs/api-convention.md#n-7-public-names-are-the-exported-ones)). The signature
   check doesn't read model fields or other class attributes and doesn't compare types or
   behaviour, so judge a change to those yourself: a type-only change follows
   [Type-only changes](docs/support.md#type-only-changes), and a behaviour change is judged by
   its runtime effect.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
-  expected output exact — the suite fails when one drifts from the code.
+  expected output exact — the suite fails when one drifts from the code. An exported
+  exception's or stream's example shows what a caller reads from it by catching it from a
+  call on `rh`, never by building it. `rh` is a client the root `conftest.py` gives the
+  example, answering with the replies scripted for its class in `tests/doctest_clients.py`:
+  add or edit that class's entry there.
 - `_RULES` in `tests/convention.py` has an entry for each rule
   [docs/api-convention.md](docs/api-convention.md) marks Checked:
   - When you mark a rule Checked or Review, retitle a Checked rule, or change the parts it

@@ -13,14 +13,9 @@ from fractions import Fraction
 import pytest
 
 from greenrobin_stocks._crypto import arithmetic
-from greenrobin_stocks._crypto.arithmetic import (
-    by_dollar_quantity,
-    is_multiple,
-    round_down,
-    round_up,
-    shortest,
-)
+from greenrobin_stocks._crypto.arithmetic import is_multiple, shortest
 from greenrobin_stocks._orders import increments
+from greenrobin_stocks._orders.increments import by_dollar_quantity, round_down, round_up
 
 pytestmark = pytest.mark.unit
 

@@ -33,6 +33,7 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import REMOVED_NAMES, RemovedNameError
+from greenrobin_stocks._core.seam import defined_in
 
 pytestmark = pytest.mark.unit
 
@@ -113,9 +114,10 @@ def composed_classes(*clients: type) -> dict[Path, frozenset[str]]:
     by_file: dict[Path, set[str]] = defaultdict(set)
     for client in clients:
         for cls in client.__mro__:
-            if cls.__module__.partition(".")[0] != greenrobin_stocks.__name__:
+            module = defined_in(cls)
+            if module.partition(".")[0] != greenrobin_stocks.__name__:
                 continue
-            file = sys.modules[cls.__module__].__file__
+            file = sys.modules[module].__file__
             assert file is not None
             by_file[Path(file)].add(cls.__qualname__)
     return {path: frozenset(names) for path, names in by_file.items()}

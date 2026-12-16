@@ -11,7 +11,7 @@ only a hyphenated UUID reaches the quote or historicals URL. The package docstri
 routine does.
 """
 
-from typing import cast
+from typing import Literal, TypeAlias, cast, get_args
 
 from greenrobin_stocks._accounts import MultipleProductAccountsError
 from greenrobin_stocks._core import ClientState, Routine
@@ -41,9 +41,15 @@ CURRENCY_PAIRS_URL = "https://nummus.robinhood.com/currency_pairs/"
 HOLDINGS_URL = "https://nummus.robinhood.com/holdings/"
 
 # The historical arguments Robinhood serves, in the order the docstrings list them.
-INTERVALS = ("minute", "15second", "5minute", "10minute", "hour", "day", "week")
-SPANS = ("hour", "day", "week", "month", "3month", "year", "5year")
-BOUNDS = ("24_7", "extended", "regular", "trading")
+CryptoInterval: TypeAlias = Literal[
+    "minute", "15second", "5minute", "10minute", "hour", "day", "week"
+]
+CryptoSpan: TypeAlias = Literal["hour", "day", "week", "month", "3month", "year", "5year"]
+CryptoBounds: TypeAlias = Literal["24_7", "extended", "regular", "trading"]
+
+INTERVALS: tuple[str, ...] = get_args(CryptoInterval)
+SPANS: tuple[str, ...] = get_args(CryptoSpan)
+BOUNDS: tuple[str, ...] = get_args(CryptoBounds)
 HISTORICALS_RULE = HistoricalsRule(
     intervals=INTERVALS,
     spans=SPANS,
@@ -51,6 +57,7 @@ HISTORICALS_RULE = HistoricalsRule(
     refusal="{name} must be one of {listed}; got {value!r}",
     quoted=False,
     day_only="bounds {bounds!r} needs span 'day'; got span {span!r}",
+    day_only_bounds=("extended", "trading"),
 )
 
 

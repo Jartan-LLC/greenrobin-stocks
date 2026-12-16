@@ -42,11 +42,13 @@ class DefaultAccountError(GreenrobinStocksError):
 
     Example:
         >>> from greenrobin_stocks import DefaultAccountError
-        >>> error = DefaultAccountError(listed=3, marked=0)
-        >>> (error.listed, error.marked)
+        >>> try:
+        ...     rh.load_account_profile()
+        ... except DefaultAccountError as error:
+        ...     print((error.listed, error.marked))
+        ...     for part in str(error).split("; "):
+        ...         print(part)
         (3, 0)
-        >>> for part in str(error).split("; "):
-        ...     print(part)
         No single default account: Robinhood listed 3 account(s) and marked 0 as the default
         pass account_number to choose one
 
@@ -85,11 +87,13 @@ class MultipleProductAccountsError(GreenrobinStocksError):
 
     Example:
         >>> from greenrobin_stocks import MultipleProductAccountsError
-        >>> error = MultipleProductAccountsError(product="futures", listed=2)
-        >>> (error.product, error.listed)
+        >>> try:
+        ...     rh.load_futures_profile()
+        ... except MultipleProductAccountsError as error:
+        ...     print((error.product, error.listed))
+        ...     for part in str(error).split(", and "):
+        ...         print(part)
         ('futures', 2)
-        >>> for part in str(error).split(", and "):
-        ...     print(part)
         No single futures account: Robinhood lists 2 futures accounts for this login
         no argument chooses one
 

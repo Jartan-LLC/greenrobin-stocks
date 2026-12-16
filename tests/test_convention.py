@@ -11,7 +11,7 @@ import sys
 import typing
 from collections.abc import AsyncIterator, Callable, Generator, Iterator, Sequence
 from pathlib import Path
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal, Self, TypedDict, Unpack
 
 import pytest
 
@@ -19,6 +19,7 @@ import greenrobin_stocks
 from tests import convention_future_samples
 from tests.convention import (
     _ACCOUNT_COLLECTIONS,
+    _CHOICE_PARAMETERS,
     _RULES,
     _judge,
     _Part,
@@ -88,6 +89,10 @@ def subscribe_quotes(input_symbols: list[str]) -> QuoteStream:
     raise NotImplementedError
 
 
+def get_movers(direction: Literal["up", "down"]) -> list[int]:
+    raise NotImplementedError
+
+
 # Samples that each break one rule
 
 
@@ -128,6 +133,10 @@ def subscribe_trades(input_symbols: list[str]) -> Iterator[int]:
     raise NotImplementedError
 
 
+def get_top_movers(direction: str) -> list[int]:
+    raise NotImplementedError
+
+
 # rule ID: (passing sample, failing sample, the subject the failing sample's line names)
 PAIRS: dict[str, tuple[Callable[..., object], Callable[..., object], str]] = {
     "N-1": (get_quote, getQuote, "method name"),
@@ -135,6 +144,7 @@ PAIRS: dict[str, tuple[Callable[..., object], Callable[..., object], str]] = {
     "A-2": (login, get_quotes_page, "parameter 'page'"),
     "A-3": (Client.__init__, AsyncClient.__init__, "parameter 'timeout'"),
     "A-4": (order, order_buy_trailing_stop, "parameter 'account_number'"),
+    "A-8": (get_movers, get_top_movers, "parameter 'direction'"),
     "R-2": (get_quote, get_name, "return annotation"),
     "R-3": (get_quotes, get_latest_prices, "return annotation"),
     "R-5": (get_quote, get_fundamentals, "parameter 'info'"),
@@ -238,6 +248,30 @@ def test_each_account_collection_is_a_client_method_taking_account_number(client
         or "account_number" not in inspect.signature(method).parameters
     )
     assert stale == []
+
+
+def _choice_names(method: Callable[..., object]) -> set[str]:
+    """The names ``method`` takes, a ``**`` parameter's ``TypedDict`` keys included."""
+    names: set[str] = set()
+    for parameter in inspect.signature(method).parameters.values():
+        names.add(parameter.name)
+        if typing.get_origin(parameter.annotation) is Unpack:
+            names |= set(typing.get_type_hints(typing.get_args(parameter.annotation)[0]))
+    return names
+
+
+@pytest.mark.parametrize("client", [greenrobin_stocks.Client, greenrobin_stocks.AsyncClient])
+def test_each_choice_parameter_is_taken_by_a_client_method(client: type):
+    # A choice argument renamed or removed would leave its name in the set, checked against
+    # nothing.
+    taken = set[str]().union(
+        *(
+            _choice_names(method)
+            for name in dir(client)
+            if not name.startswith("_") and inspect.isfunction(method := getattr(client, name))
+        )
+    )
+    assert sorted(_CHOICE_PARAMETERS - taken) == []
 
 
 # Failure branches beyond the pairs' samples
@@ -345,6 +379,25 @@ def get_quote_data(symbol: str, *, jsonify_data: bool = True) -> int:
 class Statement:
     def __init__(self, accountNumber: str) -> None:  # noqa: N803
         self.account_number = accountNumber
+
+
+def order_buy_crypto_limit(
+    symbol: str, quantity: int, *, time_in_force: Literal["gtc"] = "gtc"
+) -> int:
+    raise NotImplementedError
+
+
+def get_orders_by_side(*, side: str | None = None) -> list[int]:
+    raise NotImplementedError
+
+
+class HistoryKeywords(TypedDict, total=False):
+    span: str
+    count: int
+
+
+def get_history(symbol: str, **options: Unpack[HistoryKeywords]) -> list[int]:
+    raise NotImplementedError
 
 
 # (sample, [(rule ID, subject, detail) of each line after the qualname])
@@ -473,6 +526,33 @@ FAILURE_LINES = [
         ],
         id="several-rules-in-page-order",
     ),
+    pytest.param(
+        order_buy_crypto_limit,
+        [("A-8", "parameter 'time_in_force'", "is not annotated str, as an order's choice is")],
+        id="A-8-order-literal",
+    ),
+    pytest.param(
+        get_orders_by_side,
+        [
+            (
+                "A-8",
+                "parameter 'side'",
+                "is not annotated with one Literal of its values, as a read's choice is",
+            )
+        ],
+        id="A-8-read-optional-str",
+    ),
+    pytest.param(
+        get_history,
+        [
+            (
+                "A-8",
+                "parameter 'options'",
+                "key 'span' is not annotated with one Literal of its values, as a read's choice is",
+            )
+        ],
+        id="A-8-unpacked-key",
+    ),
 ]
 
 
@@ -521,6 +601,23 @@ def get_quotes_with(symbol: str, **filters: str) -> list[int]:
     raise NotImplementedError
 
 
+def get_transfers(*, direction: Literal["received"] | None = None) -> list[int]:
+    raise NotImplementedError
+
+
+class FilledKeywords(TypedDict, total=False):
+    side: Literal["buy", "sell"] | None
+    note: str
+
+
+def get_fills(**filters: Unpack[FilledKeywords]) -> list[int]:
+    raise NotImplementedError
+
+
+def sign_request(method: str, path: str) -> str:
+    raise NotImplementedError
+
+
 @pytest.mark.parametrize(
     "sample",
     [
@@ -541,6 +638,9 @@ def test_a4_passes_each_methods_own_account_number_annotation(sample: Callable[.
         pytest.param(Position.__init__, id="R-2-skips-init"),
         pytest.param(get_top_100, id="N-1-N-2-allow-all-digit-words"),
         pytest.param(get_quotes_with, id="A-2-allows-var-keyword"),
+        pytest.param(get_transfers, id="A-8-allows-optional-literal"),
+        pytest.param(get_fills, id="A-8-allows-unpacked-literal-key"),
+        pytest.param(sign_request, id="A-8-skips-non-choice-str"),
     ],
 )
 def test_rule_does_not_apply(sample: Callable[..., object]):

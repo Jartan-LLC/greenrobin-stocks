@@ -18,8 +18,8 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._orders.window import WINDOW_DAYS
 from greenrobin_stocks._stock_orders import _cancels
-from greenrobin_stocks._stock_orders._cancels.window import LOOKBACK_SECONDS
 from greenrobin_stocks._stock_orders._history.vocabulary import ACCOUNTS_PER_REQUEST
 from tests.client.imports_support import imported, is_slot_import_forbidden
 from tests.conftest import HttpMock
@@ -165,7 +165,7 @@ def test_cancel_takes_order_id_by_position_or_keyword():
 
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)
 def test_the_docstring_states_the_window_the_constant_sets(name: str):
-    assert f"the last {LOOKBACK_SECONDS // 86_400} days" in doc(Client, name)
+    assert f"the last {WINDOW_DAYS} days" in doc(Client, name)
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

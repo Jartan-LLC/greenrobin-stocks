@@ -363,8 +363,6 @@ def test_each_accepted_value_is_sent_as_given(
         ({"interval": "decade"}, f"interval must be one of {INTERVAL_VALUES}, not 'decade'"),
         ({"interval": "HOUR"}, f"interval must be one of {INTERVAL_VALUES}, not 'HOUR'"),
         ({"interval": " hour"}, f"interval must be one of {INTERVAL_VALUES}, not ' hour'"),
-        ({"interval": 5}, f"interval must be one of {INTERVAL_VALUES}, not 5"),
-        ({"interval": None}, f"interval must be one of {INTERVAL_VALUES}, not None"),
         ({"span": "2year"}, f"span must be one of {SPAN_VALUES}, not '2year'"),
         ({"bounds": "overnight"}, f"bounds must be one of {BOUNDS_VALUES}, not 'overnight'"),
         ({"bounds": "extended"}, "bounds='extended' needs span='day', not span='week'"),

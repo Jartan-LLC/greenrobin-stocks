@@ -89,7 +89,13 @@ def test_a_never_listed_name_raises_the_ordinary_import_error():
 def test_all_starts_with_the_clients_and_exceptions_and_holds_no_removed_name():
     exports = greenrobin_stocks.__all__
 
-    assert exports[:4] == ["Client", "AsyncClient", "GreenrobinStocksError", "LoginRequiredError"]
+    assert exports[:5] == [
+        "Client",
+        "AsyncClient",
+        "GreenrobinStocksError",
+        "LoginRequiredError",
+        "RemovedNameError",
+    ]
     assert REMOVED_NAMES.isdisjoint(exports)
 
 
