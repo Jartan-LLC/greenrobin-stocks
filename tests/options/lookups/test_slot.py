@@ -48,7 +48,7 @@ VOCABULARY = (
     "ChainRef",
     "pick_chain",
     "fits",
-    "matches",
+    "was_asked",
     "OPTION_INSTRUMENTS",
     "OPTION_CHAINS",
     "option_instrument_url",

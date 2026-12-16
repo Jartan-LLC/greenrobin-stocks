@@ -201,7 +201,8 @@ def transfer(
             links off Robinhood's hosts; or the success reply has no body, isn't a JSON object,
             holds a value a field can't read, has no id, or names an account other than the one
             sent (its ``account_id``, or the account segment of its ``account`` URL as sent,
-            ASCII letter case ignored; a value that isn't an ASCII string counts as another),
+            ASCII letter case ignored; a null or absent value names none, and any other value
+            that isn't an ASCII string counts as another),
             and its detail says the transfer may have been made.
     """
     relationship = check_relationship_url(ach_relationship)

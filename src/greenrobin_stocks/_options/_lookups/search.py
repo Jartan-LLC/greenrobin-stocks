@@ -114,23 +114,6 @@ def was_asked(option: OptionInstrument, chain: ChainRef, filters: OptionFilters)
     )
 
 
-def matches(option: OptionInstrument, chain: ChainRef, contract: CheckedContract) -> bool:
-    """Say whether ``option`` is the active contract asked on ``chain``.
-
-    It must fit the contract, its chain id (in either case) equal the chain's, and its
-    state be ``active``. A field the record lacks fails the match.
-
-    Args:
-        option: A search result.
-        chain: The chain searched.
-        contract: The contract asked.
-
-    Returns:
-        Whether the option matches.
-    """
-    return was_asked(option, chain, contract)
-
-
 def tradable_options(
     state: ClientState,
     symbol: str,
@@ -292,7 +275,7 @@ def find_contract(
         RequestFailedError: A request failed.
     """
     matched = yield from _search_chains(
-        state, symbol, contract, lambda option, ref: matches(option, ref, contract)
+        state, symbol, contract, lambda option, ref: was_asked(option, ref, contract)
     )
     found: list[FoundOption] = []
     for option in matched:

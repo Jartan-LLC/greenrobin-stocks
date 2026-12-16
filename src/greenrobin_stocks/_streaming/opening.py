@@ -19,8 +19,9 @@ Each upgrade attempt counts as in flight on the client's state from just before 
 until its connection is held or the attempt ends without one, so the client's close can
 wait for it; an attempt the client refuses once its close has begun, closing or closed,
 raises ``ConnectionFailedError`` with ``CLIENT_CLOSED`` before sending. A handshake whose
-connection the client's close stops raises it too, and an opening begun after the close is
-refused at its first request, the lookup.
+connection the client's close stops raises it too, as does an opening whose handshake ends
+after the close began, and an opening begun after the close is refused at its first
+request, the lookup.
 """
 
 import uuid
@@ -317,7 +318,9 @@ def open_subscription(
             isn't a JSON object, or its token isn't a string.
         UnexpectedResponseError: The lookup's answer has no ``results`` list, or doesn't
             match the symbols one to one.
-        RequestFailedError: A request, the upgrade or the handshake failed.
+        RequestFailedError: A request, the upgrade or the handshake failed;
+            ``ConnectionFailedError`` also when the client's close began before the opening
+            ended.
         QuoteStreamEndedError: The stream ended during the handshake.
     """
     symbols = normalize_symbols(input_symbols)
@@ -333,4 +336,8 @@ def open_subscription(
     yield from _handshake(
         state, connection, subscribed, access_token=access_token, stream_token=stream_token
     )
+    if state.closed:
+        # The close stops the connection only after the upgrade ends, so the handshake may
+        # finish first: an opening the close overlapped is refused, and its owner closes it.
+        raise ConnectionFailedError(method="GET", url=protocol.STREAM_URL, detail=CLIENT_CLOSED)
     return Subscription(owner, subscribed, access_token, stream_token, state.clock.now())

@@ -74,9 +74,9 @@ def holdings_of_account(
             case is ignored.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
             hosts; or an answer doesn't match what was asked one to one, or two of the
-            account's open positions name one instrument, or a position is of another account,
-            or names none; or, with ``with_dividends``, a dividend is of another account, or
-            names none.
+            account's open positions name one instrument, or a position or the portfolio is of
+            another account, or names none; or, with ``with_dividends``, a dividend is of
+            another account, or names none.
         RequestFailedError: A request failed.
         UnreadableFieldError: A value can't be read, ``choose_account``'s cases included, a
             position has no instrument id, or two holdings would be keyed alike; or, without
@@ -89,7 +89,7 @@ def holdings_of_account(
     positions = yield from _open_positions(state, number, listed=listed)
     if not positions:
         return {}
-    placed = yield from _in_account(state, number, chosen.account, positions)
+    placed = yield from _in_account(state, number, chosen.account, positions, listed=listed)
     assembled = yield from _assembled(state, placed, with_dividends, listed=listed)
     return keyed(assembled)
 
@@ -112,9 +112,9 @@ def holdings_of_every_account(
     Raises:
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
             hosts; or an answer doesn't match what was asked one to one, or two of one
-            account's open positions name one instrument, or a position read for one account
-            is of another, or names none; or, with ``with_dividends``, a dividend read for one
-            account is of another, or names none.
+            account's open positions name one instrument, or a position or a portfolio read for
+            one account is of another, or names none; or, with ``with_dividends``, a dividend
+            read for one account is of another, or names none.
         RequestFailedError: A request failed.
         UnreadableFieldError: A value can't be read, a listed account has no number or one
             that isn't ASCII letters and digits, or a position has no instrument id; or, with
@@ -134,7 +134,7 @@ def holdings_of_every_account(
     placed: list[AccountPosition] = []
     for number, account, positions in opened:
         if positions:
-            placed += yield from _in_account(state, number, account, positions)
+            placed += yield from _in_account(state, number, account, positions, listed=listed)
     if not placed:
         return []
     assembled = yield from _assembled(state, placed, with_dividends, listed=listed)
@@ -171,13 +171,19 @@ def _open_positions(
 
 
 def _in_account(
-    state: ClientState, number: str, account: Account, positions: list[OpenPosition]
+    state: ClientState,
+    number: str,
+    account: Account,
+    positions: list[OpenPosition],
+    *,
+    listed: tuple[str, ...],
 ) -> Routine[list[AccountPosition]]:
     """One account's open positions, each with that account's records, its portfolio read.
 
-    ``number`` is the account's, already checked by ``account_number_of``.
+    ``number`` is the account's, already checked by ``account_number_of``; the portfolio is
+    matched to it against ``listed``, as its positions are.
     """
-    portfolio = yield from read_portfolio(state, number)
+    portfolio = yield from read_portfolio(state, number, listed=listed)
     records = AccountRecords(account=account, portfolio=portfolio)
     return [
         AccountPosition(position=one.position, instrument_id=one.instrument_id, records=records)

@@ -2,9 +2,11 @@
 
 The keys and their annotations are checked against what ``matching`` derives from the model at
 import, so a field added to or retyped on ``StockOrder`` fails here until the type follows it.
+Each client's ``find_stock_orders`` docstring lists the keys in turn, so it must follow the type.
 """
 
 import datetime
+import re
 import typing
 from decimal import Decimal
 from typing import Unpack
@@ -67,6 +69,38 @@ def test_find_stock_orders_unpacks_the_filters(cls: type[Client] | type[AsyncCli
     hints = typing.get_type_hints(cls.find_stock_orders)
 
     assert hints["filters"] == Unpack[StockOrderFilters]
+
+
+def _documented_type(hint: object) -> str:
+    """The text a ``find_stock_orders`` entry gives for a key typed ``hint``."""
+    if hint == Decimal | str | int | None:
+        return "a number: a ``Decimal``, ``str`` or ``int``."
+    if hint is type(None):
+        return "``None`` only."
+    if hint == datetime.datetime | None:
+        return "a ``datetime`` with a time zone."
+    (value_type,) = [arg for arg in typing.get_args(hint) if arg is not type(None)]
+    article = "an" if value_type is int else "a"
+    return f"{article} ``{value_type.__name__}``."
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_the_docstring_lists_every_key_in_order_with_its_type(
+    cls: type[Client] | type[AsyncClient],
+):
+    filters_entry = (cls.find_stock_orders.__doc__ or "").split("**filters:", 1)[1]
+    entries = re.findall(
+        r"^\s+- ``(\w+)``: (.+)$", filters_entry.split("Returns:", 1)[0], re.MULTILINE
+    )
+
+    expected = [
+        (
+            name,
+            "a ticker, matched by its instrument." if name == "symbol" else _documented_type(hint),
+        )
+        for name, hint in HINTS.items()
+    ]
+    assert entries == expected
 
 
 def test_the_type_is_exported_from_the_package_and_the_history():

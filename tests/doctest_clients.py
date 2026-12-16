@@ -153,7 +153,8 @@ def scripted_rh(name: str, http: HttpMock) -> Generator[Client | None, None, Non
         http: The suite mock the client sends to.
 
     Yields:
-        The client, closed afterwards; ``None`` when ``name`` has no script.
+        The client, whose httpx2 client is closed afterwards; ``None`` when ``name`` has no
+        script.
     """
     script = SCRIPTS.get(name)
     if script is None:

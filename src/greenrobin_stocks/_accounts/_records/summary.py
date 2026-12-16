@@ -59,7 +59,7 @@ def account_summary(state: ClientState, account_number: str | None) -> Routine[A
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-            hosts, or a dividend is of another account, or names none.
+            hosts, or the portfolio or a dividend is of another account, or names none.
         UnreadableFieldError: A value can't be read, ``choose_account``'s cases included, a
             dividend isn't a JSON object or its ``account`` isn't text, or a paid or reinvested
             dividend has no amount; or, without a number, the default account has no number or
@@ -67,7 +67,7 @@ def account_summary(state: ClientState, account_number: str | None) -> Routine[A
     """
     chosen = yield from read_chosen_account(state, account_number)
     number = chosen.number
-    portfolio = yield from read_portfolio(state, number)
+    portfolio = yield from read_portfolio(state, number, listed=chosen.listed)
     asked = AccountsAsked(asked=(number,), listed=chosen.listed)
     dividends = yield from read_dividends_of(state, asked)
     values = {
@@ -106,7 +106,7 @@ class SyncMethods(SyncCore):
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits; or the account's entry holds a value its model can't read.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts, or a dividend is of another account, or names none.
+                hosts, or the portfolio or a dividend is of another account, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """
@@ -140,7 +140,7 @@ class AsyncMethods(AsyncCore):
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits; or the account's entry holds a value its model can't read.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts, or a dividend is of another account, or names none.
+                hosts, or the portfolio or a dividend is of another account, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """

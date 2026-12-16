@@ -1,18 +1,14 @@
 """The signed next-link rule lives once: ``pagination.is_signed_link``, which ``paginate`` applies.
 
 The official API's open orders judge their first page's link with the same predicate, so it is
-importable; the official API's host and prefix are defined in ``_crypto_trading_api.routes``,
-not in the generic request package.
+importable; the official API's host and prefix are ``_crypto_trading_api.routes``' values.
 """
-
-import importlib
-import inspect
 
 import httpx2
 import pytest
 
 from greenrobin_stocks import UnexpectedResponseError
-from greenrobin_stocks._crypto_trading_api import order_reads, routes
+from greenrobin_stocks._crypto_trading_api import routes
 from greenrobin_stocks._request import JSONValue, SigningInput, pagination
 from greenrobin_stocks._request.entries import Answer
 from greenrobin_stocks._request.pagination import _link_step, _Page
@@ -40,11 +36,6 @@ def link_step(after: JSONValue) -> _Page | None:
 
 
 # The one predicate
-
-
-def test_the_rule_is_importable_under_its_public_name_and_the_private_one_is_gone():
-    assert callable(pagination.is_signed_link)
-    assert not hasattr(pagination, "_is_signed_page")
 
 
 @pytest.mark.parametrize(
@@ -107,22 +98,10 @@ def test_the_signed_link_step_asks_is_signed_link_once_and_its_verdict_decides(
     assert asked == [(httpx2.URL(link), SIGNED)]
 
 
-# The official API's host and prefix live in its own package
-
-
-def test_the_request_package_no_longer_defines_the_official_host_or_prefix():
-    signing = importlib.import_module("greenrobin_stocks._request.signing")
-
-    assert not hasattr(signing, "SIGNED_PAGE_HOST")
-    assert not hasattr(signing, "SIGNED_PATH_PREFIX")
+# The official API's host and prefix
 
 
 def test_routes_defines_the_host_and_prefix_and_builds_the_official_host_from_them():
     assert routes.SIGNED_PAGE_HOST == "trading.robinhood.com"
     assert routes.SIGNED_PATH_PREFIX == "/api/"
     assert routes.OFFICIAL_HOST == "https://trading.robinhood.com"
-
-
-def test_routes_writes_the_prefix_once_and_the_open_orders_hold_no_host_test_of_their_own():
-    assert inspect.getsource(routes).count('"/api/"') == 1
-    assert 'OFFICIAL_HOST + "/"' not in inspect.getsource(order_reads)

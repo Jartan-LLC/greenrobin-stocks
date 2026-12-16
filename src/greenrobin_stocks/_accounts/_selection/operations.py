@@ -14,6 +14,8 @@ from greenrobin_stocks._accounts._selection.rules import (
     AccountsAsked,
     OrderAccount,
     account_number_of,
+    account_of_read,
+    account_url_number,
     check_account_number,
     default_entry,
     entry_number,
@@ -158,39 +160,6 @@ def resolve_account(state: ClientState, account_number: str | None = None) -> Ro
     return order_account((yield from choose_account(state, account_number)))
 
 
-def listed_account_number(state: ClientState, account_number: object = None) -> Routine[str]:
-    """Return the listed number: the given one in the listing's spelling, or the default's.
-
-    A given number is checked for its form before anything is sent, then matched against one
-    read of the listing by ``listed_entries``. Without one, that read gives the default account:
-    the one Robinhood marks, or the only listed account. Only the listing values named under
-    Raises are read and nothing is built, so an unreadable value anywhere else in the listing
-    doesn't fail the call.
-
-    Args:
-        state: The client's state.
-        account_number: The account's number, or ``None`` for the default's.
-
-    Returns:
-        The account's number, as the listing spells it.
-
-    Raises:
-        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent; or
-            it isn't one of the listed accounts, or matches two of them only when letter
-            case is ignored.
-        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
-            marks none or several as the default.
-        UnexpectedResponseError: A page of the account listing isn't a page of results,
-            or links off Robinhood's hosts.
-        UnreadableFieldError: A listed entry isn't a JSON object; with a number, an entry's
-            ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
-            ``true``, ``false``, ``null`` or ``""``, or the default has no number or one that isn't
-            ASCII letters and digits.
-    """
-    return entry_number((yield from listed_account_entry(state, account_number)))
-
-
 def listed_account_entry(state: ClientState, account_number: object = None) -> Routine[JSONValue]:
     """Return the listing entry of the given account, or of the default, unbuilt.
 
@@ -279,12 +248,17 @@ def read_accounts_asked(
     return AccountsAsked(asked=tuple(dict.fromkeys(matched)), listed=listed)
 
 
-def read_portfolio(state: ClientState, account_number: str) -> Routine[Portfolio]:
-    """Read one account's portfolio profile, with one request.
+def read_portfolio(
+    state: ClientState, account_number: str, *, listed: tuple[str, ...]
+) -> Routine[Portfolio]:
+    """Read one account's portfolio profile, with one request, checked to be of that account.
 
     Args:
         state: The client's state.
-        account_number: The account's number; checked before anything is sent.
+        account_number: The account's number, in the listing's spelling; checked before
+            anything is sent.
+        listed: ``listed_numbers`` of the listing the account was chosen from, to match the
+            account the portfolio names against.
 
     Returns:
         The portfolio.
@@ -292,11 +266,16 @@ def read_portfolio(state: ClientState, account_number: str) -> Routine[Portfolio
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        UnexpectedResponseError: The portfolio's ``account`` isn't the URL of the account read.
         UnreadableFieldError: The record holds a value its model can't read.
     """
     number = check_account_number(account_number)
-    value = yield from request(state, "GET", f"{PORTFOLIOS_URL}{number}/")
-    return build(Portfolio, value)
+    url = f"{PORTFOLIOS_URL}{number}/"
+    value = yield from request(state, "GET", url)
+    portfolio = build(Portfolio, value)
+    named = account_url_number(portfolio.account)
+    account_of_read(named, listed, (number,), record="the portfolio", url=url, body=value)
+    return portfolio
 
 
 def portfolio_profile(state: ClientState, account_number: str | None) -> Routine[Portfolio]:
@@ -307,15 +286,22 @@ def portfolio_profile(state: ClientState, account_number: str | None) -> Routine
         account_number: The account's number, or ``None`` for the default's.
 
     Returns:
-        The portfolio.
+        The portfolio, once it is checked to be of that account.
 
     Raises:
-        TypeError: As ``listed_account_number`` raises it.
-        ValueError: As ``listed_account_number`` raises it.
-        DefaultAccountError: As ``listed_account_number`` raises it.
-        UnexpectedResponseError: As ``listed_account_number`` raises it.
-        UnreadableFieldError: As ``listed_account_number`` raises it, or the portfolio holds a
-            value its model can't read.
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent; or
+            it isn't one of the listed accounts, or matches two of them only when letter
+            case is ignored, with no portfolio request sent.
+        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
+            marks none or several as the default; no portfolio request is sent.
+        UnexpectedResponseError: A page of the account listing isn't a page of results,
+            or links off Robinhood's hosts, with no portfolio request sent; or the portfolio
+            is of another account than the one read, or names none.
+        UnreadableFieldError: The portfolio holds a value its model can't read, or the listing
+            can't be read, as ``read_accounts_asked`` raises it.
     """
-    number = yield from listed_account_number(state, account_number)
-    return (yield from read_portfolio(state, number))
+    accounts = yield from read_accounts_asked(
+        state, None if account_number is None else check_account_number(account_number)
+    )
+    return (yield from read_portfolio(state, accounts.asked[0], listed=accounts.listed))

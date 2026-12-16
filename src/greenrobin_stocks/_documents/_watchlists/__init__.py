@@ -306,7 +306,7 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The matched list has no ``id``; nothing is deleted.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
-                nothing is changed.
+                nothing is deleted.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is deleted. Or the DELETE's
                 reply isn't a JSON object; the list may have been deleted.
@@ -575,7 +575,7 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The matched list has no ``id``; nothing is deleted.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
-                nothing is changed.
+                nothing is deleted.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is deleted. Or the DELETE's
                 reply isn't a JSON object; the list may have been deleted.

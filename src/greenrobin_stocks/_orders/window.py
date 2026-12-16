@@ -8,11 +8,13 @@ import datetime
 import math
 from typing import Final
 
-# ``get_all_open_option_orders`` states the good-til-canceled lifetime from Robinhood's "Placing
-# an options trade" support article
-# (https://robinhood.com/us/en/support/articles/placing-an-options-trade/). The window is longer
+# Both open-order reads use this window. It is sized on the option good-til-canceled lifetime,
+# which ``get_all_open_option_orders`` states from Robinhood's "Placing an options trade" support
+# article (https://robinhood.com/us/en/support/articles/placing-an-options-trade/), and is longer
 # than that lifetime because the errors are unequal: one too short can leave a resting order
-# unlisted, one too long only costs pages of history.
+# unlisted, one too long only costs pages of history. A stock stop order has no expiry, so it can
+# rest past any window, as ``get_all_open_stock_orders`` states; cancel-all reads the whole
+# history for that reason.
 WINDOW_DAYS: Final = 365
 
 

@@ -109,6 +109,9 @@ def answer_stream(http: HttpMock, stream: ScriptedStream) -> None:
     http.get(streaming.QUOTES_URL, query={"symbols": ",".join(symbols)}, json=lookup)
     http.get(streaming.TOKEN_URL, json=streaming.token_answer())
     stream.text(*streaming.HANDSHAKE)
+    # The updates and the close answer the subscription: the close taken before the client
+    # sends its subscription would fail the opening.
+    stream.after_sent(streaming.subscribes)
     stream.text(*(streaming.feed_data(update) for update in STREAM_UPDATES))
     stream.close(1000)
 

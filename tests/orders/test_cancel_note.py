@@ -1,11 +1,11 @@
 """Every single cancel's failure carries the cancel note once its POST may have been taken.
 
 ``cancel_stock_order``, ``cancel_crypto_order`` and ``cancel_futures_order`` send their POST
-through ``_orders.cancels.noted_cancel``, as ``cancel_option_order`` does: a 5xx, a timeout, a
-dropped connection, a 408 or a 409 after sending carries the note that the cancel may have been
-accepted, after exactly one POST. A 4xx refusal, or a failure before the POST was sent, carries
-none. An unreadable success reply ends its message with the same outcome and carries no second,
-duplicate note.
+through ``_orders.cancels.noted_cancel``, as ``cancel_option_order`` does: a 5xx, a 3xx redirect
+left unfollowed, a timeout, a dropped connection, a 408 or a 409 after sending carries the note
+that the cancel may have been accepted, after exactly one POST. Any other 4xx refusal, or a
+failure before the POST was sent, carries none. An unreadable success reply ends its message
+with the same outcome and carries no second, duplicate note.
 """
 
 from collections.abc import Callable
@@ -98,6 +98,12 @@ SENT_FAILURES = [
     ),
     pytest.param({"status": 408, "json": {"detail": "synthetic"}}, RequestRefusedError, id="408"),
     pytest.param({"status": 409, "json": {"detail": "synthetic"}}, RequestRefusedError, id="409"),
+    # A POST is never redirected off Robinhood, so this 307 is left unfollowed and refused.
+    pytest.param(
+        {"status": 307, "headers": {"Location": "https://example.com/elsewhere"}},
+        RequestRefusedError,
+        id="307-unfollowed",
+    ),
 ]
 # A refusal, and a failure before the POST was sent.
 NOT_TAKEN = [

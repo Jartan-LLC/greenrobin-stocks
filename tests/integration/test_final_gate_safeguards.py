@@ -558,7 +558,6 @@ def lot(lot_id: str | None, available: str | None, *, selectable: bool | None = 
 
 
 def test_fitting_lot_skips_lots_that_dont_fit() -> None:
-    fits = lot("lot-fits", "2")
     lots = [
         lot("lot-not-selectable", "1", selectable=False),
         lot("lot-selectable-unknown", "1", selectable=None),
@@ -566,24 +565,27 @@ def test_fitting_lot_skips_lots_that_dont_fit() -> None:
         lot("lot-too-big", "3.5"),
         lot("lot-empty", "0"),
         lot("lot-no-quantity", None),
-        fits,
+        lot("lot-fits", "2"),
         lot("lot-later", "1"),
     ]
 
-    assert fitting_lot(lots, D("3")) is fits
+    assert fitting_lot(lots, D("3")) == {"open_lot_id": "lot-fits", "quantity": D("2")}
 
 
 def test_fitting_lot_at_exactly_the_available_shares() -> None:
     exact = lot("lot-exact", "3")
 
-    assert fitting_lot([exact], D("3")) is exact
+    assert fitting_lot([exact], D("3")) == {"open_lot_id": "lot-exact", "quantity": D("3")}
 
 
 def test_fitting_lot_passes_over_a_fractional_lot_for_a_whole_one_after_it() -> None:
-    whole = lot("lot-whole", "1.00000000")
-    lots = [lot("lot-fractional", "0.91387200"), lot("lot-mixed", "1.5"), whole]
+    lots = [
+        lot("lot-fractional", "0.91387200"),
+        lot("lot-mixed", "1.5"),
+        lot("lot-whole", "1.00000000"),
+    ]
 
-    assert fitting_lot(lots, D("3")) is whole
+    assert fitting_lot(lots, D("3")) == {"open_lot_id": "lot-whole", "quantity": D("1")}
 
 
 def test_fitting_lot_of_fractional_lots_only_is_none() -> None:

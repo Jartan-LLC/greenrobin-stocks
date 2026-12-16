@@ -126,8 +126,8 @@ def build_body(
 
     Raises:
         IncompleteResponseError: The quote price a market buy's collar is set from, or a
-            trailing stop is computed from, is absent, zero or negative. A side the order isn't computed from raises nothing and is sent as
-            quoted, ``null`` when absent.
+            trailing stop is computed from, is absent, zero or negative. A side the order isn't
+            computed from raises nothing and is sent as quoted, ``null`` when absent.
         ValueError: A trailing sell's stop price would be at or below zero; a trailing stop's
             rounded stop price isn't below the last trade price for a sell or above it for a
             buy.

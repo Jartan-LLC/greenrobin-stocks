@@ -432,15 +432,8 @@ class CryptoTradingApiSection:
             same_id = str(sum(order.client_order_id == self._client_order_id for order in listed))
         return Outcome("; ".join([*parts, f"orders with its client order id: {same_id}"]))
 
-    def _lists(self, first: CryptoApiOrder, state: str) -> str:
-        found = attempt(
-            lambda: self._client.get_all_crypto_api_orders(
-                state=cast(
-                    'Literal["open", "canceled", "partially_filled", "filled", "failed"]', state
-                )
-            ),
-            failed,
-        )
+    def _lists(self, first: CryptoApiOrder, state: Literal["open", "partially_filled"]) -> str:
+        found = attempt(lambda: self._client.get_all_crypto_api_orders(state=state), failed)
         if isinstance(found, str):
             return found
         return "lists it" if any(order.id == first.id for order in found) else "doesn't list it"

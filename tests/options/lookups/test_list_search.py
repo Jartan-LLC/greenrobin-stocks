@@ -1,6 +1,6 @@
 """The list search keeps only the active options of the chain it searched, logged in or not.
 
-``find_tradable_options`` and the four ``find_options_by_*`` finders share one search. A result
+``find_tradable_options`` and the ``find_options_by_*`` finders share one search. A result
 Robinhood answers that isn't ``active``, or that belongs to another chain than the one searched,
 is dropped as a result of another expiration date, strike or type is, and a finder asks no
 market data for it. Every case runs on ``Client`` and ``AsyncClient`` through the harness.

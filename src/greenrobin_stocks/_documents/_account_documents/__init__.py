@@ -99,7 +99,8 @@ class SyncMethods(SyncCore):
                 on ``robinhood.com`` or a subdomain, ``file_name`` is ``None`` and ``url`` has no
                 path segment after ``documents/``, ``file_name`` or ``dir_path`` holds a NUL
                 character, or the file's name has a root, a drive or a ``..`` part, ends in a
-                separator or in ``.pdf`` alone, or ends in ``.`` or ``..``.
+                separator or in ``.pdf`` alone, or has a last part that is empty, ``.`` or
+                ``..``.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             OSError: The directory or the file couldn't be written, or the path names a
@@ -259,7 +260,8 @@ class AsyncMethods(AsyncCore):
                 on ``robinhood.com`` or a subdomain, ``file_name`` is ``None`` and ``url`` has no
                 path segment after ``documents/``, ``file_name`` or ``dir_path`` holds a NUL
                 character, or the file's name has a root, a drive or a ``..`` part, ends in a
-                separator or in ``.pdf`` alone, or ends in ``.`` or ``..``.
+                separator or in ``.pdf`` alone, or has a last part that is empty, ``.`` or
+                ``..``.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             OSError: The directory or the file couldn't be written, or the path names a

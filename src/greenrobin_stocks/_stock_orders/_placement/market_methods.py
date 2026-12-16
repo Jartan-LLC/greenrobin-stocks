@@ -48,7 +48,8 @@ class SyncMethods(SyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -131,7 +132,8 @@ class SyncMethods(SyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -211,7 +213,8 @@ class SyncMethods(SyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -283,7 +286,8 @@ class SyncMethods(SyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -361,7 +365,8 @@ class SyncMethods(SyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -441,7 +446,8 @@ class SyncMethods(SyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -525,7 +531,8 @@ class AsyncMethods(AsyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -608,7 +615,8 @@ class AsyncMethods(AsyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -688,7 +696,8 @@ class AsyncMethods(AsyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -760,7 +769,8 @@ class AsyncMethods(AsyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -838,7 +848,8 @@ class AsyncMethods(AsyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -918,7 +929,8 @@ class AsyncMethods(AsyncCore):
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
-            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order
+                for whole shares.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.

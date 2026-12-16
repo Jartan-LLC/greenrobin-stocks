@@ -82,11 +82,11 @@ A new method or parameter takes the name existing ones give the same thing:
 | A file name to save as | `file_name` |
 | Others | `account_number`, `expiration_date`, `option_type`, `time_in_force`, `market_hours` |
 
-Two names have a wider meaning than their siblings', and N-3 keeps both, since each comes from
-3.4.16 and renaming it would cost every caller an edit. The `load_` verb reads a Robinhood record
-in the `load_*_profile` methods and a local key file in `load_crypto_api_keys`. `start_date` on
-`get_all_stock_orders` and `get_all_option_orders` takes a point in time (A-5), where every other
-`*_date` takes a calendar day.
+Two names have a wider meaning than their siblings'. `start_date` on `get_all_stock_orders` and
+`get_all_option_orders` takes a point in time (A-5), where every other `*_date` takes a calendar
+day; N-3 keeps it, since it comes from 3.4.16 and renaming it would cost every caller an edit. The
+`load_` verb reads a Robinhood record in the other `load_` methods and a local key file in
+`load_crypto_api_keys`, a 4.0.0 method that reads the file `save_crypto_api_keys` writes.
 
 `download_document` and `download_all_documents` took 3.4.16's `dirpath` and `name`, where the
 CSV exports take `dir_path` and `file_name` for the same things. `dirpath` is a style no other

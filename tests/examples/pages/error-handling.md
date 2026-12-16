@@ -352,6 +352,11 @@ sent to it.
 order call that raises it sent no order. `symbol` holds the symbol as sent, trimmed and
 upper-cased. Check the symbol.
 
+Two subclasses name several symbols: [`UnknownQuoteSymbolsError`](#unknownquotesymbolserror) and
+[`UnknownSymbolsError`](#unknownsymbolserror). `delete_symbols_from_watchlist` raises
+`UnknownSymbolsError` for symbols the watchlist holds no item under, which Robinhood may know:
+caught as `UnknownSymbolError` around a removal, it doesn't mean a symbol is invalid.
+
 ### UnknownMarketError
 
 [`UnknownMarketError`](project:#greenrobin_stocks.UnknownMarketError) derives from

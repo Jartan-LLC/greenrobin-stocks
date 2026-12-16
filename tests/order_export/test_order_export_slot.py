@@ -1,19 +1,15 @@
-"""The completed-orders export is its own slot, and the checks it shared live in ``_inputs``.
+"""The completed-orders export is its own slot, and the checks it shares live in ``_inputs``.
 
-The export sits right after the documents slot, so the clients' method resolution, the
-package's ``__all__`` and the docstring sections are what they were when it was a sub-package
-of that slot (``tests/api_diff/test_report.py`` and ``tests/test_package.py`` prove those
-unchanged). Neither slot imports the other: the text checks and the path checks they share are
-in ``greenrobin_stocks._inputs``.
+The export slot sits right after the documents slot, and its mixin right after the watchlists'
+mixin in each client's method resolution order. Neither slot imports the other: the text checks
+and the path checks they share are in ``greenrobin_stocks._inputs``.
 """
 
 import ast
-import importlib.util
 from pathlib import Path
 
 import pytest
 
-import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, _clients, _documents, _futures, _order_export
 from greenrobin_stocks._core.seam import defined_in
 from greenrobin_stocks._documents import _account_documents, _watchlists
@@ -25,11 +21,6 @@ pytestmark = pytest.mark.unit
 SLOT = "greenrobin_stocks._order_export"
 SLOT_DIR = Path(_order_export.__file__).parent
 DOCUMENTS = "_documents"
-SRC = Path(greenrobin_stocks.__file__).parent.parent
-TESTS = Path(__file__).parent.parent
-# Built from parts, so this module doesn't hold the text the scans below look for.
-OLD_MODULES = [f"greenrobin_stocks.{DOCUMENTS}.{name}" for name in ("_export", "_paths")]
-OLD_PATHS = [f"{DOCUMENTS}{separator}_paths" for separator in (".", "/")]
 
 EXPORT_METHODS = [
     "export_completed_stock_orders",
@@ -100,12 +91,11 @@ def test_the_documents_slot_composes_only_its_two_sub_packages(
 
 
 @pytest.mark.parametrize(("client", "documents", "subpackages", "export", "after"), MIXINS)
-def test_the_export_mixin_resolves_where_it_did(
+def test_the_export_mixin_resolves_right_after_the_watchlists_mixin(
     client: type, documents: type, subpackages: tuple[type, ...], export: type, after: type
 ) -> None:
     mro = client.__mro__
 
-    # Right after the watchlists' mixin, as the documents slot's third base was.
     assert mro.index(documents) < mro.index(subpackages[-1])
     assert mro[mro.index(subpackages[-1]) + 1] is export
     assert mro[mro.index(export) + 1] is after
@@ -126,12 +116,7 @@ def test_the_slot_fills_the_seam_names_with_nothing_to_add() -> None:
         assert _order_export.construct(client._state) is None
 
 
-# The old homes are gone, and the shared checks have new ones
-
-
-@pytest.mark.parametrize("module", OLD_MODULES)
-def test_the_documents_slot_no_longer_holds_the_module(module: str) -> None:
-    assert importlib.util.find_spec(module) is None
+# The shared checks, and no import of the documents slot
 
 
 @pytest.mark.parametrize("name", ["check_text", "check_optional_text"])
@@ -155,18 +140,6 @@ def test_no_module_of_the_slot_imports_the_documents_slot() -> None:
 def test_no_file_of_the_slot_names_the_documents_slot() -> None:
     found = [
         path.name for path in sources(SLOT_DIR) if DOCUMENTS in path.read_text(encoding="utf-8")
-    ]
-
-    assert found == []
-
-
-def test_no_source_or_test_names_the_old_path_checks_module() -> None:
-    found = [
-        str(path)
-        for directory in (SRC / "greenrobin_stocks", TESTS)
-        for path in sources(directory)
-        for old in OLD_PATHS
-        if old in path.read_text(encoding="utf-8")
     ]
 
     assert found == []

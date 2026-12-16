@@ -89,8 +89,9 @@ class SyncMethods(SyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
-                ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
-                counts as another) raises it too, and the transfer may have been made: see
+                ``account`` URL as sent, ASCII letter case ignored; a null or absent value names
+                none, and any other value that isn't ASCII counts as another) raises it too, and
+                the transfer may have been made: see
                 ``RequestFailedError``. A success reply with no body, a 204 included, can't be
                 read, nor can one that isn't a JSON object or holds a value a field can't read;
                 the error's ``body`` is the reply.
@@ -177,8 +178,9 @@ class SyncMethods(SyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
-                ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
-                counts as another) raises it too, and the transfer may have been made: see
+                ``account`` URL as sent, ASCII letter case ignored; a null or absent value names
+                none, and any other value that isn't ASCII counts as another) raises it too, and
+                the transfer may have been made: see
                 ``RequestFailedError``. A success reply with no body, a 204 included, can't be
                 read, nor can one that isn't a JSON object or holds a value a field can't read;
                 the error's ``body`` is the reply.
@@ -305,8 +307,9 @@ class AsyncMethods(AsyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
-                ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
-                counts as another) raises it too, and the transfer may have been made: see
+                ``account`` URL as sent, ASCII letter case ignored; a null or absent value names
+                none, and any other value that isn't ASCII counts as another) raises it too, and
+                the transfer may have been made: see
                 ``RequestFailedError``. A success reply with no body, a 204 included, can't be
                 read, nor can one that isn't a JSON object or holds a value a field can't read;
                 the error's ``body`` is the reply.
@@ -393,8 +396,9 @@ class AsyncMethods(AsyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
-                ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
-                counts as another) raises it too, and the transfer may have been made: see
+                ``account`` URL as sent, ASCII letter case ignored; a null or absent value names
+                none, and any other value that isn't ASCII counts as another) raises it too, and
+                the transfer may have been made: see
                 ``RequestFailedError``. A success reply with no body, a 204 included, can't be
                 read, nor can one that isn't a JSON object or holds a value a field can't read;
                 the error's ``body`` is the reply.

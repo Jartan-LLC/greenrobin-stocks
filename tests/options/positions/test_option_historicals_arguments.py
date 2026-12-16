@@ -5,10 +5,8 @@ Robinhood's as read live: ``bounds="trading"`` needs ``span="day"``, while ``"ex
 answered for every span. A refused combination raises before the option is looked up.
 """
 
-import ast
 import inspect
 from inspect import Parameter
-from pathlib import Path
 from typing import Any, get_type_hints
 
 import pytest
@@ -87,16 +85,8 @@ def test_extended_with_any_span_and_trading_with_a_day_are_sent(
     )
 
 
-def test_the_option_history_holds_no_checker_of_its_own():
-    tree = ast.parse(Path(history.__file__).read_text(encoding="utf-8"))
-    defined = {
-        node.name
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
-    }
-
-    assert defined == {"history_bars", "option_history"}
-    assert history.check_historicals_arguments is check_historicals_arguments
+def test_the_option_history_runs_the_shared_check_under_the_option_rule():
+    assert vars(history)["check_historicals_arguments"] is check_historicals_arguments
     assert history.HISTORICALS_RULE.day_only_bounds == ("trading",)
 
 

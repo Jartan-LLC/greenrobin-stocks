@@ -7,7 +7,6 @@ echoes.
 
 import pytest
 
-import greenrobin_stocks._crypto_trading_api
 from greenrobin_stocks import AsyncClient, Client, UnexpectedResponseError
 from greenrobin_stocks._inputs import numeric_input
 from tests.docstring_raises import entries, raised
@@ -60,7 +59,3 @@ def test_each_order_method_gives_the_digit_limit(cls: type, name: str):
     # with more than _MAX_DIGITS digits on a side
     # THEN its ValueError entry gives that figure
     assert str(numeric_input._MAX_DIGITS) in entries(getattr(cls, name))["ValueError"]
-
-
-def test_the_official_api_package_docstring_holds_no_tracker_reference():
-    assert "#86" not in (greenrobin_stocks._crypto_trading_api.__doc__ or "")

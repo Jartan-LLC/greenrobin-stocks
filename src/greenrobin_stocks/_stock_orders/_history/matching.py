@@ -42,11 +42,12 @@ NONE_ONLY_FIELDS: Final = frozenset(
 class StockOrderFilters(TypedDict, total=False):
     """The keywords ``find_stock_orders`` takes, each optional.
 
-    Each key is a ``StockOrder`` field or ``symbol``. Each field key is matched against the order's field of the same name, whose meaning
-    ``StockOrder``'s attributes give. A number field takes a ``Decimal``, a ``str`` or an
-    ``int``, compared as a number; a field holding a list or a nested record takes only
-    ``None``; every other field takes its own type; and each field takes ``None``, matching an
-    order where the field is absent. ``symbol`` takes a ticker, matched by its instrument.
+    Each key is a ``StockOrder`` field or ``symbol``. Each field key is matched against the
+    order's field of the same name, whose meaning ``StockOrder``'s attributes give. A number
+    field takes a ``Decimal``, a ``str`` or an ``int``, compared as a number; a field holding a
+    list or a nested record takes only ``None``; every other field takes its own type; and each
+    field takes ``None``, matching an order where the field is absent. ``symbol`` takes a ticker,
+    matched by its instrument.
     """
 
     id: str | None

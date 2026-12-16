@@ -2,14 +2,14 @@
 
 Each is a routine over a client's ``ClientState``, in this order: the input checks and the
 file name, before any effect; the CSV's location, with the checks that its folder exists and
-that nothing but a regular file is at its path, before any request; for the stock and option exports, the account listing, which names the
-accounts to read; for the crypto export, the crypto account listing, which refuses a login with
-several crypto accounts; the order history, every page, as Robinhood sent it; the orders it
-writes, the only ones built, each checked to be of an account asked for, the stock export's
-grouped by account before the lookups; the lookups those orders need, only when one is
-written; the rows, as text in memory; then one ``blocking`` write. Every read precedes the
-write, so a failed read raises with no file created and an existing one untouched. No
-routine catches, logs or remembers anything.
+that nothing but a regular file is at its path, before any request; for the stock and option
+exports, the account listing, which names the accounts to read; for the crypto export, the
+crypto account listing, which refuses a login with several crypto accounts; the order history,
+every page, as Robinhood sent it; the orders it writes, the only ones built, each checked to be
+of an account asked for, the stock export's grouped by account before the lookups; the lookups
+those orders need, only when one is written; the rows, as text in memory; then one
+``blocking`` write. Every read precedes the write, so a failed read raises with no file created
+and an existing one untouched. No routine catches, logs or remembers anything.
 
 Which orders are written is decided by ``rows.py``'s rules on each record before it is built.
 """
@@ -205,8 +205,8 @@ def _opening(
 
     The checks run in one order, ``dir_path``, ``file_name``, then ``account_number`` for an
     export that takes it, all before any effect; the CSV's location, with its folder's check and
-    the probe of the file at its path, follows, before any request. So a bad input raises its own error even when the folder is
-    missing too.
+    the probe of the file at its path, follows, before any request. So a bad input raises its
+    own error even when the folder is missing too.
 
     Returns:
         The CSV's absolute path, and the checked account numbers, as

@@ -1,9 +1,9 @@
 """A download refuses a name it can't save before any request, and replaces only a regular file, whole.
 
 A NUL character in ``file_name`` or ``dir_path``, or a ``file_name`` whose last part is empty,
-``.`` or ``..``, raises ``ValueError`` before anything is sent. The save writes through the
-export's whole-file replace: a failed replace leaves the old file, a replaced file keeps its mode
-and a symlink stays a link. A FIFO at the target raises without blocking and nothing is written.
+``.`` or ``..``, raises ``ValueError`` before anything is sent. The save writes through
+``replace_whole``: a failed replace leaves the old file, a replaced file keeps its mode and a
+symlink stays a link. A FIFO at the target raises without blocking and nothing is written.
 """
 
 import errno

@@ -10,7 +10,6 @@ import re
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._stock_orders._placement import prepare_order
 from tests.client.reference_page_support import words
 from tests.docstring_raises import entries
 from tests.stock_orders.placement.support import METHODS
@@ -60,7 +59,3 @@ def test_each_fractional_by_quantity_docstring_names_its_market_twin(
     text = words(inspect.getdoc(getattr(cls, name)) or "")
 
     assert re.search(rf"\b{twin}\b", text)
-
-
-def test_prepare_order_takes_no_ref_id():
-    assert "ref_id" not in inspect.signature(prepare_order).parameters

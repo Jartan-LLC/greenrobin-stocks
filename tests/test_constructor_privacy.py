@@ -81,8 +81,8 @@ def test_the_passage_names_exactly_the_caller_built_types(passage: Callable[[], 
 _SOURCE = ROOT / "src" / "greenrobin_stocks"
 _EXPORTED = set(greenrobin_stocks.__all__)
 _BUILT_BY_CALLERS = _CLIENTS | set(CALLER_BUILT)
-# The classes whose docstrings showed their attributes by building one: each now catches it
-# from a call on ``rh``.
+# The classes whose docstring example catches one from a call on ``rh`` and reads its
+# attributes.
 CAUGHT_ON_RH = (
     "DefaultAccountError",
     "MultipleProductAccountsError",

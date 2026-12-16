@@ -114,8 +114,8 @@ def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | 
 
     Raises:
         RequestFailedError: The cancel failed; only a 401 resends it. Once the POST was sent,
-            a failure other than a 4xx refusal (a 408 and a 409 included) carries the note that
-            the cancel may have been accepted.
+            a failure carries the note that the cancel may have been accepted unless it is a 4xx
+            refusal other than a 408 or a 409.
         UnexpectedResponseError: As ``cancel_reply`` raises it, with no note.
     """
     url = order_cancel_url(check_order_id(order_id))

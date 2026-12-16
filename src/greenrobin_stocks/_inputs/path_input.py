@@ -29,7 +29,7 @@ _EXISTING_FILE = (
 )
 
 
-def path_text(value: object) -> str | None:
+def _path_text(value: object) -> str | None:
     """Return the text ``value`` names: itself as a ``str``, or an ``os.PathLike``'s ``str``.
 
     ``None`` when it is neither, an ``os.PathLike`` of ``bytes`` included.
@@ -48,7 +48,7 @@ def check_directory(parameter: str, value: object) -> str | os.PathLike[str]:
         ValueError: ``value`` is empty, or holds a NUL character, which no path can hold. The
             message doesn't echo the value.
     """
-    path = path_text(value)
+    path = _path_text(value)
     if path is None:
         msg = f"{parameter} must be a str or an os.PathLike of str, not {type(value).__name__}"
         raise TypeError(msg)
@@ -65,13 +65,13 @@ def check_file_name(value: object) -> str | os.PathLike[str] | None:
     Raises:
         TypeError: It is anything else, an ``os.PathLike`` of ``bytes`` included.
     """
-    if value is not None and path_text(value) is None:
+    if value is not None and _path_text(value) is None:
         msg = f"file_name must be a str, an os.PathLike of str or None, not {type(value).__name__}"
         raise TypeError(msg)
     return cast("str | os.PathLike[str] | None", value)
 
 
-def is_inside(name: PurePath) -> bool:
+def _is_inside(name: PurePath) -> bool:
     """Return whether ``name`` names a file inside the directory it is joined to.
 
     A name with a root or a drive (``/tmp/x``, ``C:x``) replaces the directory when joined,
@@ -83,12 +83,12 @@ def is_inside(name: PurePath) -> bool:
 
 
 def check_inside(parameter: str, name: PurePath) -> None:
-    """Refuse a file name that ``is_inside`` refuses. The message doesn't echo the name.
+    """Refuse a file name that ``_is_inside`` refuses. The message doesn't echo the name.
 
     Raises:
         ValueError: ``name`` has a root, a drive or a ``..`` part.
     """
-    if not is_inside(name):
+    if not _is_inside(name):
         msg = f"{parameter} must name a file inside the directory: no root, drive or '..' part"
         raise ValueError(msg)
 

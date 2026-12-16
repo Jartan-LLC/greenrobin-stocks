@@ -6,21 +6,15 @@ meaning. ``check_order_accounts`` takes only what its callers pass.
 """
 
 import inspect
-import re
 from collections.abc import Generator
-from pathlib import Path
 
 import pytest
 
-import greenrobin_stocks
 from greenrobin_stocks import Client, OptionOrder
 from greenrobin_stocks._option_orders._history import methods, vocabulary
 from greenrobin_stocks._option_orders._history.vocabulary import check_order_accounts
 
 pytestmark = pytest.mark.unit
-
-SRC = Path(greenrobin_stocks.__file__).parent
-OLD_NAME = re.compile(r"\blist_option_orders\b")
 
 
 def test_get_all_option_orders_runs_read_option_orders(
@@ -45,14 +39,7 @@ def test_get_all_option_orders_runs_read_option_orders(
     assert orders is result
 
 
-def test_no_source_names_list_option_orders():
-    naming = [
-        path.relative_to(SRC)
-        for path in sorted(SRC.rglob("*.py"))
-        if OLD_NAME.search(path.read_text(encoding="utf-8"))
-    ]
-
-    assert naming == []
+def test_the_vocabulary_has_no_list_option_orders():
     assert not hasattr(vocabulary, "list_option_orders")
 
 

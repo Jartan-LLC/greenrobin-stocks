@@ -35,6 +35,7 @@ from greenrobin_stocks import (
     StockInstrument,
     StockPosition,
     TaxLot,
+    TaxLotToSell,
     UnknownSymbol,
 )
 from greenrobin_stocks._option_orders._placement.ticks import band_tick
@@ -439,7 +440,7 @@ def tradable_stock(found: StockInstrument | UnknownSymbol | None) -> StockInstru
     return None
 
 
-def fitting_lot(lots: Iterable[TaxLot], available: Decimal) -> TaxLot | None:
+def fitting_lot(lots: Iterable[TaxLot], available: Decimal) -> TaxLotToSell | None:
     """Choose the open lot the tax-lot sell may sell whole.
 
     The sell is a limit order of all of the lot's quantity available, and the library refuses
@@ -450,20 +451,21 @@ def fitting_lot(lots: Iterable[TaxLot], available: Decimal) -> TaxLot | None:
         available: The position's shares available for sells.
 
     Returns:
-        The first lot that is selectable, has an id, and has a quantity available that is a
-        whole number of shares (``1.00000000`` counts as whole), above zero and no more than
-        ``available``; ``None`` when none does.
+        The sell's entry for the first lot that is selectable, has an id, and has a quantity
+        available that is a whole number of shares (``1.00000000`` counts as whole), above
+        zero and no more than ``available``: its id and all of that quantity. ``None`` when
+        no lot does.
     """
     for candidate in lots:
-        quantity = candidate.quantity_available
+        lot_id, quantity = candidate.open_lot_id, candidate.quantity_available
         if (
             candidate.is_selectable is True
-            and candidate.open_lot_id
+            and lot_id
             and quantity is not None
             and quantity == quantity.to_integral_value()
             and 0 < quantity <= available
         ):
-            return candidate
+            return {"open_lot_id": lot_id, "quantity": quantity}
     return None
 
 

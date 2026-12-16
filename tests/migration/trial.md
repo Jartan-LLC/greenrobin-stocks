@@ -151,12 +151,12 @@ other call must send the requests `fixtures/expected.json` gives for its line.
 The entry kinds count a `now required` argument item, such as `get_watchlist_by_name`'s `name`,
 as `removed argument`: its default was removed.
 
-Caller-decision notes in the last run's script (run 3), by script line:
+Caller-decision notes in the last run's script (run 6), by script line:
 
 - Line 81, for sample line 41 (`rh.order_buy_limit("OCGN", 100, 0.38005)`): the script keeps the
-  call with the price as `"0.38005"` and `time_in_force="gtc"` (to keep 3.4.0's default, its
-  notes say), catches the `ValueError` the package raises before sending anything, and leaves
-  the comment `# Decide: place it at a price on the increment you choose, or don't place it.`
+  call with the price as `"0.38005"` and the default time in force, catches the `ValueError` the
+  package raises before sending anything, and leaves the comment
+  `# Decide: place it at a price on the increment you choose, or don't place it.`
 
 ## Run 1
 
@@ -223,3 +223,74 @@ written, from a new empty directory outside any repository, with the prompt temp
 byte for byte as run 2's. The CLI ran with a new, empty configuration directory, so it read no
 stored login, and the `init` event's `apiKeySource` is `none`. No credential is recorded here,
 and the transcript holds none.
+
+## Run 4
+
+- Means: A
+- Model: claude-sonnet-5-5
+- Client: claude CLI 2.1.348 (the `init` event's `claude_code_version`)
+- Date: 2026-12-16
+- Guide blob: `40a5f6f7c726cd64b0b48f15c495ab62689b8b17`
+- Prompt SHA-256: `550260f777742edddb617a942c19fa70204a0215e987f7ae30e833eb7ed9fe98`
+- Output SHA-256: `16b1fdf5ec2755f13fc37c7937e171efc4a8661888633151e88d5ecb61274b3b`
+- Init tools: `[]`
+- Init mcp_servers: `[]`
+- Init cwd: `/tmp/tmp.79TedTqErA`
+- Outcome: passed: the agent answered in one turn with one python block; the trial test ran the
+  script to its end, every request answered, each `no` row's requests sent as the sample meant,
+  and no order request for the OCGN caller-decision call.
+
+Run 4 checks the guide as it ships in 4.0.0, after stock orders by dollar amount became
+Robinhood's dollar-based orders and the guide's notes on cancels, option orders and crypto amounts
+were corrected. It used the means A command as written, from a new empty directory outside any
+repository, with the prompt template's parts byte for byte as run 3's. The CLI ran with a new,
+empty configuration directory, so it read no stored login, and the `init` event's `apiKeySource`
+is `none`. No credential is recorded here, and the transcript holds none.
+
+## Run 5
+
+- Means: A
+- Model: claude-sonnet-5-5
+- Client: claude CLI 2.1.348 (the `init` event's `claude_code_version`)
+- Date: 2026-12-16
+- Guide blob: `377ec5dd1b001948b6ad6d5a172a4730cf879c67`
+- Prompt SHA-256: `23fa46388787e77acdaf861ec63a3339e9dec9f6c893175023f19f14135b12f9`
+- Output SHA-256: `962b09e0505396276c4a23edab3b7fad7cfc5bb2425c5af06d3530db12bbdfe0`
+- Init tools: `[]`
+- Init mcp_servers: `[]`
+- Init cwd: `/tmp/tmp.kOAm7mRclA`
+- Outcome: passed: the agent answered in one turn with one python block; the trial test ran the
+  script to its end, every request answered, each `no` row's requests sent as the sample meant,
+  and no order request for the OCGN caller-decision call.
+
+Run 5 checks the guide once it says what a cancel-all returns when every cancel succeeds. The
+agents in runs 3 and 4 kept the sample's `cancelled = rh.cancel_all_stock_orders()` but noted,
+outside the script, that the guide didn't say what a successful cancel-all returns, so the
+sample's `len(cancelled)` was unverified; run 5's notes raise no such question.
+It used the means A command as written, from a new empty directory outside any repository, with
+the prompt template's parts byte for byte as run 4's. The CLI ran with a new, empty configuration
+directory, so it read no stored login, and the `init` event's `apiKeySource` is `none`. No
+credential is recorded here, and the transcript holds none.
+
+## Run 6
+
+- Means: A
+- Model: claude-sonnet-5-5
+- Client: claude CLI 2.1.348 (the `init` event's `claude_code_version`)
+- Date: 2026-12-16
+- Guide blob: `b0914ca3dd7a28fa05efeb17f1235bca93073ae5`
+- Prompt SHA-256: `92c333555f5af0a9371beadb3cc16ef7dbcaa6265849e64be9880f613948623b`
+- Output SHA-256: `46b0a88a5ab1caa1cbd8c340e003e275dcb675377c6ede1889dad9b9447cc60e`
+- Init tools: `[]`
+- Init mcp_servers: `[]`
+- Init cwd: `/tmp/tmp.jZ2b62VFL8`
+- Outcome: passed: the agent answered in one turn with one python block; the trial test ran the
+  script to its end, every request answered, each `no` row's requests sent as the sample meant,
+  and no order request for the OCGN caller-decision call.
+
+Run 6 checks the guide once its historicals section says that one symbol given as a `str` still
+returns a list: run 5's agent marked that rule as not applied for a one-symbol call, and run 6's
+notes name no rule it couldn't apply. It used the means A command as written, from a new empty
+directory outside any repository, with the prompt template's parts byte for byte as run 5's. The
+CLI ran with a new, empty configuration directory, so it read no stored login, and the `init`
+event's `apiKeySource` is `none`. No credential is recorded here, and the transcript holds none.

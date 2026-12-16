@@ -251,7 +251,6 @@ _BANK_TRANSFER = (
     bank_link.ACCOUNT_MATCHES,
     bank_link.ACCOUNT_DIFFERS,
     bank_link.ACCOUNT_NOT_SHOWN,
-    bank_link.NO_RECORD,
     bank_link.CHECK_HISTORY,
     bank_link.ANSWERED,
     RAISED_BEFORE_SENDING,

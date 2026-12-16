@@ -9,12 +9,13 @@ over, which ends the iteration with no exception. No update in the wait raises
 exception fails the case with its type only.
 
 After that read passes, the case subscribes to ``SHARE_CLASS_SYMBOL``, a share-class
-symbol, on its own and reads it for ``LIVE_WAIT_SECONDS`` too. That read never fails the
-case: it notes one line, in report terms, saying whether updates arrived, none did, the
-quotes lookup doesn't know the symbol, or the read ended or raised, by the exception's
-class. A ``FullLoginRequiredError`` isn't noted: it propagates, and the run stops on it. Its
-wait outlasts the silent-stream bound as well, so a stream that gave no update but stayed
-alive reads as ``no update``, and a dead one as a timeout.
+symbol, on its own and reads it until its first update, for at most
+``SHARE_CLASS_WAIT_SECONDS``. That read never fails the case: it notes one line, in report
+terms, saying whether updates arrived, none did, the quotes lookup doesn't know the symbol,
+or the read ended or raised, by the exception's class. A ``FullLoginRequiredError`` isn't
+noted: it propagates, and the run stops on it. Its wait is shorter than the silent-stream
+bound, so a stream that went silent reads as ``no update`` rather than a timeout: the SPY
+read before it has already shown that the stream stays alive past that bound.
 
 The quiet-stream probe, ``probe_quiet_stream``, which ``test_live.py::test_quiet_stream``
 runs and the drift check doesn't, measures how long Robinhood keeps a stream open while
@@ -30,6 +31,7 @@ The opening sends GETs only: the quotes read, the token read and the WebSocket u
 Importing this module reads nothing, logs in to nothing and reaches no network.
 """
 
+import itertools
 import threading
 import time
 from collections.abc import Callable
@@ -51,6 +53,9 @@ LIVE_SYMBOL = "SPY"
 # Subscribed as the stream spells it, BRK/B; its updates read BRK.B.
 SHARE_CLASS_SYMBOL = "BRK.B"
 LIVE_WAIT_SECONDS = 160
+# Both waits fit in pytest's ``faulthandler_timeout`` with time left for the two openings:
+# a test past it prints every thread's traceback, which reads as a failure.
+SHARE_CLASS_WAIT_SECONDS = 90
 
 
 class _Timer(Protocol):
@@ -77,19 +82,22 @@ pause: Callable[[float], None] = time.sleep
 elapsed: Callable[[], float] = time.monotonic
 
 
-def _read(client: Client, symbol: str) -> list[StockQuoteUpdate]:
+def _read(
+    client: Client, symbol: str, seconds: float, most: int | None = None
+) -> list[StockQuoteUpdate]:
+    """Read ``symbol``'s updates for ``seconds``, or until ``most`` of them arrived."""
     with client.stream_quotes(symbol) as stream:
-        timer = timer_factory(LIVE_WAIT_SECONDS, stream.close)
+        timer = timer_factory(seconds, stream.close)
         timer.start()
         try:
-            return list(stream)
+            return list(itertools.islice(stream, most))
         finally:
             timer.cancel()
 
 
 def _share_class_read(client: Client) -> str:
     try:
-        updates = _read(client, SHARE_CLASS_SYMBOL)
+        updates = _read(client, SHARE_CLASS_SYMBOL, SHARE_CLASS_WAIT_SECONDS, most=1)
     except UnknownQuoteSymbolsError:
         return "unknown to the quotes lookup"
     except QuoteStreamError as exc:
@@ -99,11 +107,11 @@ def _share_class_read(client: Client) -> str:
     # Any other failure is reported too: this read measures, and never fails the case.
     except Exception as exc:
         return f"raised {type(exc).__name__}"
-    return "updates arrived" if updates else f"no update in {LIVE_WAIT_SECONDS} s"
+    return "updates arrived" if updates else f"no update in {SHARE_CLASS_WAIT_SECONDS} s"
 
 
 def _stream_quotes(ctx: CaseContext) -> Noted:
-    updates = _read(ctx.client, LIVE_SYMBOL)
+    updates = _read(ctx.client, LIVE_SYMBOL, LIVE_WAIT_SECONDS)
     if not updates:
         raise NoQuoteUpdateError
     return Noted(updates, (f"stream_quotes: share class: {_share_class_read(ctx.client)}",))

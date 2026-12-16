@@ -1,6 +1,6 @@
 """The choice check every area shares: one exception for the type, one for the value.
 
-``check_choice`` is the order areas' whole check. ``match_choice`` is its type rule and
+``check_choice`` is the whole check, type and value. ``match_choice`` is its type rule and
 matching alone, for a read that words its own refusal of a value outside its list.
 
 >>> check_choice("buy", "side", ("buy", "sell"))

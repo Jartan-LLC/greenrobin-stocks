@@ -30,6 +30,19 @@ def text(message: dict[str, Any]) -> str:
     return json.dumps(message)
 
 
+def subscribes(sent: str) -> bool:
+    """Whether ``sent``, a message the client sent, is its ``FEED_SUBSCRIPTION``; never raises."""
+    try:
+        message: object = json.loads(sent)
+    except ValueError:
+        return False
+    match message:
+        case {"type": "FEED_SUBSCRIPTION"}:
+            return True
+        case _:
+            return False
+
+
 UNAUTHORIZED = text({"type": "AUTH_STATE", "channel": 0, "state": "UNAUTHORIZED"})
 AUTHORIZED = text({"type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED"})
 SETUP = text({"type": "SETUP", "channel": 0, "keepaliveTimeout": 60, "version": "1.0-synthetic"})

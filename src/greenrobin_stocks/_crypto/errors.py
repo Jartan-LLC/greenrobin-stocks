@@ -34,8 +34,9 @@ class UnknownCryptoPairError(GreenrobinStocksError):
                 matched, trimmed and upper-cased, or the Crypto Trading API's symbol as the
                 caller gave it.
             crypto_id: The pair id no pair has.
-            noun: What the message calls ``symbol``: ``"symbol"`` for a pair app crypto
-                matched by its asset and quote codes, ``"asset code"`` otherwise.
+            noun: What the message calls ``symbol``: ``"asset code"`` for an asset code app
+                crypto looked up, ``"symbol"`` for a pair symbol, app crypto's
+                ``"<ASSET>-<QUOTE>"`` form or the Crypto Trading API's.
 
         Raises:
             TypeError: Neither or both of ``symbol`` and ``crypto_id`` are given.

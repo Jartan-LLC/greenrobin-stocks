@@ -40,6 +40,16 @@ the default account. Which account the money moves through isn't verified:
 that leaves open. To move cash to another of your accounts, use
 [`transfer_funds_between_accounts`](project:#greenrobin_stocks.Client.transfer_funds_between_accounts).
 
+## Fractional sells worth under $1
+
+Robinhood refuses a fractional stock sell worth under $1 at the bid, its $1 fractional minimum,
+so a fractional remainder worth under $1 can't be sold on its own by quantity. The library doesn't
+check this:
+[`order_sell_fractional_by_quantity`](project:#greenrobin_stocks.Client.order_sell_fractional_by_quantity)
+and [`order_sell_market`](project:#greenrobin_stocks.Client.order_sell_market) send the order, and
+Robinhood's refusal raises [`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError).
+In a live check on 2026-12-16, a sell of 0.087147 shares worth $0.99 at the bid was refused.
+
 ## Not yet proven against Robinhood
 
 Each item below says what the library does until a live check settles it.

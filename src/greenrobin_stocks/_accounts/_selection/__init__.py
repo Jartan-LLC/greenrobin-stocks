@@ -35,7 +35,6 @@ from greenrobin_stocks._accounts._selection.operations import (
     list_account_entries as list_account_entries,
     list_accounts as list_accounts,
     listed_account_entry as listed_account_entry,
-    listed_account_number as listed_account_number,
     read_accounts_asked as read_accounts_asked,
     read_chosen_account as read_chosen_account,
     read_portfolio as read_portfolio,

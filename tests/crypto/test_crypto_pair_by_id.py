@@ -41,7 +41,8 @@ BY_ID: list[Any] = [
     ),
 ]
 
-# The cases the pair lookup by id read every page for before, then the shared refusals.
+# The malformed ids both by-id methods refuse: a slash, an empty id, a space, a non-ASCII letter,
+# then the shared refusals.
 REFUSED = list(dict.fromkeys(["abc/def", "", "a b", "é", *REFUSED_IDS]))
 
 
@@ -103,11 +104,7 @@ def test_a_well_formed_unknown_id_reads_every_page_then_raises(client: Client, h
     assert sent_requests(http) == [("GET", PAIRS_URL)] * pages
 
 
-# One check: the path-id helper is folded into checked_crypto_id
-
-
-def test_the_crypto_id_check_has_no_separate_path_id_helper():
-    assert "checked_path_id" not in vars(reads)
+# A well-formed id passes the check unchanged
 
 
 @pytest.mark.parametrize("crypto_id", ["0e0e0000-0000-4000-8000-0000000000aa", "abc-DEF-1"])

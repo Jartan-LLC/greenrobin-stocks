@@ -14,7 +14,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import httpx2
 import pytest
@@ -25,7 +25,7 @@ from greenrobin_stocks._options._lookups.models import OptionInstrument
 from greenrobin_stocks._options._quotes.models import OptionQuote
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.option_reads import Contract, finder_by_strike
+from tests.integration.final_gate.option_reads import Contract, contract_of, finder_by_strike
 from tests.integration.final_gate.output import SCREEN_CLOSE
 from tests.integration.final_gate.picks import LEG_WHY
 from tests.integration.final_gate.run import FAILED_EXIT, RunArguments, run
@@ -310,6 +310,30 @@ def test_the_finder_check_counts_each_result_off_the_strike_or_the_type() -> Non
     assert finder_by_strike(cast("Client", Finder()), contract) == (
         "3 options, 2 off the strike or type"
     )
+
+
+def contract_record(option_type: str | None) -> OptionInstrument:
+    fields = {
+        "chain_symbol": "XSP",
+        "expiration_date": FINAL_GATE_XSP_EXPIRATION,
+        "strike_price": "600.0000",
+        "type": option_type,
+    }
+    return build(OptionInstrument, fields)
+
+
+@pytest.mark.parametrize("option_type", ["call", "put"])
+def test_a_records_contract_takes_its_type_as_the_finders_name_it(
+    option_type: Literal["call", "put"],
+) -> None:
+    contract = Contract("XSP", FINAL_GATE_XSP_EXPIRATION, Decimal(600), option_type)
+
+    assert contract_of(contract_record(option_type)) == contract
+
+
+@pytest.mark.parametrize("option_type", [None, "CALL", "straddle"])
+def test_a_record_without_a_call_or_put_type_has_no_contract(option_type: str | None) -> None:
+    assert contract_of(contract_record(option_type)) is None
 
 
 def test_the_later_xsp_orders_each_rest_through_its_screen_and_are_cancelled_at_once(

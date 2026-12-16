@@ -139,8 +139,9 @@ class _SyncWire:
     read has taken the data and, unless the data ends the reading, the next read has begun.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, wrote: Callable[[], None]) -> None:
         self.written = bytearray()
+        self._wrote = wrote
         self._changed = threading.Condition()
         self._unread: collections.deque[bytes] = collections.deque()
         self._begun = 0
@@ -172,6 +173,7 @@ class _SyncWire:
 
     def write(self, buffer: bytes, timeout: float | None = None) -> None:
         self.written += buffer
+        self._wrote()
 
     def close(self) -> None:
         with self._changed:
@@ -185,8 +187,9 @@ class _SyncWire:
 class _AsyncWire:
     """An ``AsyncClient``'s network stream: each read awaits the script's next one."""
 
-    def __init__(self) -> None:
+    def __init__(self, wrote: Callable[[], None]) -> None:
         self.written = bytearray()
+        self._wrote = wrote
         self._reads: asyncio.Queue[bytes] = asyncio.Queue()
 
     def push(self, data: bytes, *, last: bool = False) -> None:
@@ -197,6 +200,7 @@ class _AsyncWire:
 
     async def write(self, buffer: bytes, timeout: float | None = None) -> None:  # noqa: ASYNC109 -- httpcore2's AsyncNetworkStream signature
         self.written += buffer
+        self._wrote()
 
     async def aclose(self) -> None:
         self._reads.put_nowait(b"")
@@ -210,7 +214,8 @@ class ScriptedStream:
     client's kind; or, after ``refuse``, the chosen status. Once open, the stream sends what
     the test scripted, in order, before the opening or after it: text messages (``text``),
     a binary message (``binary``), a close frame (``close``) or a transport failure
-    (``fail``). Whatever was scripted
+    (``fail``). What is scripted after ``after_sent`` waits for the client's message it
+    names, as a server's answer does. Whatever was scripted
     before a wait ends that wait before its bound; with nothing scripted the stream is
     silent, so the bound ends the wait on the client's clock. No wait is on the wall clock
     and nothing reaches the network. A stream opens once.
@@ -224,6 +229,8 @@ class ScriptedStream:
         self._refusal: httpx2.Response | None = None
         self._pending: list[bytes] = []
         self._wire: _SyncWire | _AsyncWire | None = None
+        self._awaited: Callable[[str], bool] | None = None
+        self._held: list[tuple[bytes, bool]] = []
 
     def refuse(self, status: int, *, json: Any = None) -> None:
         """Answer every later opening with ``status`` and the JSON body ``json``."""
@@ -249,6 +256,24 @@ class ScriptedStream:
     def fail(self) -> None:
         """End the stream as a dropped connection does, a transport failure."""
         self._push(b"", last=True)
+
+    def after_sent(self, awaited: Callable[[str], bool]) -> None:
+        """Hold what is scripted from now on until the client sends a text message ``awaited`` accepts.
+
+        A server answers a message only once it has it. Sent ahead, an answer can reach the
+        client before it asked, and a close taken before the client's last send fails that
+        send. Once the client has sent the message, the held frames follow in order and
+        later ones go at once; a message it already sent releases them at once.
+
+        ``awaited`` runs inside the client's own send, so it must not raise: an error there
+        would come out of the library's send and read as a library failure.
+        """
+        with self._lock:
+            if self._awaited is not None:
+                msg = "a scripted stream holds for one message at a time"
+                raise AssertionError(msg)
+            if not any(map(awaited, self.sent)):
+                self._awaited = awaited
 
     @property
     def subprotocols(self) -> list[tuple[str, ...]]:
@@ -279,11 +304,26 @@ class ScriptedStream:
 
     def _push(self, data: bytes, *, last: bool = False) -> None:
         with self._lock:
+            if self._awaited is not None:
+                self._held.append((data, last))
+                return
             wire = self._wire
             if wire is None:
                 self._pending.append(data)
                 return
         wire.push(data, last=last)
+
+    def _wrote(self) -> None:
+        """Release the held frames if the client has now sent the awaited message."""
+        with self._lock:
+            awaited, wire = self._awaited, self._wire
+            if awaited is None or wire is None or not any(map(awaited, self.sent)):
+                return
+            self._awaited = None
+            held, self._held = self._held, []
+            # Under the lock, so a frame scripted meanwhile can't overtake the held ones.
+            for data, last in held:
+                wire.push(data, last=last)
 
     def _answer(self, request: httpx2.Request, *, asynchronous: bool) -> httpx2.Response:
         self.openings.append(request)
@@ -295,7 +335,7 @@ class ScriptedStream:
             if self._wire is not None:
                 msg = "a scripted stream opens once"
                 raise AssertionError(msg)
-            self._wire = _AsyncWire() if asynchronous else _SyncWire()
+            self._wire = _AsyncWire(self._wrote) if asynchronous else _SyncWire(self._wrote)
             for data in self._pending:
                 self._wire.push(data)
             self._pending.clear()

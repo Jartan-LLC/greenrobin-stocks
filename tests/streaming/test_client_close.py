@@ -5,7 +5,8 @@ the client: a read blocked on another thread (or a pending ``anext()``) ends wit
 the server sees close frame 1000, with the client's own httpx2 client and with a caller's,
 which stays open. A stream close held inside its session close holds the client's close until
 it releases; an upgrade the server holds holds the client's close until its connection is
-held and closed, and an opening begun meanwhile is refused before sending. After the close
+held and closed, an opening begun meanwhile is refused before sending, and the held one is
+refused also when its handshake ends before the close stops its connection. After the close
 an opening, or an upgrade driven past the opening's lookup, is refused with nothing sent. Then
 one case per edge of a close: closing twice, a stream closed before or after its client, an
 opening part way through its handshake, and the failure order of the close, after which the
@@ -369,6 +370,71 @@ def test_the_async_client_close_waits_for_an_upgrade_in_flight_and_refuses_a_new
     asyncio.run(case())
     assert_closed_normally(server)
     assert server.upgrades == 1
+
+
+def test_an_opening_that_ends_before_the_client_close_stops_it_still_raises(
+    server: LoopbackServer, opened: list[Any], monkeypatch: pytest.MonkeyPatch
+):
+    client = new_client(opened)
+    state = client._state
+    closing = threading.Event()
+    wait_no_upgrades = state.wait_no_upgrades
+    server.answer_upgrades.clear()
+    opener = Run(lambda: subscribe(client))
+
+    def opening_ends_first() -> None:
+        closing.set()
+        wait_no_upgrades()
+        # The close is marked and the upgrade has ended: the opening runs to its end before
+        # the close stops anything.
+        opener.finished()
+
+    monkeypatch.setattr(state, "wait_no_upgrades", opening_ends_first)
+    opener.start()
+    assert server.upgrade_seen.wait(LIMIT)
+    closer = Run(client.close)
+    closer.start()
+    assert closing.wait(LIMIT)
+    server.answer_upgrades.set()
+
+    assert closer.finished().raised is None
+    assert isinstance(opener.raised, ConnectionFailedError), opener.result
+    assert CLIENT_CLOSED in str(opener.raised)
+    assert state.open_streams() == ()
+    assert_closed_normally(server)
+
+
+def test_an_async_opening_that_ends_before_the_client_close_stops_it_still_raises(
+    server: LoopbackServer, opened: list[Any], monkeypatch: pytest.MonkeyPatch
+):
+    client = new_async_client(opened)
+    state = client._state
+    await_no_upgrades = state.await_no_upgrades
+    server.answer_upgrades.clear()
+
+    async def case() -> None:
+        closing = asyncio.Event()
+        opener = asyncio.ensure_future(client.stream_quotes(messages.SYMBOLS))
+
+        async def opening_ends_first() -> None:
+            closing.set()
+            await await_no_upgrades()
+            # As in the blocking case: the opening ends before the close stops anything.
+            await asyncio.wait_for(asyncio.wait({opener}), LIMIT)
+
+        monkeypatch.setattr(state, "await_no_upgrades", opening_ends_first)
+        assert await asyncio.to_thread(server.upgrade_seen.wait, LIMIT)
+        closer = asyncio.ensure_future(client.close())
+        await asyncio.wait_for(closing.wait(), LIMIT)
+        server.answer_upgrades.set()
+
+        await asyncio.wait_for(closer, LIMIT)
+        with pytest.raises(ConnectionFailedError, match=CLIENT_CLOSED):
+            await opener
+
+    asyncio.run(case())
+    assert client._state.open_streams() == ()
+    assert_closed_normally(server)
 
 
 @pytest.mark.parametrize("refused", [True, False], ids=["answered 500", "transport failed"])

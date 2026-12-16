@@ -818,7 +818,7 @@ except (
   read the bank transfers, or `get_unified_transfers()` for an internal transfer, before sending
   it again.
 - A single cancel (`cancel_stock_order`, `cancel_option_order` or `cancel_crypto_order`) that
-  fails once its POST was sent, other than by a 4xx refusal (a 408 and a 409 included), carries
+  fails once its POST was sent, other than by a 4xx refusal that isn't a 408 or 409, carries
   the note "The cancel may have been accepted, so read the order back before cancelling it
   again." in `__notes__`. Read the order back, with `get_stock_order_info`,
   `get_option_order_info` or `get_crypto_order_info`, before cancelling it again. The cancels a
@@ -968,10 +968,11 @@ last 365 days, instead of every order the account ever placed: an open order las
 that isn't listed.
 
 `cancel_all_stock_orders`, `cancel_all_option_orders` and `cancel_all_crypto_orders` read the whole
-order history and cancel each open order by its id. A failed cancel doesn't stop the rest: every
-open order is tried, then `CancelAllError` (a `RequestFailedError`) reports the cancels that
-failed and the open orders it couldn't cancel. Catch it, and cancel what is left in the Robinhood
-app.
+order history and cancel each open order by its id. When every cancel succeeds, each returns the
+open orders it cancelled, as read before cancelling, or `[]` when none was open. A failed cancel
+doesn't stop the rest: every open order is tried, then `CancelAllError` (a `RequestFailedError`)
+reports the cancels that failed and the open orders it couldn't cancel. Catch it, and cancel what
+is left in the Robinhood app.
 
 Find:
 
@@ -1235,7 +1236,7 @@ received = rh.get_bank_transfers(direction="received")
 
 `get_stock_historicals` returns one `StockHistoricalSeries` per symbol, its bars in
 `.historicals`, instead of one flat list of bars; an unknown symbol is an `UnknownSymbol` entry in
-its place.
+its place. One symbol given as a `str` still returns a list, of one entry.
 
 Find:
 

@@ -68,10 +68,10 @@ def all_documents_name(created: datetime.date, doctype: str, document_id: str) -
 def saver(path: Path, content: bytes) -> Callable[[], Path]:
     """Return a callable that saves ``content`` at ``path`` and returns the absolute path.
 
-    The callable creates the missing directories, then writes as the export's ``csv_saver``
-    does: it probes ``path`` (``existing_file_mode``), so a directory there raises
-    ``IsADirectoryError`` and another file that isn't a regular file an ``OSError``, without
-    blocking and with nothing written, then replaces the file whole through ``replace_whole``.
+    The callable creates the missing directories, then probes ``path`` (``existing_file_mode``),
+    so a directory there raises ``IsADirectoryError`` and another file that isn't a regular file
+    an ``OSError``, without blocking and with nothing written, then replaces the file whole
+    through ``replace_whole``.
     A failed write leaves the previous file as it was, or no file; a file already at ``path``
     keeps its permission bits; a symlink stays a link to the new content. It reads the working
     directory for the absolute path. An ``OSError`` propagates.

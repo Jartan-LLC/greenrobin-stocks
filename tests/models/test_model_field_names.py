@@ -2,7 +2,7 @@
 
 A field reads a payload key of another name through its class's ``keys``, so a camelCase key
 needs no camelCase attribute. ``StockHistoricalSeries.InstrumentID`` is the one field kept
-under Robinhood's key: renaming it is a public change no item of this release makes.
+under Robinhood's key: renaming it would be a public API change.
 """
 
 import inspect

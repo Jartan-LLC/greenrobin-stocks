@@ -164,6 +164,20 @@ def test_a_cancel_that_times_out_or_fails_is_sent_once(
     assert_not_logged_instead(caplog)
 
 
+# A redirect left unfollowed may answer a cancel Robinhood took, so it carries the cancel note
+
+
+def test_an_unfollowed_redirect_carries_the_cancel_note(client: Client, http: HttpMock):
+    http.post(order_cancel_url(ORDER_ID_A), status=302)
+
+    with pytest.raises(RequestRefusedError) as caught:
+        client.cancel_crypto_order(ORDER_ID_A)
+
+    assert caught.value.status == 302
+    assert caught.value.__notes__ == [f"{CANCEL_OUTCOME[:1].upper()}{CANCEL_OUTCOME[1:]}."]
+    assert count(http, "POST", order_cancel_url(ORDER_ID_A)) == 1
+
+
 # A 401 to the cancel gets one resend, the same body, once the session is renewed
 
 

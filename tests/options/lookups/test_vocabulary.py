@@ -29,10 +29,10 @@ from greenrobin_stocks._options._lookups import (
     check_contract,
     check_filters,
     led_by,
-    matches,
     option_instrument_url,
     pick_chain,
     refuse_none,
+    was_asked,
 )
 from tests.client.exceptions_support import ROUND_TRIPS
 from tests.options.lookups.fixtures import CHAIN_ID, OPTION_ID, OTHER_CHAIN_ID, option
@@ -255,16 +255,16 @@ def record(**changes: Any) -> OptionInstrument:
 
 
 def test_the_committed_option_matches_its_contract():
-    assert matches(record(), REF, ASKED)
+    assert was_asked(record(), REF, ASKED)
 
 
 def test_a_strike_written_with_trailing_zeros_matches():
     asked = CheckedContract(datetime.date(2026, 1, 2), Decimal("122.5"), "call")
-    assert matches(record(strike_price="122.50"), REF, asked)
+    assert was_asked(record(strike_price="122.50"), REF, asked)
 
 
 def test_a_chain_id_in_upper_case_matches():
-    assert matches(record(chain_id=CHAIN_ID.upper()), REF, ASKED)
+    assert was_asked(record(chain_id=CHAIN_ID.upper()), REF, ASKED)
 
 
 @pytest.mark.parametrize(
@@ -295,7 +295,7 @@ def test_a_chain_id_in_upper_case_matches():
     ],
 )
 def test_a_record_differing_in_one_field_or_lacking_it_does_not_match(changes: dict[str, Any]):
-    assert not matches(record(**changes), REF, ASKED)
+    assert not was_asked(record(**changes), REF, ASKED)
 
 
 # pick_chain

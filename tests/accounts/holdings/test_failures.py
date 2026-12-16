@@ -32,6 +32,7 @@ from tests.accounts.holdings.support import (
     B,
     C,
     account,
+    account_url,
     accounts,
     answer_dividends,
     answer_fundamentals,
@@ -414,6 +415,67 @@ def test_a_position_of_the_account_listed_in_the_other_letter_case_raises(
     assert str(raised.value) == NOT_ASKED
     assert raised.value.body == stray
     assert sent(http) == [LISTING, *positions_reads(lettered)]
+
+
+# The URL's account number is masked, as every error masks it.
+PORTFOLIO_NOT_ASKED = (
+    "Unexpected answer: GET https://api.robinhood.com/portfolios/{id}/: the portfolio is of "
+    "an account not asked for, or names none"
+)
+
+
+@pytest.mark.parametrize(
+    "owner",
+    [
+        pytest.param(account_url(B), id="listed"),
+        pytest.param(account_url("900000009"), id="unlisted"),
+        pytest.param(REMOVED, id="absent"),
+        pytest.param(None, id="null"),
+    ],
+)
+def test_a_portfolio_of_another_account_or_naming_none_raises_before_any_further_request(
+    client: Client, http: HttpMock, owner: object
+):
+    record = by_state("active")[0]
+    stray = portfolio(A, account=owner)
+    answer_listing(http, accounts())
+    answer_positions(http, A, [position(record, A)])
+    answer_portfolio(http, A, stray)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.build_holdings()
+
+    assert str(raised.value) == PORTFOLIO_NOT_ASKED
+    assert raised.value.status is None
+    assert raised.value.body == stray
+    assert sent(http) == [LISTING, *positions_reads(A), portfolio_read(A)]
+
+
+def test_a_later_accounts_portfolio_naming_an_earlier_account_raises_for_every_account(
+    client: Client, http: HttpMock
+):
+    first, second = by_state("active")[:2]
+    stray = portfolio(A)
+    answer_listing(http, accounts())
+    answer_positions(http, A, [position(first, A)])
+    answer_positions(http, B, [position(second, B)])
+    answer_positions(http, C, [])
+    answer_portfolio(http, A)
+    answer_portfolio(http, B, stray)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.build_all_holdings()
+
+    assert str(raised.value) == PORTFOLIO_NOT_ASKED
+    assert raised.value.body == stray
+    assert sent(http) == [
+        LISTING,
+        *positions_reads(A),
+        *positions_reads(B),
+        *positions_reads(C),
+        portfolio_read(A),
+        portfolio_read(B),
+    ]
 
 
 # The guards' messages carry no account number

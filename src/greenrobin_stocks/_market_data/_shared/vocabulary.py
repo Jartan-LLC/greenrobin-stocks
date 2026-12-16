@@ -83,6 +83,11 @@ class NotFound:
 class UnknownSymbolError(GreenrobinStocksError):
     """Robinhood doesn't know the symbol a single-symbol lookup asked for.
 
+    Two subclasses name several symbols: ``UnknownQuoteSymbolsError`` and
+    ``UnknownSymbolsError``. ``delete_symbols_from_watchlist`` raises ``UnknownSymbolsError``
+    for symbols the watchlist holds no item under, which Robinhood may know: caught as this
+    class around a removal, it doesn't mean a symbol is invalid.
+
     Example:
         >>> from greenrobin_stocks import UnknownSymbolError
         >>> try:

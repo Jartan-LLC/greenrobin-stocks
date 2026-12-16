@@ -193,9 +193,6 @@ def test_two_futures_accounts_raise_with_no_cancel_sent(client: Client, http: Ht
     assert len(http.calls) == 1
 
 
-# The URL is built from the caller's id, never from a reply
-
-
 # A refused or failed cancel raises, after exactly one POST
 
 

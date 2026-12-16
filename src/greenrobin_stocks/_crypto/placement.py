@@ -3,8 +3,9 @@
 :func:`place_order` sends, in this order and each only if no refusal stopped it: the crypto account
 read, the currency pairs read, the quote read for the one pair quoted in USD the symbol names
 (market orders only) and one POST of the order. Every part is its own function: the checks in
-``order_checks``, the price and quantity computation, the body and the POST. The package docstring states what no part does; the POST
-the request path resends after a 401 carries the same body and so the same ``ref_id``.
+``order_checks``, the price and quantity computation, the body and the POST. The package
+docstring states what no part does; the POST the request path resends after a 401 carries the
+same body and so the same ``ref_id``.
 No part swallows a request's exception: a failure of the POST that ``noting_outcome`` notes
 propagates with a note that the order may have been placed.
 ``orders.order_of_reply``, which reads the reply, turns one it can't read, or one with no order

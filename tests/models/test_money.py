@@ -1,7 +1,7 @@
 """``Money``: the one exported model of Robinhood's money object, and the fields it types.
 
-Each case reaches ``Money`` as ``greenrobin_stocks.Money`` inside the test, so before the model
-existed each case failed on its own assertion rather than on one import error.
+Each case reaches ``Money`` as ``greenrobin_stocks.Money`` inside the test, so a missing export
+fails each case on its own assertion rather than the whole module on one import error.
 """
 
 import copy
@@ -43,7 +43,7 @@ SENT = {
     "currency_code": "USD",
     "currency_id": "0a1b2c3d-0000-4000-8000-0000000000ab",
 }
-# Every exported model field that held one of the five area money classes.
+# Every exported model field typed ``Money``.
 MONEY_FIELDS: dict[str, tuple[str, ...]] = {
     "UnifiedAccountCrypto": ("equity", "market_value"),
     "UnifiedAccountEquities": ("equity", "margin_maintenance", "market_value", "total_margin"),
@@ -234,7 +234,7 @@ def test_the_portfolio_history_reads_a_uuid_currency_id_as_money(client: Client,
     assert_reads(series.points[0].dollar_value, SENT)
 
 
-# Every field that held one of the five
+# Every field typed ``Money``
 
 
 def test_exactly_the_listed_fields_of_the_exported_models_are_money():
@@ -269,7 +269,7 @@ def test_only_money_declares_exactly_the_money_fields():
     assert shaped == [greenrobin_stocks.Money]
 
 
-# The five area classes are gone
+# The money classes ``Money`` replaced are exported and bound nowhere
 
 
 @pytest.mark.parametrize("name", REMOVED)

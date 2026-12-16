@@ -278,8 +278,8 @@ class SyncMethods(SyncCore):
                 ``datetime`` expiration date or a ``float`` or ``bool`` strike or bound
                 included.
             ValueError: A blank ticker or one holding a comma, a malformed date, a strike or
-                bound that isn't a finite number, a floor above the ceiling, a type other than call or put, or another
-                ``type_profit``.
+                bound that isn't a finite number, a floor above the ceiling, a type other than
+                call or put, or another ``type_profit``.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
@@ -545,8 +545,8 @@ class AsyncMethods(AsyncCore):
                 ``datetime`` expiration date or a ``float`` or ``bool`` strike or bound
                 included.
             ValueError: A blank ticker or one holding a comma, a malformed date, a strike or
-                bound that isn't a finite number, a floor above the ceiling, a type other than call or put, or another
-                ``type_profit``.
+                bound that isn't a finite number, a floor above the ceiling, a type other than
+                call or put, or another ``type_profit``.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a

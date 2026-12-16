@@ -5,6 +5,7 @@ keep its host guard and path rules, its retry of a GET alone and its redaction, 
 decoded JSON. ``sign_crypto_api_request`` signs a request the caller sends, at the client's clock.
 """
 
+from collections import UserString
 from collections.abc import Mapping, Sequence
 from typing import Literal, cast
 
@@ -26,8 +27,9 @@ _RAW_POST_OUTCOME = (
 
 
 # Sequences sent as they are, not as arrays: text, and binary data an array of byte values would
-# misrepresent; the encoder refuses all but str.
-_NOT_ARRAYS = (str, bytes, bytearray, memoryview)
+# misrepresent; the encoder refuses all but str. A UserString's items are UserStrings, so as an
+# array it would never stop nesting.
+_NOT_ARRAYS = (str, UserString, bytes, bytearray, memoryview)
 
 
 def _container_kind(value: object) -> Literal["object", "array"] | None:
@@ -42,7 +44,8 @@ def _container_kind(value: object) -> Literal["object", "array"] | None:
 def _plain_containers(value: object) -> object:
     """Return ``value`` with every mapping rebuilt as a ``dict`` and every array as a ``list``.
 
-    An array is a ``Sequence`` other than a ``str``, ``bytes``, ``bytearray`` or ``memoryview``.
+    An array is a ``Sequence`` other than a ``str``, ``UserString``, ``bytes``, ``bytearray`` or
+    ``memoryview``.
     Nested values are rebuilt too; keys and every other value are kept as they are, for the
     encoder to send or refuse. A container met twice, but not inside itself, is rebuilt twice.
 
@@ -194,13 +197,13 @@ class SyncMethods(SyncCore):
                 ``get_crypto_api_raw``'s.
             json: The body, sent as JSON; ``None``, the default, sends no body, so a JSON ``null``
                 body can't be sent. Any mapping is sent as a JSON object and any sequence other
-                than a ``str``, ``bytes``, ``bytearray`` or ``memoryview`` as an array, nested
-                values included, so a ``deque`` or a ``MappingProxyType`` goes out as a ``list``
-                or a ``dict`` would. A value JSON can't encode, such as a ``set``, ``bytes`` or a
-                ``Decimal``, raises ``TypeError`` before anything is sent. Pass ``str`` keys: an
-                ``int``, ``float``, ``bool`` or ``None`` key is sent as its JSON text, so
-                ``{1: "x"}`` goes out as ``{"1": "x"}``, and a key of another kind raises
-                ``TypeError`` before anything is sent.
+                than a ``str``, ``UserString``, ``bytes``, ``bytearray`` or ``memoryview`` as an
+                array, nested values included, so a ``deque`` or a ``MappingProxyType`` goes out
+                as a ``list`` or a ``dict`` would. A value JSON can't encode, such as a ``set``,
+                ``bytes``, a ``UserString`` or a ``Decimal``, raises ``TypeError`` before anything
+                is sent. Pass ``str`` keys: an ``int``, ``float``, ``bool`` or ``None`` key is sent
+                as its JSON text, so ``{1: "x"}`` goes out as ``{"1": "x"}``, and a key of another
+                kind raises ``TypeError`` before anything is sent.
 
         Returns:
             The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
@@ -399,13 +402,13 @@ class AsyncMethods(AsyncCore):
                 ``get_crypto_api_raw``'s.
             json: The body, sent as JSON; ``None``, the default, sends no body, so a JSON ``null``
                 body can't be sent. Any mapping is sent as a JSON object and any sequence other
-                than a ``str``, ``bytes``, ``bytearray`` or ``memoryview`` as an array, nested
-                values included, so a ``deque`` or a ``MappingProxyType`` goes out as a ``list``
-                or a ``dict`` would. A value JSON can't encode, such as a ``set``, ``bytes`` or a
-                ``Decimal``, raises ``TypeError`` before anything is sent. Pass ``str`` keys: an
-                ``int``, ``float``, ``bool`` or ``None`` key is sent as its JSON text, so
-                ``{1: "x"}`` goes out as ``{"1": "x"}``, and a key of another kind raises
-                ``TypeError`` before anything is sent.
+                than a ``str``, ``UserString``, ``bytes``, ``bytearray`` or ``memoryview`` as an
+                array, nested values included, so a ``deque`` or a ``MappingProxyType`` goes out
+                as a ``list`` or a ``dict`` would. A value JSON can't encode, such as a ``set``,
+                ``bytes``, a ``UserString`` or a ``Decimal``, raises ``TypeError`` before anything
+                is sent. Pass ``str`` keys: an ``int``, ``float``, ``bool`` or ``None`` key is sent
+                as its JSON text, so ``{1: "x"}`` goes out as ``{"1": "x"}``, and a key of another
+                kind raises ``TypeError`` before anything is sent.
 
         Returns:
             The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
