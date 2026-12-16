@@ -1,8 +1,8 @@
 """The stock-order vocabulary other sub-packages call, run on both drivers.
 
-Each name is imported from ``_history``, the path the sibling sub-packages use. Each routine
-runs through the harness's ``run_routine``, so on the ``AsyncClient`` run the awaiting driver
-runs it.
+Each name is imported from the module that defines it, since ``_history`` re-exports only
+what another sub-package imports. Each routine runs through the harness's ``run_routine``, so
+on the ``AsyncClient`` run the awaiting driver runs it.
 """
 
 import pytest
@@ -14,7 +14,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._orders.ids import check_order_id
-from greenrobin_stocks._stock_orders._history import (
+from greenrobin_stocks._stock_orders._history.vocabulary import (
     ORDERS_URL,
     build_stock_order,
     list_order_items,

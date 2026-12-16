@@ -62,10 +62,10 @@ ID_URL = contract_by_id_url(CONTRACT_ID)
 def _assert_contract(found: FuturesContract, sent: dict[str, Any]) -> None:
     assert isinstance(found, FuturesContract)
     assert found.raw == sent
-    assert (found.id, found.productId) == (CONTRACT_ID, PRODUCT_ID)
-    assert (found.symbol, found.displaySymbol) == ("/ESZ26:XCME", "/ESZ26")
+    assert (found.id, found.product_id) == (CONTRACT_ID, PRODUCT_ID)
+    assert (found.symbol, found.display_symbol) == ("/ESZ26:XCME", "/ESZ26")
     assert found.description == "Synthetic E-mini contract"
-    assert (found.expirationMmy, found.tradability, found.state) == (
+    assert (found.expiration_mmy, found.tradability, found.state) == (
         "202612",
         "FUTURES_TRADABILITY_TRADABLE",
         "FUTURES_STATE_ACTIVE",
@@ -109,10 +109,10 @@ def test_the_multiplier_dates_and_time_of_day_read_exactly(client: Client, http:
     assert found.multiplier == Decimal("0.000001")
     assert cast("Decimal", found.multiplier).as_tuple() == Decimal("0.000001").as_tuple()
     assert found.expiration == datetime.date(2026, 12, 18)
-    assert found.settlementDate == datetime.date(2026, 12, 18)
-    assert found.customerLastCloseDate == datetime.date(2026, 12, 17)
-    assert found.firstTradeDate == datetime.date(2025, 9, 19)
-    assert found.settlementStartTime == datetime.time(8, 30)
+    assert found.settlement_date == datetime.date(2026, 12, 18)
+    assert found.customer_last_close_date == datetime.date(2026, 12, 17)
+    assert found.first_trade_date == datetime.date(2025, 9, 19)
+    assert found.settlement_start_time == datetime.time(8, 30)
 
 
 # The settlement start is a time of day with no date or zone, as Robinhood sends it
@@ -151,7 +151,7 @@ def test_the_settlement_start_reads_as_a_time_of_day(
     found = cast("FuturesContract", read(client))
 
     _assert_contract(found, record)
-    assert found.settlementStartTime == expected
+    assert found.settlement_start_time == expected
 
 
 @pytest.mark.parametrize(
@@ -186,7 +186,7 @@ def test_a_settlement_start_that_isnt_a_time_of_day_raises(
 ):
     http.get(CONTRACT_BY_SYMBOL_URL, json=lookup_answer(settlementStartTime=value))
 
-    with pytest.raises(UnreadableFieldError, match=r"^FuturesContract\.settlementStartTime: "):
+    with pytest.raises(UnreadableFieldError, match=r"^FuturesContract\.settlement_start_time: "):
         client.get_futures_contract("ESZ26")
 
 
@@ -523,13 +523,17 @@ def test_a_failed_lookup_raises(
 
 
 @pytest.mark.parametrize(
-    ("field", "value"),
-    [("multiplier", "fifty"), ("expiration", "2026-13-01"), ("productId", "not-a-uuid")],
+    ("key", "field", "value"),
+    [
+        ("multiplier", "multiplier", "fifty"),
+        ("expiration", "expiration", "2026-13-01"),
+        ("productId", "product_id", "not-a-uuid"),
+    ],
 )
 def test_an_unreadable_value_raises_naming_its_field(
-    client: Client, http: HttpMock, field: str, value: str
+    client: Client, http: HttpMock, key: str, field: str, value: str
 ):
-    http.get(CONTRACT_BY_SYMBOL_URL, json=lookup_answer(**{field: value}))
+    http.get(CONTRACT_BY_SYMBOL_URL, json=lookup_answer(**{key: value}))
 
     with pytest.raises(UnreadableFieldError, match=rf"^FuturesContract\.{field}: "):
         client.get_futures_contract("ESZ26")
@@ -540,7 +544,7 @@ def test_an_absent_field_reads_none(client: Client, http: HttpMock):
 
     found = client.get_futures_contract("ESZ26")
 
-    assert (found.multiplier, found.settlementDate) == (None, None)
+    assert (found.multiplier, found.settlement_date) == (None, None)
 
 
 # Nothing is remembered; each call asks again

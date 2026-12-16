@@ -169,12 +169,17 @@ def test_an_unattributable_dividend_raises_in_the_summary(client: Client, http: 
     first, second = firsts()
     answer_listing(http, default_last())
     answer_portfolio(http, FIRST, json=portfolio(FIRST))
-    answer_dividends(http, FIRST, [first, second, edited(two_account_dividends()[2], account=None)])
+    stray = edited(two_account_dividends()[2], account=None)
+    answer_dividends(http, FIRST, [first, second, stray])
 
-    with pytest.raises(UnreadableFieldError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         client.build_user_profile()
 
-    assert str(raised.value) == "Dividend.account: expected an account URL"
+    assert str(raised.value) == (
+        "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't "
+        "an account URL"
+    )
+    assert raised.value.body == stray
 
 
 def test_the_cash_is_unrounded_and_every_figure_a_decimal(client: Client, http: HttpMock):

@@ -127,7 +127,7 @@ def of_account(record: dict[str, Any], number: str) -> dict[str, Any]:
 
 def position_read(url: str, number: str, *, open_only: bool = False) -> Sent:
     """The read of one account's positions at ``url``, as the routine sends it."""
-    query = {"nonzero": "True"} if open_only else {}
+    query = {"nonzero": "true"} if open_only else {}
     return ("GET", url, {**query, "account_numbers": number})
 
 

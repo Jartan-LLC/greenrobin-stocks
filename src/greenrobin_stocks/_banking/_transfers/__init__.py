@@ -91,9 +91,10 @@ class SyncMethods(SyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
-                ``account`` URL as sent, letter case ignored) raises it too, and the transfer
-                may have been made: see ``RequestFailedError``. A success reply with no body,
-                a 204 included, raises it as well, and the transfer may have been made.
+                ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
+                counts as another) raises it too, and the transfer may have been made: see
+                ``RequestFailedError``. A success reply with no body, a 204 included, raises it
+                as well, and the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -179,9 +180,10 @@ class SyncMethods(SyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
-                ``account`` URL as sent, letter case ignored) raises it too, and the transfer
-                may have been made: see ``RequestFailedError``. A success reply with no body,
-                a 204 included, raises it as well, and the transfer may have been made.
+                ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
+                counts as another) raises it too, and the transfer may have been made: see
+                ``RequestFailedError``. A success reply with no body, a 204 included, raises it
+                as well, and the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -304,9 +306,10 @@ class AsyncMethods(AsyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
-                ``account`` URL as sent, letter case ignored) raises it too, and the transfer
-                may have been made: see ``RequestFailedError``. A success reply with no body,
-                a 204 included, raises it as well, and the transfer may have been made.
+                ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
+                counts as another) raises it too, and the transfer may have been made: see
+                ``RequestFailedError``. A success reply with no body, a 204 included, raises it
+                as well, and the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -392,9 +395,10 @@ class AsyncMethods(AsyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
-                ``account`` URL as sent, letter case ignored) raises it too, and the transfer
-                may have been made: see ``RequestFailedError``. A success reply with no body,
-                a 204 included, raises it as well, and the transfer may have been made.
+                ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
+                counts as another) raises it too, and the transfer may have been made: see
+                ``RequestFailedError``. A success reply with no body, a 204 included, raises it
+                as well, and the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without

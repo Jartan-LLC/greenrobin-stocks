@@ -102,10 +102,10 @@ def test_every_page_carries_exactly_the_account_number(
 ):
     url, open_only = READS[name]
     read = reader(client, name)
-    expected = [("nonzero", "True")] if open_only else []
+    expected = [("nonzero", "true")] if open_only else []
     expected.append(("account_numbers", account))
     first, second = entry_for(url, account), entry_for(url, account, 1)
-    link = f"{url}?cursor=n2&account_numbers={account}" + ("&nonzero=True" if open_only else "")
+    link = f"{url}?cursor=n2&account_numbers={account}" + ("&nonzero=true" if open_only else "")
     answer_listing(http)
     http.get(url, query=dict(expected), json=page(first, link=link))
     http.get(link, json=page(second))

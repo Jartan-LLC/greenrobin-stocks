@@ -107,8 +107,9 @@ NOTE_CARVE_OUT = (
 )
 CREATE_REPLY_MESSAGE = (
     "A reply to the second POST without a usable transfer id, or whose ``source`` or ``sink`` "
-    "names an account other than the one asked for (letter case ignored), raises it with the "
-    "reply as ``body``, and its message, not a note, says the transfer may have been made."
+    "names an account other than the one asked for (ASCII letter case ignored; a value that isn't "
+    "ASCII counts as another), raises it with the reply as ``body``, and its message, not a note, "
+    "says the transfer may have been made."
 )
 
 

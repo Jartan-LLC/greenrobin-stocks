@@ -13,8 +13,9 @@ from dataclasses import replace
 from typing import Final, cast
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import UnknownSymbolError, check_instrument_id, normalize_symbol
+from greenrobin_stocks._market_data import UnknownSymbolError, id_list, normalize_symbol
 from greenrobin_stocks._models.base import Model, build, converted_field, text_field
+from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._options._lookups.errors import NoTradableChainError
 from greenrobin_stocks._options._lookups.models import ChainRef, OptionChain
 from greenrobin_stocks._options._lookups.urls import INDEXES, OPTION_CHAINS
@@ -35,28 +36,6 @@ def is_index_symbol(symbol: str) -> bool:
     return symbol in INDEX_SYMBOLS
 
 
-def read_chain_ids(value: object) -> list[str]:
-    """Read ``tradable_chain_ids``: a list of chain ids, each kept as Robinhood wrote it.
-
-    Args:
-        value: The field's value, present.
-
-    Returns:
-        The ids, in listed order.
-
-    Raises:
-        TypeError: ``value`` isn't a list, or an item isn't a ``str``.
-        ValueError: An item isn't an id.
-    """
-    if not isinstance(value, list):
-        msg = "expected a list of chain ids"
-        raise TypeError(msg)
-    items = cast("list[object]", value)
-    for item in items:
-        check_instrument_id(item, argument="tradable_chain_ids")
-    return cast("list[str]", items)
-
-
 class IndexRecord(Model):
     """The ``indexes/`` record of one index: the ids of its tradable option chains.
 
@@ -66,7 +45,7 @@ class IndexRecord(Model):
     """
 
     symbol: str | None = text_field()
-    tradable_chain_ids: list[str] | None = converted_field(read_chain_ids)
+    tradable_chain_ids: list[str] | None = converted_field(id_list)
 
 
 def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
@@ -175,18 +154,13 @@ def index_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
 
 
 def _chain_symbol(record: Mapping[str, object], subject: str) -> str:
-    """Read a listed chain's ``symbol``, refusing one that isn't a string as ``OptionChain`` does.
+    """Read a listed chain's ``symbol`` as ``OptionChain`` reads it, and no other field.
 
     Raises:
         IncompleteResponseError: ``symbol`` is absent, ``null`` or ``""``.
-        UnreadableFieldError: ``symbol`` isn't a string. The whole chain is built to raise
-            the model's error, so it names the first field the model can't read, which may
-            be one read before ``symbol``.
+        UnreadableFieldError: ``symbol`` isn't a string.
     """
-    symbol = record.get("symbol")
-    if symbol is not None and not isinstance(symbol, str):
-        # Building the chain borrows the model's own error and message.
-        symbol = build(OptionChain, record).symbol
+    symbol = cast("str | None", read_field(OptionChain, record, "symbol"))
     if not symbol:
         raise IncompleteResponseError("symbol", subject=subject)
     return symbol

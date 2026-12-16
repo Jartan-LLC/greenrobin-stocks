@@ -267,10 +267,10 @@ def test_a_pair_increment_with_too_many_places_is_unusable_data(
         call(client)
 
     error = caught.value
-    assert (error.symbol, error.pair_id, error.field, error.reason) == (
+    assert (error.symbol, error.crypto_id, error.field, error.reason) == (
         "DOGE",
         DOGE_PAIR_ID,
-        f"CurrencyPair.{field}",
+        f"CryptoCurrencyPair.{field}",
         TOO_LONG_TO_WRITE,
     )
     assert not isinstance(error, ValueError)
@@ -287,7 +287,10 @@ def test_a_pair_increment_with_too_long_a_whole_part_is_unusable_data(
     with pytest.raises(UnusableCryptoDataError) as caught:
         client.order_sell_crypto_by_price("DOGE", "1")
 
-    assert (caught.value.field, caught.value.reason) == (f"CurrencyPair.{field}", TOO_LONG_TO_WRITE)
+    assert (caught.value.field, caught.value.reason) == (
+        f"CryptoCurrencyPair.{field}",
+        TOO_LONG_TO_WRITE,
+    )
     assert sent_requests(http) == READS
 
 
@@ -347,7 +350,11 @@ def test_an_unusable_pair_is_refused_before_any_quote(
         call(client)
 
     error = caught.value
-    assert (error.symbol, error.pair_id, error.field) == ("DOGE", pair_id, f"CurrencyPair.{field}")
+    assert (error.symbol, error.crypto_id, error.field) == (
+        "DOGE",
+        pair_id,
+        f"CryptoCurrencyPair.{field}",
+    )
     assert error.reason == ("is absent" if field == "id" else "is absent, zero or negative")
     assert not isinstance(error, ValueError)
     assert sent_requests(http) == READS
@@ -357,7 +364,7 @@ def test_the_pair_id_is_checked_before_the_increments(client: Client, http: Http
     broken = order_pair(id=REMOVED, min_order_price_increment="0")
     register_order_reads(http, pairs=pairs_page(broken))
 
-    with pytest.raises(UnusableCryptoDataError, match=r"CurrencyPair\.id is absent"):
+    with pytest.raises(UnusableCryptoDataError, match=r"CryptoCurrencyPair\.id is absent"):
         client.order_buy_crypto_limit("DOGE", "10", "0.01")
 
 
@@ -400,7 +407,7 @@ def test_the_order_s_own_pair_a_field_can_t_read_raises_before_any_quote(
     watch_logs(caplog)
     register_order_reads(http, pairs=page(order_pair(min_order_size="not a number")))
 
-    with pytest.raises(UnreadableFieldError, match=r"^CurrencyPair\.min_order_size: "):
+    with pytest.raises(UnreadableFieldError, match=r"^CryptoCurrencyPair\.min_order_size: "):
         call(client)
 
     assert sent_requests(http) == READS
@@ -507,7 +514,7 @@ def test_an_unusable_quote_sends_no_order(
         call(client)
 
     error = caught.value
-    assert (error.pair_id, error.field) == (DOGE_PAIR_ID, f"CryptoQuote.{field}")
+    assert (error.crypto_id, error.field) == (DOGE_PAIR_ID, f"CryptoQuote.{field}")
     assert isinstance(error, GreenrobinStocksError)
     assert not isinstance(error, (ValueError, ZeroDivisionError))
     assert sent_requests(http) == QUOTED
@@ -546,7 +553,7 @@ def test_a_quote_price_too_long_to_write_is_unusable_data(
         call(client)
 
     error = caught.value
-    assert (error.pair_id, error.field, error.reason) == (
+    assert (error.crypto_id, error.field, error.reason) == (
         DOGE_PAIR_ID,
         f"CryptoQuote.{field}",
         TOO_LONG_TO_WRITE,

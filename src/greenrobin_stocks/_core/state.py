@@ -30,12 +30,12 @@ class ClientStateOn(Generic[_Http_co]):
     order they opened: ``add_stream`` (or ``keep_stream``), ``remove_stream`` and
     ``open_streams``, each one step under the lock. For the client's close it records the
     upgrade attempts in flight, from just before one is sent until its connection is added
-    or the attempt ends without one (``begin_upgrade``, ``end_upgrade``), and holds a
-    closing mark (``mark_closing``, ``clear_closing``) under which no upgrade begins, so
-    ``wait_no_upgrades`` and ``await_no_upgrades`` end once every upgrade begun before the
-    mark has. Each attempt is an object its opening makes, and ending one already ended
-    changes nothing, so the opening can end its attempt in a ``finally`` whatever an
-    interrupt cut short.
+    or the attempt ends without one (``begin_upgrade``, ``end_upgrade``), and holds the
+    closed mark (``mark_closed``, read as ``closed``), set once and never cleared, under
+    which no upgrade begins, so ``wait_no_upgrades`` and ``await_no_upgrades`` end once
+    every upgrade begun before the mark has. Each attempt is an object its opening makes,
+    and ending one already ended changes nothing, so the opening can end its attempt in a
+    ``finally`` whatever an interrupt cut short.
     """
 
     def __init__(self, http: _Http_co, *, owns_http: bool) -> None:
@@ -50,8 +50,7 @@ class ClientStateOn(Generic[_Http_co]):
         # A dict keeps insertion order, as a set doesn't.
         self._streams: dict[Connection, None] = {}
         self._upgrades: set[object] = set()
-        # A count, not a flag: two closes at once keep upgrades refused until both end.
-        self._closing = 0
+        self._closed = False
         self._no_upgrades = threading.Condition(self._lock)
         # Made by an awaited wait and dropped once set, so no event outlives its loop.
         self._idle: asyncio.Event | None = None
@@ -126,9 +125,9 @@ class ClientStateOn(Generic[_Http_co]):
             return tuple(self._streams)
 
     def begin_upgrade(self, attempt: object) -> bool:
-        """Record ``attempt``, an upgrade about to be sent; ``False``, recording nothing, while closing."""
+        """Record ``attempt``, an upgrade about to be sent; ``False``, recording nothing, once closed."""
         with self._lock:
-            if self._closing:
+            if self._closed:
                 return False
             self._upgrades.add(attempt)
             return True
@@ -150,18 +149,18 @@ class ClientStateOn(Generic[_Http_co]):
             self._idle.set()
             self._idle = None
 
-    def mark_closing(self) -> None:
-        """Mark the client closing: no upgrade begins until ``clear_closing``."""
-        with self._lock:
-            self._closing += 1
+    @property
+    def closed(self) -> bool:
+        """Whether the client's close has begun; once set, no request or upgrade is sent."""
+        return self._closed
 
-    def clear_closing(self) -> None:
-        """Clear the mark ``mark_closing`` set."""
+    def mark_closed(self) -> None:
+        """Mark the client closed, for good: marking it again changes nothing."""
         with self._lock:
-            self._closing -= 1
+            self._closed = True
 
     def wait_no_upgrades(self) -> None:
-        """Block until no upgrade is in flight; for ``Client``, under the closing mark."""
+        """Block until no upgrade is in flight; for ``Client``, under the closed mark."""
         with self._no_upgrades:
             self._no_upgrades.wait_for(lambda: not self._upgrades)
 

@@ -61,6 +61,21 @@ def test_the_slot_root_offers_the_order_model_the_package_exports():
     assert OptionOrder is greenrobin_stocks.OptionOrder
 
 
+# The re-exports keep only what another package imports; tests import the rest from the
+# defining module.
+TRIMMED = ("build_option_order", "list_option_orders", "read_option_order", "read_option_orders")
+
+
+@pytest.mark.parametrize("name", [*TRIMMED, "order_of_reply"])
+def test_the_slot_root_doesnt_re_export_a_name_no_other_package_imports(name: str):
+    assert not hasattr(_option_orders, name)
+
+
+@pytest.mark.parametrize("name", TRIMMED)
+def test_history_doesnt_re_export_a_name_no_other_package_imports(name: str):
+    assert not hasattr(_history, name)
+
+
 def test_the_slot_roots_package_private_names_are_never_exported():
     assert OPTION_ORDERS_URL == "https://api.robinhood.com/options/orders/"
     assert callable(list_option_order_items)

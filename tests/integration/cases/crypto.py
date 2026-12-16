@@ -5,7 +5,7 @@ for one (``load_crypto_profile`` returns ``None``), so ``get_crypto_order_info``
 ``get_all_crypto_orders``, is empty and that case reports ``skipped: nothing to read``.
 """
 
-from greenrobin_stocks._crypto.models import CryptoOrder, CurrencyPair
+from greenrobin_stocks._crypto.models import CryptoCurrencyPair, CryptoOrder
 from tests.integration.cases import first, given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
@@ -13,13 +13,13 @@ CRYPTO = "BTC"
 
 
 def _crypto_info_by_id(ctx: CaseContext) -> object:
-    pair = first(ctx.source_value, CurrencyPair)
+    pair = first(ctx.source_value, CryptoCurrencyPair)
     return ctx.client.get_crypto_info_by_id(given(pair.id))
 
 
-def _crypto_quote_from_id(ctx: CaseContext) -> object:
-    pair = first(ctx.source_value, CurrencyPair)
-    return ctx.client.get_crypto_quote_from_id(given(pair.id))
+def _crypto_quote_by_id(ctx: CaseContext) -> object:
+    pair = first(ctx.source_value, CryptoCurrencyPair)
+    return ctx.client.get_crypto_quote_by_id(given(pair.id))
 
 
 def _crypto_order_info(ctx: CaseContext) -> object:
@@ -39,7 +39,7 @@ CASES = (
     ReadCase("get_crypto_quote", lambda ctx: ctx.client.get_crypto_quote(CRYPTO)),
     ReadCase("get_crypto_historicals", lambda ctx: ctx.client.get_crypto_historicals(CRYPTO)),
     ReadCase("get_crypto_info_by_id", _crypto_info_by_id, source="get_crypto_info"),
-    ReadCase("get_crypto_quote_from_id", _crypto_quote_from_id, source="get_crypto_info"),
+    ReadCase("get_crypto_quote_by_id", _crypto_quote_by_id, source="get_crypto_info"),
     ReadCase("get_crypto_order_info", _crypto_order_info, source="get_all_crypto_orders"),
 )
 

@@ -12,7 +12,6 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
-    LoginRequiredError,
     OptionInstrument,
     RequestRefusedError,
     UnexpectedResponseError,
@@ -196,18 +195,30 @@ def test_a_failing_later_page_raises_and_returns_no_list(
     assert len(http.calls) == 3
 
 
+# The method's lead on each refusal, before the argument named.
+METHOD_LEAD = r"^find_tradable_options\(\): "
+
+
 @pytest.mark.parametrize(
     ("arguments", "error", "message"),
     [
-        ({"strike_price": 122.5}, TypeError, r"^strike_price .*not float; to pass this number"),
-        ({"strike_price": True}, TypeError, r"^strike_price must be a Decimal, a str or an int"),
-        ({"strike_price": "abc"}, ValueError, r"^strike_price"),
-        ({"option_type": "both"}, ValueError, r"^option_type"),
-        ({"expiration_date": "2026-1-2"}, ValueError, r"^expiration_date"),
+        (
+            {"strike_price": 122.5},
+            TypeError,
+            METHOD_LEAD + r"strike_price .*not float; to pass this number",
+        ),
+        (
+            {"strike_price": True},
+            TypeError,
+            METHOD_LEAD + r"strike_price must be a Decimal, a str or an int",
+        ),
+        ({"strike_price": "abc"}, ValueError, METHOD_LEAD + r"strike_price"),
+        ({"option_type": "both"}, ValueError, METHOD_LEAD + r"option_type"),
+        ({"expiration_date": "2026-1-2"}, ValueError, METHOD_LEAD + r"expiration_date"),
         (
             {"expiration_date": datetime.datetime(2026, 1, 2, 9, 30, tzinfo=datetime.UTC)},
             TypeError,
-            r"^expiration_date must be a datetime\.date or a str .*not datetime",
+            METHOD_LEAD + r"expiration_date must be a datetime\.date or a str .*not datetime",
         ),
     ],
     ids=["float", "bool", "abc", "type", "date", "datetime"],
@@ -221,7 +232,7 @@ def test_a_refused_filter_raises_before_any_request(
 
 
 def test_a_blank_symbol_raises_before_any_request(client: Client, http: HttpMock):
-    with pytest.raises(ValueError, match=r"^symbol"):
+    with pytest.raises(ValueError, match=METHOD_LEAD + r"symbol"):
         client.find_tradable_options(" ")
     assert http.calls == []
 
@@ -235,23 +246,22 @@ def test_a_filter_passed_by_position_is_refused(client: Client, http: HttpMock):
 # Login guard
 
 
-def test_the_search_needs_a_login_and_sends_nothing(logged_out_client: Client, http: HttpMock):
-    with pytest.raises(LoginRequiredError, match="find_tradable_options"):
-        logged_out_client.find_tradable_options("AAPL")
-    assert http.calls == []
-
-
-def test_the_other_lookups_run_without_a_login(logged_out_client: Client, http: HttpMock):
+def test_the_lookups_run_without_a_login(logged_out_client: Client, http: HttpMock):
     answer_instrument(http)
+    http.get(OPTION_INSTRUMENTS, query=SEARCH_QUERY, json=search_page())
     http.get(CHAIN_URL, json=chain())
     http.get(OPTION_INSTRUMENTS, query=CONTRACT_QUERY, json=option_page())
     http.get(OPTION_URL, json=option())
 
+    found = logged_out_client.find_tradable_options("AAPL")
     logged_out_client.get_chains("AAPL")
     logged_out_client.get_option_instrument_data("AAPL", *CONTRACT)
     logged_out_client.get_option_instrument_data_by_id(OPTION_ID)
 
+    assert [o.id for o in found] == [SEARCH_OPTION_ID]
     assert sent(http) == [
+        INSTRUMENT_REQUEST,
+        search_request(SEARCH_QUERY),
         INSTRUMENT_REQUEST,
         CHAIN_REQUEST,
         INSTRUMENT_REQUEST,

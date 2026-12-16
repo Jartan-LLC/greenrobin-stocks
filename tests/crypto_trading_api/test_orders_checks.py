@@ -19,9 +19,9 @@ from greenrobin_stocks import (
     Client,
     CryptoApiKeysMissingError,
     CryptoApiOrder,
-    CryptoApiPairUnusableError,
     RequestRefusedError,
     UnknownCryptoPairError,
+    UnusableCryptoDataError,
 )
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
@@ -573,12 +573,17 @@ def test_an_unusable_increment_raises_naming_pair_and_field_and_sends_no_post(
 ):
     serve_pair(http, **{field: value})
 
-    with pytest.raises(CryptoApiPairUnusableError) as raised:
+    with pytest.raises(UnusableCryptoDataError) as raised:
         placer(method)(keyed(client))
 
-    assert (raised.value.symbol, raised.value.field) == (SYMBOL, field)
+    assert (raised.value.symbol, raised.value.crypto_id, raised.value.field) == (
+        SYMBOL,
+        None,
+        f"CryptoApiTradingPair.{field}",
+    )
     assert str(raised.value) == (
-        f"DOGE-USD's {field} is absent, zero or negative, so the pair can't take this order"
+        f"cannot place a crypto order for 'DOGE-USD': CryptoApiTradingPair.{field} is absent, "
+        "zero or negative"
     )
     assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
 
@@ -587,10 +592,10 @@ def test_an_absent_increment_is_unusable(client: Client, http: HttpMock):
     pair = page([{"symbol": SYMBOL, "asset_increment": "1"}])
     http.get(PAIRS_URL, query={"symbol": SYMBOL}, json=pair)
 
-    with pytest.raises(CryptoApiPairUnusableError) as raised:
+    with pytest.raises(UnusableCryptoDataError) as raised:
         placer("order_crypto_api_limit")(keyed(client))
 
-    assert raised.value.field == "quote_increment"
+    assert raised.value.field == "CryptoApiTradingPair.quote_increment"
 
 
 def test_a_dollar_amount_needs_the_quote_increment_not_the_asset_increment(

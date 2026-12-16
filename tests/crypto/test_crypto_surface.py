@@ -39,14 +39,14 @@ METHODS = (
     "get_crypto_info_by_id",
     "get_crypto_id",
     "get_crypto_quote",
-    "get_crypto_quote_from_id",
+    "get_crypto_quote_by_id",
     "get_crypto_historicals",
     "get_crypto_positions",
     "get_open_crypto_positions",
 )
 EXPORTS = (
     "CryptoAccount",
-    "CurrencyPair",
+    "CryptoCurrencyPair",
     "CryptoCurrency",
     "CryptoQuote",
     "CryptoHistoricalBar",
@@ -82,7 +82,7 @@ LEADING = {
     "get_crypto_info_by_id": "crypto_id",
     "get_crypto_id": "symbol",
     "get_crypto_quote": "symbol",
-    "get_crypto_quote_from_id": "crypto_id",
+    "get_crypto_quote_by_id": "crypto_id",
     "get_crypto_historicals": "symbol",
 }
 ACCEPTED = (
@@ -165,10 +165,10 @@ RAISED: dict[str, set[type[BaseException]]] = {
     "load_crypto_profile": {UnexpectedResponseError, MultipleProductAccountsError},
     "get_crypto_currency_pairs": set(),
     "get_crypto_info": {TypeError, ValueError, UnknownCryptoPairError},
-    "get_crypto_info_by_id": {TypeError, UnknownCryptoPairError},
+    "get_crypto_info_by_id": {TypeError, ValueError, UnknownCryptoPairError},
     "get_crypto_id": {TypeError, ValueError, UnknownCryptoPairError, IncompleteResponseError},
     "get_crypto_quote": {TypeError, ValueError, UnknownCryptoPairError, IncompleteResponseError},
-    "get_crypto_quote_from_id": {TypeError, ValueError},
+    "get_crypto_quote_by_id": {TypeError, ValueError},
     "get_crypto_historicals": {
         *(TypeError, ValueError, UnknownCryptoPairError),
         *(IncompleteResponseError, UnexpectedResponseError),
@@ -213,7 +213,7 @@ CALLS: list[Any] = [
     pytest.param(on_client(lambda c: c.get_crypto_id("DOGE")), id="get_crypto_id"),
     pytest.param(on_client(lambda c: c.get_crypto_quote("DOGE")), id="get_crypto_quote"),
     pytest.param(
-        on_client(lambda c: c.get_crypto_quote_from_id(DOGE_PAIR_ID)), id="get_crypto_quote_from_id"
+        on_client(lambda c: c.get_crypto_quote_by_id(DOGE_PAIR_ID)), id="get_crypto_quote_by_id"
     ),
     pytest.param(
         on_client(lambda c: c.get_crypto_historicals("DOGE")), id="get_crypto_historicals"

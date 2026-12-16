@@ -68,9 +68,7 @@ def _instrument_ref(symbol: str, item: Mapping[str, Any]) -> InstrumentRef:
     quote = _build_quote(symbol, item)
     if quote.instrument_id is None:
         raise IncompleteResponseError("instrument_id", subject=symbol)
-    if quote.instrument is None:
-        raise IncompleteResponseError("instrument", subject=symbol)
-    return InstrumentRef(symbol=symbol, id=quote.instrument_id.lower(), url=quote.instrument)
+    return InstrumentRef(symbol=symbol, id=quote.instrument_id.lower())
 
 
 def _non_regular_trade_is_later(quote: StockQuote) -> bool:
@@ -162,7 +160,7 @@ def select_price(
 def instrument_refs_for_symbols(
     state: ClientState, input_symbols: object
 ) -> Routine[list[InstrumentRef | UnknownSymbol]]:
-    """Read several symbols' instrument ids and URLs, one quotes request per ``QUOTES_BATCH``.
+    """Read several symbols' instrument ids, one quotes request per ``QUOTES_BATCH``.
 
     Args:
         state: The client's state.
@@ -175,10 +173,10 @@ def instrument_refs_for_symbols(
     Raises:
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
         ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
-        IncompleteResponseError: A quote has no ``instrument_id`` or ``instrument``, naming
-            its symbol.
+        IncompleteResponseError: A quote has no ``instrument_id``, naming its symbol.
         UnexpectedResponseError: An answer doesn't match its symbols one to one.
         RequestFailedError: Any other request failure, for the whole call.
+        UnreadableFieldError: A quote holds a value a field can't read.
     """
     symbols = normalize_symbols(input_symbols)
     return (

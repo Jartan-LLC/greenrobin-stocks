@@ -9,7 +9,7 @@ from decimal import Decimal
 import pytest
 
 from greenrobin_stocks import Client, Holding
-from greenrobin_stocks._accounts._holdings import figures
+from greenrobin_stocks._accounts._records import figures
 from tests.accounts.holdings.support import (
     LISTING,
     A,

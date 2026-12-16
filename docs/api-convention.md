@@ -78,6 +78,12 @@ A new method or parameter takes the name existing ones give the same thing:
 | A strike, on an option order | `strike` |
 | Others | `account_number`, `expiration_date`, `option_type`, `time_in_force`, `market_hours` |
 
+Two names have a wider meaning than their siblings', and N-3 keeps both, since each comes from
+3.4.16 and renaming it would cost every caller an edit. The `load_` verb reads a Robinhood record
+in the `load_*_profile` methods and a local key file in `load_crypto_api_keys`. `start_date` on
+`get_all_stock_orders` and `get_all_option_orders` takes a point in time (A-5), where every other
+`*_date` takes a calendar day.
+
 **Applies to:** the method names, parameter names and dictionary-argument keys of `Client` and
 `AsyncClient`.
 
@@ -710,7 +716,7 @@ function outside the exports is removed, or private where 4.0.0 keeps it, whethe
 | `withdrawl_funds_to_bank_account`{#name-withdrawl-funds-to-bank-account} | Renamed `withdraw_funds_to_bank_account`, with no alias | N-3 | Misspelled. 4.0.0 renames without deprecated aliases; the support contract's deprecation rule applies from 4.0.0 on |
 | `refresh_token`{#name-refresh-token} | Public method | N-7 | Renews the session's tokens: the call a scheduled job makes to keep a session alive |
 | `order_trailing_stop`{#name-order-trailing-stop} | Public method | N-7, A-4 | The trailing-stop order that takes `side`, as `order` does for the other stock orders |
-| `get_crypto_id`{#name-get-crypto-id} | Public method | N-7 | Returns the ID that `get_crypto_quote_from_id` takes |
+| `get_crypto_id`{#name-get-crypto-id} | Public method | N-7 | Returns the ID that `get_crypto_quote_by_id` takes |
 | `get_unified_transfers`{#name-get-unified-transfers} | Public method | N-7 | A transfer read like `get_bank_transfers`, which 3.4.16 exports |
 | `request_get`{#name-request-get} | Removed | N-7 | It takes a raw URL and returns raw payloads, so publishing it would freeze the request path under semantic versioning. Callers used it to see failed requests; every failed request now raises with Robinhood's status and body (R-6) |
 | `request_post`{#name-request-post} | Removed | N-7 | As `request_get`. A rejected order or transfer raises with the status and body (R-6) |

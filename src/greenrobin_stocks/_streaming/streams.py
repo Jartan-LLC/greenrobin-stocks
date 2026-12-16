@@ -66,8 +66,8 @@ def _wait(feed: _Feed) -> Routine[Received]:
         sent if it was due; ``Quiet.STOPPED`` once the connection is stopped or closed.
 
     Raises:
-        QuoteStreamEndedError: Robinhood closed the connection or sent a frame that isn't
-            text, or the connection was lost.
+        QuoteStreamEndedError: Robinhood closed the connection, sent a frame that isn't
+            text or a message over the bound, or the connection was lost.
         QuoteStreamTimeoutError: The silent-stream bound passed with no message.
     """
     connection, clock = feed.subscription.owner.connection, feed.state.clock

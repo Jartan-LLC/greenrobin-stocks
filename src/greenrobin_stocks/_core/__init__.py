@@ -33,8 +33,8 @@ tolerate concurrent method calls. ``ClientState`` changes a header in one step u
 hands out headers as one snapshot, and changes the login flag (``set_logged_in``) and the
 clock (``set_clock``) each by one assignment in its own method, and records each open stream
 connection (``add_stream``, ``keep_stream``, ``remove_stream``, ``open_streams``), each
-upgrade in flight (``begin_upgrade``, ``end_upgrade``) and the closing mark
-(``mark_closing``, ``clear_closing``) in one step under its lock.
+upgrade in flight (``begin_upgrade``, ``end_upgrade``) and the closed mark
+(``mark_closed``, never cleared) in one step under its lock.
 Every slot's own state class must hold to the same rule: no read-modify-write of shared state
 outside a lock; an idempotent cache fill is allowed.
 """

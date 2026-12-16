@@ -83,7 +83,7 @@ def test_the_orders_of_every_page_read_as_models(client: Client, http: HttpMock)
 
     assert [o.raw for o in found] == [first, second]
     assert all(isinstance(o, FuturesOrder) for o in found)
-    assert [o.orderId for o in found] == [ORDER_ID, SECOND_ORDER_ID]
+    assert [o.order_id for o in found] == [ORDER_ID, SECOND_ORDER_ID]
     assert sent_requests(http) == [
         ("GET", ACCOUNTS_URL),
         ("GET", orders_url()),
@@ -104,7 +104,7 @@ def test_an_orders_keys_other_than_its_id_stay_in_raw_as_sent(client: Client, ht
 
     (found,) = client.get_all_futures_orders()
 
-    assert declared_fields(FuturesOrder) == ("orderId",)
+    assert declared_fields(FuturesOrder) == ("order_id",)
     assert_kept_in_raw(FuturesOrder, found, {key: sent[key] for key in MOVED})
 
 
@@ -128,7 +128,7 @@ def test_the_routine_reads_the_orders_of_the_account_it_is_given(client: Client,
 
     found = run_routine(client, read_futures_orders(client._state, given))
 
-    assert [o.orderId for o in found] == [ORDER_ID]
+    assert [o.order_id for o in found] == [ORDER_ID]
     assert sent_requests(http) == [("GET", orders_url(SECOND_ACCOUNT_ID))]
 
 
@@ -184,7 +184,7 @@ def test_a_cursor_that_isnt_text_raises(client: Client, http: HttpMock):
 def test_an_unreadable_order_id_raises_naming_it(client: Client, http: HttpMock):
     http.get(orders_url(), json=page(order(order_id="synthetic-not-a-uuid")))
 
-    with pytest.raises(UnreadableFieldError, match=r"FuturesOrder\.orderId"):
+    with pytest.raises(UnreadableFieldError, match=r"FuturesOrder\.order_id"):
         client.get_all_futures_orders()
 
 

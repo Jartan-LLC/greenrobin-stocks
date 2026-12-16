@@ -152,14 +152,18 @@ def test_a_later_page_failing_raises_with_no_list(
 # The search's input refusals, before the record read
 
 
+# The method's lead on each refusal, before the argument named.
+METHOD_LEAD = r"^find_tradable_options\(\): "
+
+
 @pytest.mark.parametrize(
     ("filters", "error", "pattern"),
     [
-        ({"strike_price": 122.5}, TypeError, r"^strike_price"),
-        ({"strike_price": True}, TypeError, r"^strike_price"),
-        ({"strike_price": "abc"}, ValueError, r"^strike_price"),
-        ({"option_type": "both"}, ValueError, r"^option_type"),
-        ({"expiration_date": "2026-1-2"}, ValueError, r"^expiration_date"),
+        ({"strike_price": 122.5}, TypeError, METHOD_LEAD + r"strike_price"),
+        ({"strike_price": True}, TypeError, METHOD_LEAD + r"strike_price"),
+        ({"strike_price": "abc"}, ValueError, METHOD_LEAD + r"strike_price"),
+        ({"option_type": "both"}, ValueError, METHOD_LEAD + r"option_type"),
+        ({"expiration_date": "2026-1-2"}, ValueError, METHOD_LEAD + r"expiration_date"),
     ],
     ids=["float", "bool", "abc", "both", "short-date"],
 )

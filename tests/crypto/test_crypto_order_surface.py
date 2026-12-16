@@ -338,33 +338,33 @@ def test_no_crypto_account_takes_nothing_and_has_its_message():
 
 
 @pytest.mark.parametrize(
-    ("pair_id", "message"),
+    ("crypto_id", "message"),
     [
         (
             DOGE_PAIR_ID,
-            "cannot place a crypto order for ' doge ': CurrencyPair.min_order_price_increment "
+            "cannot place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
             f"is absent, zero or negative (pair {DOGE_PAIR_ID})",
         ),
         (
             None,
-            "cannot place a crypto order for ' doge ': CurrencyPair.min_order_price_increment "
+            "cannot place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
             "is absent, zero or negative",
         ),
     ],
     ids=["with-pair", "without-pair"],
 )
-def test_the_data_error_carries_its_four_attributes(pair_id: str | None, message: str):
+def test_the_data_error_carries_its_four_attributes(crypto_id: str | None, message: str):
     error = UnusableCryptoDataError(
         symbol=" doge ",
-        pair_id=pair_id,
-        field="CurrencyPair.min_order_price_increment",
+        crypto_id=crypto_id,
+        field="CryptoCurrencyPair.min_order_price_increment",
         reason="is absent, zero or negative",
     )
 
-    assert (error.symbol, error.pair_id, error.field, error.reason) == (
+    assert (error.symbol, error.crypto_id, error.field, error.reason) == (
         " doge ",
-        pair_id,
-        "CurrencyPair.min_order_price_increment",
+        crypto_id,
+        "CryptoCurrencyPair.min_order_price_increment",
         "is absent, zero or negative",
     )
     assert error.args == (message,)
@@ -385,8 +385,8 @@ def test_the_data_error_documents_each_reason_it_gives(reason: str):
 def test_the_data_error_comes_back_whole_through_pickle():
     error = UnusableCryptoDataError(
         symbol="DOGE",
-        pair_id=DOGE_PAIR_ID,
-        field="CurrencyPair.min_order_price_increment",
+        crypto_id=DOGE_PAIR_ID,
+        field="CryptoCurrencyPair.min_order_price_increment",
         reason=TOO_LONG_TO_WRITE,
     )
 
@@ -400,7 +400,7 @@ def test_the_data_error_takes_keywords_only():
     parameters = list(inspect.signature(UnusableCryptoDataError).parameters.values())
 
     assert [(p.name, p.kind) for p in parameters] == [
-        (name, KEYWORD) for name in ("symbol", "pair_id", "field", "reason")
+        (name, KEYWORD) for name in ("symbol", "crypto_id", "field", "reason")
     ]
 
 

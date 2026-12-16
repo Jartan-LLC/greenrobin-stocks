@@ -103,7 +103,7 @@ def test_a_cancel_answered_with_an_order_returns_it(client: Client, http: HttpMo
     found = client.cancel_futures_order(ORDER_ID)
 
     assert type(found) is FuturesOrder
-    assert (found.orderId, found.raw) == (ORDER_ID, answer)
+    assert (found.order_id, found.raw) == (ORDER_ID, answer)
 
 
 # A 2xx answer that isn't an order raises, since the cancel may have been accepted
@@ -114,7 +114,7 @@ NOT_AN_ORDER: list[Any] = [
     pytest.param(
         200,
         {"orderId": "synthetic/id"},
-        (UnreadableFieldError, r"FuturesOrder\.orderId: "),
+        (UnreadableFieldError, r"FuturesOrder\.order_id: "),
         id="unreadable-id",
     ),
     pytest.param(200, {"status": "ok"}, (None, r"it has no id"), id="no-order-id"),
@@ -269,7 +269,7 @@ def test_a_cancel_answered_401_is_sent_once_more_with_the_renewed_session(
     found = client.cancel_futures_order(ORDER_ID)
 
     assert found is not None
-    assert found.orderId == ORDER_ID
+    assert found.order_id == ORDER_ID
     assert cancel_posts(http) == [("POST", cancel_url(), {"accountId": ACCOUNT_ID})] * 2
     first, resent = (c.request for c in http.calls if "/cancel/" in str(c.request.url))
     assert first.headers["Authorization"] != RENEWED_AUTHORIZATION

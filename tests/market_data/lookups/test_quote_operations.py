@@ -37,10 +37,8 @@ from tests.conftest import HttpMock
 from tests.harness import run_routine
 from tests.market_data.lookups.fixtures import (
     AAPL_ID,
-    AAPL_URL,
     API,
     MSFT_ID,
-    MSFT_URL,
     QUOTES,
     answer_quotes,
     sent,
@@ -335,14 +333,14 @@ def test_instrument_refs_come_from_one_quotes_request(client: Client, http: Http
     )
 
     assert refs == [
-        InstrumentRef(symbol="AAPL", id=AAPL_ID, url=AAPL_URL),
+        InstrumentRef(symbol="AAPL", id=AAPL_ID),
         UnknownSymbol("ZZZZ"),
-        InstrumentRef(symbol="MSFT", id=MSFT_ID, url=MSFT_URL),
+        InstrumentRef(symbol="MSFT", id=MSFT_ID),
     ]
     assert sent(http) == [("GET", QUOTES, {"symbols": "AAPL,ZZZZ,MSFT"})]
 
 
-@pytest.mark.parametrize("field", ["instrument_id", "instrument"])
+@pytest.mark.parametrize("field", ["instrument_id"])
 def test_a_quote_without_its_instrument_raises_naming_the_symbol(
     client: Client, http: HttpMock, field: str
 ):

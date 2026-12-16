@@ -25,7 +25,7 @@ from typing import Final, NoReturn
 
 from greenrobin_stocks import (
     Client,
-    CurrencyPair,
+    CryptoCurrencyPair,
     FullLoginRequiredError,
     NoCryptoAccountError,
 )
@@ -79,7 +79,7 @@ class _Terms:
     smallest: Decimal
 
 
-def _terms(pair: CurrencyPair) -> _Terms | None:
+def _terms(pair: CryptoCurrencyPair) -> _Terms | None:
     found = (pair.min_order_price_increment, pair.min_order_quantity_increment, pair.min_order_size)
     increment, step, smallest = found
     if increment is None or step is None or smallest is None:

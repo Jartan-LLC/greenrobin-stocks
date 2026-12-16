@@ -40,7 +40,7 @@ def test_the_positions_read_as_models(client: Client, http: HttpMock):
 
     assert all(isinstance(p, EventContractPosition) for p in found)
     assert [p.raw for p in found] == [first, second]
-    assert [p.contractId for p in found] == [CONTRACT_ID, SECOND_ID]
+    assert [p.contract_id for p in found] == [CONTRACT_ID, SECOND_ID]
     assert sent_requests(http) == [("GET", ACCOUNTS_URL), ("GET", positions_url())]
     assert sent_query(http) == QUERY
 

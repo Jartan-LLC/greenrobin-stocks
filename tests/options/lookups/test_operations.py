@@ -5,6 +5,7 @@ the awaiting driver runs it. None carries the login guard, so each runs on a cli
 logged in.
 """
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -67,7 +68,7 @@ SYMBOL_OPERATIONS: dict[str, Callable[[ClientState, Any], Routine[Any]]] = {
     "chain_for_symbol": chain_for_symbol,
     "tradable_options": tradable_options,
     "option_for_contract": lambda state, symbol: option_for_contract(
-        state, symbol, *CONTRACT, method=None
+        state, symbol, *CONTRACT, method="get_option_instrument_data"
     ),
 }
 
@@ -122,7 +123,13 @@ def test_option_for_contract(logged_out_client: Client, http: HttpMock):
     answer_instrument(http)
     http.get(OPTION_INSTRUMENTS, query=CONTRACT_QUERY, json=option_page())
 
-    found = run(logged_out_client, option_for_contract, "AAPL", *CONTRACT, method=None)
+    found = run(
+        logged_out_client,
+        option_for_contract,
+        "AAPL",
+        *CONTRACT,
+        method="get_option_instrument_data",
+    )
 
     assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
     assert sent(http) == [INSTRUMENT_REQUEST, SEARCH]
@@ -137,7 +144,13 @@ def test_option_for_contract_over_two_pages(logged_out_client: Client, http: Htt
     )
     http.get(PAGE_2, json=option_page())
 
-    found = run(logged_out_client, option_for_contract, "AAPL", *CONTRACT, method=None)
+    found = run(
+        logged_out_client,
+        option_for_contract,
+        "AAPL",
+        *CONTRACT,
+        method="get_option_instrument_data",
+    )
 
     assert found.id == OPTION_ID
     assert len(http.calls) == 3
@@ -168,11 +181,13 @@ def answer_by_id(http: HttpMock) -> None:
 FOUND_LOOKUPS: dict[str, tuple[Callable[[HttpMock], None], Operation]] = {
     "option_for_contract": (
         answer_search,
-        lambda state: option_for_contract(state, "AAPL", *CONTRACT, method=None),
+        lambda state: option_for_contract(
+            state, "AAPL", *CONTRACT, method="get_option_instrument_data"
+        ),
     ),
     "find_contract": (
         answer_search,
-        lambda state: find_contract(state, "AAPL", check_contract(*CONTRACT, method=None)),
+        lambda state: find_contract(state, "AAPL", check_contract(*CONTRACT)),
     ),
     "option_for_id": (answer_by_id, lambda state: option_for_id(state, OPTION_ID)),
     "option_for_order_by_id": (
@@ -227,7 +242,13 @@ def test_no_match_is_not_found(logged_out_client: Client, http: HttpMock):
     http.get(OPTION_INSTRUMENTS, json=page(other_option(type="put")))
 
     with pytest.raises(OptionNotFoundError):
-        run(logged_out_client, option_for_contract, "AAPL", *CONTRACT, method=None)
+        run(
+            logged_out_client,
+            option_for_contract,
+            "AAPL",
+            *CONTRACT,
+            method="get_option_instrument_data",
+        )
     assert len(http.calls) == 2
 
 
@@ -236,7 +257,13 @@ def test_two_matches_are_ambiguous(logged_out_client: Client, http: HttpMock):
     http.get(OPTION_INSTRUMENTS, json=page(option(), other_option()))
 
     with pytest.raises(AmbiguousOptionError):
-        run(logged_out_client, option_for_contract, "AAPL", *CONTRACT, method=None)
+        run(
+            logged_out_client,
+            option_for_contract,
+            "AAPL",
+            *CONTRACT,
+            method="get_option_instrument_data",
+        )
     assert len(http.calls) == 2
 
 
@@ -333,32 +360,45 @@ def test_an_order_read_by_id_raises_the_read_checks(
 # Refusals before any request
 
 
+# The lead each operation's refusals carry: the public method its routine checks for.
+SYMBOL_LEADS = {
+    "chain_for_symbol": "",
+    "tradable_options": "find_tradable_options(): ",
+    "option_for_contract": "get_option_instrument_data(): ",
+}
+
+
 @pytest.mark.parametrize("name", SYMBOL_OPERATIONS)
 def test_a_bad_symbol_is_refused_before_any_request(
     logged_out_client: Client, http: HttpMock, name: str
 ):
-    with pytest.raises(TypeError, match=r"^symbol"):
+    with pytest.raises(TypeError, match=rf"^{re.escape(SYMBOL_LEADS[name])}symbol"):
         run(logged_out_client, SYMBOL_OPERATIONS[name], 5)
     assert http.calls == []
 
 
-# Each operation called with one refused input, and the argument the refusal names.
+# Each operation called with one refused input, and the argument the refusal names after
+# the lead of the method its routine checks for.
 REFUSED: dict[str, tuple[Operation, str]] = {
     "filter-strike": (
         lambda state: tradable_options(state, "AAPL", strike_price=1.5),
-        "strike_price",
+        "find_tradable_options(): strike_price",
     ),
     "filter-type": (
         lambda state: tradable_options(state, "AAPL", option_type="both"),
-        "option_type",
+        "find_tradable_options(): option_type",
     ),
     "contract-strike": (
-        lambda state: option_for_contract(state, "AAPL", "2026-01-02", 1.5, "call", method=None),
-        "strike_price",
+        lambda state: option_for_contract(
+            state, "AAPL", "2026-01-02", 1.5, "call", method="get_option_instrument_data"
+        ),
+        "get_option_instrument_data(): strike_price",
     ),
     "contract-date": (
-        lambda state: option_for_contract(state, "AAPL", "x", "1", "call", method=None),
-        "expiration_date",
+        lambda state: option_for_contract(
+            state, "AAPL", "x", "1", "call", method="get_option_instrument_data"
+        ),
+        "get_option_instrument_data(): expiration_date",
     ),
     "id": (lambda state: option_for_id(state, "not-an-id"), "option_id"),
 }
@@ -369,6 +409,6 @@ def test_a_bad_input_is_refused_before_any_request(
     logged_out_client: Client, http: HttpMock, case: str
 ):
     operation, named = REFUSED[case]
-    with pytest.raises((TypeError, ValueError), match=rf"^{named}"):
+    with pytest.raises((TypeError, ValueError), match=rf"^{re.escape(named)}"):
         run(logged_out_client, operation)
     assert http.calls == []

@@ -16,7 +16,7 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     CryptoCurrency,
-    CurrencyPair,
+    CryptoCurrencyPair,
     GreenrobinStocksError,
     IncompleteResponseError,
     RequestFailedError,
@@ -71,7 +71,7 @@ def test_the_pairs_read_as_models_in_order(client: Client, http: HttpMock):
     assert len(pairs) == 9
     assert [p.id for p in pairs] == [item["id"] for item in sent]
     for result, item in zip(pairs, sent, strict=True):
-        assert isinstance(result, CurrencyPair)
+        assert isinstance(result, CryptoCurrencyPair)
         assert result.raw == item
         for name in (*NUMBERS, *SIZES):
             value = getattr(result, name)
@@ -184,7 +184,7 @@ def test_a_symbol_finds_its_pair(client: Client, http: HttpMock, symbol: str):
 
     result = client.get_crypto_info(symbol)
 
-    assert isinstance(result, CurrencyPair)
+    assert isinstance(result, CryptoCurrencyPair)
     assert result.id == DOGE_PAIR_ID
     assert result.asset_currency is not None
     assert result.asset_currency.code == "DOGE"
@@ -322,7 +322,7 @@ def test_an_id_finds_its_pair(client: Client, http: HttpMock):
 
     result = client.get_crypto_info_by_id(DOGE_PAIR_ID)
 
-    assert isinstance(result, CurrencyPair)
+    assert isinstance(result, CryptoCurrencyPair)
     assert result.id == DOGE_PAIR_ID
     assert sent_requests(http) == [("GET", PAIRS_URL)]
 
@@ -438,28 +438,28 @@ UNREADABLE_MATCHES: list[Any] = [
         on_client(lambda c: c.get_crypto_info("DOGE")),
         DOGE_PAIR_ID,
         {"min_order_size": "not a number"},
-        r"^CurrencyPair\.min_order_size: ",
+        r"^CryptoCurrencyPair\.min_order_size: ",
         id="by-symbol-number",
     ),
     pytest.param(
         on_client(lambda c: c.get_crypto_quote("DOGE")),
         "not-a-uuid",
         {},
-        r"^CurrencyPair\.id: expected a hyphenated UUID$",
+        r"^CryptoCurrencyPair\.id: expected a hyphenated UUID$",
         id="by-symbol-id-not-a-uuid",
     ),
     pytest.param(
         on_client(lambda c: c.get_crypto_info_by_id(DOGE_PAIR_ID)),
         DOGE_PAIR_ID,
         {"min_order_size": "not a number"},
-        r"^CurrencyPair\.min_order_size: ",
+        r"^CryptoCurrencyPair\.min_order_size: ",
         id="by-id-number",
     ),
     pytest.param(
         on_client(lambda c: c.get_crypto_info_by_id("not-a-uuid")),
         "not-a-uuid",
         {},
-        r"^CurrencyPair\.id: expected a hyphenated UUID$",
+        r"^CryptoCurrencyPair\.id: expected a hyphenated UUID$",
         id="by-id-id-not-a-uuid",
     ),
 ]
@@ -482,15 +482,6 @@ def test_a_found_pair_a_field_can_t_read_raises(  # noqa: PLR0913, PLR0917 -- py
         lookup(client)
 
     assert sent_requests(http) == [("GET", PAIRS_URL)]
-
-
-def test_an_empty_id_matches_no_pair_without_an_id(client: Client, http: HttpMock):
-    without_id = pair("DOGE", DOGE_PAIR_ID)
-    without_id["id"] = ""
-    http.get(PAIRS_URL, query={}, json=page(without_id))
-
-    with pytest.raises(UnknownCryptoPairError):
-        client.get_crypto_info_by_id("")
 
 
 # Nothing is remembered; each call asks again

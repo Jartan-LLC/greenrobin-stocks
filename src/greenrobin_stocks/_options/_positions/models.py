@@ -1,4 +1,4 @@
-"""The option position and price-history models: positions, strategies, their legs and bars."""
+"""The option position, event and history models: positions, strategies, legs, events and bars."""
 
 import datetime
 from decimal import Decimal
@@ -228,3 +228,22 @@ class OptionHistoricalSeries(Model):
     """
 
     data_points: list[OptionHistoricalBar] | None = model_list_field(OptionHistoricalBar)
+
+
+class OptionEvent(Model):
+    """An event on an option position of a stock, such as an exercise, assignment or expiry.
+
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``, among them
+    ``cash_component`` and ``equity_components``, whose shape isn't known. Robinhood's
+    ``chain_id``, ``created_at``, ``direction``, ``event_date``, ``id``, ``option``,
+    ``position``, ``quantity``, ``state``, ``total_cash_amount``, ``underlying_price`` and
+    ``updated_at`` aren't attributes: read them from ``.raw`` when the answer holds them.
+
+    Attributes:
+        account: The URL of the account the position is in.
+        type: The kind of event, as text.
+    """
+
+    account: str | None = text_field()
+    type: str | None = text_field()

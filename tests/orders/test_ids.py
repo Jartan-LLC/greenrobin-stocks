@@ -77,8 +77,8 @@ def test_the_predicate_agrees_with_the_check(value: str, expected: bool):
 # The areas call the one check and the one pattern
 
 
-def test_the_crypto_path_id_check_calls_the_predicate():
-    tree = ast.parse(inspect.getsource(reads.checked_path_id))
+def test_the_crypto_id_check_calls_the_predicate():
+    tree = ast.parse(inspect.getsource(reads.checked_crypto_id))
     called = {
         node.func.id
         for node in ast.walk(tree)

@@ -13,8 +13,9 @@ from greenrobin_stocks._accounts import (
     read_accounts_asked,
 )
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import OptionEvent, instrument_id_for_symbol, normalize_symbol
+from greenrobin_stocks._market_data import instrument_id_for_symbol, normalize_symbol
 from greenrobin_stocks._models.base import build
+from greenrobin_stocks._options._positions.models import OptionEvent
 from greenrobin_stocks._options._positions.urls import EVENTS
 from greenrobin_stocks._request import paginate
 

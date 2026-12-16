@@ -11,13 +11,14 @@ import datetime
 from collections.abc import Iterable, Sequence
 from decimal import Decimal
 
+from greenrobin_stocks._accounts._records.account_reads import EntryAccount, read_each_account
 from greenrobin_stocks._accounts._records.figures import build_from_figures, exact_sum
 from greenrobin_stocks._accounts._records.urls import DIVIDENDS
 from greenrobin_stocks._accounts._selection import (
     AccountsAsked,
-    account_of_read,
     account_url_number,
     checked_account_numbers,
+    not_an_account_url,
     read_accounts_asked,
 )
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
@@ -25,7 +26,6 @@ from greenrobin_stocks._models.base import (
     Model,
     UnreadableFieldError,
     boolean_field,
-    build,
     count_field,
     date_field,
     id_field,
@@ -34,7 +34,7 @@ from greenrobin_stocks._models.base import (
     timestamp_field,
 )
 from greenrobin_stocks._models.model import read_field
-from greenrobin_stocks._request import JSONValue, paginate
+from greenrobin_stocks._request import JSONValue
 
 # The states whose amounts count toward a total.
 COUNTED_STATES = frozenset({"paid", "reinvested"})
@@ -135,20 +135,21 @@ def read_dividends_of(state: ClientState, accounts: AccountsAsked) -> Routine[li
 
     Raises:
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-            hosts; or a dividend is of another account than the one its read was for.
-        UnreadableFieldError: A dividend isn't a JSON object, or its ``account`` isn't text,
-            is absent or isn't an account URL; or it holds a value its model can't read.
+            hosts; or a dividend is of another account than the one its read was for, or its
+            ``account`` is absent or isn't an account URL.
+        UnreadableFieldError: A dividend isn't a JSON object, or its ``account`` isn't text;
+            or it holds a value its model can't read.
     """
-    found: list[Dividend] = []
-    for number in accounts.asked:
-        entries = yield from paginate(state, DIVIDENDS, params={"account_numbers": number})
-        for entry in entries:
-            named = _entry_account_number(entry)
-            account_of_read(
-                named, accounts.listed, (number,), record="a dividend", url=DIVIDENDS, body=entry
-            )
-            found.append(build(Dividend, entry))
-    return found
+    return (
+        yield from read_each_account(
+            state,
+            accounts,
+            Dividend,
+            EntryAccount(_entry_account_number),
+            record="a dividend",
+            read=lambda number: (DIVIDENDS, {"account_numbers": number}),
+        )
+    )
 
 
 def total_dividends(dividends: Iterable[Dividend]) -> Decimal:
@@ -297,12 +298,16 @@ def instrument_summary(instrument: str, dividend_data: object) -> Routine[Divide
 
 
 def _entry_account_number(entry: JSONValue) -> str:
-    """Read the account number of a dividend as received, raising as ``Dividend`` would."""
+    """Read the account number of a dividend as received.
+
+    An entry that isn't a JSON object, or an ``account`` that isn't text, raises
+    ``UnreadableFieldError`` as ``Dividend`` would; an ``account`` absent, null, empty or not
+    an account URL raises ``UnexpectedResponseError`` with the entry as ``body``.
+    """
     url = read_field(Dividend, entry, "account")
     number = account_url_number(url if isinstance(url, str) else None)
     if number is None:
-        msg = "Dividend.account: expected an account URL"
-        raise UnreadableFieldError(msg)
+        raise not_an_account_url("a dividend", url=DIVIDENDS, body=entry)
     return number
 
 
@@ -338,15 +343,14 @@ class SyncMethods(SyncCore):
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnreadableFieldError: A dividend returned holds a value its model can't read, a
-                dividend isn't a JSON object or its ``account`` isn't text, or a dividend
-                names no account; or a listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
-                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
-                string; or, without ``account_number``, the default account has no number or one
-                that isn't ASCII letters and digits.
+            UnreadableFieldError: A dividend returned holds a value its model can't read, or a
+                dividend isn't a JSON object or its ``account`` isn't text; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
+                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; or a dividend is of an account not asked for.
+                Robinhood's hosts; or a dividend is of an account not asked for, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """
@@ -375,14 +379,14 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             UnreadableFieldError: A dividend totalled holds a value its model can't read, a
-                paid or reinvested one has no amount, a dividend isn't a JSON object or its
-                ``account`` isn't text, or a dividend names no account; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
-                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the default
-                account has no number or one that isn't ASCII letters and digits.
+                paid or reinvested one has no amount, or a dividend isn't a JSON object or its
+                ``account`` isn't text; or a listed entry isn't a JSON object, or, without
+                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
+                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
+                string; or, without ``account_number``, the default account has no number or one
+                that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; or a dividend is of an account not asked for.
+                Robinhood's hosts; or a dividend is of an account not asked for, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """
@@ -439,15 +443,14 @@ class AsyncMethods(AsyncCore):
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnreadableFieldError: A dividend returned holds a value its model can't read, a
-                dividend isn't a JSON object or its ``account`` isn't text, or a dividend
-                names no account; or a listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
-                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
-                string; or, without ``account_number``, the default account has no number or one
-                that isn't ASCII letters and digits.
+            UnreadableFieldError: A dividend returned holds a value its model can't read, or a
+                dividend isn't a JSON object or its ``account`` isn't text; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
+                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; or a dividend is of an account not asked for.
+                Robinhood's hosts; or a dividend is of an account not asked for, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """
@@ -478,14 +481,14 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             UnreadableFieldError: A dividend totalled holds a value its model can't read, a
-                paid or reinvested one has no amount, a dividend isn't a JSON object or its
-                ``account`` isn't text, or a dividend names no account; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
-                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the default
-                account has no number or one that isn't ASCII letters and digits.
+                paid or reinvested one has no amount, or a dividend isn't a JSON object or its
+                ``account`` isn't text; or a listed entry isn't a JSON object, or, without
+                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
+                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
+                string; or, without ``account_number``, the default account has no number or one
+                that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; or a dividend is of an account not asked for.
+                Robinhood's hosts; or a dividend is of an account not asked for, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """

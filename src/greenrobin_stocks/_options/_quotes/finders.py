@@ -13,6 +13,7 @@ from greenrobin_stocks._options._lookups import (
     OptionFilters,
     OptionInstrument,
     check_filters,
+    led_by,
     marker_if_unknown,
     refuse_none,
     search_symbol,
@@ -104,13 +105,12 @@ def options_by_expiration(
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
     """
-    symbols = normalize_symbols(input_symbols)
-    method = "find_options_by_expiration"
-    filters = check_filters(
-        expiration_date=refuse_none(expiration_date, "expiration_date", method=method),
-        option_type=option_type,
-        method=method,
-    )
+    with led_by("find_options_by_expiration"):
+        symbols = normalize_symbols(input_symbols)
+        filters = check_filters(
+            expiration_date=refuse_none(expiration_date, "expiration_date"),
+            option_type=option_type,
+        )
     return (yield from find_quoted(state, symbols, filters))
 
 
@@ -135,13 +135,11 @@ def options_by_strike(
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
     """
-    symbols = normalize_symbols(input_symbols)
-    method = "find_options_by_strike"
-    filters = check_filters(
-        strike_price=refuse_none(strike_price, "strike_price", method=method),
-        option_type=option_type,
-        method=method,
-    )
+    with led_by("find_options_by_strike"):
+        symbols = normalize_symbols(input_symbols)
+        filters = check_filters(
+            strike_price=refuse_none(strike_price, "strike_price"), option_type=option_type
+        )
     return (yield from find_quoted(state, symbols, filters))
 
 
@@ -170,12 +168,11 @@ def options_by_expiration_and_strike(
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
     """
-    symbols = normalize_symbols(input_symbols)
-    method = "find_options_by_expiration_and_strike"
-    filters = check_filters(
-        expiration_date=refuse_none(expiration_date, "expiration_date", method=method),
-        strike_price=refuse_none(strike_price, "strike_price", method=method),
-        option_type=option_type,
-        method=method,
-    )
+    with led_by("find_options_by_expiration_and_strike"):
+        symbols = normalize_symbols(input_symbols)
+        filters = check_filters(
+            expiration_date=refuse_none(expiration_date, "expiration_date"),
+            strike_price=refuse_none(strike_price, "strike_price"),
+            option_type=option_type,
+        )
     return (yield from find_quoted(state, symbols, filters))

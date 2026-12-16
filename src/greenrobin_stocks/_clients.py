@@ -21,7 +21,6 @@ from greenrobin_stocks import (
     _crypto_trading_api,
     _documents,
     _futures,
-    _ipo,
     _market_data,
     _models,
     _option_orders,
@@ -57,7 +56,6 @@ SLOTS = (
     _futures,
     _streaming,
     _crypto_trading_api,
-    _ipo,
 )
 
 
@@ -93,7 +91,6 @@ class Client(
     _futures.SyncMethods,
     _streaming.SyncMethods,
     _crypto_trading_api.SyncMethods,
-    _ipo.SyncMethods,
     SyncCore,
 ):
     """A Robinhood client whose methods block until their requests complete.
@@ -193,7 +190,6 @@ class AsyncClient(
     _futures.AsyncMethods,
     _streaming.AsyncMethods,
     _crypto_trading_api.AsyncMethods,
-    _ipo.AsyncMethods,
     AsyncCore,
 ):
     """A Robinhood client whose methods are coroutines, which never block the event loop.

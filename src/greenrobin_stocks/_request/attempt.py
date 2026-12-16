@@ -17,6 +17,11 @@ nothing is sent to that URL.
 With ``signed=`` (a ``SignedMode``) a request is sent in the signed mode, which ``signing.py``
 states.
 
+Once the client's close has begun (its state's closed mark), every pass is refused with
+``ConnectionFailedError`` holding ``CLIENT_CLOSED``, before its hook and again just before its
+send, so nothing is sent; httpx2's own refusal to send on a closed httpx2 client, met by a
+send that got past those checks as another thread closed the client, raises the same.
+
 Records go to this module's logger, ``greenrobin_stocks._request.attempt``: one DEBUG per
 send with the method, the redacted URL the routine asked for and the final status or the
 failure's kind (``SENT``, ``SEND_FAILED``), and one INFO before each resend: the 401 resend
@@ -27,11 +32,19 @@ exceptions the path lets through get none, and nothing is logged above INFO: fai
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import TypeVar
+from typing import Final, TypeVar, cast
 
 import httpx2
 
-from greenrobin_stocks._core import SWITCHING_PROTOCOLS, ClientState, Routine, wait
+from greenrobin_stocks._core import (
+    SWITCHING_PROTOCOLS,
+    ClientState,
+    Effect,
+    OpenEffect,
+    Routine,
+    SendEffect,
+    wait,
+)
 from greenrobin_stocks._request.errors import (
     ConnectionFailedError,
     RequestFailedError,
@@ -59,6 +72,9 @@ SENT = "Sent %s %s: status %d"
 SEND_FAILED = "Sent %s %s: %s"
 RESENDING = "Sending %s %s once more after the session hook"
 RETRYING = "Retrying %s %s after status %d: waiting %g s before send %d"
+
+# The closed client's refusal, of a request, an upgrade or a handshake the close stopped.
+CLIENT_CLOSED: Final = "the client was closed"
 
 # The hops followed for a client that leaves redirects to its caller: httpx2's default
 # ``max_redirects``, so both kinds of client give up alike.
@@ -214,8 +230,14 @@ def _carries_a_body_off_robinhood(hop: httpx2.Request) -> bool:
     return hop.method in _BODY_METHODS and not is_robinhood_url(hop.url)
 
 
-def send_attempt(
-    send: Routine[_A], *, request: httpx2.Request, method: str, url: str
+def send_attempt(  # noqa: PLR0913 -- the step, its request and the pass it belongs to
+    send: Routine[_A],
+    *,
+    state: ClientState,
+    request: httpx2.Request,
+    method: str,
+    url: str,
+    first_pass: bool,
 ) -> Routine[_A]:
     """Run one send step, map an httpx2 failure, and log it.
 
@@ -224,27 +246,43 @@ def send_attempt(
     mapped failure's kind, such as "timed out". A failure before the connection to
     ``request`` itself was made, not to a redirect hop, is marked ``unsent``.
 
+    httpx2's ``RuntimeError`` for a send on its closed client, once the client's close has
+    begun, is the closed client's refusal: ``ConnectionFailedError`` with ``CLIENT_CLOSED``,
+    marked ``unsent`` when it refused ``request`` itself on the logical request's first pass.
+    Any other ``RuntimeError`` propagates.
+
     Args:
         send: The send step, run on ``request``.
+        state: The client's state, whose closed mark and httpx2 client tell a closed
+            client's refusal apart.
         request: The request this pass built.
         method: The request's method, for the message.
         url: The URL the routine asked for, for the message.
+        first_pass: Whether this is the logical request's first pass, before which nothing
+            of it was sent.
 
     Returns:
         The step's answer, whatever its status.
 
     Raises:
         RequestTimeoutError: httpx2 timed out.
-        ConnectionFailedError: Any other transport error, or too many redirects.
+        ConnectionFailedError: Any other transport error, too many redirects, or the client
+            was closed.
         UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
     """
+    sends = _Sends()
     try:
-        answer = yield from send
+        answer = yield from _noting_sends(send, sends)
     except _MAPPED as exc:
         failure = next(kind for raised, kind in _FAILURES if isinstance(exc, raised))
         detail = type(exc).__name__
         # httpx2 sets the failed request on the exception; a redirect hop's is another one.
         before_connection = isinstance(exc, _BEFORE_CONNECTION) and _failed_request(exc) is request
+    except RuntimeError:
+        if not (state.closed and state.http.is_closed):
+            raise
+        failure, detail = ConnectionFailedError, CLIENT_CLOSED
+        before_connection = first_pass and not sends.answered
     else:
         status = answer.status_code if isinstance(answer, httpx2.Response) else SWITCHING_PROTOCOLS
         logger.debug(SENT, method, redacted_url(url), status)
@@ -259,6 +297,59 @@ def send_attempt(
     # Raised here, after the handler, so it chains neither httpx2's exception nor its
     # request, whose headers hold the Authorization.
     raise error
+
+
+@dataclass
+class _Sends:
+    """Whether a send of one step was answered, so a later failure isn't its first send's."""
+
+    answered: bool = False
+
+
+def _noting_sends(step: Routine[_A], sends: _Sends) -> Routine[_A]:
+    """Run ``step`` as ``yield from`` would, noting in ``sends`` once one of its sends is answered.
+
+    A failure is thrown into ``step`` from outside any handler, as the drivers throw it, so it
+    gains no ``__context__``. However this routine ends, closed, or interrupted between the
+    driver's answer and the step's resume, it closes ``step``, so the step's own ``finally``
+    blocks run (the upgrade's end of its attempt among them).
+    """
+    answer: object = None
+    failure: BaseException | None = None
+    # The loop's head is a call, not a ``try``: CPython leaves the opcode of a ``try`` line a
+    # loop jumps back to outside the enclosing ``finally``'s range, so an interrupt landing
+    # there would skip the step's close.
+    try:
+        while True:
+            ended, effect = _resumed(step, answer, failure)
+            if ended:
+                return cast("_A", effect)
+            answer, failure = None, None
+            try:
+                answer = yield cast("Effect", effect)
+            except GeneratorExit:
+                raise
+            except BaseException as exc:
+                failure = exc
+            else:
+                sends.answered = sends.answered or isinstance(effect, SendEffect | OpenEffect)
+    finally:
+        step.close()
+
+
+def _resumed(
+    step: Routine[_A], answer: object, failure: BaseException | None
+) -> tuple[bool, object]:
+    """Resume ``step`` with ``answer``, or throw ``failure`` in: its next effect, or its result.
+
+    Returns:
+        ``(False, effect)`` while the step runs, ``(True, result)`` once it has returned.
+    """
+    try:
+        effect = step.send(answer) if failure is None else step.throw(failure)
+    except StopIteration as stop:
+        return True, stop.value
+    return False, effect
 
 
 def _failed_request(exc: httpx2.RequestError) -> httpx2.Request | None:
@@ -304,6 +395,9 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     final; it is signed anew for each send, and sent by ``send_once``, so a redirect is final
     too and no hop is sent.
 
+    Once the client's close has begun, every pass is refused before it is sent, as
+    ``attempt_with`` says.
+
     Args:
         state: The client's state.
         method: The HTTP method.
@@ -323,7 +417,8 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
             unsigned request; neither the hook nor a send runs.
         RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
         RequestTimeoutError: httpx2 timed out.
-        ConnectionFailedError: Any other transport error, or too many redirects.
+        ConnectionFailedError: Any other transport error, too many redirects, or the client
+            was closed, as ``attempt_with`` raises it.
         UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
         httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
     """
@@ -385,6 +480,12 @@ def attempt_with(  # noqa: PLR0913 -- attempt's policy, with the request's build
     then to the retry step, as ``attempt`` says; either may ask for one more pass, and a
     response neither takes is returned.
 
+    Once the client's close has begun, a pass is refused with ``ConnectionFailedError``
+    holding ``CLIENT_CLOSED``: checked before the hook, so a closed client runs no hook, and
+    again after the build, with no effect between that check and the send's. The refusal is
+    marked ``unsent`` on the logical request's first pass, before which nothing was sent; a
+    refused resend or retry isn't. It is never sent again, and gets no record.
+
     Args:
         state: The client's state.
         method: The HTTP method, for the retry policy and the records.
@@ -395,6 +496,7 @@ def attempt_with(  # noqa: PLR0913 -- attempt's policy, with the request's build
 
     Raises:
         RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
+        ConnectionFailedError: The client was closed; nothing of this pass was sent.
         RequestFailedError: As ``send_attempt`` raises it.
     """
     settings = state.get(RequestSettings)
@@ -403,11 +505,15 @@ def attempt_with(  # noqa: PLR0913 -- attempt's policy, with the request's build
     retry = RetryStep(settings.max_retries)
     sends = 0
     while True:
+        _refuse_if_closed(state, method, url, first_pass=sends == 0)
         # The hook's calls stay outside every handler, so its exceptions pass unchained.
         if hook is not None:
             yield from hook.before_request(state)
         sent = build()
-        answer = yield from send_attempt(send(sent), request=sent, method=method, url=url)
+        _refuse_if_closed(state, method, url, first_pass=sends == 0)
+        answer = yield from send_attempt(
+            send(sent), state=state, request=sent, method=method, url=url, first_pass=sends == 0
+        )
         sends += 1
         if not isinstance(answer, httpx2.Response):
             return answer
@@ -416,6 +522,16 @@ def attempt_with(  # noqa: PLR0913 -- attempt's policy, with the request's build
         if (yield from retry(state, answer, method=method, url=url, next_send=sends + 1)):
             continue
         return answer
+
+
+def _refuse_if_closed(state: ClientState, method: Method, url: str, *, first_pass: bool) -> None:
+    """Raise the closed client's refusal once its close has begun; ``unsent`` on the first pass."""
+    if not state.closed:
+        return
+    error = ConnectionFailedError(method=method, url=url, detail=CLIENT_CLOSED)
+    if first_pass:
+        mark_unsent(error)
+    raise error
 
 
 @dataclass

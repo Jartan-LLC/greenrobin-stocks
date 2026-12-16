@@ -56,36 +56,38 @@ class SyncCore(_StateOwner):
         Each open stream's connection is closed, in the order the streams opened, as the
         stream's own close does: a wait for its next update ends with no update, and
         Robinhood gets close frame 1000. A stream still opening is closed too, once its
-        connection is open, and its ``stream_quotes`` call raises ``ConnectionFailedError``;
-        one that would begin opening during the close raises it before its WebSocket upgrade
-        is sent.
+        connection is open, and its ``stream_quotes`` call raises ``ConnectionFailedError``.
+        A stream already closing elsewhere is waited for. Closing again closes nothing new.
+
+        Once the close has begun, the client is closed for good: every later method that
+        sends a request, ``stream_quotes`` included, raises ``ConnectionFailedError`` and
+        sends nothing, whichever httpx2 client the client uses, its own or the caller's
+        ``http_client``. A request already sent isn't cut short: on the caller's
+        ``http_client`` it is answered, and closing the client's own httpx2 client may end it
+        as a lost connection would.
+
         The streams are closed also when the caller passed ``http_client``, which stays open
         for the caller to close; closing such an ``http_client`` directly, without this
-        close, is outside the library's control and can leave a ``Client`` stream's read
-        blocked. A stream already closing elsewhere is waited for. Closing again closes
-        nothing new.
+        close, is outside the library's control and can leave a stream's read blocked.
 
         When a close raises, the others are still attempted, and the first exception is
         raised after them. An interrupt or a cancellation propagates at once, leaving the
         rest for a later close.
         """
         state = self._state
-        state.mark_closing()
+        state.mark_closed()
         failure: Exception | None = None
-        try:
-            state.wait_no_upgrades()
-            for connection in state.open_streams():
-                try:
-                    close_stream_sync(state, connection)
-                except Exception as exc:
-                    failure = failure or exc
-            if state.owns_http:
-                try:
-                    sync_http(state).close()
-                except Exception as exc:
-                    failure = failure or exc
-        finally:
-            state.clear_closing()
+        state.wait_no_upgrades()
+        for connection in state.open_streams():
+            try:
+                close_stream_sync(state, connection)
+            except Exception as exc:
+                failure = failure or exc
+        if state.owns_http:
+            try:
+                sync_http(state).close()
+            except Exception as exc:
+                failure = failure or exc
         if failure is not None:
             raise failure
 
@@ -119,36 +121,39 @@ class AsyncCore(_StateOwner):
         Each open stream's connection is closed, in the order the streams opened, as the
         stream's own close does: a wait for its next update ends with no update, and
         Robinhood gets close frame 1000. A stream still opening is closed too, once its
-        connection is open, and its ``stream_quotes`` call raises ``ConnectionFailedError``;
-        one that would begin opening during the close raises it before its WebSocket upgrade
-        is sent.
+        connection is open, and its ``stream_quotes`` call raises ``ConnectionFailedError``.
+        A stream already closing elsewhere is waited for. Closing again closes nothing new.
+
+        Once the close has begun, the client is closed for good: every later method that
+        sends a request, ``stream_quotes`` included, raises ``ConnectionFailedError`` and
+        sends nothing, whichever httpx2 client the client uses, its own or the caller's
+        ``http_client``. A request already sent isn't cut short: on the caller's
+        ``http_client`` it is answered, and closing the client's own httpx2 client may end it
+        as a lost connection would.
+
         The streams are closed also when the caller passed ``http_client``, which stays open
         for the caller to close; closing such an ``http_client`` directly, without this
-        close, is outside the library's control and can leave a ``Client`` stream's read
-        blocked. A stream already closing elsewhere is waited for. Closing again closes
-        nothing new.
+        close, is outside the library's control and cuts a stream's connection,
+        so the stream raises ``QuoteStreamEndedError``.
 
         When a close raises, the others are still attempted, and the first exception is
         raised after them. An interrupt or a cancellation propagates at once, leaving the
         rest for a later close.
         """
         state = self._state
-        state.mark_closing()
+        state.mark_closed()
         failure: Exception | None = None
-        try:
-            await state.await_no_upgrades()
-            for connection in state.open_streams():
-                try:
-                    await close_stream_async(state, connection)
-                except Exception as exc:
-                    failure = failure or exc
-            if state.owns_http:
-                try:
-                    await async_http(state).aclose()
-                except Exception as exc:
-                    failure = failure or exc
-        finally:
-            state.clear_closing()
+        await state.await_no_upgrades()
+        for connection in state.open_streams():
+            try:
+                await close_stream_async(state, connection)
+            except Exception as exc:
+                failure = failure or exc
+        if state.owns_http:
+            try:
+                await async_http(state).aclose()
+            except Exception as exc:
+                failure = failure or exc
         if failure is not None:
             raise failure
 

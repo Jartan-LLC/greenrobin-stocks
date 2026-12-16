@@ -688,15 +688,15 @@ def test_the_batched_lookup_is_annotated_with_its_marker():
 
 
 @pytest.mark.parametrize("client_class", [greenrobin_stocks.Client, greenrobin_stocks.AsyncClient])
-def test_the_instrument_docstrings_state_the_symbols_batch(
+def test_the_instrument_docstrings_state_the_batching_without_its_size(
     client_class: type[Client] | type[greenrobin_stocks.AsyncClient],
 ):
+    # The size lives in INSTRUMENT_SYMBOLS_BATCH only, so a change to it can't leave the
+    # reference stating a stale number.
     doc = " ".join((inspect.getdoc(client_class.get_instruments_by_symbols) or "").split())
 
     assert "?symbols=" in doc
-    stated = re.findall(r"at most (\d+) symbols", doc)
-    assert stated
-    assert set(stated) == {str(INSTRUMENT_SYMBOLS_BATCH)}
+    assert re.findall(r"\d+ symbols", doc) == []
 
 
 def test_the_classes_are_exported_and_documented():

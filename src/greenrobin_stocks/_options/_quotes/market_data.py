@@ -11,6 +11,7 @@ from greenrobin_stocks._options._lookups import (
     FoundOption,
     check_contract,
     find_contract,
+    led_by,
     marker_if_unknown,
     no_market_data,
 )
@@ -76,10 +77,9 @@ def market_data_for_contract(
         UnreadableFieldError: A record can't be read.
         RequestFailedError: A request failed.
     """
-    symbols = normalize_symbols(input_symbols)
-    contract = check_contract(
-        expiration_date, strike_price, option_type, method="get_option_market_data"
-    )
+    with led_by("get_option_market_data"):
+        symbols = normalize_symbols(input_symbols)
+        contract = check_contract(expiration_date, strike_price, option_type)
     groups: list[list[tuple[FoundOption, str]] | UnknownSymbol] = []
     for symbol in symbols:
         entry = yield from marker_if_unknown(symbol, find_contract(state, symbol, contract))

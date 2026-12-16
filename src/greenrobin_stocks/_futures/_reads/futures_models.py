@@ -1,9 +1,8 @@
-# ruff: noqa: N815 -- a model's fields are named as their payload keys, which are camelCase here
 """The futures models: a contract and its quote; the account, its positions, orders and P&L.
 
 Each model follows the shape of Robinhood's answer to its read. The quote read's keys are
-snake_case and every other read's camelCase, so the fields are too: the model base names
-each field as its payload key.
+snake_case and every other read's camelCase. Every field is snake_case: a field whose key is
+camelCase reads it through its class's ``keys``, and its Attributes entry names the key.
 """
 
 import datetime
@@ -47,7 +46,18 @@ def read_time_of_day(value: Any) -> datetime.time:
     return datetime.time(int(hour), int(minute), int(second or 0))
 
 
-class FuturesContract(Model):
+class FuturesContract(
+    Model,
+    keys={
+        "product_id": "productId",
+        "display_symbol": "displaySymbol",
+        "expiration_mmy": "expirationMmy",
+        "settlement_date": "settlementDate",
+        "customer_last_close_date": "customerLastCloseDate",
+        "first_trade_date": "firstTradeDate",
+        "settlement_start_time": "settlementStartTime",
+    },
+):
     """One futures contract, as the contract reads return it.
 
     The contract reads are ``get_futures_contract``, ``get_futures_contract_by_id`` and
@@ -57,38 +67,42 @@ class FuturesContract(Model):
 
     Attributes:
         id: The contract's id, a hyphenated UUID: the ``contract_id`` other methods take.
-        productId: The id of the contract's product, a hyphenated UUID.
+        product_id: The id of the contract's product, a hyphenated UUID; Robinhood's
+            ``productId``.
         symbol: The full symbol, as text, such as ``"/ESZ26:XCME"``.
-        displaySymbol: The symbol as shown, as text, such as ``"/ESZ26"``.
+        display_symbol: The symbol as shown, as text, such as ``"/ESZ26"``; Robinhood's
+            ``displaySymbol``.
         description: The contract's description, as text.
         multiplier: The contract's multiplier, an exact ``Decimal``.
-        expirationMmy: The expiry's year and month, as six-digit text, such as ``"202612"``.
+        expiration_mmy: The expiry's year and month, as six-digit text, such as
+            ``"202612"``; Robinhood's ``expirationMmy``.
         expiration: The expiry date.
-        settlementDate: The settlement date.
+        settlement_date: The settlement date; Robinhood's ``settlementDate``.
         tradability: Whether the contract trades, as text, such as
             ``"FUTURES_TRADABILITY_TRADABLE"``.
         state: The contract's state, as text, such as ``"FUTURES_STATE_ACTIVE"``.
-        customerLastCloseDate: The last day a customer may close a position, a date.
-        firstTradeDate: The first trading day, a date.
-        settlementStartTime: The time of day settlement starts, a ``datetime.time`` with
-            no zone, such as ``datetime.time(8, 30)``: Robinhood sends a time such as
-            ``"08:30"``, with no date and no time zone.
+        customer_last_close_date: The last day a customer may close a position, a date;
+            Robinhood's ``customerLastCloseDate``.
+        first_trade_date: The first trading day, a date; Robinhood's ``firstTradeDate``.
+        settlement_start_time: The time of day settlement starts, a ``datetime.time`` with
+            no zone, such as ``datetime.time(8, 30)``: Robinhood's ``settlementStartTime``
+            holds a time such as ``"08:30"``, with no date and no time zone.
     """
 
     id: str | None = id_field()
-    productId: str | None = id_field()
+    product_id: str | None = id_field()
     symbol: str | None = text_field()
-    displaySymbol: str | None = text_field()
+    display_symbol: str | None = text_field()
     description: str | None = text_field()
     multiplier: Decimal | None = number_field()
-    expirationMmy: str | None = text_field()
+    expiration_mmy: str | None = text_field()
     expiration: datetime.date | None = date_field()
-    settlementDate: datetime.date | None = date_field()
+    settlement_date: datetime.date | None = date_field()
     tradability: str | None = text_field()
     state: str | None = text_field()
-    customerLastCloseDate: datetime.date | None = date_field()
-    firstTradeDate: datetime.date | None = date_field()
-    settlementStartTime: datetime.time | None = converted_field(read_time_of_day)
+    customer_last_close_date: datetime.date | None = date_field()
+    first_trade_date: datetime.date | None = date_field()
+    settlement_start_time: datetime.time | None = converted_field(read_time_of_day)
 
 
 class FuturesQuote(Model):
@@ -131,7 +145,14 @@ class FuturesQuote(Model):
     last_trade_venue_timestamp: datetime.datetime | None = timestamp_field()
 
 
-class FuturesAccount(Model):
+class FuturesAccount(
+    Model,
+    keys={
+        "account_type": "accountType",
+        "rhs_account_number": "rhsAccountNumber",
+        "rhf_account_number": "rhfAccountNumber",
+    },
+):
     """The login's futures account: its entry of Robinhood's Ceres accounts list.
 
     Robinhood's answers show no balance or margin field on the list, so none is declared;
@@ -141,16 +162,18 @@ class FuturesAccount(Model):
     Attributes:
         id: The account's id, a hyphenated UUID: the one the account's positions, orders
             and P&L are read under.
-        accountType: The kind of account, as text: ``"FUTURES"``.
-        rhsAccountNumber: The number of the Robinhood brokerage account it is tied to, as
-            text.
-        rhfAccountNumber: The account's own futures account number, as text.
+        account_type: The kind of account, as text: ``"FUTURES"``; Robinhood's
+            ``accountType``.
+        rhs_account_number: The number of the Robinhood brokerage account it is tied to, as
+            text; Robinhood's ``rhsAccountNumber``.
+        rhf_account_number: The account's own futures account number, as text; Robinhood's
+            ``rhfAccountNumber``.
     """
 
     id: str | None = id_field()
-    accountType: str | None = text_field()
-    rhsAccountNumber: str | None = text_field()
-    rhfAccountNumber: str | None = text_field()
+    account_type: str | None = text_field()
+    rhs_account_number: str | None = text_field()
+    rhf_account_number: str | None = text_field()
 
 
 class FuturesPosition(Model):
@@ -160,10 +183,10 @@ class FuturesPosition(Model):
     """
 
 
-class FuturesOrder(Model):
+class FuturesOrder(Model, keys={"order_id": "orderId"}):
     """One futures order, as ``get_all_futures_orders`` and ``cancel_futures_order`` return it.
 
-    Only ``orderId`` is modelled; every other key stays in ``.raw``. ``orderId`` is ``None``
+    Only ``order_id`` is modelled; every other key stays in ``.raw``. ``order_id`` is ``None``
     when Robinhood leaves it out, sends ``null`` or sends ``""``. Robinhood's ``averagePrice``,
     ``createdAt``, ``filledQuantity``, ``orderLegs``, ``orderState``,
     ``positionEffectAtPlacementTime``, ``quantity``, ``realizedPnl``, ``totalCommission``,
@@ -171,10 +194,10 @@ class FuturesOrder(Model):
     ``.raw`` when the answer holds them.
 
     Attributes:
-        orderId: The order's id, a hyphenated UUID.
+        order_id: The order's id, a hyphenated UUID; Robinhood's ``orderId``.
     """
 
-    orderId: str | None = id_field()
+    order_id: str | None = id_field()
 
 
 class FuturesPnl(Model):

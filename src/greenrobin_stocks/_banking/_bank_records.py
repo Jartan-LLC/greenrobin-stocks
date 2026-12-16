@@ -221,17 +221,20 @@ def refuse_ira(
 def names_another_account(value: JSONValue | None, sent: str) -> bool:
     """Whether a reply's account value names an account other than ``sent``.
 
-    ``None`` names none. A string names the account it holds, letter case ignored, as a listed
-    number is matched. Any other value can't be shown to name ``sent``, so it counts as
-    another.
+    ``None`` names none. An ASCII string names the account it holds, ASCII letter case
+    ignored, as a listed number is matched. Any other value, a string that isn't ASCII
+    included, can't be shown to name ``sent``, so it counts as another; and so does every value
+    when ``sent`` isn't ASCII.
 
     >>> names_another_account("5rx00001", "5RX00001"), names_another_account(None, "1")
     (False, False)
     >>> names_another_account("2", "1"), names_another_account(1, "1")
     (True, True)
+    >>> names_another_account("5RXß", "5RXSS")
+    True
     """
     if value is None:
         return False
-    if isinstance(value, str):
-        return value.casefold() != sent.casefold()
+    if isinstance(value, str) and value.isascii() and sent.isascii():
+        return value.lower() != sent.lower()
     return True

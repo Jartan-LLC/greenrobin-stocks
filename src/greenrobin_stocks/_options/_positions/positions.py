@@ -97,9 +97,9 @@ def position_list(
     """
     found: list[_P] = []
     for number in accounts.asked:
-        # The string "True" is the form sent; a Python True would go out as "true".
-        # Unverified against this endpoint.
-        params = {"nonzero": "True"} if open_only else {}
+        # Sent as every other open read sends it; this endpoint was seen to honour both
+        # "true" and "True", and to return zero-quantity positions without the filter.
+        params = {"nonzero": "true"} if open_only else {}
         params["account_numbers"] = number
         items = yield from paginate(state, url, params=params)
         for item in items:

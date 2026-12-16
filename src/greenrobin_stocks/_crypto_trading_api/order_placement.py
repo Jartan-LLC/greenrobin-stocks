@@ -16,16 +16,22 @@ only when it agrees with the body sent on every field both hold (``order_echo``)
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import ClassVar, cast
+from typing import ClassVar, Final, cast
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
 from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
+from greenrobin_stocks._crypto.order_errors import (
+    ABSENT_OR_NOT_POSITIVE,
+    ASSET_INCREMENT,
+    QUOTE_INCREMENT,
+    UnusableCryptoDataError,
+    UnusableField,
+)
 from greenrobin_stocks._crypto_trading_api.checks import joined, positive
 from greenrobin_stocks._crypto_trading_api.order_echo import differing_field
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     SENT_KINDS,
-    CryptoApiPairUnusableError,
     IncrementField,
     sent_error,
 )
@@ -116,17 +122,44 @@ def _checked_client_order_id(value: object) -> str:
     return value
 
 
-def _check_increment(
-    symbol: str, name: str, value: Decimal, increment: Decimal | None, field: IncrementField
+# The name an UnusableCryptoDataError gives each increment: the official pair's model and field.
+_UNUSABLE_FIELDS: Final[dict[IncrementField, UnusableField]] = {
+    "asset_increment": ASSET_INCREMENT,
+    "quote_increment": QUOTE_INCREMENT,
+}
+
+
+def _check_increment(  # noqa: PLR0913 -- the symbol twice: as given, for the error, and as sent
+    symbol: str,
+    name: str,
+    value: Decimal,
+    increment: Decimal | None,
+    field: IncrementField,
+    *,
+    given: object,
 ) -> None:
     """Refuse ``value`` unless it is a whole multiple of ``increment``, the pair's ``field``.
 
+    Args:
+        symbol: The caller's symbol trimmed and upper-cased, which the ``ValueError`` names.
+        name: The argument's name.
+        value: The argument's checked value.
+        increment: The pair's ``field``, as read.
+        field: The pair's increment checked against.
+        given: The caller's ``symbol`` as given, which the ``UnusableCryptoDataError`` names.
+
     Raises:
-        CryptoApiPairUnusableError: ``increment`` is absent, zero or negative.
+        UnusableCryptoDataError: ``increment`` is absent, zero or negative.
         ValueError: ``value`` isn't a whole multiple of it.
     """
     if increment is None or increment <= 0:
-        raise CryptoApiPairUnusableError(symbol, field)
+        # normalize_symbol has refused anything but a str, so str(given) is the caller's text.
+        raise UnusableCryptoDataError(
+            symbol=str(given),
+            crypto_id=None,
+            field=_UNUSABLE_FIELDS[field],
+            reason=ABSENT_OR_NOT_POSITIVE,
+        )
     if not is_multiple(value, increment):
         msg = (
             f"{name} {plain_decimal(value)} is not a whole multiple of {symbol}'s {field} "
@@ -430,19 +463,34 @@ def place(state: ClientState, spec: OrderSpec) -> Routine[CryptoApiOrder]:
     # no increment, so Robinhood, not this check, takes or refuses one.
     if order.by_quantity:
         _check_increment(
-            order.symbol, order.amount_name, order.amount, pair.asset_increment, "asset_increment"
+            order.symbol,
+            order.amount_name,
+            order.amount,
+            pair.asset_increment,
+            "asset_increment",
+            given=spec.symbol,
         )
     config: dict[str, JSONValue] = {
         "asset_quantity" if order.by_quantity else "quote_amount": plain_decimal(order.amount)
     }
     if order.limit_price is not None:
         _check_increment(
-            order.symbol, "limit_price", order.limit_price, pair.quote_increment, "quote_increment"
+            order.symbol,
+            "limit_price",
+            order.limit_price,
+            pair.quote_increment,
+            "quote_increment",
+            given=spec.symbol,
         )
         config["limit_price"] = plain_decimal(order.limit_price)
     if order.stop_price is not None:
         _check_increment(
-            order.symbol, "stop_price", order.stop_price, pair.quote_increment, "quote_increment"
+            order.symbol,
+            "stop_price",
+            order.stop_price,
+            pair.quote_increment,
+            "quote_increment",
+            given=spec.symbol,
         )
         config["stop_price"] = plain_decimal(order.stop_price)
     if order.time_in_force is not None:
@@ -504,8 +552,9 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: The pair's ``asset_increment`` is absent, zero or
-                negative; no order is sent.
+            UnusableCryptoDataError: The pair's ``asset_increment`` is absent, zero or
+                negative; no order is sent. Its ``symbol`` is as given, its ``crypto_id``
+                ``None`` and its ``field`` ``"CryptoApiTradingPair.asset_increment"``.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
@@ -579,8 +628,10 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: An increment the order needs is absent, zero or
-                negative; no order is sent.
+            UnusableCryptoDataError: An increment the order needs is absent, zero or
+                negative; no order is sent. Its ``symbol`` is as given, its ``crypto_id``
+                ``None`` and its ``field`` ``"CryptoApiTradingPair.asset_increment"`` or
+                ``"CryptoApiTradingPair.quote_increment"``.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
@@ -663,8 +714,10 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: An increment the order needs is absent, zero or
-                negative; no order is sent.
+            UnusableCryptoDataError: An increment the order needs is absent, zero or
+                negative; no order is sent. Its ``symbol`` is as given, its ``crypto_id``
+                ``None`` and its ``field`` ``"CryptoApiTradingPair.asset_increment"`` or
+                ``"CryptoApiTradingPair.quote_increment"``.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
@@ -752,8 +805,10 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: An increment the order needs is absent, zero or
-                negative; no order is sent.
+            UnusableCryptoDataError: An increment the order needs is absent, zero or
+                negative; no order is sent. Its ``symbol`` is as given, its ``crypto_id``
+                ``None`` and its ``field`` ``"CryptoApiTradingPair.asset_increment"`` or
+                ``"CryptoApiTradingPair.quote_increment"``.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
@@ -831,8 +886,9 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: The pair's ``asset_increment`` is absent, zero or
-                negative; no order is sent.
+            UnusableCryptoDataError: The pair's ``asset_increment`` is absent, zero or
+                negative; no order is sent. Its ``symbol`` is as given, its ``crypto_id``
+                ``None`` and its ``field`` ``"CryptoApiTradingPair.asset_increment"``.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
@@ -906,8 +962,10 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: An increment the order needs is absent, zero or
-                negative; no order is sent.
+            UnusableCryptoDataError: An increment the order needs is absent, zero or
+                negative; no order is sent. Its ``symbol`` is as given, its ``crypto_id``
+                ``None`` and its ``field`` ``"CryptoApiTradingPair.asset_increment"`` or
+                ``"CryptoApiTradingPair.quote_increment"``.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
@@ -990,8 +1048,10 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: An increment the order needs is absent, zero or
-                negative; no order is sent.
+            UnusableCryptoDataError: An increment the order needs is absent, zero or
+                negative; no order is sent. Its ``symbol`` is as given, its ``crypto_id``
+                ``None`` and its ``field`` ``"CryptoApiTradingPair.asset_increment"`` or
+                ``"CryptoApiTradingPair.quote_increment"``.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
@@ -1079,8 +1139,10 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: An increment the order needs is absent, zero or
-                negative; no order is sent.
+            UnusableCryptoDataError: An increment the order needs is absent, zero or
+                negative; no order is sent. Its ``symbol`` is as given, its ``crypto_id``
+                ``None`` and its ``field`` ``"CryptoApiTradingPair.asset_increment"`` or
+                ``"CryptoApiTradingPair.quote_increment"``.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.

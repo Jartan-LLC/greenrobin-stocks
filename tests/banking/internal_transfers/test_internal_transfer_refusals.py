@@ -4,7 +4,8 @@ A bad amount, a bad number or the same number on both sides sends nothing. An un
 case-ambiguous number, both numbers naming one listed account, and an account that isn't an
 individual brokerage account (a retirement account, an untyped one, any other type) are refused
 after the listing alone. An account the transfer accounts don't offer as a brokerage account, and
-a transfer account that can't be read, are refused after those two reads. Every refusal names
+a transfer account holding an asked number that can't be read, are refused after those two reads
+(``test_internal_transfer_offered_entries.py`` shows an unrelated one skipped). Every refusal names
 ``from_account_number`` or ``to_account_number``, never a number.
 """
 
@@ -330,33 +331,6 @@ def test_an_account_the_transfer_accounts_dont_offer_raises_naming_its_side(
     with pytest.raises(ValueError, match=exactly(not_offered_message(side))):
         transfer(client, "1")
 
-    assert requests_sent(http) == [LISTING_GET, OFFERED_GET]
-
-
-@pytest.mark.parametrize(
-    "bad",
-    [
-        None,
-        "entry",
-        {"account_number": None, "account_id": "tra-9", "type": "rhs"},
-        {"account_number": 930000005, "account_id": "tra-9", "type": "rhs"},
-    ],
-    ids=["null", "string", "null-number", "numeric-number"],
-)
-def test_a_transfer_account_that_cant_be_read_raises_after_the_reads(
-    client: Client, http: HttpMock, bad: object
-):
-    page = offered_page(offered(FROM_NUMBER, FROM_ACCOUNT_ID), offered(TO_NUMBER, TO_ACCOUNT_ID))
-    page["results"].append(bad)
-    register(http, transfer_accounts=page)
-
-    with pytest.raises(UnexpectedResponseError) as raised:
-        transfer(client, "1")
-
-    error = raised.value
-    assert (error.method, error.url, error.status) == ("GET", TRANSFER_ACCOUNTS_URL, None)
-    assert error.body == page["results"]
-    assert str(error) == f"Unexpected answer: GET {TRANSFER_ACCOUNTS_URL}: {OFFERED_DETAIL}"
     assert requests_sent(http) == [LISTING_GET, OFFERED_GET]
 
 

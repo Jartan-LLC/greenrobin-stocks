@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import pytest
 
-from greenrobin_stocks import CryptoCurrency, CurrencyPair, UnreadableFieldError
+from greenrobin_stocks import CryptoCurrency, CryptoCurrencyPair, UnreadableFieldError
 from greenrobin_stocks._models.base import Model, build
 from tests.crypto.support import fixture
 from tests.declared_keys import assert_in_raw_only, assert_kept_in_raw, assert_last_declared_fields
@@ -66,7 +66,7 @@ def test_a_pair_and_its_currencies_read_each_key_seen_set_live_with_its_kind():
     for side in ("asset_currency", "quote_currency"):
         payload[side].update({name: value for name, (value, _) in CURRENCY_KEYS.items()})
 
-    model = build(CurrencyPair, payload)
+    model = build(CryptoCurrencyPair, payload)
 
     for name, (_, expected) in PAIR_KEYS.items():
         value = getattr(model, name)
@@ -81,8 +81,8 @@ def test_a_pair_and_its_currencies_read_each_key_seen_set_live_with_its_kind():
 
 @pytest.mark.parametrize(
     ("model", "keys"),
-    [(CurrencyPair, PAIR_KEYS), (CryptoCurrency, CURRENCY_KEYS)],
-    ids=["CurrencyPair", "CryptoCurrency"],
+    [(CryptoCurrencyPair, PAIR_KEYS), (CryptoCurrency, CURRENCY_KEYS)],
+    ids=["CryptoCurrencyPair", "CryptoCurrency"],
 )
 def test_the_keys_seen_set_live_are_the_models_last_declared_fields(
     model: type[Model], keys: dict[str, tuple[object, object]]
@@ -97,7 +97,7 @@ def test_a_pairs_and_currencys_key_seen_set_live_reads_none_when_absent_null_or_
     payload = emptied(pair(), PAIR_KEYS, empty)
     emptied(payload["asset_currency"], CURRENCY_KEYS, empty)
 
-    model = build(CurrencyPair, payload)
+    model = build(CryptoCurrencyPair, payload)
 
     for name in PAIR_KEYS:
         assert getattr(model, name) is None, name
@@ -110,14 +110,14 @@ def test_an_empty_list_reads_as_a_new_empty_list(name: str):
     payload = pair()
     payload[name] = []
 
-    assert getattr(build(CurrencyPair, payload), name) == []
+    assert getattr(build(CryptoCurrencyPair, payload), name) == []
 
 
 def test_a_feature_sent_as_a_whole_number_string_or_float_reads_as_the_count_kind_reads_it():
     payload = pair()
     payload["features"] = ["7", 7.0, 3]
 
-    model = build(CurrencyPair, payload)
+    model = build(CryptoCurrencyPair, payload)
 
     assert model.features == [7, 7, 3]
     assert [type(item) for item in model.features or []] == [int] * 3
@@ -127,7 +127,7 @@ def test_a_multiplier_sent_as_a_json_number_reads_as_the_number_kind_reads_it():
     payload = pair()
     payload["order_book_zoom_multipliers"] = [1, "2.5", 0.5]
 
-    model = build(CurrencyPair, payload)
+    model = build(CryptoCurrencyPair, payload)
 
     assert model.order_book_zoom_multipliers == [Decimal(1), Decimal("2.5"), Decimal("0.5")]
 
@@ -137,14 +137,14 @@ def test_a_list_reads_as_a_new_list(name: str):
     payload = pair()
     payload[name] = list(cast("list[object]", PAIR_KEYS[name][0]))
 
-    assert getattr(build(CurrencyPair, payload), name) is not payload[name]
+    assert getattr(build(CryptoCurrencyPair, payload), name) is not payload[name]
 
 
 def test_a_monetization_model_sent_as_an_empty_string_reads_as_one():
     payload = pair()
     payload["supported_monetization_models"] = ["synthetic-a", ""]
 
-    model = build(CurrencyPair, payload)
+    model = build(CryptoCurrencyPair, payload)
 
     assert model.supported_monetization_models == ["synthetic-a", ""]
 
@@ -182,18 +182,18 @@ def test_a_list_holding_an_item_of_another_kind_raises_naming_the_field(
     payload[name] = value
 
     with pytest.raises(UnreadableFieldError) as raised:
-        build(CurrencyPair, payload)
+        build(CryptoCurrencyPair, payload)
 
-    assert str(raised.value) == f"CurrencyPair.{name}: expected a value {reader} accepts"
+    assert str(raised.value) == f"CryptoCurrencyPair.{name}: expected a value {reader} accepts"
 
 
 def test_the_pairs_null_or_empty_key_stays_in_raw():
     payload = pair()
     payload["alternate_settlement_currency_codes"] = []
 
-    model = build(CurrencyPair, payload)
+    model = build(CryptoCurrencyPair, payload)
 
-    assert_kept_in_raw(CurrencyPair, model, {"alternate_settlement_currency_codes": []})
+    assert_kept_in_raw(CryptoCurrencyPair, model, {"alternate_settlement_currency_codes": []})
 
 
 @pytest.mark.parametrize("name", ["quote_fee", "tradability_by_account_type"])
@@ -201,6 +201,6 @@ def test_the_pairs_held_set_keys_stay_in_raw(name: str):
     payload = pair()
     payload[name] = {"synthetic_key": "synthetic value"}
 
-    model = build(CurrencyPair, payload)
+    model = build(CryptoCurrencyPair, payload)
 
-    assert_in_raw_only(CurrencyPair, model, {name: {"synthetic_key": "synthetic value"}})
+    assert_in_raw_only(CryptoCurrencyPair, model, {name: {"synthetic_key": "synthetic value"}})

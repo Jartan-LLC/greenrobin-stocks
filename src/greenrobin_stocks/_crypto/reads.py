@@ -3,12 +3,12 @@
 Each read is a routine over a client's ``ClientState``, so the crypto methods, and the
 crypto order and history routines, compose them with ``yield from``: a call's requests go
 out in the order of its ``yield from`` lines, on either driver. The checks are plain
-functions. ``checked_crypto_id`` runs in ``get_crypto_quote_from_id``, before
-``read_quote_by_id``, because order placement passes that routine the id Robinhood sent;
-the other checks run at the top of their routines, before the first request. A pair id
-Robinhood sent is checked when the pair is built (``CurrencyPair.id`` is an ``id_field``), so
-only a hyphenated UUID reaches the quote or historicals URL. The package docstring states what no
-routine does.
+functions. ``checked_crypto_id`` runs at the top of ``read_pair_by_id`` and in
+``get_crypto_quote_by_id``, before ``read_quote_by_id``, because order placement passes that
+routine the id Robinhood sent; the other checks run at the top of their routines, before the
+first request. A pair id Robinhood sent is checked when the pair is built
+(``CryptoCurrencyPair.id`` is an ``id_field``), so only a hyphenated UUID reaches the quote or
+historicals URL. The package docstring states what no routine does.
 """
 
 from typing import Literal, TypeAlias, cast, get_args
@@ -18,11 +18,11 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
 from greenrobin_stocks._crypto.models import (
     CryptoAccount,
+    CryptoCurrencyPair,
     CryptoHistoricalBar,
     CryptoHistoricalSeries,
     CryptoPosition,
     CryptoQuote,
-    CurrencyPair,
 )
 from greenrobin_stocks._market_data import HistoricalsRule, check_historicals_arguments
 from greenrobin_stocks._models.base import build, set_at_construction
@@ -71,36 +71,25 @@ def historicals_url(crypto_id: str) -> str:
     return f"https://api.robinhood.com/marketdata/forex/historicals/{crypto_id}/"
 
 
-def checked_path_id(value: object, name: str, noun: str) -> str:
-    """Return a caller's id ``value`` unchanged when it can name one ``noun`` in a URL path.
-
-    ``name`` is the argument's name, which the messages give. The id is held to the order-id
-    rule's pattern (``_orders.ids.is_order_id``), which keeps it one path segment, so a change
-    to that rule changes this check too.
-
-    Raises:
-        TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty or holds a character other than an ASCII letter, a
-            digit or ``-``.
-    """
-    if not isinstance(value, str):
-        msg = f"{name} must be a str, not {type(value).__name__}"
-        raise TypeError(msg)
-    if not is_order_id(value):
-        msg = f"{name} must be a Robinhood {noun} id, not {value!r}"
-        raise ValueError(msg)
-    return value
-
-
 def checked_crypto_id(crypto_id: object) -> str:
     """Return a caller's ``crypto_id`` unchanged when it can name one pair in a URL path.
+
+    The id is held to the order-id rule's pattern (``_orders.ids.is_order_id``), which keeps it
+    one path segment, so a change to that rule changes this check too. As in
+    ``check_order_id``, neither message holds the value.
 
     Raises:
         TypeError: ``crypto_id`` isn't a ``str``.
         ValueError: ``crypto_id`` is empty or holds a character other than an ASCII letter,
             a digit or ``-``.
     """
-    return checked_path_id(crypto_id, "crypto_id", "pair")
+    if not isinstance(crypto_id, str):
+        msg = f"crypto_id must be a str, not {type(crypto_id).__name__}"
+        raise TypeError(msg)
+    if not is_order_id(crypto_id):
+        msg = "crypto_id must be one or more ASCII letters, digits or '-'"
+        raise ValueError(msg)
+    return crypto_id
 
 
 def checked_symbol(symbol: object) -> str:
@@ -143,13 +132,13 @@ def read_account(state: ClientState) -> Routine[CryptoAccount | None]:
     return build(CryptoAccount, accounts[0]) if accounts else None
 
 
-def read_pairs(state: ClientState) -> Routine[list[CurrencyPair]]:
+def read_pairs(state: ClientState) -> Routine[list[CryptoCurrencyPair]]:
     """Read every currency pair, in Robinhood's order."""
     pairs = yield from paginate(state, CURRENCY_PAIRS_URL)
-    return [build(CurrencyPair, item) for item in pairs]
+    return [build(CryptoCurrencyPair, item) for item in pairs]
 
 
-def read_pair_by_symbol(state: ClientState, symbol: object) -> Routine[CurrencyPair]:
+def read_pair_by_symbol(state: ClientState, symbol: object) -> Routine[CryptoCurrencyPair]:
     """Read the first pair whose asset code is ``symbol``, trimmed and upper-cased.
 
     Every listed pair's asset code is read with :func:`_listed_code`, then only the first
@@ -166,7 +155,7 @@ def read_pair_by_symbol(state: ClientState, symbol: object) -> Routine[CurrencyP
     matches = [item for item in items if _listed_code(item) == normalized]
     if not matches:
         raise UnknownCryptoPairError(symbol=normalized)
-    return build(CurrencyPair, matches[0])
+    return build(CryptoCurrencyPair, matches[0])
 
 
 def read_pair_id(state: ClientState, symbol: object) -> Routine[str]:
@@ -183,7 +172,7 @@ def read_pair_id(state: ClientState, symbol: object) -> Routine[str]:
     return pair.id
 
 
-def read_pair_by_id(state: ClientState, crypto_id: object) -> Routine[CurrencyPair]:
+def read_pair_by_id(state: ClientState, crypto_id: object) -> Routine[CryptoCurrencyPair]:
     """Read the first pair whose id is ``crypto_id``, from the pairs list.
 
     Every listed pair's id is read with :func:`_listed_id`, then only the first match is
@@ -191,18 +180,18 @@ def read_pair_by_id(state: ClientState, crypto_id: object) -> Routine[CurrencyPa
 
     Raises:
         TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
+        ValueError: ``crypto_id`` is empty or holds a character other than an ASCII letter,
+            a digit or ``-``; nothing is sent.
         UnknownCryptoPairError: No pair has that id.
         UnreadableFieldError: A listed item's id can't be read, or the pair found holds a
             value a field can't read.
     """
-    if not isinstance(crypto_id, str):
-        msg = f"crypto_id must be a str, not {type(crypto_id).__name__}"
-        raise TypeError(msg)
+    checked = checked_crypto_id(crypto_id)
     items = yield from paginate(state, CURRENCY_PAIRS_URL)
-    matches = [item for item in items if _listed_id(item) == crypto_id]
+    matches = [item for item in items if _listed_id(item) == checked]
     if not matches:
-        raise UnknownCryptoPairError(crypto_id=crypto_id)
-    return build(CurrencyPair, matches[0])
+        raise UnknownCryptoPairError(crypto_id=checked)
+    return build(CryptoCurrencyPair, matches[0])
 
 
 # The two readers below read only the match key, through the model base's one-field reader,
@@ -213,22 +202,22 @@ def read_pair_by_id(state: ClientState, crypto_id: object) -> Routine[CurrencyPa
 
 
 def _listed_code(item: JSONValue) -> str | None:
-    """Read a listed item's asset code as ``CurrencyPair`` reads it, or ``None``.
+    """Read a listed item's asset code as ``CryptoCurrencyPair`` reads it, or ``None``.
 
     Raises:
         UnreadableFieldError: The item isn't an object, its ``asset_currency`` isn't an
             object, or the code isn't a string.
     """
-    return cast("str | None", read_field(CurrencyPair, item, "asset_currency", "code"))
+    return cast("str | None", read_field(CryptoCurrencyPair, item, "asset_currency", "code"))
 
 
 def _listed_id(item: JSONValue) -> str | None:
-    """Read a listed item's id as ``CurrencyPair`` reads it, or ``None``.
+    """Read a listed item's id as ``CryptoCurrencyPair`` reads it, or ``None``.
 
     Raises:
         UnreadableFieldError: The item isn't an object, or the id isn't a hyphenated UUID.
     """
-    return cast("str | None", read_field(CurrencyPair, item, "id"))
+    return cast("str | None", read_field(CryptoCurrencyPair, item, "id"))
 
 
 def read_quote_by_id(state: ClientState, crypto_id: str) -> Routine[CryptoQuote]:

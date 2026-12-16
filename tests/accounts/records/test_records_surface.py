@@ -261,12 +261,12 @@ def test_each_collection_read_states_the_shared_texts(cls: type, name: str):
             "get_open_stock_positions",
             "or a position is of an account not asked for, or names none.",
         ),
-        ("get_dividends", "or a dividend is of an account not asked for."),
-        ("get_total_dividends", "or a dividend is of an account not asked for."),
+        ("get_dividends", "or a dividend is of an account not asked for, or names none."),
+        ("get_total_dividends", "or a dividend is of an account not asked for, or names none."),
         (
             "build_user_profile",
             "UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's "
-            "hosts, or a dividend is of another account.",
+            "hosts, or a dividend is of another account, or names none.",
         ),
     ],
     ids=lambda value: value if value in METHODS else "",

@@ -21,6 +21,7 @@ from greenrobin_stocks._request import recordfilter as recordfilter
 
 # The routines an area's methods send through, imported from here; not exported.
 from greenrobin_stocks._request.attempt import (
+    CLIENT_CLOSED as CLIENT_CLOSED,
     attempt_with as attempt_with,
     build_request as build_request,
 )

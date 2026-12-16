@@ -13,12 +13,16 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client, Dividend, UnreadableFieldError
+from greenrobin_stocks import Client, Dividend, UnexpectedResponseError, UnreadableFieldError
 from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._accounts._records import summarize_dividends, total_dividends
 from greenrobin_stocks._accounts._records.dividends import _entry_account_number
 from greenrobin_stocks._accounts._records.figures import exact_sum, written
-from greenrobin_stocks._accounts._selection import AccountsAsked, account_url_number
+from greenrobin_stocks._accounts._selection import (
+    AccountsAsked,
+    account_url_number,
+    not_an_account_url,
+)
 from greenrobin_stocks._core import Routine
 from greenrobin_stocks._models.base import build
 from tests.accounts.records.support import (
@@ -42,7 +46,7 @@ from tests.support import REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
-UNATTRIBUTABLE = r"^Dividend\.account: expected an account URL$"
+UNATTRIBUTABLE = r"^Unexpected answer: GET \S+: a dividend's account isn't an account URL$"
 
 
 def models(entries: list[dict[str, Any]]) -> list[Dividend]:
@@ -54,11 +58,13 @@ def ids(result: list[Dividend]) -> list[str | None]:
 
 
 def outcome(read: Callable[[], object]) -> tuple[str, object]:
-    """What ``read`` returns, or the text of the ``UnreadableFieldError`` it raises."""
+    """What ``read`` returns, or the class, text and body of the error it raises."""
     try:
         return ("returned", read())
     except UnreadableFieldError as error:
-        return ("raised", str(error))
+        return ("raised", (type(error), str(error)))
+    except UnexpectedResponseError as error:
+        return ("raised", (type(error), str(error), error.body))
 
 
 def with_account(value: object) -> dict[str, Any]:
@@ -76,8 +82,7 @@ def model_reading(entry: Any) -> str:
     """The account number the built model's ``account`` gives, raising as the read does."""
     number = account_url_number(build(Dividend, entry).account)
     if number is None:
-        msg = "Dividend.account: expected an account URL"
-        raise UnreadableFieldError(msg)
+        raise not_an_account_url("a dividend", url=DIVIDENDS, body=entry)
     return number
 
 
@@ -107,7 +112,7 @@ def test_an_unattributable_dividend_raises_with_no_chain(
     first, second, _ = dividends()
     answer_pages(http, DIVIDENDS, [first, edited(second, account=account)], account_numbers=FIRST)
 
-    with pytest.raises(UnreadableFieldError, match=UNATTRIBUTABLE) as raised:
+    with pytest.raises(UnexpectedResponseError, match=UNATTRIBUTABLE) as raised:
         run_routine(client, _records.read_dividends_of(client._state, asked(FIRST)))
 
     assert raised.value.__cause__ is None

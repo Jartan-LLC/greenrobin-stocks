@@ -63,7 +63,9 @@ def test_trading_bounds_beyond_a_day_are_refused_before_the_lookup(
     with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
         client.get_option_historicals("AAPL", *CONTRACT, span=span, bounds="trading")  # pyright: ignore[reportArgumentType]
 
-    assert str(raised.value) == f"bounds='trading' needs span='day', not span={span!r}"
+    assert str(raised.value) == (
+        f"get_option_historicals(): bounds='trading' needs span='day', not span={span!r}"
+    )
     assert http.calls == []
 
 

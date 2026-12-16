@@ -15,12 +15,12 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum, auto
 
-from greenrobin_stocks._accounts._holdings import figures
 from greenrobin_stocks._accounts._holdings.models import Holding
 from greenrobin_stocks._accounts._records import (
     Dividend,
     StockPosition,
     build_from_figures,
+    figures,
     summarize_dividends,
 )
 from greenrobin_stocks._accounts._selection import Account, Portfolio, account_number_of
@@ -109,7 +109,8 @@ def keyed(assembled: Iterable[tuple[HeldPosition, Holding]]) -> dict[str, Holdin
     """Key each holding as ``build_holdings`` returns it, in order; a repeated key takes the id.
 
     Raises:
-        UnreadableFieldError: Two positions in one instrument would be keyed alike.
+        UnreadableFieldError: Two holdings would be keyed alike, as when one's symbol is
+            another's instrument id.
     """
     holdings: dict[str, Holding] = {}
     for held, one in assembled:
@@ -200,8 +201,7 @@ def _instrument_url(held: HeldPosition) -> str | None:
 
 
 def _ref(symbol: str, held: HeldPosition) -> InstrumentRef:
-    # Fundamentals are matched by id, never by URL, so an absent URL changes no match.
-    return InstrumentRef(symbol=symbol, id=held.instrument_id, url=_instrument_url(held) or "")
+    return InstrumentRef(symbol=symbol, id=held.instrument_id)
 
 
 def _price(quote: StockQuote | UnknownSymbol | None) -> Decimal | None:

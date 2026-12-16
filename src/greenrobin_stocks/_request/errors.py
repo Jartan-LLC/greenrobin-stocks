@@ -193,8 +193,9 @@ class ConnectionFailedError(RequestFailedError):
     """The request got no answer for another reason: no connection, a broken one, or a loop.
 
     Raised for a refused connection, a host name that doesn't resolve, a protocol error,
-    and too many redirects. ``status`` and ``body`` are ``None``; the message ends with the
-    httpx2 error's class name.
+    too many redirects, and a request or stream opening after the client's ``close()``,
+    which sends nothing. ``status`` and ``body`` are ``None``; the message ends with the
+    httpx2 error's class name, or with a fixed text saying the client was closed.
     """
 
     _phrase: ClassVar[str] = "Connection failed"

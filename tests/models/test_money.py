@@ -134,8 +134,9 @@ def assert_reads(money: object, sent: dict[str, Any]) -> None:
 def test_money_is_exported_from_the_root_and_the_models_package():
     from greenrobin_stocks import _models  # noqa: PLC0415
 
-    assert "Money" in greenrobin_stocks.__all__
-    assert "Money" in _models.__all__
+    assert _models.__all__ == ["UnreadableFieldError", "Money"]
+    exports = greenrobin_stocks.__all__
+    assert exports.index("Money") == exports.index("UnreadableFieldError") + 1
     money = greenrobin_stocks.Money
     assert money is importlib.import_module("greenrobin_stocks._models.money").Money
 

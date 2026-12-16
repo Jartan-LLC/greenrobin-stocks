@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any, cast
 
-from greenrobin_stocks._market_data._lookups import check_instrument_id
+from greenrobin_stocks._market_data._shared import id_list
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
@@ -187,8 +187,7 @@ class StockHistoricalSeries(Model):
         bounds: The trading hours the bars cover, such as ``"regular"``.
         instrument: The URL of the stock's instrument.
         quote: The URL of the stock's quote.
-        InstrumentID: The stock's instrument id. It keeps Robinhood's key as its name, since
-            every model field is named as its payload key.
+        InstrumentID: The stock's instrument id. It keeps Robinhood's key as its name.
         historicals: The bars, oldest first; ``[]`` when Robinhood sends no bars, ``None`` when
             it leaves the field out or sends ``null``.
     """
@@ -263,28 +262,10 @@ class RatingOverview(Model):
     ratings_published_at: dt.datetime | None = timestamp_field()
 
 
-class OptionEvent(Model):
-    """An event on an option position of a stock, such as an exercise, assignment or expiry.
-
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
-    Fields not listed here stay reachable through ``.raw``, among them
-    ``cash_component`` and ``equity_components``, whose shape isn't known. Robinhood's
-    ``chain_id``, ``created_at``, ``direction``, ``event_date``, ``id``, ``option``,
-    ``position``, ``quantity``, ``state``, ``total_cash_amount``, ``underlying_price`` and
-    ``updated_at`` aren't attributes: read them from ``.raw`` when the answer holds them.
-
-    Attributes:
-        account: The URL of the account the position is in.
-        type: The kind of event, as text.
-    """
-
-    account: str | None = text_field()
-    type: str | None = text_field()
-
-
 class EarningsEps(Model):
     """A quarter's earnings per share: the estimate, and the result once reported.
 
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
@@ -299,6 +280,7 @@ class EarningsEps(Model):
 class EarningsReport(Model):
     """When a quarter's earnings are, or were, reported.
 
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
@@ -317,6 +299,7 @@ class EarningsReport(Model):
 class EarningsCall(Model):
     """A quarter's earnings call.
 
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``. This field came back ``null`` in
     every live read, so it stays in ``.raw``: ``broadcast_url``.
 
@@ -352,16 +335,6 @@ class Earnings(Model):
     eps: EarningsEps | None = model_field(EarningsEps)
     report: EarningsReport | None = model_field(EarningsReport)
     call: EarningsCall | None = model_field(EarningsCall)
-
-
-def _instrument_ids(value: object) -> list[str]:
-    if not isinstance(value, list):
-        msg = "expected a list"
-        raise TypeError(msg)
-    ids = cast("list[object]", value)
-    for item in ids:
-        check_instrument_id(item, argument="related_instruments")
-    return cast("list[str]", ids)
 
 
 class NewsArticle(Model):
@@ -401,7 +374,7 @@ class NewsArticle(Model):
     currency_id: str | None = text_field()
     num_clicks: int | None = count_field()
     published_at: dt.datetime | None = timestamp_field()
-    related_instruments: list[str] | None = converted_field(_instrument_ids)
+    related_instruments: list[str] | None = converted_field(id_list)
 
 
 class Split(Model):

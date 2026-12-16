@@ -83,11 +83,12 @@ def transfer_between_accounts(
             individual; only the listing was read. An account the transfer accounts don't
             offer as a brokerage account; only reads were sent.
         UnreadableFieldError: A listed entry can't be read; only the listing was read.
-        UnexpectedResponseError: A transfer account can't be read, the validation isn't
-            ``isSuccess`` true, pre-create's answer asks for an action or can't be used, or
-            create's reply has no usable transfer id, or its ``source`` or ``sink`` names an
-            account other than the one sent (an ``id`` compared with letter case ignored; a
-            side that isn't an object, or an ``id`` that isn't a string, counts as another).
+        UnexpectedResponseError: A transfer account holding an asked number can't be read,
+            the validation isn't ``isSuccess`` true, pre-create's answer asks for an action or
+            can't be used, or create's reply has no usable transfer id, or its ``source`` or
+            ``sink`` names an account other than the one sent (an ``id`` compared with ASCII
+            letter case ignored; a side that isn't an object, or an ``id`` that isn't an ASCII
+            string, counts as another).
         RequestFailedError: A request failed. Which failures carry the note that the transfer
             may have been made is in ``transfer_funds_between_accounts``' docstring.
     """
@@ -106,8 +107,8 @@ def transfer_between_accounts(
     check_individual(sink_entries, TO)
     offered = yield from paginate(state, TRANSFER_ACCOUNTS_URL)
     accounts = offered_accounts(offered)
-    source_id = offered_id(accounts, source_listed, FROM)
-    sink_id = offered_id(accounts, sink_listed, TO)
+    source_id = offered_id(offered, accounts, source_listed, FROM)
+    sink_id = offered_id(offered, accounts, sink_listed, TO)
     # Two places as written, the form the recorded transfer sent; the amount check has
     # already refused more, so nothing is rounded.
     amount_text = format(value, ".2f")
@@ -168,24 +169,27 @@ def _ira_message(name: str) -> str:
 def offered_accounts(offered: list[JSONValue]) -> list[tuple[str, dict[str, JSONValue]]]:
     """Pair each transfer account with its ``account_number``, in the page's order.
 
-    Raises:
-        UnexpectedResponseError: An entry isn't an object, or its number isn't a string.
+    An entry that isn't an object, or whose number isn't a string, is skipped, as the account
+    listing skips one: it can't hold an asked number, and another account's unreadable entry
+    mustn't stop the transfer.
     """
-    accounts: list[tuple[str, dict[str, JSONValue]]] = []
-    for entry in offered:
-        if not isinstance(entry, dict) or not isinstance(
-            number := entry.get("account_number"), str
-        ):
-            raise _unreadable_offered(offered)
-        accounts.append((number, entry))
-    return accounts
+    return [
+        (number, entry)
+        for entry in offered
+        if isinstance(entry, dict) and isinstance(number := entry.get("account_number"), str)
+    ]
 
 
-def offered_id(accounts: list[tuple[str, dict[str, JSONValue]]], listed: str, name: str) -> str:
+def offered_id(
+    offered: list[JSONValue],
+    accounts: list[tuple[str, dict[str, JSONValue]]],
+    listed: str,
+    name: str,
+) -> str:
     """Return the ``account_id`` of the one brokerage transfer account holding ``listed``.
 
     Only the entries holding ``listed`` are read past their number, so an unrelated entry
-    whose other values are odd never stops a transfer.
+    never stops a transfer. A refusal's ``body`` is ``offered``, the page as received.
 
     Raises:
         ValueError: An entry holding ``listed`` is typed as an IRA; or no entry, several, or
@@ -196,7 +200,7 @@ def offered_id(accounts: list[tuple[str, dict[str, JSONValue]]], listed: str, na
     matched = [entry for number, entry in accounts if number == listed]
     kinds = [kind for entry in matched if isinstance(kind := entry.get("type"), str)]
     if len(kinds) != len(matched):
-        raise _unreadable_offered([entry for _, entry in accounts])
+        raise _unreadable_offered(offered)
     # Any ``ira_`` type gets the IRA message, kinds ``Account.is_ira`` doesn't know included;
     # every type but ``rhs`` is refused below whatever its message.
     if any(kind.startswith("ira_") for kind in kinds):
@@ -205,7 +209,7 @@ def offered_id(accounts: list[tuple[str, dict[str, JSONValue]]], listed: str, na
         raise ValueError(f"{name} names an account not offered for transfers between accounts")
     account_id = matched[0].get("account_id")
     if not isinstance(account_id, str) or not account_id:
-        raise _unreadable_offered([entry for _, entry in accounts])
+        raise _unreadable_offered(offered)
     return account_id
 
 

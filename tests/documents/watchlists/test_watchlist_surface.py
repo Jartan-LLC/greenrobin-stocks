@@ -11,6 +11,7 @@ import pickle
 import sys
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import TypeVar
 
 import pytest
 
@@ -45,7 +46,7 @@ KEYWORD = inspect.Parameter.KEYWORD_ONLY
 Parameter = tuple[str, object, object, object]
 EDIT_PARAMETERS: list[Parameter] = [
     ("input_symbols", POSITIONAL, inspect.Parameter.empty, str | Iterable[str]),
-    ("name", KEYWORD, "My First List", str),
+    ("name", KEYWORD, inspect.Parameter.empty, str),
 ]
 SIGNATURES: dict[str, tuple[list[Parameter], object]] = {
     "get_all_watchlists": ([], list[Watchlist]),
@@ -277,7 +278,10 @@ def test_the_kind_error_takes_no_edit_flag():
         WatchlistKindError("L", options=True, edit=True)  # pyright: ignore[reportCallIssue] -- the removed argument under test
 
 
-def pickled(error: WatchlistKindError) -> WatchlistKindError:
+_Error = TypeVar("_Error", bound=GreenrobinStocksError)
+
+
+def pickled(error: _Error) -> _Error:
     return pickle.loads(pickle.dumps(error))  # noqa: S301 -- loads only what it dumped
 
 
@@ -299,33 +303,58 @@ def test_the_kind_error_comes_back_whole(
     assert vars(rebuilt) == vars(error)
 
 
-@pytest.mark.parametrize(
-    ("symbols", "expected", "message"),
-    [
-        pytest.param(
-            ["ZZZZ", "YYYY"],
-            ("ZZZZ", "YYYY"),
-            "Robinhood doesn't know the symbols 'ZZZZ', 'YYYY'; the watchlist was not changed",
-            id="two",
-        ),
-        pytest.param(
-            iter(["ZZZZ"]),
-            ("ZZZZ",),
-            "Robinhood doesn't know the symbols 'ZZZZ'; the watchlist was not changed",
-            id="one-from-an-iterator",
-        ),
-    ],
-)
-def test_the_unknown_symbols_error_carries_every_symbol(
+UNKNOWN_SYMBOLS_CASES = [
+    pytest.param(
+        ["ZZZZ", "YYYY"],
+        ("ZZZZ", "YYYY"),
+        "Robinhood doesn't know the symbols 'ZZZZ', 'YYYY'; the watchlist was not changed",
+        id="two",
+    ),
+    pytest.param(
+        iter(["ZZZZ"]),
+        ("ZZZZ",),
+        "Robinhood doesn't know the symbol 'ZZZZ'; the watchlist was not changed",
+        id="one-from-an-iterator",
+    ),
+]
+
+
+def test_the_unknown_symbols_error_is_an_unknown_symbol_error():
+    assert issubclass(UnknownSymbolsError, greenrobin_stocks.UnknownSymbolError)
+
+
+@pytest.mark.parametrize(("symbols", "expected", "message"), UNKNOWN_SYMBOLS_CASES)
+def test_the_unknown_symbols_error_carries_every_symbol_and_the_first(
     symbols: Iterable[str], expected: tuple[str, ...], message: str
 ):
     error = UnknownSymbolsError(symbols)
 
     assert error.symbols == expected
+    assert error.symbol == "ZZZZ"
     assert str(error) == message
     assert error.args == (message,)
     assert isinstance(error, GreenrobinStocksError)
-    assert not issubclass(UnknownSymbolsError, greenrobin_stocks.UnknownSymbolError)
+
+
+@pytest.mark.parametrize(
+    "round_trip", [pickled, copy.copy, copy.deepcopy], ids=["pickle", "copy", "deepcopy"]
+)
+@pytest.mark.parametrize(
+    ("expected", "message"),
+    [pytest.param(*case.values[1:], id=case.id) for case in UNKNOWN_SYMBOLS_CASES],
+)
+def test_the_unknown_symbols_error_comes_back_whole(
+    round_trip: Callable[[UnknownSymbolsError], UnknownSymbolsError],
+    expected: tuple[str, ...],
+    message: str,
+):
+    error = UnknownSymbolsError(expected)
+
+    rebuilt = round_trip(error)
+
+    assert type(rebuilt) is UnknownSymbolsError
+    assert str(rebuilt) == message
+    assert vars(rebuilt) == vars(error) == {"symbols": expected, "symbol": "ZZZZ"}
 
 
 def test_the_edit_reply_declares_no_field_and_keeps_the_reply():

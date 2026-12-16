@@ -268,7 +268,8 @@ def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:
         RequestFailedError: A request failed.
         RequestRefusedError: No order has that id (a 404).
         UnexpectedResponseError: Robinhood answered with an object that has no order id.
-        UnreadableFieldError: The order holds a field the model can't read.
+        UnreadableFieldError: The order holds a field the model can't read, or the success
+            answer isn't a JSON object, such as an empty body.
     """
     checked = check_order_id(order_id)
     url = order_url(checked)

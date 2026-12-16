@@ -32,6 +32,8 @@ ACCEPTED = {
 REFUSED = ["month", "3month", "minute", "Hour", ""]
 NOT_STR: list[tuple[object, str]] = [(None, "NoneType"), (5, "int"), (["hour"], "list")]
 DEFAULTS = {"interval": "hour", "span": "week", "bounds": "regular"}
+# The method's lead on each argument refusal, before the rule's own message.
+METHOD_LEAD = "get_option_historicals(): "
 
 
 def accepted_text(name: str) -> str:
@@ -84,7 +86,7 @@ def test_each_listed_value_is_sent_with_the_other_defaults(
 def test_a_value_outside_the_list_raises_naming_it_before_any_request(
     name: str, value: object, client: Client, http: HttpMock
 ):
-    message = f"{name} must be one of {accepted_text(name)}, not {value!r}"
+    message = f"{METHOD_LEAD}{name} must be one of {accepted_text(name)}, not {value!r}"
 
     with pytest.raises(ValueError, match=re.escape(message)) as raised:
         historicals(client, **{name: value})
@@ -101,7 +103,7 @@ def test_a_value_that_isnt_a_str_raises_type_error_naming_it_before_any_request(
     with pytest.raises(TypeError) as raised:
         historicals(client, **{name: value})
 
-    assert str(raised.value) == f"{name} must be a str, not {type_name}"
+    assert str(raised.value) == f"{METHOD_LEAD}{name} must be a str, not {type_name}"
     assert http.calls == []
 
 
@@ -125,14 +127,14 @@ def test_an_unknown_keyword_is_reported_before_a_bad_value(client: Client, http:
 
 
 def test_interval_is_reported_before_span(client: Client, http: HttpMock):
-    with pytest.raises(ValueError, match=r"^interval must be one of"):
+    with pytest.raises(ValueError, match=rf"^{re.escape(METHOD_LEAD)}interval must be one of"):
         historicals(client, span="month", interval="Hour")
 
     assert http.calls == []
 
 
 def test_bounds_is_reported_after_span(client: Client, http: HttpMock):
-    with pytest.raises(ValueError, match=r"^span must be one of"):
+    with pytest.raises(ValueError, match=rf"^{re.escape(METHOD_LEAD)}span must be one of"):
         historicals(client, bounds="x", span="month")
 
 
@@ -161,7 +163,9 @@ def test_trading_bounds_are_sent_with_a_day(client: Client, http: HttpMock):
 
 
 def test_trading_bounds_with_the_default_span_are_refused(client: Client, http: HttpMock):
-    with pytest.raises(ValueError, match=r"^bounds='trading' needs span='day', not span='week'$"):
+    message = f"{METHOD_LEAD}bounds='trading' needs span='day', not span='week'"
+
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
         historicals(client, bounds="trading")
 
     assert http.calls == []

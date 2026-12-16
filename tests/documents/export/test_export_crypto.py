@@ -271,7 +271,7 @@ def test_the_orders_unreadable_pair_raises(client: Client, http: HttpMock, tmp_p
     register_history(http, [crypto_order(1)])
     register_pairs(http, currency_pair(BTC_PAIR, "BTC", "USD", "BTC-USD", min_order_size="x"))
 
-    with pytest.raises(UnreadableFieldError, match=r"^CurrencyPair\.min_order_size: "):
+    with pytest.raises(UnreadableFieldError, match=r"^CryptoCurrencyPair\.min_order_size: "):
         client.export_completed_crypto_orders(tmp_path, file_name="crypto")
 
     assert files_under(tmp_path) == []
@@ -282,10 +282,10 @@ def test_the_orders_unreadable_pair_raises(client: Client, http: HttpMock, tmp_p
     [
         pytest.param(
             currency_pair("not-a-uuid", "ETH", "USD", "ETH-USD"),
-            r"^CurrencyPair\.id: expected a hyphenated UUID$",
+            r"^CryptoCurrencyPair\.id: expected a hyphenated UUID$",
             id="id",
         ),
-        pytest.param(5, r"^CurrencyPair: expected a JSON object$", id="not-an-object"),
+        pytest.param(5, r"^CryptoCurrencyPair: expected a JSON object$", id="not-an-object"),
     ],
 )
 def test_a_pair_whose_id_cant_be_read_raises(

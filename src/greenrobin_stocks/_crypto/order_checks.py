@@ -12,13 +12,20 @@ from decimal import Decimal
 from typing import Final, Literal, TypeAlias
 
 from greenrobin_stocks._crypto.arithmetic import is_multiple, shortest
-from greenrobin_stocks._crypto.models import CryptoAccount, CryptoQuote, CurrencyPair
+from greenrobin_stocks._crypto.models import CryptoAccount, CryptoCurrencyPair, CryptoQuote
 from greenrobin_stocks._crypto.order_errors import (
     ABSENT_OR_NOT_POSITIVE,
+    ACCOUNT_ID,
+    ASK_PRICE,
+    BID_PRICE,
     NO_ID,
+    PAIR_ID,
+    PRICE_INCREMENT,
+    QUANTITY_INCREMENT,
     TOO_LONG_TO_WRITE,
     NoCryptoAccountError,
     UnusableCryptoDataError,
+    UnusableField,
 )
 from greenrobin_stocks._crypto.reads import checked_symbol
 from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
@@ -181,13 +188,11 @@ def account_id_of(account: CryptoAccount | None, symbol: str) -> str:
     if account is None:
         raise NoCryptoAccountError
     if account.id is None:
-        raise UnusableCryptoDataError(
-            symbol=symbol, pair_id=None, field="CryptoAccount.id", reason=NO_ID
-        )
+        raise UnusableCryptoDataError(symbol=symbol, crypto_id=None, field=ACCOUNT_ID, reason=NO_ID)
     return account.id
 
 
-def pair_terms(pair: CurrencyPair, symbol: str) -> PairTerms:
+def pair_terms(pair: CryptoCurrencyPair, symbol: str) -> PairTerms:
     """Return the pair's id and increments, checked in that order.
 
     Every order uses both increments: a price is rounded to, or checked against, the price
@@ -199,29 +204,26 @@ def pair_terms(pair: CurrencyPair, symbol: str) -> PairTerms:
             negative, or too long to write.
     """
     if pair.id is None:
-        raise UnusableCryptoDataError(
-            symbol=symbol, pair_id=None, field="CurrencyPair.id", reason=NO_ID
-        )
+        raise UnusableCryptoDataError(symbol=symbol, crypto_id=None, field=PAIR_ID, reason=NO_ID)
     price_increment = _usable_value(
-        pair.min_order_price_increment, "CurrencyPair.min_order_price_increment", symbol, pair.id
+        pair.min_order_price_increment, PRICE_INCREMENT, symbol, pair.id
     )
     quantity_step = _usable_value(
-        pair.min_order_quantity_increment,
-        "CurrencyPair.min_order_quantity_increment",
-        symbol,
-        pair.id,
+        pair.min_order_quantity_increment, QUANTITY_INCREMENT, symbol, pair.id
     )
     return PairTerms(pair.id, price_increment, quantity_step)
 
 
-def _usable_value(value: Decimal | None, field: str, symbol: str, pair_id: str) -> Decimal:
+def _usable_value(
+    value: Decimal | None, field: UnusableField, symbol: str, crypto_id: str
+) -> Decimal:
     if value is None or value <= 0:
         reason = ABSENT_OR_NOT_POSITIVE
     elif not _writable(value):
         reason = TOO_LONG_TO_WRITE
     else:
         return value
-    raise UnusableCryptoDataError(symbol=symbol, pair_id=pair_id, field=field, reason=reason)
+    raise UnusableCryptoDataError(symbol=symbol, crypto_id=crypto_id, field=field, reason=reason)
 
 
 def _writable(value: Decimal) -> bool:
@@ -261,7 +263,7 @@ def quote_price(quote: CryptoQuote, *, side: Side, symbol: str, pair_id: str) ->
         UnusableCryptoDataError: That price is absent, zero or negative, or too long to write.
     """
     if side == "buy":
-        price, field = quote.ask_price, "CryptoQuote.ask_price"
+        price, field = quote.ask_price, ASK_PRICE
     else:
-        price, field = quote.bid_price, "CryptoQuote.bid_price"
+        price, field = quote.bid_price, BID_PRICE
     return _usable_value(price, field, symbol, pair_id)

@@ -50,12 +50,12 @@ def test_the_event_contract_account_reads_as_a_model(client: Client, http: HttpM
 
     assert isinstance(found, EventContractAccount)
     assert found.raw == sent
-    assert (found.id, found.accountType, found.rhsAccountNumber) == (
+    assert (found.id, found.account_type, found.rhs_account_number) == (
         ACCOUNT_ID,
         "SWAP",
         BROKERAGE_NUMBER,
     )
-    assert found.rhfAccountNumber is None
+    assert found.rhf_account_number is None
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
     # Only futures requests are known to carry the header.
     assert sent_header(http, "rh-contract-protected") == [None]

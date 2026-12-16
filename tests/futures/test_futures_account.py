@@ -62,8 +62,11 @@ def test_the_futures_account_reads_as_a_model(client: Client, http: HttpMock):
 
     assert isinstance(found, FuturesAccount)
     assert found.raw == sent
-    assert (found.id, found.accountType) == (ACCOUNT_ID, "FUTURES")
-    assert (found.rhsAccountNumber, found.rhfAccountNumber) == (BROKERAGE_NUMBER, FUTURES_NUMBER)
+    assert (found.id, found.account_type) == (ACCOUNT_ID, "FUTURES")
+    assert (found.rhs_account_number, found.rhf_account_number) == (
+        BROKERAGE_NUMBER,
+        FUTURES_NUMBER,
+    )
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
     assert sent_header(http, HEADER[0]) == [HEADER[1]]
 
@@ -75,7 +78,7 @@ def test_the_accounts_list_is_read_from_every_page(client: Client, http: HttpMoc
     found = client.load_futures_profile()
 
     assert found is not None
-    assert found.accountType == "FUTURES"
+    assert found.account_type == "FUTURES"
     assert [url for _, url in sent_requests(http)] == [ACCOUNTS_URL, ACCOUNTS_URL]
     assert sent_header(http, HEADER[0]) == [HEADER[1], HEADER[1]]
 
@@ -245,7 +248,7 @@ def test_a_page_without_results_raises(client: Client, http: HttpMock):
 def test_an_unreadable_field_raises_naming_it(client: Client, http: HttpMock):
     http.get(ACCOUNTS_URL, json=page(account(rhsAccountNumber=["5SYN"])))
 
-    with pytest.raises(UnreadableFieldError, match=r"FuturesAccount\.rhsAccountNumber"):
+    with pytest.raises(UnreadableFieldError, match=r"FuturesAccount\.rhs_account_number"):
         client.load_futures_profile()
 
 

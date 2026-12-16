@@ -2,7 +2,7 @@
 
 import datetime
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from types import MappingProxyType
 from typing import Any
@@ -13,7 +13,6 @@ from greenrobin_stocks._models.base import (
     date_field,
     id_field,
     number_field,
-    set_at_construction,
     text_field,
     timestamp_field,
 )
@@ -114,16 +113,11 @@ class QuotedOption:
 
     option: OptionInstrument
     quote: OptionQuote | None
-    _raw: Mapping[str, Any] = field(init=False, repr=False, compare=False)
-
-    def __post_init__(self) -> None:
-        """Set the read-only ``.raw`` from the two payloads, once."""
-        quoted = None if self.quote is None else self.quote.raw
-        set_at_construction(
-            self, _raw=MappingProxyType({"option": self.option.raw, "quote": quoted})
-        )
 
     @property
     def raw(self) -> Mapping[str, Any]:
         """The two payloads, under ``"option"`` and ``"quote"``, read-only."""
-        return self._raw
+        # Built on each read: a mappingproxy kept in the instance would refuse pickle and
+        # deepcopy.
+        quoted = None if self.quote is None else self.quote.raw
+        return MappingProxyType({"option": self.option.raw, "quote": quoted})

@@ -109,7 +109,7 @@ SENDS = frozenset(
         "get_crypto_order_info",
         "get_crypto_positions",
         "get_crypto_quote",
-        "get_crypto_quote_from_id",
+        "get_crypto_quote_by_id",
         "get_day_trades",
         "get_dividends",
         "get_documents",

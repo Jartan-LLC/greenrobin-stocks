@@ -16,6 +16,7 @@ from greenrobin_stocks._request import (
     request,
     user_profile_url,
 )
+from greenrobin_stocks._request.entries import exchange, reply_record
 
 MANAGED_LISTS_URL = "https://api.robinhood.com/midlands/lists/"
 
@@ -42,19 +43,36 @@ def read_owner_id(state: ClientState) -> Routine[str]:
     return owner.id
 
 
+CREATED_OUTCOME = "the watchlist may have been created, so read the lists before creating it again"
+
+
 def create_list(state: ClientState, name: object) -> Routine[Watchlist]:
     """Create a list named ``name``: read the owner's id, then send one POST.
 
     Raises:
         TypeError: ``name`` isn't a ``str``; nothing is sent.
         ValueError: ``name`` is empty; nothing is sent.
+        UnexpectedResponseError: The POST's reply has no body, isn't a JSON object, or has no
+            ``id``; ``body`` is the reply, and the message ends with ``CREATED_OUTCOME``.
     """
     display_name = check_text("name", name)
     owner_id = yield from read_owner_id(state)
-    reply = yield from request(
-        state, "POST", MANAGED_LISTS_URL, json={"display_name": display_name, "owner": owner_id}
+    answer = yield from exchange(
+        state,
+        "POST",
+        MANAGED_LISTS_URL,
+        params=None,
+        json={"display_name": display_name, "owner": owner_id},
+        data=None,
     )
-    return build(Watchlist, reply)
+    return reply_record(
+        answer,
+        lambda value: build(Watchlist, value),
+        lambda watchlist: watchlist.id,
+        url=MANAGED_LISTS_URL,
+        record="a watchlist",
+        outcome=CREATED_OUTCOME,
+    )
 
 
 def rename_list(state: ClientState, name: object, new_name: object) -> Routine[Watchlist | None]:

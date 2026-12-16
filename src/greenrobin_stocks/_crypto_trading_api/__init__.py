@@ -34,7 +34,6 @@ from greenrobin_stocks._crypto_trading_api.order_errors import (
     CryptoApiOrderSentError,
     CryptoApiOrderTimeoutError,
     CryptoApiOrderUnexpectedResponseError,
-    CryptoApiPairUnusableError,
 )
 from greenrobin_stocks._crypto_trading_api.order_models import (
     CryptoApiOrder,
@@ -68,7 +67,6 @@ __all__ += [
     "CryptoApiOrderSentError",
     "CryptoApiOrderTimeoutError",
     "CryptoApiOrderUnexpectedResponseError",
-    "CryptoApiPairUnusableError",
 ]
 
 CLIENT_DOC = ""

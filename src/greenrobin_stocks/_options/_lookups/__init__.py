@@ -27,6 +27,7 @@ from greenrobin_stocks._options._lookups.checks import (
     OptionType as OptionType,
     check_contract as check_contract,
     check_filters as check_filters,
+    led_by as led_by,
     refuse_none as refuse_none,
 )
 from greenrobin_stocks._options._lookups.errors import (

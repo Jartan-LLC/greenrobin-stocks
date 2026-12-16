@@ -38,7 +38,6 @@ from greenrobin_stocks._accounts._records.dividends import (
     total_dividends as total_dividends,
 )
 from greenrobin_stocks._accounts._records.figures import (
-    EXACT as EXACT,
     build_from_figures as build_from_figures,
     written as written,
 )
@@ -46,6 +45,7 @@ from greenrobin_stocks._accounts._records.margin_calls import MarginCall as Marg
 from greenrobin_stocks._accounts._records.positions import (
     StockPosition as StockPosition,
     read_positions as read_positions,
+    repeated_instrument as repeated_instrument,
 )
 from greenrobin_stocks._accounts._records.summary import AccountSummary as AccountSummary
 from greenrobin_stocks._accounts._records.tax_lots import (

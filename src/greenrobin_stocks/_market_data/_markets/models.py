@@ -17,8 +17,8 @@ from greenrobin_stocks._models.base import (
 class Market(Model):
     """A market Robinhood lists: an exchange or venue, by its MIC.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         url: The market's URL.
@@ -48,6 +48,9 @@ class Market(Model):
 class IndexOptionsExtendedHours(Model):
     """The extended trading sessions of index options on a market day.
 
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
+
     Attributes:
         curb_opens_at: When the curb session opens.
         curb_closes_at: When the curb session closes.
@@ -63,6 +66,9 @@ class IndexOptionsExtendedHours(Model):
 
 class EquityOptionsExtendedHours(Model):
     """The extended trading sessions of equity options on a market day.
+
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         pre_market_opens_at: When the pre-market session opens.
@@ -80,7 +86,8 @@ class EquityOptionsExtendedHours(Model):
 class MarketHours(Model):
     """A market's hours on one day: whether it opens, and when each session opens and closes.
 
-    On a day the market is closed, the times read ``None``. Fields not listed here stay
+    On a day the market is closed, the times read ``None``. Every field is ``None`` when
+    Robinhood leaves it out, sends ``null`` or sends ``""``. Fields not listed here stay
     reachable through ``.raw``.
 
     Attributes:
@@ -149,6 +156,9 @@ class MarketHours(Model):
 class MoverPriceMovement(Model):
     """How far an S&P 500 mover's price moved in regular trading.
 
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
+
     Attributes:
         market_hours_last_movement_pct: The move, in percent; negative for a fall.
         market_hours_last_price: The last regular-hours price.
@@ -161,6 +171,7 @@ class MoverPriceMovement(Model):
 class Mover(Model):
     """A stock among the S&P 500's biggest movers in one direction.
 
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``.
 
     Attributes:

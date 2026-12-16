@@ -15,5 +15,4 @@ SLOTS = [
     "_futures",
     "_streaming",
     "_crypto_trading_api",
-    "_ipo",
 ]

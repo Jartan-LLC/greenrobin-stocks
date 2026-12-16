@@ -39,7 +39,7 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma.
-            IncompleteResponseError: A symbol's quote has no instrument or instrument id.
+            IncompleteResponseError: A symbol's quote has no instrument id.
             UnexpectedResponseError: An answer doesn't match its request's symbols one to one.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -72,7 +72,8 @@ class SyncMethods(SyncCore):
 
         Returns:
             One entry per distinct symbol, in the order first asked: its series of bars,
-            or ``UnknownSymbol`` when Robinhood doesn't know it. ``[]`` for no symbols.
+            or ``UnknownSymbol`` when Robinhood doesn't know it or reports it inactive.
+            ``[]`` for no symbols.
 
         Raises:
             TypeError: ``input_symbols`` or an item of it, or an ``interval``, ``span`` or
@@ -207,7 +208,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma.
-            IncompleteResponseError: A symbol's quote has no instrument or instrument id.
+            IncompleteResponseError: A symbol's quote has no instrument id.
             UnexpectedResponseError: An answer doesn't match its request's symbols one to one.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -240,7 +241,8 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             One entry per distinct symbol, in the order first asked: its series of bars,
-            or ``UnknownSymbol`` when Robinhood doesn't know it. ``[]`` for no symbols.
+            or ``UnknownSymbol`` when Robinhood doesn't know it or reports it inactive.
+            ``[]`` for no symbols.
 
         Raises:
             TypeError: ``input_symbols`` or an item of it, or an ``interval``, ``span`` or

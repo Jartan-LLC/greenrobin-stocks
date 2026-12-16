@@ -28,32 +28,6 @@ IncrementField = Literal["asset_increment", "quote_increment"]
 """The trading pair's fields a placement checks a value against."""
 
 
-class CryptoApiPairUnusableError(GreenrobinStocksError):
-    """The trading pair's increment an order needs is absent, zero or negative.
-
-    Raised by an official-API placement after the pair read and before anything else is
-    sent: without a usable increment, no value can be checked against it.
-
-    Attributes:
-        symbol: The pair's symbol, such as ``"DOGE-USD"``.
-        field: The pair's field that can't be used: ``"asset_increment"`` or
-            ``"quote_increment"``.
-    """
-
-    def __init__(self, symbol: str, field: IncrementField) -> None:
-        """Build the exception for the pair ``symbol`` and its unusable ``field``.
-
-        Args:
-            symbol: The pair's symbol.
-            field: The pair's field that can't be used.
-        """
-        self.symbol = symbol
-        self.field = field
-        super().__init__(
-            f"{symbol}'s {field} is absent, zero or negative, so the pair can't take this order"
-        )
-
-
 class CryptoApiOrderSentError(GreenrobinStocksError):
     """An official-API crypto order's POST was sent or tried, then the call failed.
 

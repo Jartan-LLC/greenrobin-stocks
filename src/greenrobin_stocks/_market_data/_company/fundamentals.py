@@ -133,7 +133,7 @@ def fundamentals_for_symbols(
     Raises:
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
         ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
-        IncompleteResponseError: A quote has no instrument or instrument id.
+        IncompleteResponseError: A symbol's quote has no instrument id.
         UnexpectedResponseError: An answer doesn't match the symbols one to one.
         RequestFailedError: Any other request failure, for the whole call.
     """
