@@ -163,11 +163,19 @@ def test_the_series_model_is_not_exported():
 EVERY_READ_RAISES = {LoginRequiredError, RequestFailedError, UnreadableFieldError}
 RAISED: dict[str, set[type[BaseException]]] = {
     "load_crypto_profile": {UnexpectedResponseError, MultipleProductAccountsError},
-    "get_crypto_currency_pairs": set(),
-    "get_crypto_info": {TypeError, ValueError, UnknownCryptoPairError},
-    "get_crypto_info_by_id": {TypeError, ValueError, UnknownCryptoPairError},
-    "get_crypto_id": {TypeError, ValueError, UnknownCryptoPairError, IncompleteResponseError},
-    "get_crypto_quote": {TypeError, ValueError, UnknownCryptoPairError, IncompleteResponseError},
+    "get_crypto_currency_pairs": {UnexpectedResponseError},
+    "get_crypto_info": {TypeError, ValueError, UnknownCryptoPairError, UnexpectedResponseError},
+    "get_crypto_info_by_id": {
+        *(TypeError, ValueError, UnknownCryptoPairError, UnexpectedResponseError),
+    },
+    "get_crypto_id": {
+        *(TypeError, ValueError, UnknownCryptoPairError),
+        *(IncompleteResponseError, UnexpectedResponseError),
+    },
+    "get_crypto_quote": {
+        *(TypeError, ValueError, UnknownCryptoPairError),
+        *(IncompleteResponseError, UnexpectedResponseError),
+    },
     "get_crypto_quote_by_id": {TypeError, ValueError},
     "get_crypto_historicals": {
         *(TypeError, ValueError, UnknownCryptoPairError),

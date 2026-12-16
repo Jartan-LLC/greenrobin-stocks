@@ -10,6 +10,7 @@ It also holds the methods of both clients that read the dividends.
 import datetime
 from collections.abc import Iterable, Sequence
 from decimal import Decimal
+from typing import cast
 
 from greenrobin_stocks._accounts._records.account_reads import EntryAccount, read_each_account
 from greenrobin_stocks._accounts._records.figures import build_from_figures, exact_sum
@@ -17,6 +18,7 @@ from greenrobin_stocks._accounts._records.urls import DIVIDENDS
 from greenrobin_stocks._accounts._selection import (
     AccountsAsked,
     account_url_number,
+    asked_account_number,
     checked_account_numbers,
     not_an_account_url,
     read_accounts_asked,
@@ -29,8 +31,10 @@ from greenrobin_stocks._models.base import (
     boolean_field,
     count_field,
     date_field,
+    guaranteed,
     id_field,
     number_field,
+    set_at_construction,
     text_field,
     timestamp_field,
 )
@@ -44,10 +48,12 @@ COUNTED_STATES = frozenset({"paid", "reinvested"})
 class Dividend(Model):
     """One dividend of one account, as Robinhood's dividend list gives it.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string. Amounts
-    are exact ``Decimal`` values, as Robinhood wrote them. ``state`` is text, so a state
-    the library doesn't list, such as ``"pending"`` or ``"voided"``, still reads.
+    ``account_number`` is the number of the account it is paid to, read from its ``account`` URL. It
+    declares the fields below; every other key is in ``.raw``. Every field but ``account``, which
+    the read checks is an account URL, may be ``None`` when Robinhood leaves it out, sends it null
+    or sends an empty string. Amounts are exact ``Decimal`` values, as Robinhood wrote them.
+    ``state`` is text, so a state the library doesn't list, such as ``"pending"`` or ``"voided"``,
+    still reads.
 
     Attributes:
         id: The dividend's id.
@@ -77,7 +83,7 @@ class Dividend(Model):
     id: str | None = id_field()
     cash_dividend_id: str | None = id_field()
     url: str | None = text_field()
-    account: str | None = text_field()
+    account: str = guaranteed(text_field())
     account_number_rhs: str | None = text_field()
     instrument: str | None = text_field()
     state: str | None = text_field()
@@ -97,12 +103,23 @@ class Dividend(Model):
     is_early_dividend: bool | None = boolean_field()
     days_early: int | None = count_field()
 
+    @property
+    def account_number(self) -> str | None:
+        """The number of the account the dividend is of, read from its ``account`` URL.
+
+        In the listing's spelling: the read matches the number against the account listing,
+        and this is the listed number it matched, as ``StockHolding.account_number`` holds it.
+        ``None`` on a model not built by a client method.
+        """
+        return cast("str | None", vars(self).get("_account_number"))
+
 
 class DividendSummary(Model):
     """One stock's dividend figures, computed from a list of dividends with no request.
 
     Its ``.raw`` holds the figures under their names as written decimal strings,
-    ``None`` where a figure is absent. Every field may be ``None``.
+    ``None`` where a figure is absent. Every field but
+    ``amount_paid_to_date``, a sum that is ``0`` when no dividend counts, may be ``None``.
 
     Attributes:
         dividend_rate: The ``rate`` of the stock's first dividend in the list, whatever
@@ -114,7 +131,7 @@ class DividendSummary(Model):
 
     dividend_rate: Decimal | None = number_field()
     total_dividend: Decimal | None = number_field()
-    amount_paid_to_date: Decimal | None = number_field()
+    amount_paid_to_date: Decimal = guaranteed(number_field())
 
 
 def read_dividends_of(state: ClientState, accounts: AccountsAsked) -> Routine[list[Dividend]]:
@@ -123,7 +140,8 @@ def read_dividends_of(state: ClientState, accounts: AccountsAsked) -> Routine[li
     Each dividend is told by its own ``account`` URL, read on every item before anything
     else of it: its path must be ``/accounts/<number>/``, with or without the trailing slash,
     and the number must be the account its read was for, as ``account_of_read`` checks it. A
-    dividend is never dropped, which would under-report a total.
+    dividend is never dropped, which would under-report a total. Each dividend's
+    ``account_number`` is set to the listed spelling that check matched.
 
     Args:
         state: The client's state.
@@ -141,16 +159,17 @@ def read_dividends_of(state: ClientState, accounts: AccountsAsked) -> Routine[li
         UnreadableFieldError: A dividend isn't a JSON object, or its ``account`` isn't text;
             or it holds a value its model can't read.
     """
-    return (
-        yield from read_each_account(
-            state,
-            accounts,
-            Dividend,
-            EntryAccount(_entry_account_number),
-            record="a dividend",
-            read=lambda number: (DIVIDENDS, {"account_numbers": number}),
-        )
+    dividends = yield from read_each_account(
+        state,
+        accounts,
+        Dividend,
+        EntryAccount(_entry_account_number),
+        record="a dividend",
+        read=lambda number: (DIVIDENDS, {"account_numbers": number}),
     )
+    for dividend in dividends:
+        _set_account_number(dividend, accounts)
+    return dividends
 
 
 def total_dividends(dividends: Iterable[Dividend]) -> Decimal:
@@ -316,10 +335,17 @@ def _entry_account_number(entry: JSONValue) -> str:
     return number
 
 
+def _set_account_number(dividend: Dividend, accounts: AccountsAsked) -> None:
+    """Set a checked dividend's ``account_number``: the number its URL names, as listed."""
+    number = account_url_number(dividend.account)
+    if number is not None:
+        number = asked_account_number(number, accounts.asked, accounts.listed)
+    set_at_construction(dividend, _account_number=number)
+
+
 def _amount(dividend: Dividend) -> Decimal:
     if dividend.amount is None:
-        msg = "Dividend.amount: expected a decimal number"
-        raise UnreadableFieldError(msg)
+        raise UnreadableFieldError(model="Dividend", path="amount", expected="a decimal number")
     return dividend.amount
 
 

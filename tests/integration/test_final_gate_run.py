@@ -1384,6 +1384,23 @@ def test_the_tax_lot_sell_sells_one_open_lot_at_one_and_a_half_times_the_ask(
             ],
             id="lot-not-selectable",
         ),
+        pytest.param(
+            [
+                {
+                    "account_number": GATE.number,
+                    "open_lot_id": "LOT-today",
+                    "quantity_available": "1.00000000",
+                    "is_selectable": False,
+                },
+                {
+                    "account_number": GATE.number,
+                    "open_lot_id": "LOT-fractional",
+                    "quantity_available": "0.91387200",
+                    "is_selectable": True,
+                },
+            ],
+            id="lot-fractional",
+        ),
     ],
 )
 def test_the_tax_lot_sell_without_an_open_lot_that_fits_is_skipped_with_nothing_sent(
@@ -1394,6 +1411,7 @@ def test_the_tax_lot_sell_without_an_open_lot_that_fits_is_skipped_with_nothing_
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, lots=lots)
 
+    assert f"planned tax-lot limit sell: {NO_LOT.removeprefix('skipped, ')}" in ran.confirmation
     assert ran.outcome("tax-lot limit sell") == NO_LOT
     assert placed(http, "tax-lot limit sell") == []
     assert ran.outcome("equity option limit buy") == RESTED
@@ -1417,7 +1435,9 @@ def test_each_round_trip_sells_exactly_what_its_buy_filled(
         assert ran.outcome(name) == "filled"
     assert ran.index("penny round trip: filled") < ran.index("fractional round trip: filled")
     assert placed(http, "penny round trip buy")[0]["quantity"] == "1"
-    assert "preset_percent_limit" in placed(http, "fractional round trip buy")[0]
+    (dollar_buy,) = placed(http, "fractional round trip buy")
+    assert dollar_buy["dollar_based_amount"] == {"amount": "1", "currency_code": "USD"}
+    assert {"quantity", "price", "preset_percent_limit"}.isdisjoint(dollar_buy)
 
 
 PLANTED_RUNS = [

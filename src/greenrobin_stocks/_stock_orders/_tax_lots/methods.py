@@ -6,12 +6,12 @@ on ``AsyncClient`` when the coroutine is awaited. Then the method runs ``sell_ta
 Both mixins hold the same method with the same docstring.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._stock_orders._history import StockOrder
-from greenrobin_stocks._stock_orders._tax_lots.lots import tax_lot_sale
+from greenrobin_stocks._stock_orders._tax_lots.lots import TaxLotToSell, tax_lot_sale
 from greenrobin_stocks._stock_orders._tax_lots.routine import sell_tax_lots
 
 
@@ -22,7 +22,7 @@ class SyncMethods(SyncCore):
     def order_sell_tax_lot(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-2, A-4)
         self,
         symbol: str,
-        lots: Sequence[Mapping[str, object]],
+        lots: Sequence[TaxLotToSell],
         *,
         limit_price: Decimal | str | int | None = None,
         account_number: str | None = None,
@@ -31,12 +31,12 @@ class SyncMethods(SyncCore):
     ) -> StockOrder:
         """Sell chosen tax lots of a stock position, at the market or at a limit price.
 
-        ``lots`` holds the lots to sell, each a mapping with exactly two keys: ``open_lot_id``, the
-        lot's ``open_lot_id`` as ``get_tax_lots`` returns it, and ``quantity``, the number of shares
-        to sell from that lot. The order's quantity is the sum of the lots' quantities, exact. The
-        library checks only the form of ``lots``: Robinhood refuses a lot that isn't open, is
-        another stock's, or lacks the quantity asked, and that refusal raises
-        ``RequestRefusedError`` after the order is sent.
+        ``lots`` holds the lots to sell, each a ``TaxLotToSell`` with exactly two keys:
+        ``open_lot_id``, the lot's ``open_lot_id`` as ``get_tax_lots`` returns it, and ``quantity``,
+        the number of shares to sell from that lot. The order's quantity is the sum of the lots'
+        quantities, exact. The library checks only the form of ``lots``, not the lots against your
+        position: to confirm which lots were sold, read the order back with
+        ``get_stock_order_info`` and its lots with ``get_selected_tax_lots``.
 
         Without ``limit_price`` the order is a market sell; with it, a limit sell at that price or
         better.
@@ -55,8 +55,8 @@ class SyncMethods(SyncCore):
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
-            lots: The lots to sell, each ``{"open_lot_id": ..., "quantity": ...}``; each id is sent
-                trimmed.
+            lots: The lots to sell, each a ``TaxLotToSell``,
+                ``{"open_lot_id": ..., "quantity": ...}``; each id is sent trimmed.
             limit_price: The limit price; a market sell when ``None``.
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
@@ -95,17 +95,17 @@ class SyncMethods(SyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         sale = tax_lot_sale(
             symbol,
@@ -124,7 +124,7 @@ class AsyncMethods(AsyncCore):
     async def order_sell_tax_lot(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-2, A-4)
         self,
         symbol: str,
-        lots: Sequence[Mapping[str, object]],
+        lots: Sequence[TaxLotToSell],
         *,
         limit_price: Decimal | str | int | None = None,
         account_number: str | None = None,
@@ -133,12 +133,12 @@ class AsyncMethods(AsyncCore):
     ) -> StockOrder:
         """Sell chosen tax lots of a stock position, at the market or at a limit price.
 
-        ``lots`` holds the lots to sell, each a mapping with exactly two keys: ``open_lot_id``, the
-        lot's ``open_lot_id`` as ``get_tax_lots`` returns it, and ``quantity``, the number of shares
-        to sell from that lot. The order's quantity is the sum of the lots' quantities, exact. The
-        library checks only the form of ``lots``: Robinhood refuses a lot that isn't open, is
-        another stock's, or lacks the quantity asked, and that refusal raises
-        ``RequestRefusedError`` after the order is sent.
+        ``lots`` holds the lots to sell, each a ``TaxLotToSell`` with exactly two keys:
+        ``open_lot_id``, the lot's ``open_lot_id`` as ``get_tax_lots`` returns it, and ``quantity``,
+        the number of shares to sell from that lot. The order's quantity is the sum of the lots'
+        quantities, exact. The library checks only the form of ``lots``, not the lots against your
+        position: to confirm which lots were sold, read the order back with
+        ``get_stock_order_info`` and its lots with ``get_selected_tax_lots``.
 
         Without ``limit_price`` the order is a market sell; with it, a limit sell at that price or
         better.
@@ -157,8 +157,8 @@ class AsyncMethods(AsyncCore):
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
-            lots: The lots to sell, each ``{"open_lot_id": ..., "quantity": ...}``; each id is sent
-                trimmed.
+            lots: The lots to sell, each a ``TaxLotToSell``,
+                ``{"open_lot_id": ..., "quantity": ...}``; each id is sent trimmed.
             limit_price: The limit price; a market sell when ``None``.
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
@@ -197,17 +197,17 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         sale = tax_lot_sale(
             symbol,

@@ -33,8 +33,8 @@ ROW_NAME = re.compile(r"`(?P<name>\w+)`(?:\{#(?P<anchor>[\w-]+)\})?")
 # The name an entry says changed: a Functions entry's function, an Arguments entry's argument.
 LISTED_NAME = re.compile(r"`(?P<function>\w+)`(?:, argument `(?P<argument>\w+)`)?: ")
 ROW_LINK = re.compile(r" \[Reason\]\(api-convention\.md#(?P<anchor>name-[a-z0-9-]+)\)\.$")
-RULE_ID = re.compile(r"\b[NAR]-\d+\b")
-RULE_HEADING = re.compile(r"^### (?P<id>[NAR]-\d+) ", re.MULTILINE)
+# A rule heading: its ID is a one-letter family prefix and a number.
+RULE_HEADING = re.compile(r"^### (?P<id>[A-Z]-\d+) ", re.MULTILINE)
 NUMBERS_LINK = "(reference.md#numbers-a-method-accepts)"
 NUMBERS_HEADING = "## Numbers a method accepts"
 # The rules on failures and empty results: no signature shows whether a method follows them.
@@ -116,15 +116,39 @@ def test_the_link_check_finds_a_planted_entry_without_its_link():
     assert problems[0].startswith("`request_get`: removed;")
 
 
+def rule_families(headings: list[str]) -> set[str]:
+    """The family prefixes of the rule IDs in ``headings``, such as ``"N"`` for N-3."""
+    return {rule.split("-", 1)[0] for rule in headings}
+
+
+def undefined_rules(page: str) -> set[str]:
+    """The rule IDs ``page`` cites, in a family it has rules of, that no rule heading defines.
+
+    The families come from the page's own headings, so a family the page adds is checked
+    with no edit here.
+    """
+    headings = RULE_HEADING.findall(page)
+    families = "".join(sorted(rule_families(headings)))
+    return set(re.findall(rf"\b[{families}]-\d+\b", page)) - set(headings)
+
+
 def test_every_rule_the_page_cites_is_a_rule_on_the_page():
     page = text(CONVENTION_PAGE)
     headings = RULE_HEADING.findall(page)
 
-    assert set(RULE_ID.findall(page)) - set(headings) == set()
-    for prefix in "NAR":
-        numbers = [int(rule[2:]) for rule in headings if rule.startswith(prefix)]
+    assert undefined_rules(page) == set()
+    for prefix in rule_families(headings):
+        numbers = [int(rule.split("-", 1)[1]) for rule in headings if rule.startswith(f"{prefix}-")]
         assert numbers == sorted(numbers), f"{prefix}- rules out of ID order"
     assert set(FAILURE_RULES) <= set(headings)
+
+
+def test_the_citation_check_finds_a_planted_model_rule_the_page_lacks():
+    page = text(CONVENTION_PAGE)
+    planted = page.replace("\n### M-1 ", "\nSee M-9.\n\n### M-1 ", 1)
+
+    assert planted != page
+    assert undefined_rules(planted) == {"M-9"}
 
 
 @pytest.mark.parametrize("rule", FAILURE_RULES)

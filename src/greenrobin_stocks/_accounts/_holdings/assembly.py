@@ -118,8 +118,11 @@ def keyed(assembled: Iterable[tuple[HeldPosition, StockHolding]]) -> dict[str, S
         if key in holdings:
             key = held.instrument_id
         if key in holdings:
-            msg = "StockPosition.instrument_id: expected a key no other holding has"
-            raise UnreadableFieldError(msg)
+            raise UnreadableFieldError(
+                model="StockPosition",
+                path="instrument_id",
+                expected="a key no other holding has",
+            )
         holdings[key] = one
     return holdings
 

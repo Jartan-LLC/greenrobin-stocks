@@ -273,6 +273,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `StockOrder`: model
 - `StockOrderExecution`: model
 - `StockOrderFilters`: type
+- `TaxLotToSell`: type
 - `OptionOrder`: model
 - `OptionOrderLeg`: model
 - `OptionOrderExecution`: model
@@ -528,7 +529,7 @@ Each public method of `Client`, its constructor included.
 - `Client.order_sell_option_stop_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `Client.order_sell_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_sell_stop_loss(symbol: str, quantity: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
-- `Client.order_sell_tax_lot(symbol: str, lots: collections.abc.Sequence[collections.abc.Mapping[str, object]], *, limit_price: decimal.Decimal | str | int | None = None, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
+- `Client.order_sell_tax_lot(symbol: str, lots: collections.abc.Sequence[TaxLotToSell], *, limit_price: decimal.Decimal | str | int | None = None, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_sell_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, side: str, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.post_crypto_api_raw(path: str, *, json: collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None = None) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`
@@ -736,7 +737,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.order_sell_option_stop_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `async AsyncClient.order_sell_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_sell_stop_loss(symbol: str, quantity: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
-- `async AsyncClient.order_sell_tax_lot(symbol: str, lots: collections.abc.Sequence[collections.abc.Mapping[str, object]], *, limit_price: decimal.Decimal | str | int | None = None, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
+- `async AsyncClient.order_sell_tax_lot(symbol: str, lots: collections.abc.Sequence[TaxLotToSell], *, limit_price: decimal.Decimal | str | int | None = None, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_sell_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, side: str, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.post_crypto_api_raw(path: str, *, json: collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None = None) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`

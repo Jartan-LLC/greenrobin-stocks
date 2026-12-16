@@ -45,7 +45,7 @@ class IndexRecord(Model):
     """
 
     symbol: str | None = text_field()
-    tradable_chain_ids: list[str] | None = converted_field(id_list)
+    tradable_chain_ids: list[str] | None = converted_field(id_list, "a list of hyphenated UUIDs")
 
 
 def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:

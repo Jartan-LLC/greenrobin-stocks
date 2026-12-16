@@ -462,6 +462,14 @@ def test_the_dollar_minimum_comes_before_the_market_sell_rule() -> None:
         dollar_order("ABCD", "0.99", "sell", **REGULAR)
 
 
+@pytest.mark.parametrize("side", ["buy", "sell"])
+def test_a_by_dollar_amount_past_whole_cents_is_refused(side: str) -> None:
+    with _refusal(
+        ValueError, "amount_in_dollars is 1.005, but a dollar amount takes at most 2 decimal places"
+    ):
+        dollar_order("ABCD", "1.005", side, **REGULAR)
+
+
 def test_a_fractional_trailing_quantity_is_refused() -> None:
     with _refusal(
         ValueError, "quantity must be a whole number of shares, not 0.5: a trailing-stop order"

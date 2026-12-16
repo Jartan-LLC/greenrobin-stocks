@@ -74,9 +74,12 @@ class SyncMethods(SyncCore):
     ) -> Path:
         """Download one document and save it as ``<file_name>.pdf`` in ``dir_path``.
 
-        The directory is created if it is missing, and a file already at the path is
-        replaced. Nothing is written when the download fails. ``url`` must be ``https`` on
-        ``robinhood.com`` or a subdomain, so the session's token goes only to Robinhood.
+        The directory is created if it is missing. A file already at the path is replaced
+        whole and keeps its mode: a write that fails, on a full disk or by an interrupt say,
+        leaves it as it was. The new file is written beside it and renamed over it, so the
+        folder must accept a new file; a symlink stays a link to the new content. Nothing is
+        written when the download fails. ``url`` must be ``https`` on ``robinhood.com`` or a
+        subdomain, so the session's token goes only to Robinhood.
 
         Args:
             url: The document's download URL, such as a ``Document``'s ``download_url``.
@@ -94,11 +97,14 @@ class SyncMethods(SyncCore):
             TypeError: An argument of the wrong type.
             ValueError: ``url``, ``file_name`` or ``dir_path`` is empty, ``url`` isn't ``https``
                 on ``robinhood.com`` or a subdomain, ``file_name`` is ``None`` and ``url`` has no
-                path segment after ``documents/``, or the file's name has a root, a drive
-                or a ``..`` part, or ends in a separator or in ``.pdf`` alone.
+                path segment after ``documents/``, ``file_name`` or ``dir_path`` holds a NUL
+                character, or the file's name has a root, a drive or a ``..`` part, ends in a
+                separator or in ``.pdf`` alone, or ends in ``.`` or ``..``.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            OSError: The directory or the file couldn't be written.
+            OSError: The directory or the file couldn't be written, or the path names a
+                directory (``IsADirectoryError``), a FIFO or another file that isn't a regular
+                file, which is left as it was.
         """
         return self._run(download_one(self._state, url, file_name=file_name, dir_path=dir_path))
 
@@ -115,8 +121,9 @@ class SyncMethods(SyncCore):
         Each is saved as ``<date>-<type>-<id>.pdf``, where ``<date>`` is the day Robinhood created
         the document (``created_at``), in its own offset. The documents are kept as
         ``get_documents`` keeps them. The directory is created if it is missing, and a file already
-        at a path is replaced. Every matching document's ``download_url`` is checked before the
-        first download, so the session's token goes only to Robinhood.
+        at a path is replaced whole and keeps its mode, as ``download_document`` replaces it. Every
+        matching document's ``download_url`` is checked before the first download, so the
+        session's token goes only to Robinhood.
 
         If a download fails part-way, the call raises: the files saved before it stay on
         disk, nothing is written for the failed one, and the later ones aren't requested.
@@ -142,16 +149,17 @@ class SyncMethods(SyncCore):
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``doctype`` or ``dir_path`` is empty.
+                Also when ``doctype`` or ``dir_path`` is empty, or ``dir_path`` holds a NUL
+                character.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``.
             UnexpectedResponseError: Before any download, a matching document's ``download_url``
-                isn't ``https`` on ``robinhood.com`` or a subdomain, or its ``type`` gives a file
-                name outside ``dir_path``. A page isn't a page of results, or links off Robinhood's
-                hosts; or a document's ``account`` isn't empty and isn't an account URL
-                (``/accounts/<number>/``).
+                isn't ``https`` on ``robinhood.com`` or a subdomain, or its ``type`` isn't ASCII
+                letters, digits, ``_`` and ``-`` only. A page isn't a page of results, or links
+                off Robinhood's hosts; or a document's ``account`` isn't empty and isn't an account
+                URL (``/accounts/<number>/``).
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: A matching document holds a value a field can't read, or a
@@ -160,7 +168,9 @@ class SyncMethods(SyncCore):
                 has an ``is_default`` that can't be read, or, given ``account_number``, has an
                 ``account_number`` that isn't a string; or, without ``account_number``, the default
                 account has no number or one that isn't ASCII letters and digits.
-            OSError: A directory or a file couldn't be written.
+            OSError: A directory or a file couldn't be written, or a path names a directory
+                (``IsADirectoryError``), a FIFO or another file that isn't a regular file, which
+                is left as it was.
         """
         return self._run(
             download_all(
@@ -224,9 +234,12 @@ class AsyncMethods(AsyncCore):
     ) -> Path:
         """Download one document and save it as ``<file_name>.pdf`` in ``dir_path``.
 
-        The directory is created if it is missing, and a file already at the path is
-        replaced. Nothing is written when the download fails. ``url`` must be ``https`` on
-        ``robinhood.com`` or a subdomain, so the session's token goes only to Robinhood.
+        The directory is created if it is missing. A file already at the path is replaced
+        whole and keeps its mode: a write that fails, on a full disk or by an interrupt say,
+        leaves it as it was. The new file is written beside it and renamed over it, so the
+        folder must accept a new file; a symlink stays a link to the new content. Nothing is
+        written when the download fails. ``url`` must be ``https`` on ``robinhood.com`` or a
+        subdomain, so the session's token goes only to Robinhood.
 
         Args:
             url: The document's download URL, such as a ``Document``'s ``download_url``.
@@ -244,11 +257,14 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument of the wrong type.
             ValueError: ``url``, ``file_name`` or ``dir_path`` is empty, ``url`` isn't ``https``
                 on ``robinhood.com`` or a subdomain, ``file_name`` is ``None`` and ``url`` has no
-                path segment after ``documents/``, or the file's name has a root, a drive
-                or a ``..`` part, or ends in a separator or in ``.pdf`` alone.
+                path segment after ``documents/``, ``file_name`` or ``dir_path`` holds a NUL
+                character, or the file's name has a root, a drive or a ``..`` part, ends in a
+                separator or in ``.pdf`` alone, or ends in ``.`` or ``..``.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            OSError: The directory or the file couldn't be written.
+            OSError: The directory or the file couldn't be written, or the path names a
+                directory (``IsADirectoryError``), a FIFO or another file that isn't a regular
+                file, which is left as it was.
         """
         return await self._run(
             download_one(self._state, url, file_name=file_name, dir_path=dir_path)
@@ -267,8 +283,9 @@ class AsyncMethods(AsyncCore):
         Each is saved as ``<date>-<type>-<id>.pdf``, where ``<date>`` is the day Robinhood created
         the document (``created_at``), in its own offset. The documents are kept as
         ``get_documents`` keeps them. The directory is created if it is missing, and a file already
-        at a path is replaced. Every matching document's ``download_url`` is checked before the
-        first download, so the session's token goes only to Robinhood.
+        at a path is replaced whole and keeps its mode, as ``download_document`` replaces it. Every
+        matching document's ``download_url`` is checked before the first download, so the
+        session's token goes only to Robinhood.
 
         If a download fails part-way, the call raises: the files saved before it stay on
         disk, nothing is written for the failed one, and the later ones aren't requested.
@@ -294,16 +311,17 @@ class AsyncMethods(AsyncCore):
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``doctype`` or ``dir_path`` is empty.
+                Also when ``doctype`` or ``dir_path`` is empty, or ``dir_path`` holds a NUL
+                character.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``.
             UnexpectedResponseError: Before any download, a matching document's ``download_url``
-                isn't ``https`` on ``robinhood.com`` or a subdomain, or its ``type`` gives a file
-                name outside ``dir_path``. A page isn't a page of results, or links off Robinhood's
-                hosts; or a document's ``account`` isn't empty and isn't an account URL
-                (``/accounts/<number>/``).
+                isn't ``https`` on ``robinhood.com`` or a subdomain, or its ``type`` isn't ASCII
+                letters, digits, ``_`` and ``-`` only. A page isn't a page of results, or links
+                off Robinhood's hosts; or a document's ``account`` isn't empty and isn't an account
+                URL (``/accounts/<number>/``).
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: A matching document holds a value a field can't read, or a
@@ -312,7 +330,9 @@ class AsyncMethods(AsyncCore):
                 has an ``is_default`` that can't be read, or, given ``account_number``, has an
                 ``account_number`` that isn't a string; or, without ``account_number``, the default
                 account has no number or one that isn't ASCII letters and digits.
-            OSError: A directory or a file couldn't be written.
+            OSError: A directory or a file couldn't be written, or a path names a directory
+                (``IsADirectoryError``), a FIFO or another file that isn't a regular file, which
+                is left as it was.
         """
         return await self._run(
             download_all(

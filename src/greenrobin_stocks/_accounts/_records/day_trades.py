@@ -10,7 +10,13 @@ from greenrobin_stocks._accounts._selection import (
     read_accounts_asked,
 )
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
-from greenrobin_stocks._models.base import Model, build, model_list_field, text_field
+from greenrobin_stocks._models.base import (
+    Model,
+    build,
+    guaranteed,
+    model_list_field,
+    text_field,
+)
 from greenrobin_stocks._request import request
 
 
@@ -24,8 +30,9 @@ class DayTrade(Model):
 class DayTradeHistory(Model):
     """One account's recent day trades, stocks and options apart.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
+    It declares the fields below; every other key is in ``.raw``. Every field but
+    ``account_number``, which the read checks names the account read, may be ``None`` when
+    Robinhood leaves it out, sends it null or sends an empty string.
 
     Attributes:
         account_number: The number of the account the day trades are in.
@@ -33,7 +40,7 @@ class DayTradeHistory(Model):
         option_day_trades: The recent option day trades, in Robinhood's order.
     """
 
-    account_number: str | None = text_field()
+    account_number: str = guaranteed(text_field())
     equity_day_trades: list[DayTrade] | None = model_list_field(DayTrade)
     option_day_trades: list[DayTrade] | None = model_list_field(DayTrade)
 

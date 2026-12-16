@@ -68,9 +68,6 @@ from greenrobin_stocks._request.signing import (
     Signer as Signer,
     SigningInput as SigningInput,
 )
-
-# A URL builder for the areas to share, imported from here; not exported.
-from greenrobin_stocks._request.urls import user_profile_url as user_profile_url
 from greenrobin_stocks._request.values import JSONValue as JSONValue
 
 __all__: list[str] = [

@@ -681,6 +681,15 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
+        "a tax lot's quantity available is whole",
+        "safeguards:fitting_lot",
+        "and quantity == quantity.to_integral_value()",
+        "",
+        (
+            "test_final_gate_run.py::test_the_tax_lot_sell_without_an_open_lot_that_fits_is_skipped_with_nothing_sent[lot-fractional]",
+        ),
+    ),
+    Mutation(
         "a tax lot is selectable",
         "safeguards:fitting_lot",
         "candidate.is_selectable is True",

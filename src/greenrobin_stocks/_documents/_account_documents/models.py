@@ -1,11 +1,13 @@
 """The account documents' response model."""
 
 import datetime
+from typing import cast
 
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
     date_field,
+    guaranteed,
     id_field,
     text_field,
     timestamp_field,
@@ -15,7 +17,9 @@ from greenrobin_stocks._models.base import (
 class Document(Model):
     """One of the login's documents: a statement, a trade confirmation, a tax form.
 
-    Every field may be ``None`` when Robinhood leaves it out or sends it empty. Fields not
+    ``account_number`` is the number of the account it belongs to, read from its ``account``
+    URL. Every field but ``account``, which the read keeps a document by, may be ``None``
+    when Robinhood leaves it out or sends it empty. Fields not
     listed here stay reachable through ``.raw``.
 
     Attributes:
@@ -39,7 +43,7 @@ class Document(Model):
 
     id: str | None = id_field()
     url: str | None = text_field()
-    account: str | None = text_field()
+    account: str = guaranteed(text_field())
     type: str | None = text_field()
     download_url: str | None = text_field()
     date: datetime.date | None = date_field()
@@ -53,3 +57,13 @@ class Document(Model):
     updated_at: datetime.datetime | None = timestamp_field()
     created_at: datetime.datetime | None = timestamp_field()
     is_from_rhs: bool | None = boolean_field()
+
+    @property
+    def account_number(self) -> str | None:
+        """The number of the account the document is of, read from its ``account`` URL.
+
+        In the listing's spelling: the read matches the number against the account listing,
+        and this is the listed number it matched, as ``StockHolding.account_number`` holds it.
+        ``None`` on a model not built by a client method.
+        """
+        return cast("str | None", vars(self).get("_account_number"))

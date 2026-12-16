@@ -30,7 +30,7 @@ import, are in no ``__all__``.
 
 from collections.abc import Iterable, Iterator, Sequence
 from decimal import Decimal
-from typing import Literal, TypeAlias, TypeVar, get_args
+from typing import Literal, TypeAlias, TypeVar, cast, get_args
 from urllib.parse import urlencode
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
@@ -245,7 +245,8 @@ def _estimated_price(
         ("side", estimate.side),
         ("quantity", estimate.quantity),
     ):
-        if value is None:
+        # This refusal is what lets the three fields be typed without None.
+        if cast("str | Decimal | None", value) is None:
             raise IncompleteResponseError(field, subject=checked_symbol)
     if (
         estimate.symbol != checked_symbol

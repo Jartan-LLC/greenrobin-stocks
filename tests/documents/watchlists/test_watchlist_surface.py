@@ -154,7 +154,7 @@ ALLOWED_PACKAGES = (
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.base",
     "greenrobin_stocks._documents._keys",
-    "greenrobin_stocks._documents._paths",
+    "greenrobin_stocks._inputs.text_input",
     "greenrobin_stocks._documents._watchlists",
 )
 # The slot root only: its sub-packages are reached through it.

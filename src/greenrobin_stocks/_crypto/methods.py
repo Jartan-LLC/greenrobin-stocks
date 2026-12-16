@@ -74,6 +74,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
         """
         return self._run(read_pairs(self._state))
 
@@ -98,6 +100,8 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
                 pair the quote code of a listed pair with that asset code, can't be read, or the
                 pair found holds a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
                 upper-cased. A text holding ``-`` other than as one asset and quote code, such
                 as ``"-DOGE"``, is looked up as an asset code.
@@ -124,6 +128,8 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: A listed pair isn't a JSON object, or its id isn't a
                 hyphenated UUID, or the pair found holds a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnknownCryptoPairError: No pair has the id.
             TypeError: ``crypto_id`` isn't a ``str``.
             ValueError: ``crypto_id`` is empty or holds a character other than an ASCII
@@ -151,6 +157,8 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
                 pair the quote code of a listed pair with that asset code, can't be read, or the
                 pair found holds a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
                 upper-cased. A text holding ``-`` other than as one asset and quote code, such
                 as ``"-DOGE"``, is looked up as an asset code.
@@ -181,6 +189,8 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
                 pair the quote code of a listed pair with that asset code, can't be read, or the
                 pair found or the quote holds a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
                 upper-cased. A text holding ``-`` other than as one asset and quote code, such
                 as ``"-DOGE"``, is looked up as an asset code.
@@ -254,7 +264,8 @@ class SyncMethods(SyncCore):
                 another span.
             IncompleteResponseError: The pair found has no id; its subject is the symbol,
                 trimmed and upper-cased.
-            UnexpectedResponseError: The answer has no ``data_points`` list.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts, or the bars' answer has no ``data_points`` list.
         """
         return self._run(
             read_historicals(self._state, symbol, interval=interval, span=span, bounds=bounds)
@@ -336,11 +347,11 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                quantity off the pair's increment raises it after the account and pairs reads; no
-                quote or order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -413,11 +424,11 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. An
-                ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
-                raises it after the account, pairs and quote reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. An ``amount_in_dollars`` too large for the price, whose quantity is too long
+                to send, raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -493,11 +504,11 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                price or quantity off the pair's increment raises it after the account and pairs
-                reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A price or quantity off the pair's increment raises it after the account and
+                pairs reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -576,12 +587,12 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                limit price off the pair's increment raises it after the account and pairs reads; no
-                order is sent. An ``amount_in_dollars`` too large for the limit price, whose
-                quantity is too long to send, raises it after those reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A limit price off the pair's increment raises it after the account and pairs
+                reads; no order is sent. An ``amount_in_dollars`` too large for the limit price,
+                whose quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -653,11 +664,11 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                quantity off the pair's increment raises it after the account and pairs reads; no
-                quote or order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -732,11 +743,11 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. An
-                ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
-                raises it after the account, pairs and quote reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. An ``amount_in_dollars`` too large for the price, whose quantity is too long
+                to send, raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -812,11 +823,11 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                price or quantity off the pair's increment raises it after the account and pairs
-                reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A price or quantity off the pair's increment raises it after the account and
+                pairs reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -897,12 +908,12 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                limit price off the pair's increment raises it after the account and pairs reads; no
-                order is sent. An ``amount_in_dollars`` too large for the limit price, whose
-                quantity is too long to send, raises it after those reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A limit price off the pair's increment raises it after the account and pairs
+                reads; no order is sent. An ``amount_in_dollars`` too large for the limit price,
+                whose quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -995,9 +1006,10 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol``, ``side``, ``amount_in`` or ``time_in_force`` isn't a ``str``,
                 or a number is a ``bool``, a ``float`` or any type other than ``Decimal``, ``str``
                 or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, ``time_in_force`` is anything but
-                ``"gtc"``, or ``side`` or ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``side``
+                or ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
                 pair's increment raises it after the account and pairs reads; no quote or order is
                 sent. A dollar ``quantity_or_price`` too large for the price, whose quantity is too
                 long to send, raises it after the account and pairs reads, and the quote read for a
@@ -1222,6 +1234,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
         """
         return await self._run(read_pairs(self._state))
 
@@ -1246,6 +1260,8 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
                 pair the quote code of a listed pair with that asset code, can't be read, or the
                 pair found holds a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
                 upper-cased. A text holding ``-`` other than as one asset and quote code, such
                 as ``"-DOGE"``, is looked up as an asset code.
@@ -1272,6 +1288,8 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: A listed pair isn't a JSON object, or its id isn't a
                 hyphenated UUID, or the pair found holds a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnknownCryptoPairError: No pair has the id.
             TypeError: ``crypto_id`` isn't a ``str``.
             ValueError: ``crypto_id`` is empty or holds a character other than an ASCII
@@ -1299,6 +1317,8 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
                 pair the quote code of a listed pair with that asset code, can't be read, or the
                 pair found holds a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
                 upper-cased. A text holding ``-`` other than as one asset and quote code, such
                 as ``"-DOGE"``, is looked up as an asset code.
@@ -1329,6 +1349,8 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
                 pair the quote code of a listed pair with that asset code, can't be read, or the
                 pair found or the quote holds a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
                 upper-cased. A text holding ``-`` other than as one asset and quote code, such
                 as ``"-DOGE"``, is looked up as an asset code.
@@ -1402,7 +1424,8 @@ class AsyncMethods(AsyncCore):
                 another span.
             IncompleteResponseError: The pair found has no id; its subject is the symbol,
                 trimmed and upper-cased.
-            UnexpectedResponseError: The answer has no ``data_points`` list.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts, or the bars' answer has no ``data_points`` list.
         """
         return await self._run(
             read_historicals(self._state, symbol, interval=interval, span=span, bounds=bounds)
@@ -1484,11 +1507,11 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                quantity off the pair's increment raises it after the account and pairs reads; no
-                quote or order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1561,11 +1584,11 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. An
-                ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
-                raises it after the account, pairs and quote reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. An ``amount_in_dollars`` too large for the price, whose quantity is too long
+                to send, raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1641,11 +1664,11 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                price or quantity off the pair's increment raises it after the account and pairs
-                reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A price or quantity off the pair's increment raises it after the account and
+                pairs reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1724,12 +1747,12 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                limit price off the pair's increment raises it after the account and pairs reads; no
-                order is sent. An ``amount_in_dollars`` too large for the limit price, whose
-                quantity is too long to send, raises it after those reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A limit price off the pair's increment raises it after the account and pairs
+                reads; no order is sent. An ``amount_in_dollars`` too large for the limit price,
+                whose quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1801,11 +1824,11 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                quantity off the pair's increment raises it after the account and pairs reads; no
-                quote or order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1880,11 +1903,11 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. An
-                ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
-                raises it after the account, pairs and quote reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. An ``amount_in_dollars`` too large for the price, whose quantity is too long
+                to send, raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1960,11 +1983,11 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                price or quantity off the pair's increment raises it after the account and pairs
-                reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A price or quantity off the pair's increment raises it after the account and
+                pairs reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -2045,12 +2068,12 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
-                but ``"gtc"``; nothing is sent. A
-                limit price off the pair's increment raises it after the account and pairs reads; no
-                order is sent. An ``amount_in_dollars`` too large for the limit price, whose
-                quantity is too long to send, raises it after those reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
+                sent. A limit price off the pair's increment raises it after the account and pairs
+                reads; no order is sent. An ``amount_in_dollars`` too large for the limit price,
+                whose quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -2143,9 +2166,10 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol``, ``side``, ``amount_in`` or ``time_in_force`` isn't a ``str``,
                 or a number is a ``bool``, a ``float`` or any type other than ``Decimal``, ``str``
                 or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed or names a pair not quoted in USD, ``time_in_force`` is anything but
-                ``"gtc"``, or ``side`` or ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
+            ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
+                long on either side of the decimal point, ``symbol`` is empty once trimmed or names
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``side``
+                or ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
                 pair's increment raises it after the account and pairs reads; no quote or order is
                 sent. A dollar ``quantity_or_price`` too large for the price, whose quantity is too
                 long to send, raises it after the account and pairs reads, and the quote read for a

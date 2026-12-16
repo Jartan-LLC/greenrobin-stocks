@@ -12,7 +12,8 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from greenrobin_stocks._documents._paths import check_file_end, check_inside
+from greenrobin_stocks._core.files import replace_whole
+from greenrobin_stocks._inputs.path_input import check_file_end, check_inside, existing_file_mode
 
 DEFAULT_DIRECTORY = "robin_documents"
 
@@ -32,9 +33,10 @@ def pdf_file(parameter: str, name: str) -> Path:
     otherwise. The message names ``parameter`` and doesn't echo the name.
 
     Raises:
-        ValueError: ``name`` ends in a separator or in ``.pdf`` alone, either of which would
-            save a hidden file named ``.pdf`` (``check_file_end``), or has a root, a drive
-            or a ``..`` part (``check_inside``).
+        ValueError: ``name`` holds a NUL character, ends in a separator or in ``.pdf`` alone,
+            either of which would save a hidden file named ``.pdf``, or its last part is
+            empty, ``.`` or ``..`` (``check_file_end``); or it has a root, a drive or a ``..``
+            part (``check_inside``).
     """
     check_file_end(parameter, name, ".pdf")
     path = Path(name if name[-4:].lower() == ".pdf" else f"{name}.pdf")
@@ -66,13 +68,19 @@ def all_documents_name(created: datetime.date, doctype: str, document_id: str) -
 def saver(path: Path, content: bytes) -> Callable[[], Path]:
     """Return a callable that saves ``content`` at ``path`` and returns the absolute path.
 
-    The callable creates the missing directories, replaces a file already at ``path``, and
-    reads the working directory for the absolute path. An ``OSError`` propagates.
+    The callable creates the missing directories, then writes as the export's ``csv_saver``
+    does: it probes ``path`` (``existing_file_mode``), so a directory there raises
+    ``IsADirectoryError`` and another file that isn't a regular file an ``OSError``, without
+    blocking and with nothing written, then replaces the file whole through ``replace_whole``.
+    A failed write leaves the previous file as it was, or no file; a file already at ``path``
+    keeps its permission bits; a symlink stays a link to the new content. It reads the working
+    directory for the absolute path. An ``OSError`` propagates.
     """
 
     def save() -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
+        mode = existing_file_mode(path)
+        replace_whole(Path(os.path.realpath(path)), content, mode)
         return path.absolute()
 
     return save

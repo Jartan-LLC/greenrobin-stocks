@@ -52,7 +52,7 @@ class _Order:
 def _keeping_any_id(item: JSONValue) -> _Order:
     """A builder that reads any text id, as a loose model would."""
     if not isinstance(item, dict):
-        raise UnreadableFieldError("_Order: unreadable")
+        raise UnreadableFieldError(model="_Order", path=None, expected="a readable order")
     order_id = item.get("id")
     return _Order(order_id if isinstance(order_id, str) else None)
 

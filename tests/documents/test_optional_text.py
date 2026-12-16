@@ -2,7 +2,7 @@
 
 import pytest
 
-from greenrobin_stocks._documents._paths import check_optional_text
+from greenrobin_stocks._inputs.text_input import check_optional_text
 
 pytestmark = pytest.mark.unit
 

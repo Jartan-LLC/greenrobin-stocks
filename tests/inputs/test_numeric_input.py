@@ -435,10 +435,12 @@ def test_contract() -> None:
 
 
 def test_private() -> None:
-    for name in ("check_number", "plain_decimal", "exceeds_size"):
+    for name in ("check_number", "plain_decimal", "_exceeds_size"):
         assert name not in greenrobin_stocks.__all__
         assert name not in vars(greenrobin_stocks)
         assert name not in vars(models_slot)
+    assert hasattr(numeric_input, "_exceeds_size")
+    assert not hasattr(numeric_input, "exceeds_size")
 
 
 def test_imports_stdlib_only() -> None:

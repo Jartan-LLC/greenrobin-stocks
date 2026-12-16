@@ -83,18 +83,17 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
                 transfer may have been made, a 5xx, a read or write timeout and a dropped connection
-                among them: read the bank transfers before calling again. A success reply that has
-                no body, isn't a JSON object, holds a value a field can't read or has no ``id``
-                raises ``UnexpectedResponseError`` with the reply as ``body``; its message says the
-                transfer may have been made.
+                among them: read the bank transfers before calling again. A success reply the call
+                can't use raises ``UnexpectedResponseError`` instead, as its entry says.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
                 counts as another) raises it too, and the transfer may have been made: see
-                ``RequestFailedError``. A success reply with no body, a 204 included, raises it
-                as well, and the transfer may have been made.
+                ``RequestFailedError``. A success reply with no body, a 204 included, can't be
+                read, nor can one that isn't a JSON object or holds a value a field can't read;
+                the error's ``body`` is the reply.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -172,18 +171,17 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
                 transfer may have been made, a 5xx, a read or write timeout and a dropped connection
-                among them: read the bank transfers before calling again. A success reply that has
-                no body, isn't a JSON object, holds a value a field can't read or has no ``id``
-                raises ``UnexpectedResponseError`` with the reply as ``body``; its message says the
-                transfer may have been made.
+                among them: read the bank transfers before calling again. A success reply the call
+                can't use raises ``UnexpectedResponseError`` instead, as its entry says.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
                 counts as another) raises it too, and the transfer may have been made: see
-                ``RequestFailedError``. A success reply with no body, a 204 included, raises it
-                as well, and the transfer may have been made.
+                ``RequestFailedError``. A success reply with no body, a 204 included, can't be
+                read, nor can one that isn't a JSON object or holds a value a field can't read;
+                the error's ``body`` is the reply.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -228,6 +226,9 @@ class SyncMethods(SyncCore):
                 except a 4xx refusal other than a 408 or 409 carries a note saying the account may
                 have been unlinked, a 5xx, a read or write timeout and a dropped connection among
                 them: read the linked bank accounts before calling again.
+            UnexpectedResponseError: The success reply isn't a JSON object, holds a value a
+                field can't read, or has no id; its message says the account may have been
+                unlinked.
         """
         return self._run(unlink(self._state, bank_id))
 
@@ -298,18 +299,17 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
                 transfer may have been made, a 5xx, a read or write timeout and a dropped connection
-                among them: read the bank transfers before calling again. A success reply that has
-                no body, isn't a JSON object, holds a value a field can't read or has no ``id``
-                raises ``UnexpectedResponseError`` with the reply as ``body``; its message says the
-                transfer may have been made.
+                among them: read the bank transfers before calling again. A success reply the call
+                can't use raises ``UnexpectedResponseError`` instead, as its entry says.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
                 counts as another) raises it too, and the transfer may have been made: see
-                ``RequestFailedError``. A success reply with no body, a 204 included, raises it
-                as well, and the transfer may have been made.
+                ``RequestFailedError``. A success reply with no body, a 204 included, can't be
+                read, nor can one that isn't a JSON object or holds a value a field can't read;
+                the error's ``body`` is the reply.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -387,18 +387,17 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
                 transfer may have been made, a 5xx, a read or write timeout and a dropped connection
-                among them: read the bank transfers before calling again. A success reply that has
-                no body, isn't a JSON object, holds a value a field can't read or has no ``id``
-                raises ``UnexpectedResponseError`` with the reply as ``body``; its message says the
-                transfer may have been made.
+                among them: read the bank transfers before calling again. A success reply the call
+                can't use raises ``UnexpectedResponseError`` instead, as its entry says.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, has no id, or names an account other
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII
                 counts as another) raises it too, and the transfer may have been made: see
-                ``RequestFailedError``. A success reply with no body, a 204 included, raises it
-                as well, and the transfer may have been made.
+                ``RequestFailedError``. A success reply with no body, a 204 included, can't be
+                read, nor can one that isn't a JSON object or holds a value a field can't read;
+                the error's ``body`` is the reply.
             UnreadableFieldError: A listed entry isn't a JSON object, or, with several
                 accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
@@ -443,5 +442,8 @@ class AsyncMethods(AsyncCore):
                 except a 4xx refusal other than a 408 or 409 carries a note saying the account may
                 have been unlinked, a 5xx, a read or write timeout and a dropped connection among
                 them: read the linked bank accounts before calling again.
+            UnexpectedResponseError: The success reply isn't a JSON object, holds a value a
+                field can't read, or has no id; its message says the account may have been
+                unlinked.
         """
         return await self._run(unlink(self._state, bank_id))

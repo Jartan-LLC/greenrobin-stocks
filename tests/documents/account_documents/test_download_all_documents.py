@@ -528,50 +528,68 @@ def test_an_account_that_isnt_an_account_url_raises_before_any_download(
     assert files_under(tmp_path) == []
 
 
-# A type that would place the file outside dir_path raises before any download
+# A type that isn't one part of letters, digits, _ and - raises before any download
 
 
-@pytest.mark.parametrize(
-    "unsafe",
-    ["x/../../escape", "/../escape", "x/../y"],
-    ids=["climbs-out", "rooted-climb", "dots-part"],
-)
-def test_a_type_leaving_dir_path_raises_before_any_download(
+UNSAFE_TYPES = [
+    pytest.param("tax/1099", id="slash"),
+    pytest.param("tax\\1099", id="backslash"),
+    pytest.param("a:b", id="colon"),
+    pytest.param("..", id="dots"),
+    pytest.param("a..b", id="inner-dots"),
+    pytest.param("a b", id="space"),
+    pytest.param("x/../../escape", id="climbs-out"),
+    pytest.param("/../escape", id="rooted-climb"),
+    pytest.param("x/../y", id="dots-part"),
+    pytest.param("stat\u00e9ment", id="non-ascii-letter"),
+    pytest.param("statement\n", id="trailing-newline"),
+]
+
+
+@pytest.mark.parametrize("unsafe", UNSAFE_TYPES)
+def test_a_type_that_isnt_one_safe_part_raises_before_any_download(
     client: Client, http: HttpMock, tmp_path: Path, unsafe: str
 ):
     documents = three_documents()
     documents[1] = document(ID_2, type=unsafe)
     register_pages(http, documents)
+    register_downloads(http, ID_1, ID_3)
 
     with pytest.raises(
         UnexpectedResponseError,
         match=(
-            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's type gives a file name "
-            r"with a '\.\.' part$"
+            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's type isn't ASCII letters, "
+            r"digits, '_' and '-' only$"
         ),
     ) as raised:
-        client.download_all_documents(doctype=None, dir_path=tmp_path / "d")
+        client.download_all_documents(dir_path=tmp_path / "d")
 
     assert raised.value.status is None
     assert raised.value.body == documents[1]
+    assert unsafe not in str(raised.value)
     assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
 
 
-# A type that stays inside dir_path is saved, in a folder below it when it holds a separator
+def test_an_empty_type_is_a_missing_type(client: Client, http: HttpMock, tmp_path: Path):
+    documents = three_documents()
+    documents[1] = document(ID_2, type="")
+    register_pages(http, documents)
+
+    with pytest.raises(
+        IncompleteResponseError, match=rf"^Robinhood's answer for '{ID_2}' has no type$"
+    ):
+        client.download_all_documents(dir_path=tmp_path / "d")
+
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
+    assert files_under(tmp_path) == []
 
 
 @pytest.mark.parametrize(
-    ("doctype", "saved_as"),
-    [
-        ("a..b", f"2026-01-02-a..b-{ID_1}.pdf"),
-        ("..", f"2026-01-02-..-{ID_1}.pdf"),
-        ("tax/1099", f"2026-01-02-tax/1099-{ID_1}.pdf"),
-    ],
-    ids=["inner-dots", "dots", "slash"],
+    "doctype", ["account_statement", "1099-B", "A_9-z"], ids=["snake", "dash", "mixed"]
 )
-def test_a_type_staying_inside_dir_path_is_saved(
-    client: Client, http: HttpMock, tmp_path: Path, doctype: str, saved_as: str
+def test_a_type_of_letters_digits_underscores_and_dashes_is_saved(
+    client: Client, http: HttpMock, tmp_path: Path, doctype: str
 ):
     folder = tmp_path / "d"
     register_pages(
@@ -581,7 +599,7 @@ def test_a_type_staying_inside_dir_path_is_saved(
 
     saved = client.download_all_documents(dir_path=folder)
 
-    assert saved == [folder / saved_as]
+    assert saved == [folder / f"2026-01-02-{doctype}-{ID_1}.pdf"]
     assert saved[0].read_bytes() == pdf(ID_1)
 
 

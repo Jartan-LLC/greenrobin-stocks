@@ -15,6 +15,7 @@ from greenrobin_stocks._models.base import (
     build,
     converted_field,
     count_field,
+    guaranteed,
     model_field,
     model_list_field,
     number_field,
@@ -74,7 +75,9 @@ class PortfolioHistoricalPoint(Model):
             Robinhood uses it for is unknown.
     """
 
-    timestamp: datetime.datetime | None = converted_field(read_epoch_seconds)
+    timestamp: datetime.datetime | None = converted_field(
+        read_epoch_seconds, "a number of seconds since the epoch"
+    )
     x: Decimal | None = number_field()
     y: Decimal | None = number_field()
     dollar_value: Money | None = model_field(Money)
@@ -120,11 +123,12 @@ class PortfolioHistoricalSeries(Model):
     """The portfolio history of one account, read from Robinhood's portfolio performance chart.
 
     It declares the fields below; every other key of the chart's answer is in ``.raw``, the
-    answer as received. Every field may be ``None`` when Robinhood leaves it out, sends it
-    null or sends it empty. These fields came back ``null`` or empty in every live read, so
-    they stay in ``.raw``: ``benchmark_ids``, ``is_smoothing_enabled``, ``legend_data``,
-    ``line_ordering``, ``performance_baseline``, ``title`` and ``weight``. The Limitations
-    page's "Response fields" section says which accounts were read.
+    answer as received. Every field but ``account_number``, which the read checks names the
+    account read, may be ``None`` when Robinhood leaves it out, sends it null or sends it empty.
+    These fields came back ``null`` or empty in every live read, so they stay in ``.raw``:
+    ``benchmark_ids``, ``is_smoothing_enabled``, ``legend_data``, ``line_ordering``,
+    ``performance_baseline``, ``title`` and ``weight``. The Limitations page's "Response fields"
+    section says which accounts were read.
 
     Attributes:
         id: The chart's id, as sent.
@@ -143,7 +147,7 @@ class PortfolioHistoricalSeries(Model):
     """
 
     id: str | None = text_field()
-    account_number: str | None = text_field()
+    account_number: str = guaranteed(text_field())
     display_span: str | None = text_field()
     chart_type: str | None = text_field()
     chart_style: str | None = text_field()
@@ -214,6 +218,9 @@ def _object_or_none(value: JSONValue, index: int, path: str) -> dict[str, JSONVa
     if value is None or value == "":
         return None
     if not isinstance(value, dict):
-        msg = f"PortfolioHistoricalSeries.points[{index}].{path}: expected a JSON object"
-        raise UnreadableFieldError(msg)
+        raise UnreadableFieldError(
+            model="PortfolioHistoricalSeries",
+            path=f"points[{index}].{path}",
+            expected="a JSON object",
+        )
     return value

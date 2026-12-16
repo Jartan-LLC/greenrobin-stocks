@@ -79,17 +79,17 @@ class SyncMethods(SyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = quantity_order(
             symbol,
@@ -162,17 +162,17 @@ class SyncMethods(SyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = quantity_order(
             symbol,
@@ -196,21 +196,18 @@ class SyncMethods(SyncCore):
     ) -> StockOrder:
         """Buy a dollar amount of a stock at the market price.
 
-        The quantity is the amount divided by the ask, rounded up to 6 decimal places, so the order
-        is never under the amount and is over it by at most one 0.000001-share step times the price.
-        Pass the amount, at least $1, as a ``Decimal``, ``str`` or ``int``; it isn't sent: the
-        quantity computed from it is.
-
-        A market buy is sent as a limit order at the ask rounded up to its increment, with
-        ``preset_percent_limit`` ``"0.05"``, which asks Robinhood for a 5% collar; the library
-        doesn't raise the price itself.
+        The order is Robinhood's dollar-based market order: it sends the amount and no quantity,
+        price or collar, and Robinhood sizes the order from the amount when it executes. The
+        quantity is known only from Robinhood: read the order with ``get_stock_order_info`` for
+        the quantity filled. Pass the amount, at least $1 (Robinhood's fractional minimum) and in
+        whole cents, as a ``Decimal``, ``str`` or ``int``; it is sent exactly as given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
         cancelled), so a market order that hasn't filled expires at the close.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
-            amount_in_dollars: The amount to buy, in dollars; at least $1.
+            amount_in_dollars: The amount to buy, in dollars; at least $1, in whole cents.
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
@@ -223,17 +220,17 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
                 choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
-            ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
-                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
-                sent. ``account_number`` isn't one of the listed accounts, or matches two of them
-                only when letter case is ignored; no order is sent.
+            ValueError: An argument's value is refused, such as an empty symbol, an amount under $1
+                or not in whole cents, ``time_in_force`` ``"gtc"``, or a session other than
+                ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is
+                sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
-                zero, or the quote's ``ask_price``, which the quantity and the collar are computed
-                from, is absent, zero or negative; no order is sent. The bid isn't used, and is sent
-                as quoted, ``null`` when absent.
+                zero; no order is sent. The order uses neither the ask nor the bid: each is sent as
+                quoted, ``null`` when absent.
             RequestFailedError: A request failed. The order's POST is never resent after a timeout,
                 a lost connection or any answer but a 401, which gets one resend, with the same
                 ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
@@ -245,17 +242,17 @@ class SyncMethods(SyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = dollar_order(
             symbol, amount_in_dollars, "buy", time_in_force=time_in_force, market_hours=market_hours
@@ -316,17 +313,17 @@ class SyncMethods(SyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = quantity_order(
             symbol,
@@ -394,17 +391,17 @@ class SyncMethods(SyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = quantity_order(
             symbol,
@@ -428,20 +425,19 @@ class SyncMethods(SyncCore):
     ) -> StockOrder:
         """Sell a dollar amount of a stock at the market price.
 
-        The quantity is the amount divided by the bid, rounded up to 6 decimal places, so the order
-        is never under the amount and is over it by at most one 0.000001-share step times the price.
-        Pass the amount, at least $1, as a ``Decimal``, ``str`` or ``int``; it isn't sent: the
-        quantity computed from it is.
-
-        The rounded-up quantity can exceed the shares held, in which case Robinhood refuses the
-        order.
+        The order is Robinhood's dollar-based market order: it sends the amount and no quantity or
+        price, and Robinhood sizes the sale from the amount when it executes, so the proceeds can
+        come out slightly under the amount. The quantity is known only from Robinhood: read the
+        order with ``get_stock_order_info`` for the quantity filled. Pass the amount, at least $1
+        (Robinhood's fractional minimum) and in whole cents, as a ``Decimal``, ``str`` or ``int``;
+        it is sent exactly as given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
         cancelled), so a market order that hasn't filled expires at the close.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
-            amount_in_dollars: The amount to sell, in dollars; at least $1.
+            amount_in_dollars: The amount to sell, in dollars; at least $1, in whole cents.
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
@@ -454,17 +450,17 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
                 choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
-            ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
-                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
-                sent. ``account_number`` isn't one of the listed accounts, or matches two of them
-                only when letter case is ignored; no order is sent.
+            ValueError: An argument's value is refused, such as an empty symbol, an amount under $1
+                or not in whole cents, ``time_in_force`` ``"gtc"``, or a session other than
+                ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is
+                sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
-                zero, or the quote's ``bid_price``, which the quantity is computed from, is absent,
-                zero or negative; no order is sent. The ask isn't used, and is sent as quoted,
-                ``null`` when absent.
+                zero; no order is sent. The order uses neither the ask nor the bid: each is sent as
+                quoted, ``null`` when absent.
             RequestFailedError: A request failed. The order's POST is never resent after a timeout,
                 a lost connection or any answer but a 401, which gets one resend, with the same
                 ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
@@ -476,17 +472,17 @@ class SyncMethods(SyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = dollar_order(
             symbol,
@@ -560,17 +556,17 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = quantity_order(
             symbol,
@@ -643,17 +639,17 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = quantity_order(
             symbol,
@@ -677,21 +673,18 @@ class AsyncMethods(AsyncCore):
     ) -> StockOrder:
         """Buy a dollar amount of a stock at the market price.
 
-        The quantity is the amount divided by the ask, rounded up to 6 decimal places, so the order
-        is never under the amount and is over it by at most one 0.000001-share step times the price.
-        Pass the amount, at least $1, as a ``Decimal``, ``str`` or ``int``; it isn't sent: the
-        quantity computed from it is.
-
-        A market buy is sent as a limit order at the ask rounded up to its increment, with
-        ``preset_percent_limit`` ``"0.05"``, which asks Robinhood for a 5% collar; the library
-        doesn't raise the price itself.
+        The order is Robinhood's dollar-based market order: it sends the amount and no quantity,
+        price or collar, and Robinhood sizes the order from the amount when it executes. The
+        quantity is known only from Robinhood: read the order with ``get_stock_order_info`` for
+        the quantity filled. Pass the amount, at least $1 (Robinhood's fractional minimum) and in
+        whole cents, as a ``Decimal``, ``str`` or ``int``; it is sent exactly as given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
         cancelled), so a market order that hasn't filled expires at the close.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
-            amount_in_dollars: The amount to buy, in dollars; at least $1.
+            amount_in_dollars: The amount to buy, in dollars; at least $1, in whole cents.
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
@@ -704,17 +697,17 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
                 choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
-            ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
-                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
-                sent. ``account_number`` isn't one of the listed accounts, or matches two of them
-                only when letter case is ignored; no order is sent.
+            ValueError: An argument's value is refused, such as an empty symbol, an amount under $1
+                or not in whole cents, ``time_in_force`` ``"gtc"``, or a session other than
+                ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is
+                sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
-                zero, or the quote's ``ask_price``, which the quantity and the collar are computed
-                from, is absent, zero or negative; no order is sent. The bid isn't used, and is sent
-                as quoted, ``null`` when absent.
+                zero; no order is sent. The order uses neither the ask nor the bid: each is sent as
+                quoted, ``null`` when absent.
             RequestFailedError: A request failed. The order's POST is never resent after a timeout,
                 a lost connection or any answer but a 401, which gets one resend, with the same
                 ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
@@ -726,17 +719,17 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = dollar_order(
             symbol, amount_in_dollars, "buy", time_in_force=time_in_force, market_hours=market_hours
@@ -797,17 +790,17 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = quantity_order(
             symbol,
@@ -875,17 +868,17 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = quantity_order(
             symbol,
@@ -909,20 +902,19 @@ class AsyncMethods(AsyncCore):
     ) -> StockOrder:
         """Sell a dollar amount of a stock at the market price.
 
-        The quantity is the amount divided by the bid, rounded up to 6 decimal places, so the order
-        is never under the amount and is over it by at most one 0.000001-share step times the price.
-        Pass the amount, at least $1, as a ``Decimal``, ``str`` or ``int``; it isn't sent: the
-        quantity computed from it is.
-
-        The rounded-up quantity can exceed the shares held, in which case Robinhood refuses the
-        order.
+        The order is Robinhood's dollar-based market order: it sends the amount and no quantity or
+        price, and Robinhood sizes the sale from the amount when it executes, so the proceeds can
+        come out slightly under the amount. The quantity is known only from Robinhood: read the
+        order with ``get_stock_order_info`` for the quantity filled. Pass the amount, at least $1
+        (Robinhood's fractional minimum) and in whole cents, as a ``Decimal``, ``str`` or ``int``;
+        it is sent exactly as given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
         cancelled), so a market order that hasn't filled expires at the close.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
-            amount_in_dollars: The amount to sell, in dollars; at least $1.
+            amount_in_dollars: The amount to sell, in dollars; at least $1, in whole cents.
             account_number: The account to place the order in; ``None`` uses the default account:
                 the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
@@ -935,17 +927,17 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
                 choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
-            ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
-                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
-                sent. ``account_number`` isn't one of the listed accounts, or matches two of them
-                only when letter case is ignored; no order is sent.
+            ValueError: An argument's value is refused, such as an empty symbol, an amount under $1
+                or not in whole cents, ``time_in_force`` ``"gtc"``, or a session other than
+                ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is
+                sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
-                zero, or the quote's ``bid_price``, which the quantity is computed from, is absent,
-                zero or negative; no order is sent. The ask isn't used, and is sent as quoted,
-                ``null`` when absent.
+                zero; no order is sent. The order uses neither the ask nor the bid: each is sent as
+                quoted, ``null`` when absent.
             RequestFailedError: A request failed. The order's POST is never resent after a timeout,
                 a lost connection or any answer but a 401, which gets one resend, with the same
                 ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
@@ -957,17 +949,17 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = dollar_order(
             symbol,

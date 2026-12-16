@@ -31,7 +31,7 @@ SHARED: Final[Mapping[str, tuple[str, ...]]] = {
     ),
     "crypto_currency_pairs.json": (
         "crypto/fixtures/get_crypto_currency_pairs/001.json",
-        "documents/export/fixtures/get_crypto_currency_pairs/001.json",
+        "order_export/fixtures/get_crypto_currency_pairs/001.json",
     ),
     "empty_page.json": (
         "accounts/records/fixtures/margin_calls.json",
@@ -41,14 +41,14 @@ SHARED: Final[Mapping[str, tuple[str, ...]]] = {
         "crypto/fixtures/get_all_crypto_orders/001.json",
         "crypto/fixtures/get_crypto_positions/001.json",
         "crypto/fixtures/load_crypto_profile/001.json",
-        "documents/export/fixtures/get_all_crypto_orders/001.json",
+        "order_export/fixtures/get_all_crypto_orders/001.json",
         "options/lookups/fixtures/index-get_chains-SPX/001.json",
         "options/positions/fixtures/get_aggregate_open_positions/001.json",
         "options/positions/fixtures/get_events/002.json",
         "options/positions/fixtures/get_open_option_positions/001.json",
     ),
     "instrument_aapl.json": (
-        "documents/export/fixtures/get_symbol_by_url/001.json",
+        "order_export/fixtures/get_symbol_by_url/001.json",
         "market_data/lookups/fixtures/get_instrument_by_url/001.json",
         "market_data/lookups/fixtures/get_name_by_url/001.json",
         "market_data/lookups/fixtures/get_symbol_by_url/001.json",
@@ -136,7 +136,7 @@ SHARED: Final[Mapping[str, tuple[str, ...]]] = {
         "option_orders/spreads/fixtures/get_option_order_info/001.json",
     ),
     "option_orders_page.json": (
-        "documents/export/fixtures/get_all_option_orders/001.json",
+        "order_export/fixtures/get_all_option_orders/001.json",
         "option_orders/history/fixtures/get_all_open_option_orders/001.json",
         "option_orders/history/fixtures/get_all_option_orders/001.json",
     ),
@@ -165,12 +165,12 @@ SHARED: Final[Mapping[str, tuple[str, ...]]] = {
         "stock_orders/tax_lots/fixtures/order.json",
     ),
     "stock_orders_page_1.json": (
-        "documents/export/fixtures/get_all_stock_orders/001.json",
+        "order_export/fixtures/get_all_stock_orders/001.json",
         "stock_orders/cancels/fixtures/get_all_open_stock_orders/001.json",
         "stock_orders/history/fixtures/get_all_stock_orders/001.json",
     ),
     "stock_orders_page_2.json": (
-        "documents/export/fixtures/get_all_stock_orders/002.json",
+        "order_export/fixtures/get_all_stock_orders/002.json",
         "stock_orders/cancels/fixtures/get_all_open_stock_orders/002.json",
         "stock_orders/history/fixtures/get_all_stock_orders/002.json",
     ),

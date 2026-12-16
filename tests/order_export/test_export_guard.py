@@ -11,7 +11,8 @@ import pytest
 
 from greenrobin_stocks import Client, LoginRequiredError, RequestRefusedError
 from tests.conftest import API, HttpMock
-from tests.documents.export.support import (
+from tests.harness import HarnessRun
+from tests.order_export.support import (
     ACCOUNT,
     CRYPTO_ACCOUNTS_URL,
     CRYPTO_ORDERS_URL,
@@ -34,7 +35,6 @@ from tests.documents.export.support import (
     requested,
     stock_order,
 )
-from tests.harness import HarnessRun
 from tests.request.leak_check import leak_check
 
 pytestmark = pytest.mark.unit
@@ -200,7 +200,7 @@ def test_the_export_logs_nothing_of_its_own(
 
     names = {record.name for record in caplog.records}
     assert any(name.startswith("greenrobin_stocks._request") for name in names)
-    assert not any(name.startswith("greenrobin_stocks._documents") for name in names)
+    assert not any(name.startswith("greenrobin_stocks._order_export") for name in names)
 
 
 # A repeated export reads everything again

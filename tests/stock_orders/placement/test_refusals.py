@@ -429,6 +429,20 @@ def test_a_by_dollar_amount_under_one_dollar_is_refused(
     assert str(raised.value) == f"amount_in_dollars must be at least $1, not {value}"
 
 
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [(n, v) for n in taking("amount_in_dollars") for v in ("1.005", "12.3456", "1.001000")],
+)
+def test_a_by_dollar_amount_past_whole_cents_is_refused_not_rounded(
+    client: Client, http: HttpMock, name: str, value: str
+):
+    raised = refuse(client, http, name, ValueError, "^amount_in_dollars", amount_in_dollars=value)
+
+    assert str(raised.value) == (
+        f"amount_in_dollars is {value}, but a dollar amount takes at most 2 decimal places"
+    )
+
+
 MARKET_ORDERS: list[tuple[str, str, dict[str, object]]] = [
     ("order_buy_market", "buy", {}),
     ("order_buy_fractional_by_quantity", "buy", {}),

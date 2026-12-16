@@ -197,7 +197,7 @@ takes it:
 5. The prices: `limit_price` before `stop_price`, or `price`, or `trail_amount`.
 6. Any other required input.
 
-Three kinds of method take part of their input keyword-only instead:
+Some methods take part of their input keyword-only instead:
 
 - A method that places an option order takes the contract keyword-only: `expiration_date`,
   `strike` and `option_type` for one leg, `spread` for several legs.
@@ -207,6 +207,8 @@ Three kinds of method take part of their input keyword-only instead:
 - A method that moves money between two of the login's accounts
   (`transfer_funds_between_accounts`) takes both account numbers keyword-only, with no default:
   `from_account_number` and `to_account_number`.
+- The watchlist symbol edits (`post_symbols_to_watchlist` and `delete_symbols_from_watchlist`)
+  take the list's `name` keyword-only, with no default.
 
 `sign_crypto_api_request` takes `method` before `path`, as an HTTP request line does
 ([Raw requests to the official Crypto Trading API](#raw-requests-to-the-official-crypto-trading-api)).
@@ -222,7 +224,8 @@ as callers pass them. `trail_type` has no default because a default would choose
 `trail_amount` means: with 3.4.16's `"percentage"` default, `order_sell_trailing_stop("X", 10, 5)`
 placed a 5% trail where the call reads as a $5 one. Passed by position, the two accounts of
 `transfer_funds_between_accounts` can be swapped silently, and the money then moves the other
-way.
+way. A watchlist edit's list name and its symbols are both `str`, so a name passed by position
+can be taken for a symbol.
 
 **Mark:** Review
 
@@ -577,8 +580,10 @@ may close when they are done. Closing the client that opened it ends it.
   client. Every other end raises from the loop: a refused message, a stream that Robinhood ends
   or whose connection is lost, a stream silent for longer than the method's documented bound. An
   unknown symbol raises, naming it, before the stream is opened; R-8's one-entry-per-symbol
-  exception doesn't apply. A symbol the lookup knows but the stream answers under another
-  spelling isn't caught: its events don't match the symbol sent, and the stream doesn't update.
+  exception doesn't apply. A symbol is subscribed under the stream's spelling, a share class's
+  `.` written as `/` (`BRK/B` for `BRK.B`), and each update carries the caller's. A symbol the
+  lookup knows but the stream answers under any other spelling isn't caught: its events don't
+  match the symbol sent, and the stream doesn't update.
 - **Waiting.** On `Client`, the calling thread waits for each update. On `AsyncClient`, every
   wait (the lookup, the opening, each update and the close) is awaited, so other tasks run
   meanwhile and nothing blocks the event loop.
@@ -653,10 +658,9 @@ apart:
   an empty or 2xx `text/plain` reply.
 - The POST is sent once, and sent again only after a 401 that renews the session (the official
   API's POSTs, `post_crypto_api_raw` included, are never resent).
-- When the POST that places an order fails after it may have reached Robinhood, such as on a 5xx,
-  a read or write timeout or a connection dropped after sending, the exception carries the note
-  "The order may have been placed, so read the open orders and the recent order history before
-  placing it again." A bank transfer's POST carries "The transfer may have been made: read the
+- When the POST that places an order fails after it may have reached Robinhood, the exception
+  carries the note "The order may have been placed, so read the open orders and the recent order
+  history before placing it again." A bank transfer's POST carries "The transfer may have been made: read the
   bank transfers before trying again." A transfer between accounts carries "The transfer may have
   been made: read get_unified_transfers() before trying again." A POST sent with
   `post_crypto_api_raw` carries "Robinhood may have acted on this request: before sending it
@@ -667,8 +671,9 @@ apart:
   "The cancel may have been accepted, so read the order back before cancelling it again."; the
   cancels a cancel-all sends carry none, since its run counts each failed cancel, and the official
   Crypto Trading API's cancel carries none either. Each of these POSTs, and the one that unlinks a
-  bank account, carries its note on a 408 or 409 too, since such an answer may come to a request
-  Robinhood took; any other 4xx refusal and a POST never sent carry no note.
+  bank account, carries its note after exactly the failures
+  [When an order may have been placed](error-handling.md#when-an-order-may-have-been-placed)
+  lists, by status, as ones Robinhood may have acted on; a POST never sent carries none.
 - `transfer_funds_between_accounts`' docstring and the error guide say which of its
   `UnexpectedResponseError`s were raised before the transfer's create request was sent.
 - After a timeout or one of these failures, a caller reads the open orders and the recent
@@ -733,14 +738,18 @@ and the Attributes entry still matches each field to its key in `.raw`.
 ### M-2 A field missing, null or "" reads None
 
 A field Robinhood leaves out of its answer, sends as `null` or sends as `""` reads `None`, so
-every field's annotation includes `None`. A value that is present but can't be read as the
+its annotation includes `None`. The exception is a field the library never returns its model
+without: every read that returns the model refuses a record lacking the field, keeps only
+records naming the value the call sent, or sets the field itself. That field is typed without
+`None`, as `FuturesQuote.instrument_id` is. A value that is present but can't be read as the
 field's kind raises `UnreadableFieldError` (R-6); it never reads as `None`.
 
 **Applies to:** every field of every exported model.
 
 **Reason:** Robinhood leaves a field out, or blanks it, from one record to the next. One reading
 of the three lets a caller test `is None` once, and an unreadable value fails the read rather
-than passing for an absent one.
+than passing for an absent one. A field typed without `None` passes into the next call with no
+check, as a quote's `instrument_id` does into `get_futures_contract_by_id`.
 
 **Mark:** Review
 
@@ -775,8 +784,9 @@ allow and a naive point in time gets wrong across zones. A-5 splits arguments th
 ### M-5 .raw holds the payload as received
 
 Every model has `.raw`: the payload it was read from, the same object, unchanged, every key the
-model doesn't declare included. A nested model's `.raw` is its own part of the payload. A key the
-model doesn't declare never fails a read.
+model doesn't declare included, unless the model's docstring says otherwise: a model the library
+builds or combines says there what its `.raw` holds. A nested model's `.raw` is its own part of
+the payload. A key the model doesn't declare never fails a read.
 
 **Applies to:** every exported model.
 

@@ -6,6 +6,7 @@ would send the wrong account's URL. A refusal case registers every reply a sale 
 so a check that let the call through would show up as requests sent.
 """
 
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -138,11 +139,21 @@ def test_with_a_limit_price_it_places_the_limit_sell_of_the_total_with_the_lot_f
     ],
 )
 def test_lot_quantities_and_the_total_are_sent_exactly_as_written(
-    client: Client, http: HttpMock, quantities: tuple[object, object], sent: list[str], total: str
+    client: Client,
+    http: HttpMock,
+    quantities: tuple[Decimal | str | int, Decimal | str | int],
+    sent: list[str],
+    total: str,
 ):
     answer_sale(http)
 
-    client.order_sell_tax_lot(SYMBOL, [lot(quantities[0]), lot(quantities[1], LOT_B)])
+    client.order_sell_tax_lot(
+        SYMBOL,
+        [
+            {"open_lot_id": LOT_A, "quantity": quantities[0]},
+            {"open_lot_id": LOT_B, "quantity": quantities[1]},
+        ],
+    )
 
     body = posted(http)
     assert [entry["quantity"] for entry in body["tax_lots"]] == sent
@@ -155,7 +166,13 @@ def test_lot_quantities_and_the_total_are_sent_exactly_as_written(
 def test_each_lot_id_is_sent_trimmed(client: Client, http: HttpMock):
     answer_sale(http)
 
-    client.order_sell_tax_lot(SYMBOL, [lot("10", f" {LOT_A} "), lot("0.5", f"{LOT_B}\t")])
+    client.order_sell_tax_lot(
+        SYMBOL,
+        [
+            {"open_lot_id": f" {LOT_A} ", "quantity": "10"},
+            {"open_lot_id": f"{LOT_B}\t", "quantity": "0.5"},
+        ],
+    )
 
     assert [entry["open_lot_id"] for entry in posted(http)["tax_lots"]] == [LOT_A, LOT_B]
 

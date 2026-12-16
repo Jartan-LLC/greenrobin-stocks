@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from greenrobin_stocks._models.base import (
     Model,
+    guaranteed,
     number_field,
     text_field,
     timestamp_field,
@@ -104,7 +105,7 @@ class CryptoApiBidAsk(Model):
         timestamp: When the prices were taken, a timezone-aware timestamp.
     """
 
-    symbol: str | None = text_field()
+    symbol: str = guaranteed(text_field())
     price: Decimal | None = number_field()
     bid_inclusive_of_sell_spread: Decimal | None = number_field()
     sell_spread: Decimal | None = number_field()
@@ -132,10 +133,10 @@ class CryptoApiEstimatedPrice(Model):
         timestamp: When the price was estimated, a timezone-aware timestamp.
     """
 
-    symbol: str | None = text_field()
-    side: str | None = text_field()
+    symbol: str = guaranteed(text_field())
+    side: str = guaranteed(text_field())
     price: Decimal | None = number_field()
-    quantity: Decimal | None = number_field()
+    quantity: Decimal = guaranteed(number_field())
     bid_inclusive_of_sell_spread: Decimal | None = number_field()
     sell_spread: Decimal | None = number_field()
     ask_inclusive_of_buy_spread: Decimal | None = number_field()

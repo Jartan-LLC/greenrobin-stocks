@@ -168,11 +168,11 @@ def _read_exact(value: Decimal | str, name: str) -> Decimal:
     return result
 
 
-def exceeds_size(number: Decimal) -> bool:
+def _exceeds_size(number: Decimal) -> bool:
     """Tell whether ``number`` has more than 100 digits before or after the decimal point.
 
-    The size bound on a number a caller sends. A number read from a response has its own
-    bound, on its exponent, in :mod:`greenrobin_stocks._models.number_fields`.
+    ``_check_size``'s bound on a number a caller sends. A number read from a response has its
+    own bound, on its exponent, in :mod:`greenrobin_stocks._models.number_fields`.
 
     Args:
         number: A finite ``Decimal``.
@@ -181,9 +181,9 @@ def exceeds_size(number: Decimal) -> bool:
         Whether ``number``, written out in full, has more than 100 digits on a side.
 
     Example:
-        >>> exceeds_size(Decimal("1E+100"))
+        >>> _exceeds_size(Decimal("1E+100"))
         True
-        >>> exceeds_size(Decimal("9" * 100 + "." + "9" * 100))
+        >>> _exceeds_size(Decimal("9" * 100 + "." + "9" * 100))
         False
     """
     exponent = number.as_tuple().exponent
@@ -193,7 +193,7 @@ def exceeds_size(number: Decimal) -> bool:
 
 
 def _check_size(number: Decimal, name: str) -> Decimal:
-    if exceeds_size(number):
+    if _exceeds_size(number):
         # The value isn't shown: an int this long would fill the message.
         msg = f"{name} must have at most {_MAX_DIGITS} digits on each side of the decimal point"
         raise ValueError(msg)

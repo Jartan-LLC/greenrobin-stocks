@@ -20,9 +20,9 @@ class RequestFailedError(GreenrobinStocksError):
 
     A request sent with the client's session and answered 401 is sent again once, after the session
     is renewed. A method whose Raises section gives a note adds it to ``__notes__`` when its POST
-    fails after it was sent, except by a 4xx refusal other than a 408 or 409, since Robinhood may
-    have acted on that POST; a POST never sent gets none. The note is printed with the traceback,
-    not in the message.
+    fails after it was sent in a way Robinhood may have acted on, which the error guide's "When
+    an order may have been placed" section states by status; a POST never sent gets none. The
+    note is printed with the traceback, not in the message.
 
     Attributes:
         method: The request's method, upper-case, such as ``"GET"``.
@@ -69,19 +69,6 @@ class RequestFailedError(GreenrobinStocksError):
             message += f": {detail}"
         super().__init__(message)
 
-    def __reduce__(self) -> tuple[object, ...]:
-        """Rebuild from the message and attributes, so the exception pickles and copies.
-
-        The default rebuilds with ``cls(*args)``, which the keyword-only constructor refuses.
-        """
-        return (_rebuilt, (type(self), self.args), self.__dict__)
-
-
-def _rebuilt(cls: type[RequestFailedError], args: tuple[object, ...]) -> RequestFailedError:
-    # Skips ``__init__``: the message in ``args`` is already built and redacted, and the
-    # attributes come back from the state ``__reduce__`` passes beside it.
-    return cls.__new__(cls, *args)
-
 
 def mark_unsent(error: RequestFailedError) -> None:
     """Record that the send ``error`` reports never reached Robinhood.
@@ -111,9 +98,13 @@ def unsent(error: RequestFailedError) -> bool:
 class RequestRefusedError(RequestFailedError):
     """Robinhood answered with a status outside 200 to 299, such as a rejected order.
 
-    A redirect left unfollowed, one without a ``Location``, raises it too. ``status`` and
-    ``body`` hold Robinhood's answer: for a rejection, its reason. A 5xx isn't a rejection: an
-    order whose POST gets one may have been placed.
+    A redirect the library doesn't follow raises it too: one without a ``Location``; one whose
+    hop would carry a POST, PATCH or DELETE, with its body, to a URL off Robinhood's HTTPS
+    hosts (``Client`` says which redirects keep the method); and any redirect answering an
+    official Crypto Trading API request, which follows none. ``status`` and ``body`` hold
+    Robinhood's answer: for a rejection, its reason. Not every status is a rejection: the error
+    guide's "When an order may have been placed" section says after which ones an order may
+    have been placed.
     """
 
     _phrase: ClassVar[str] = "Robinhood refused"
@@ -122,11 +113,14 @@ class RequestRefusedError(RequestFailedError):
 class UnexpectedResponseError(RequestFailedError):
     """Robinhood answered with a success status and a body the call can't use.
 
-    Raised for a body that isn't JSON where JSON is expected, an empty body to a GET, a page
-    without a ``results`` list, a page whose ``next`` link leads off Robinhood's HTTPS hosts
-    or back to a page already read, a reply to an order's or a cancel's POST that can't be
-    read as an order, which Robinhood may have acted on, and an answer whose content encoding
-    can't be decoded.
+    Raised for a body that isn't JSON where JSON is expected; an empty body to a GET; a page
+    without a ``results`` list; a page whose ``next`` link leads off Robinhood's HTTPS hosts
+    or back to a page already read; a page of an official Crypto Trading API read whose
+    ``next`` link leaves that API's host or path, or holds a dot segment or a user name; a
+    page whose ``next`` cursor isn't a non-empty string or asks again for a page already read;
+    a POST's success reply that can't be read as the record the call returns (an order, a bank
+    transfer or bank account, a transfer between accounts, or a watchlist), which Robinhood may
+    have acted on; and an answer whose content encoding can't be decoded.
 
     From ``transfer_funds_between_accounts``, the ``url`` names the request the answer came
     from; that method's docstring and the error guide say which of them mean the transfer's

@@ -95,10 +95,11 @@ def sort_open_orders(
 
     An order is named only by an id :func:`~greenrobin_stocks._orders.ids.is_order_id` accepts,
     so every id the run sends is one path segment, whatever the area's model reads; an order
-    the builder refuses, with no id or with an id that rule refuses is unnamed. Paging over a history that changes during the read may list an order twice: a named order
-    is kept once, since a second cancel would be refused and report a cancelled order as
-    failed, and an unnamed record is kept once, judged by its JSON with sorted keys, so it is
-    counted once. Membership is a key lookup, not a list scan.
+    the builder refuses, with no id, or with an id that rule refuses is unnamed. Paging over a
+    history that changes during the read may list an order twice: a named order is kept once,
+    since a second cancel would be refused and report a cancelled order as failed, and an
+    unnamed record is kept once, judged by its JSON with sorted keys, so it is counted once.
+    Membership is a key lookup, not a list scan.
 
     Args:
         items: The open orders only, each with the accounts its request named.

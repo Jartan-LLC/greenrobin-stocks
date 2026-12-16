@@ -16,6 +16,7 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     Session,
     Side,
     caller_prices,
+    check_dollar_cents,
     check_dollar_minimum,
     check_market_time_in_force,
     check_positive,
@@ -352,6 +353,24 @@ def test_an_amount_under_one_dollar_is_refused(text: str) -> None:
         ValueError, f"amount_in_dollars must be at least $1, not {text}"
     ) as caught:
         check_dollar_minimum(Decimal(text))
+    assert type(caught.value) is ValueError
+
+
+# check_dollar_cents
+
+
+@pytest.mark.parametrize("text", ["1", "1.5", "1.25", "1.2500", "1E+3"])
+def test_an_amount_in_whole_cents_passes(text: str) -> None:
+    check_dollar_cents(Decimal(text))
+
+
+@pytest.mark.parametrize("text", ["1.005", "1.251", "1.000001"])
+def test_an_amount_past_whole_cents_is_refused(text: str) -> None:
+    with _raises_exactly(
+        ValueError,
+        f"amount_in_dollars is {text}, but a dollar amount takes at most 2 decimal places",
+    ) as caught:
+        check_dollar_cents(Decimal(text))
     assert type(caught.value) is ValueError
 
 

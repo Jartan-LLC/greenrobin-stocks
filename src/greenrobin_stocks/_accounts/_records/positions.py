@@ -23,6 +23,7 @@ from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
     converted_field,
+    guaranteed,
     id_field,
     number_field,
     text_field,
@@ -45,10 +46,11 @@ def _reasons(value: object) -> list[str]:
 class StockPosition(Model):
     """One stock position of one account: the shares held and what they cost.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be ``None``
-    when Robinhood leaves it out or sends it null. Quantities and prices are exact ``Decimal``
-    values, as Robinhood wrote them. These fields came back ``null`` in every live read, so
-    they stay in ``.raw``: ``clearing_interday_close_quantity``,
+    It declares the fields below; every other key is in ``.raw``. Every field but
+    ``account_number``, which the read checks names an account asked, may be ``None`` when Robinhood
+    leaves it out, sends it null or sends an empty string. Quantities and prices are exact
+    ``Decimal`` values, as Robinhood wrote them. These fields came back ``null`` in every live read,
+    so they stay in ``.raw``: ``clearing_interday_close_quantity``,
     ``clearing_interday_net_proceeds`` and ``clearing_intraday_realized_gain_loss``.
 
     Attributes:
@@ -111,7 +113,7 @@ class StockPosition(Model):
     instrument_id: str | None = id_field()
     account: str | None = text_field()
     symbol: str | None = text_field()
-    account_number: str | None = text_field()
+    account_number: str = guaranteed(text_field())
     account_number_rhs: str | None = text_field()
     brokerage_account_type: str | None = text_field()
     quantity: Decimal | None = number_field()
@@ -138,7 +140,7 @@ class StockPosition(Model):
     ipo_allocated_quantity: Decimal | None = number_field()
     ipo_dsp_allocated_quantity: Decimal | None = number_field()
     validated_short_quantity: Decimal | None = number_field()
-    avg_cost_affected_reason: list[str] | None = converted_field(_reasons)
+    avg_cost_affected_reason: list[str] | None = converted_field(_reasons, "a list of strings")
     has_selectable_lots: bool | None = boolean_field()
     custom_tax_lot_selection_eligible: bool | None = boolean_field()
     is_primary_account: bool | None = boolean_field()

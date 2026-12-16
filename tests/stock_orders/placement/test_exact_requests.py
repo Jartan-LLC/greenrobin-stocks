@@ -130,10 +130,10 @@ BRANCHES: list[Branch] = [
         },
     ),
     (
-        # 1 / 0.381250 rounded up to 6 places: 2.622951 x 0.381250 = 1.00000006875.
+        # Robinhood's dollar-based order: the amount as written, no quantity, price or collar.
         "buy-fractional-by-price",
         "order_buy_fractional_by_price",
-        {"symbol": SYMBOL, "amount_in_dollars": "1"},
+        {"symbol": SYMBOL, "amount_in_dollars": "1.00"},
         {
             "account": DEFAULT_URL,
             "instrument": INSTRUMENT_URL,
@@ -141,24 +141,22 @@ BRANCHES: list[Branch] = [
             "ask_price": "0.3813",
             "bid_price": "0.3812",
             "bid_ask_timestamp": STAMP,
-            "quantity": "2.622951",
-            "order_form_version": 4,
-            "type": "limit",
+            "dollar_based_amount": {"amount": "1.00", "currency_code": "USD"},
+            "order_form_version": 7,
+            "position_effect": "open",
+            "type": "market",
             "trigger": "immediate",
-            "price": "0.3813",
-            "preset_percent_limit": "0.05",
             "ref_id": REF_ID,
             "time_in_force": "gfd",
             "side": "buy",
             "market_hours": "regular_hours",
-            "extended_hours": False,
         },
     ),
     (
-        # 1 / 0.381249 (the bid) rounded up to 6 places: 2.622958 x 0.381249 = 1.000000114542.
+        # Robinhood's dollar-based order, closing: the amount as written, no quantity or price.
         "sell-fractional-by-price",
         "order_sell_fractional_by_price",
-        {"symbol": SYMBOL, "amount_in_dollars": "1"},
+        {"symbol": SYMBOL, "amount_in_dollars": "1.00"},
         {
             "account": DEFAULT_URL,
             "instrument": INSTRUMENT_URL,
@@ -166,15 +164,15 @@ BRANCHES: list[Branch] = [
             "ask_price": "0.3813",
             "bid_price": "0.3812",
             "bid_ask_timestamp": STAMP,
-            "quantity": "2.622958",
-            "order_form_version": 4,
+            "dollar_based_amount": {"amount": "1.00", "currency_code": "USD"},
+            "order_form_version": 7,
+            "position_effect": "close",
             "type": "market",
             "trigger": "immediate",
             "ref_id": REF_ID,
             "time_in_force": "gfd",
             "side": "sell",
             "market_hours": "regular_hours",
-            "extended_hours": False,
         },
     ),
     # Limit orders in each session: the sub-$1 value is the limit price.

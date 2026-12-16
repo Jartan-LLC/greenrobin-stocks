@@ -85,9 +85,10 @@ class SyncMethods(SyncCore):
                 a success answer whose body is neither empty nor JSON. After one, read
                 ``get_unified_transfers()`` before calling again. An empty or JSON success answer
                 the call can't use carries no note: it raises ``UnexpectedResponseError``.
-            UnexpectedResponseError: A page of the account listing or of the accounts offered
-                for transfers isn't a page of results, or links off Robinhood's hosts, or an
-                offered account holding an asked number can't be read; no money has moved.
+            UnexpectedResponseError: A page of the account listing isn't a page of results,
+                or links off Robinhood's hosts; or a page of the accounts offered for transfers
+                isn't a page of results, or links off Robinhood's hosts, or an offered account
+                holding an asked number can't be read; no money has moved.
                 Robinhood's validation not accepting the transfer, and an answer to the first
                 POST that asks for an action or can't be used, raise it before the transfer's
                 create request is sent: the error's ``url`` names the request. A reply to the
@@ -174,9 +175,10 @@ class AsyncMethods(AsyncCore):
                 a success answer whose body is neither empty nor JSON. After one, read
                 ``get_unified_transfers()`` before calling again. An empty or JSON success answer
                 the call can't use carries no note: it raises ``UnexpectedResponseError``.
-            UnexpectedResponseError: A page of the account listing or of the accounts offered
-                for transfers isn't a page of results, or links off Robinhood's hosts, or an
-                offered account holding an asked number can't be read; no money has moved.
+            UnexpectedResponseError: A page of the account listing isn't a page of results,
+                or links off Robinhood's hosts; or a page of the accounts offered for transfers
+                isn't a page of results, or links off Robinhood's hosts, or an offered account
+                holding an asked number can't be read; no money has moved.
                 Robinhood's validation not accepting the transfer, and an answer to the first
                 POST that asks for an action or can't be used, raise it before the transfer's
                 create request is sent: the error's ``url`` names the request. A reply to the

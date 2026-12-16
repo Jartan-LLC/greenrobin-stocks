@@ -13,9 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks import AsyncClient, Client, _order_export
 from greenrobin_stocks._core import REMOVED_NAMES
-from greenrobin_stocks._documents import _export
 from tests.client.imports_support import is_slot_import_forbidden
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import raised
@@ -79,28 +78,30 @@ RAISES = {
 
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 MIXINS = [
-    pytest.param(_export.SyncMethods, id="sync"),
-    pytest.param(_export.AsyncMethods, id="async"),
+    pytest.param(_order_export.SyncMethods, id="sync"),
+    pytest.param(_order_export.AsyncMethods, id="async"),
 ]
 
-PACKAGE = Path(_export.__file__).parent
-# The slot roots. The crypto slot has no read that returns its order or currency-pair pages
-# unbuilt, so the export reads those pages itself through paginate, by the URLs its root binds,
-# and builds only what it writes.
+PACKAGE = Path(_order_export.__file__).parent
+# The slot roots, and one module below a root (noted in place). The crypto slot has no read
+# that returns its order or currency-pair pages unbuilt, so the export reads those pages itself
+# through paginate, by the URLs its root binds, and builds only what it writes.
 PROVIDERS = {
     "greenrobin_stocks._accounts",
     "greenrobin_stocks._stock_orders",
     "greenrobin_stocks._option_orders",
     "greenrobin_stocks._crypto",
     "greenrobin_stocks._market_data",
+    # The instrument-URL check symbol_by_url applies, bound only here, not by the slot root.
+    "greenrobin_stocks._market_data._lookups",
 }
 SHARED = {
     "greenrobin_stocks._core",
     "greenrobin_stocks._core.files",
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.base",
-    "greenrobin_stocks._documents._keys",
-    "greenrobin_stocks._documents._paths",
+    "greenrobin_stocks._models.model",
+    "greenrobin_stocks._inputs.path_input",
 }
 
 
@@ -143,7 +144,7 @@ def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
 
 
 def test_the_export_exports_nothing():
-    assert _export.__all__ == []
+    assert _order_export.__all__ == []
 
 
 @pytest.mark.parametrize("mixin", MIXINS)
@@ -152,8 +153,8 @@ def test_the_mixins_hold_the_three_methods(mixin: type):
 
 
 def test_the_clients_compose_the_mixins():
-    assert _export.SyncMethods in Client.__mro__
-    assert _export.AsyncMethods in AsyncClient.__mro__
+    assert _order_export.SyncMethods in Client.__mro__
+    assert _order_export.AsyncMethods in AsyncClient.__mro__
 
 
 # Imports: the stdlib, the shared modules, the slot's helpers and the providers' private names
@@ -182,7 +183,7 @@ def is_allowed(module: str) -> bool:
         return False
     if module.split(".", maxsplit=1)[0] in sys.stdlib_module_names:
         return True
-    own = _export.__name__
+    own = _order_export.__name__
     return module in PROVIDERS or module in SHARED or module == own or module.startswith(f"{own}.")
 
 

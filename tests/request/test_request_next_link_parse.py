@@ -14,8 +14,9 @@ import pytest
 
 from greenrobin_stocks import Client, UnexpectedResponseError
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._crypto_trading_api.routes import SIGNED_PAGE_HOST, SIGNED_PATH_PREFIX
 from greenrobin_stocks._request import JSONValue, SigningInput, paginate, pagination
-from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST, SIGNED_PATH_PREFIX, SignedMode
+from greenrobin_stocks._request.signing import SignedMode
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.request.support import API, OTHER_HOST, assert_unchained, run_built

@@ -5,7 +5,8 @@ field, whose value is the specifier of the field's kind. A field is read from th
 of its own name, unless the class statement's ``keys`` names another for it. ``build`` reads a
 payload into the model, converting every declared field at once. Each specifier is
 declared to return its value type or ``None``, so a type checker checks the annotation
-against it.
+against it; ``guaranteed`` wraps the specifier of a field every path handing the model to a
+caller fills in, so its annotation leaves ``None`` out.
 
 The kinds that need no other model are ``FieldKind`` values: a kind module declares its
 specifiers as ``kind_field(<its FieldKind>)``. A nested model and a list of models are this
@@ -28,6 +29,7 @@ if sys.version_info >= (3, 14):
     import annotationlib
 
 _M = TypeVar("_M", bound="Model")
+_T = TypeVar("_T")
 
 # The metadata key of a declared field's kind.
 _KIND = "greenrobin_stocks.kind"
@@ -128,6 +130,33 @@ def model_list_field(model: type[_M]) -> list[_M] | None:
     return dataclasses.field(default=None, metadata={_KIND: _NestedKind(model, many=True)})
 
 
+def guaranteed(declaration: _T | None) -> _T:
+    """Type a field without ``None``: one every path handing its model to a caller fills in.
+
+    Wrap the field's specifier, as in ``account_number: str = guaranteed(text_field())``.
+    It changes the declared type only: at run time it returns ``declaration`` itself, so
+    ``build`` reads the field as before, and a payload without it still reads ``None``.
+    The guarantee is each such path's own: it refuses a record without the field, keeps
+    only records naming a value it sent, or sets the field itself.
+
+    Args:
+        declaration: The field's specifier, such as ``text_field()``.
+
+    Returns:
+        ``declaration``, unchanged, for a class attribute annotated without ``None``.
+
+    Example:
+        >>> from greenrobin_stocks._models.base import Model, build, guaranteed, text_field
+        >>> class Lot(Model):
+        ...     account_number: str = guaranteed(text_field())
+        >>> build(Lot, {"account_number": "5SYN0001"}).account_number
+        '5SYN0001'
+        >>> build(Lot, {}).account_number is None
+        True
+    """
+    return cast("_T", declaration)
+
+
 class Model:
     """The base of the response models: declared fields read by attribute, and ``.raw``.
 
@@ -196,10 +225,14 @@ class Model:
 
     @property
     def raw(self) -> Mapping[str, Any]:
-        """The payload this model was read from, as received: the same object, unchanged.
+        """The data this model was read from.
+
+        Unless the model's description says otherwise, this is the response object as
+        received, the same object and unchanged.
 
         A model constructed directly, rather than by ``build``, reads as one built from an
-        empty payload: every field ``None``, and ``.raw`` an empty read-only mapping.
+        empty payload: every field ``None``, a field typed without ``None`` included, and
+        ``.raw`` an empty read-only mapping.
         """
         return self._payload
 
@@ -338,7 +371,7 @@ def build(model: type[_M], payload: object) -> _M:
         ...     print(error)
         Quote.symbol: expected a string
     """
-    return _build(model, payload, model.__name__)
+    return _build(model, payload, model.__name__, None)
 
 
 def read_field(model: type[Model], payload: object, *names: str) -> object:
@@ -409,16 +442,14 @@ def read_field(model: type[Model], payload: object, *names: str) -> object:
     # Each step repeats _build's object check and _read's absent rule; the field itself is
     # read by _read, so its kind, absent rule and message are build's.
     value = payload
-    path = model.__name__
-    for name, key in zip(names, keys, strict=True):
+    for depth, key in enumerate(keys):
         if not isinstance(value, Mapping):
-            msg = f"{path}: expected {_OBJECT}"
-            raise UnreadableFieldError(msg)
+            path = ".".join(names[:depth]) or None
+            raise UnreadableFieldError(model=model.__name__, path=path, expected=_OBJECT)
         value = cast("Mapping[str, Any]", value).get(key)
-        path = f"{path}.{name}"
         if value is None or (isinstance(value, str) and not value):
             return None
-    return _read(kind, value, path)
+    return _read(kind, value, model.__name__, ".".join(names))
 
 
 def _keyed_kinds(model: type[Model]) -> dict[str, tuple[str, FieldKind | _NestedKind]]:
@@ -499,29 +530,30 @@ def _attribute(instance: object, fields: frozenset[str] | None, name: str) -> st
     raise TypeError(msg)
 
 
-def _build(model: type[_M], payload: object, path: str) -> _M:
+# ``owner`` is the outermost model's name and ``path`` the attribute path from it, kept apart
+# because the error carries them apart; ``path`` is ``None`` for the outermost payload.
+def _build(model: type[_M], payload: object, owner: str, path: str | None) -> _M:
     if not isinstance(payload, Mapping):
-        msg = f"{path}: expected {_OBJECT}"
-        raise UnreadableFieldError(msg)
+        raise UnreadableFieldError(model=owner, path=path, expected=_OBJECT)
     payload = cast("Mapping[str, Any]", payload)
     instance = object.__new__(model)
     object.__setattr__(instance, "_payload", payload)
     for name, key, kind in _KINDS.get(model, ()):
-        value = _read(kind, payload.get(key), f"{path}.{name}")
+        field_path = name if path is None else f"{path}.{name}"
+        value = _read(kind, payload.get(key), owner, field_path)
         object.__setattr__(instance, name, value)
     return instance
 
 
-def _read(kind: FieldKind | _NestedKind, value: object, path: str) -> object:
+def _read(kind: FieldKind | _NestedKind, value: object, owner: str, path: str) -> object:
     if value is None or (isinstance(value, str) and not value):
         return None
     if isinstance(kind, _NestedKind):
-        return _read_nested(kind, value, path)
+        return _read_nested(kind, value, owner, path)
     read, result = _convert(kind, value)
     if not read:
         # Raised outside the except block, so the caught error isn't its context.
-        msg = f"{path}: expected {kind.description}"
-        raise UnreadableFieldError(msg)
+        raise UnreadableFieldError(model=owner, path=path, expected=kind.description)
     return result
 
 
@@ -535,11 +567,10 @@ def _convert(kind: FieldKind, value: object) -> tuple[bool, object]:
         return False, None
 
 
-def _read_nested(kind: _NestedKind, value: object, path: str) -> object:
+def _read_nested(kind: _NestedKind, value: object, owner: str, path: str) -> object:
     if not kind.many:
-        return _build(kind.model, value, path)
+        return _build(kind.model, value, owner, path)
     if not isinstance(value, list):
-        msg = f"{path}: expected {_OBJECTS}"
-        raise UnreadableFieldError(msg)
+        raise UnreadableFieldError(model=owner, path=path, expected=_OBJECTS)
     items = cast("list[object]", value)
-    return [_build(kind.model, item, f"{path}[{index}]") for index, item in enumerate(items)]
+    return [_build(kind.model, item, owner, f"{path}[{index}]") for index, item in enumerate(items)]

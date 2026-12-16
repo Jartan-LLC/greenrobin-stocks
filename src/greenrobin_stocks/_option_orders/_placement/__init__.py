@@ -113,10 +113,11 @@ or ``url``, or for an opening order its ``tradability`` and, read by id, its ``s
 
 Without ``account_number``, ``DefaultAccountError`` means Robinhood lists no account, or lists
 several and marks none or several as the default. Before the order's POST,
-``UnexpectedResponseError`` means a read answered with something other than what was asked for,
-such as a page of the account listing that isn't a page of results or links off Robinhood's
-hosts. ``UnreadableFieldError`` means a read answered with a value a field can't read, such as
-an account listing entry that isn't a JSON object, an ``is_default`` that can't be read (without
-``account_number``), an ``account_number`` that isn't a string (given ``account_number``), or
-an account with no URL, no number, a number that isn't ASCII letters and digits, or a URL that
-doesn't name its number."""
+``UnexpectedResponseError`` is raised when one of these holds. A page of the account listing
+isn't a page of results, or links off Robinhood's hosts; or another read answered with something
+other than what was asked for. ``UnreadableFieldError`` is raised before the POST when one of
+these holds. A listed entry isn't a JSON object; or a read answered with a value a field can't
+read, such as an ``is_default`` that can't be read (without ``account_number``), an
+``account_number`` that isn't a string (given ``account_number``), or an account with no URL,
+no number, a number that isn't ASCII letters and digits, or a URL that doesn't name its
+number."""

@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from greenrobin_stocks._models.base import (
     Model,
+    guaranteed,
     id_field,
     model_list_field,
     number_field,
@@ -30,8 +31,9 @@ __all__: list[str] = [
 class EventContractQuote(Model):
     """An event contract's quote, with its exact Yes ask price.
 
-    Robinhood's quote holds more keys than the model declares; they stay in ``.raw``. Every
-    field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Robinhood's quote holds more keys than the model declares; they stay in ``.raw``.
+    ``instrument_id`` is always set: every quote read refuses a quote naming no id it sent. Every
+    other field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
 
     Attributes:
         instrument_id: The contract's id, a hyphenated UUID.
@@ -41,7 +43,7 @@ class EventContractQuote(Model):
         updated_at: When the quote was made, a timezone-aware timestamp.
     """
 
-    instrument_id: str | None = id_field()
+    instrument_id: str = guaranteed(id_field())
     symbol: str | None = text_field()
     yes_ask_price: Decimal | None = number_field()
     updated_at: datetime.datetime | None = timestamp_field()

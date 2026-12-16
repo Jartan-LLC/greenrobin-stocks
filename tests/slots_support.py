@@ -12,6 +12,7 @@ SLOTS = [
     "_option_orders",
     "_crypto",
     "_documents",
+    "_order_export",
     "_futures",
     "_streaming",
     "_crypto_trading_api",

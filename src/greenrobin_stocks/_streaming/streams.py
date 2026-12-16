@@ -9,7 +9,7 @@ closing the connection.
 """
 
 import collections
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator, Mapping
 from dataclasses import dataclass
 from types import TracebackType
 from typing import Self
@@ -29,13 +29,14 @@ from greenrobin_stocks._streaming.protocol import Kind
 class _Feed:
     """What both streams hold: the state, the subscription, the buffer and the two clocks.
 
+    ``symbols`` maps each subscribed symbol, as the stream spells it, to the caller's.
     ``last_received`` and ``last_sent`` are read from the client's clock: when the last
     message of any kind arrived, and when the client last sent one.
     """
 
     state: ClientState
     subscription: Subscription
-    symbols: frozenset[str]
+    symbols: Mapping[str, str]
     buffer: collections.deque[StockQuoteUpdate]
     last_received: float
     last_sent: float
@@ -47,7 +48,7 @@ def _new_feed(state: ClientState, subscription: Subscription) -> _Feed:
     return _Feed(
         state,
         subscription,
-        frozenset(subscription.symbols),
+        protocol.subscribed_symbols(subscription.symbols),
         collections.deque(),
         opened_at,
         opened_at,

@@ -436,7 +436,7 @@ def test_an_average_cost_reason_not_a_list_of_strings_raises(
         client.get_open_stock_positions()
 
     assert str(raised.value) == (
-        "StockPosition.avg_cost_affected_reason: expected a value _reasons accepts"
+        "StockPosition.avg_cost_affected_reason: expected a list of strings"
     )
 
 

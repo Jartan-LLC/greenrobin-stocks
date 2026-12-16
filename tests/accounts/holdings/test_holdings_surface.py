@@ -249,13 +249,16 @@ def test_the_absent_values_rule_is_written_into_each_docstring(owner: object):
     assert words(ABSENT_VALUES) in words(doc)
 
 
-def test_the_batch_sizes_stated_are_the_market_data_lookups_own():
-    phrase = (
-        f"in batches of {INSTRUMENTS_BATCH} ids, {QUOTES_BATCH} symbols and "
-        f"{FUNDAMENTALS_BATCH} symbols,"
-    )
+def test_the_batch_sizes_are_named_by_the_market_data_lookups_constants():
+    doc = words(routines.__doc__ or "")
+    sizes = {
+        "INSTRUMENTS_BATCH": INSTRUMENTS_BATCH,
+        "QUOTES_BATCH": QUOTES_BATCH,
+        "FUNDAMENTALS_BATCH": FUNDAMENTALS_BATCH,
+    }
 
-    assert phrase in words(routines.__doc__ or "")
+    assert [name for name in sizes if name not in doc] == []
+    assert [size for size in sizes.values() if re.search(rf"\b{size}\b", doc)] == []
 
 
 SPHINX = pytest.mark.skipif(

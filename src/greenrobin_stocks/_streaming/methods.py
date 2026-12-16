@@ -22,9 +22,9 @@ class SyncMethods(SyncCore):
         arrive, blocking the calling thread while it waits.
 
         An update holds only what its message carries: a field it doesn't carry reads ``None``,
-        and nothing is merged from an earlier update. An event Robinhood sends under another
-        spelling of a symbol, such as ``BRK/B`` for ``BRK.B``, is dropped, so that symbol gives
-        no update. The Limitations page lists what isn't known about Robinhood's stream.
+        and nothing is merged from an earlier update. A share-class symbol such as ``BRK.B`` is
+        subscribed as the stream spells it, ``BRK/B``, and its updates' ``symbol`` reads
+        ``BRK.B``. The Limitations page lists what isn't known about Robinhood's stream.
 
         A quiet market isn't an error. The library keeps the connection alive only while the
         loop waits for the next update, so a loop that spends a minute or more on one update
@@ -92,9 +92,9 @@ class AsyncMethods(AsyncCore):
         opening, each update and the close) is awaited, so other tasks keep running.
 
         An update holds only what its message carries: a field it doesn't carry reads ``None``,
-        and nothing is merged from an earlier update. An event Robinhood sends under another
-        spelling of a symbol, such as ``BRK/B`` for ``BRK.B``, is dropped, so that symbol gives
-        no update. The Limitations page lists what isn't known about Robinhood's stream.
+        and nothing is merged from an earlier update. A share-class symbol such as ``BRK.B`` is
+        subscribed as the stream spells it, ``BRK/B``, and its updates' ``symbol`` reads
+        ``BRK.B``. The Limitations page lists what isn't known about Robinhood's stream.
 
         A quiet market isn't an error. The library keeps the connection alive only while the
         loop waits for the next update, so a loop that spends a minute or more on one update

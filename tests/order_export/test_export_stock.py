@@ -14,7 +14,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from tests.conftest import API as API_ROOT, HttpMock
-from tests.documents.export.support import (
+from tests.order_export.support import (
     ACCOUNT,
     DEFAULT_QUERY,
     INSTRUMENTS_URL,
@@ -392,6 +392,41 @@ def test_an_order_to_read_by_url_without_an_instrument_raises(
 
     assert raised.value.field == "instrument"
     assert requested(http) == [LISTING, DEFAULT_READ]
+    assert files_under(tmp_path) == []
+
+
+# An unmatched order's instrument link the lookup's rule refuses raises, with no lookup
+
+
+BAD_LINKS = [
+    pytest.param(f"https://example.com/instruments/{ID_1}/", id="off-host"),
+    pytest.param(f"http://api.robinhood.com/instruments/{ID_1}/", id="http"),
+    pytest.param(f"{API_ROOT}/instruments/{ID_1}/?x=1", id="query"),
+    pytest.param(f"{API_ROOT}/instruments/{ID_1}/#x", id="fragment"),
+    pytest.param(f"{API_ROOT}/accounts/{ID_1}/", id="other-path"),
+    pytest.param(f"{API_ROOT}/instruments/{ID_1}/extra/", id="longer-path"),
+]
+
+
+@pytest.mark.parametrize("link", BAD_LINKS)
+def test_an_unmatched_orders_bad_instrument_link_raises_before_its_lookup(
+    client: Client, http: HttpMock, tmp_path: Path, link: str
+):
+    unmatched = stock_order(2, on_instrument=1, instrument=link)
+    register_history(http, [stock_order(1, on_instrument=2), unmatched])
+    register_instruments(http, [ID_2, ID_1], [instrument_record(ID_2, "BBB"), None])
+
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf"^Unexpected answer: GET {ORDERS_URL}: an order's instrument must ",
+    ) as raised:
+        client.export_completed_stock_orders(tmp_path, file_name="stocks")
+
+    assert raised.value.status is None
+    assert raised.value.body == unmatched
+    assert isinstance(raised.value.__cause__, ValueError)
+    assert link not in str(raised.value)
+    assert requested(http)[2:] == [f"GET {INSTRUMENTS_URL}?ids={ID_2}%2C{ID_1}"]
     assert files_under(tmp_path) == []
 
 

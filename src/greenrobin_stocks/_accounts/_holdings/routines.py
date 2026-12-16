@@ -6,9 +6,10 @@ step, each account's positions, each portfolio, the instruments by id, the quote
 fundamentals, then each account's dividends when asked. The quotes and fundamentals
 requests are both left out when no holding that isn't inactive has a symbol, and the
 fundamentals requests when every quote names an instrument no holding has. The
-instruments, quotes and fundamentals are read in batches of 75 ids, 500 symbols and 100
-symbols, so their requests grow by one per batch, and a read grows by one at each page
-boundary. Every failure raises for the whole call; nothing is remembered between calls.
+instruments, quotes and fundamentals are read in batches, of ``INSTRUMENTS_BATCH`` ids,
+``QUOTES_BATCH`` symbols and ``FUNDAMENTALS_BATCH`` symbols (``_market_data``'s constants),
+so their requests grow by one per batch, and a read grows by one at each page boundary. Every
+failure raises for the whole call; nothing is remembered between calls.
 """
 
 from collections.abc import Sequence
@@ -157,8 +158,9 @@ def _open_positions(
         # A position without an instrument id can't be batched; dropping it would thin the
         # holdings silently.
         if position.instrument_id is None:
-            msg = "StockPosition.instrument_id: expected a hyphenated UUID"
-            raise UnreadableFieldError(msg)
+            raise UnreadableFieldError(
+                model="StockPosition", path="instrument_id", expected="a hyphenated UUID"
+            )
         instrument_id = position.instrument_id.lower()
         by_instrument.setdefault(instrument_id, []).append(position)
         checked.append(OpenPosition(position=position, instrument_id=instrument_id))

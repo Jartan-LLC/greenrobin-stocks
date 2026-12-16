@@ -20,6 +20,7 @@ from greenrobin_stocks._banking._bank_records import (
     ANOTHER_ACCOUNT_REASON,
     check_amount,
     names_another_account,
+    refusal_messages,
     refuse_ira,
 )
 from greenrobin_stocks._banking._internal_transfers.models import InternalTransfer
@@ -148,22 +149,13 @@ def check_individual(entries: tuple[JSONValue, ...], name: str) -> None:
         ValueError: An entry is an IRA, of no type, or of another type, checked in that order.
         UnreadableFieldError: An entry holds a value ``Account`` can't read.
     """
-    untyped_message = (
-        f"{name} names an account whose type Robinhood didn't send, so it can't be shown "
-        "not to be an IRA"
-    )
-    accounts = refuse_ira(entries, ira_message=_ira_message(name), untyped_message=untyped_message)
+    ira_message, untyped_message = refusal_messages(name)
+    accounts = refuse_ira(entries, ira_message=ira_message, untyped_message=untyped_message)
     if any(a.brokerage_account_type != INDIVIDUAL for a in accounts):
         raise ValueError(
             f"{name} isn't an individual brokerage account: this method transfers only between "
             "individual accounts"
         )
-
-
-def _ira_message(name: str) -> str:
-    return (
-        f"{name} names a retirement account (IRA): transfers into or out of an IRA aren't supported"
-    )
 
 
 def offered_accounts(offered: list[JSONValue]) -> list[tuple[str, dict[str, JSONValue]]]:
@@ -204,7 +196,7 @@ def offered_id(
     # Any ``ira_`` type gets the IRA message, kinds ``Account.is_ira`` doesn't know included;
     # every type but ``rhs`` is refused below whatever its message.
     if any(kind.startswith("ira_") for kind in kinds):
-        raise ValueError(_ira_message(name))
+        raise ValueError(refusal_messages(name)[0])
     if kinds != [BROKERAGE]:
         raise ValueError(f"{name} names an account not offered for transfers between accounts")
     account_id = matched[0].get("account_id")

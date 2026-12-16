@@ -7,7 +7,7 @@ the steps its kind has:
   symbol; quantity, limit_price, stop_price; side, time_in_force, market_hours; session;
   whole share and quantity places; price band; market time in force.
 - ``dollar_order`` (the fractional-by-price methods): symbol; amount_in_dollars; side,
-  time_in_force, market_hours; session; dollar minimum; market time in force.
+  time_in_force, market_hours; session; dollar minimum, then whole cents; market time in force.
 - ``trailing_order`` (the trailing-stop methods): symbol; quantity, trail_amount; side,
   trail_type, time_in_force, market_hours; session; whole share. A trailing stop isn't a
   market order, so the market time-in-force rule passes it by kind.
@@ -65,6 +65,10 @@ MARKET_SELL_GTC = (
     ValueError,
     "time_in_force 'gtc' is refused for a market sell, which takes 'gfd': pass "
     'time_in_force="gfd"',
+)
+CENTS = (
+    ValueError,
+    "amount_in_dollars is 1.005, but a dollar amount takes at most 2 decimal places",
 )
 EXTENDED = (
     ValueError,
@@ -181,9 +185,32 @@ PAIRS = [
     case(
         "order_buy_fractional_by_price",
         DOLLAR_CALL,
+        (ValueError, "amount_in_dollars must be at least $1, not 0.005"),
+        "minimum-cents",
+        amount_in_dollars="0.005",
+    ),
+    case(
+        "order_buy_fractional_by_price",
+        DOLLAR_CALL,
         (ValueError, "amount_in_dollars must be at least $1, not 0.5"),
         "minimum-market-tif",
         amount_in_dollars="0.5",
+        time_in_force="gtc",
+    ),
+    case(
+        "order_buy_fractional_by_price",
+        DOLLAR_CALL,
+        CENTS,
+        "cents-market-tif",
+        amount_in_dollars="1.005",
+        time_in_force="gtc",
+    ),
+    case(
+        "order_sell_fractional_by_price",
+        DOLLAR_CALL,
+        CENTS,
+        "cents-market-tif",
+        amount_in_dollars="1.005",
         time_in_force="gtc",
     ),
     # trailing_order, through order_trailing_stop
@@ -476,6 +503,7 @@ STEP_ORDER = [
     "check_quantity",
     "check_prices",
     "check_dollar_minimum",
+    "check_dollar_cents",
     "check_market_time_in_force",
 ]
 STEP_CHECKS = set(STEP_ORDER)

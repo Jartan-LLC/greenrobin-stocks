@@ -1,7 +1,7 @@
 """On both clients: a stock order reads only the quote side its kind needs.
 
-A market buy is collared from the ask, a by-dollar buy is sized and collared from the ask, and a
-by-dollar sell is sized from the bid. Every other quoted kind takes the caller's prices or none.
+A market buy is collared from the ask. A by-dollar order sends its amount, which Robinhood sizes
+the order from. Every other quoted kind takes the caller's prices or none.
 A needed side the quote lacks refuses the order before its POST; a side the order doesn't need
 is sent as Robinhood quoted it, ``null`` when the quote has none. A trailing stop is computed
 from the last trade price and sends neither side (``test_sent_values.py``).
@@ -41,10 +41,10 @@ SENT = {ASK: "0.3813", BID: "0.3812"}
 ORDERS: list[tuple[str, dict[str, object], str | None]] = [
     ("order_buy_market", {}, ASK),
     ("order_buy_fractional_by_quantity", {}, ASK),
-    ("order_buy_fractional_by_price", {}, ASK),
+    ("order_buy_fractional_by_price", {}, None),
     ("order_sell_market", {}, None),
     ("order_sell_fractional_by_quantity", {}, None),
-    ("order_sell_fractional_by_price", {}, BID),
+    ("order_sell_fractional_by_price", {}, None),
     ("order_buy_limit", {}, None),
     ("order_sell_limit", {}, None),
     ("order_buy_stop_loss", {}, None),

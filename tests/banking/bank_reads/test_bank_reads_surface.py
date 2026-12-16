@@ -27,6 +27,7 @@ from greenrobin_stocks import (
     Client,
     RequestFailedError,
     RequestRefusedError,
+    UnexpectedResponseError,
     UnifiedTransfer,
     UnreadableFieldError,
 )
@@ -63,6 +64,7 @@ RETURNS = {
 READ_RAISES: set[type[BaseException]] = {
     LoginRequiredError,
     RequestFailedError,
+    UnexpectedResponseError,
     UnreadableFieldError,
 }
 RAISES: dict[str, set[type[BaseException]]] = {

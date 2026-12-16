@@ -1,8 +1,8 @@
 """The export routines: one per kind of order, each ending in the CSV's one write.
 
 Each is a routine over a client's ``ClientState``, in this order: the input checks and the
-file name, before any effect; the CSV's location, with the check that its folder exists,
-before any request; for the stock and option exports, the account listing, which names the
+file name, before any effect; the CSV's location, with the checks that its folder exists and
+that nothing but a regular file is at its path, before any request; for the stock and option exports, the account listing, which names the
 accounts to read; for the crypto export, the crypto account listing, which refuses a login with
 several crypto accounts; the order history, every page, as Robinhood sent it; the orders it
 writes, the only ones built, each checked to be of an account asked for, the stock export's
@@ -15,7 +15,7 @@ Which orders are written is decided by ``rows.py``'s rules on each record before
 """
 
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
 from greenrobin_stocks._accounts import (
     AccountsAsked,
@@ -33,8 +33,22 @@ from greenrobin_stocks._crypto import (
     UnknownCryptoPairError,
     read_account_entries,
 )
-from greenrobin_stocks._documents._export.files import csv_locator, csv_name, csv_saver
-from greenrobin_stocks._documents._export.rows import (
+from greenrobin_stocks._inputs.path_input import check_directory, check_file_name
+from greenrobin_stocks._market_data import (
+    StockInstrument,
+    instruments_for_ids,
+    symbol_by_url,
+)
+from greenrobin_stocks._market_data._lookups import check_instrument_url
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.model import read_field
+from greenrobin_stocks._option_orders import (
+    OPTION_ORDERS_URL,
+    OptionOrder,
+    list_option_order_items,
+)
+from greenrobin_stocks._order_export.files import csv_locator, csv_name, csv_saver
+from greenrobin_stocks._order_export.rows import (
     CRYPTO_COLUMNS,
     OPTION_COLUMNS,
     STOCK_COLUMNS,
@@ -46,20 +60,7 @@ from greenrobin_stocks._documents._export.rows import (
     stock_kind,
     stock_rows,
 )
-from greenrobin_stocks._documents._keys import read_key
-from greenrobin_stocks._documents._paths import check_directory, check_file_name
-from greenrobin_stocks._market_data import (
-    StockInstrument,
-    instruments_for_ids,
-    symbol_by_url,
-)
-from greenrobin_stocks._models.base import build
-from greenrobin_stocks._option_orders import (
-    OPTION_ORDERS_URL,
-    OptionOrder,
-    list_option_order_items,
-)
-from greenrobin_stocks._request import IncompleteResponseError, paginate
+from greenrobin_stocks._request import IncompleteResponseError, UnexpectedResponseError, paginate
 from greenrobin_stocks._stock_orders import (
     ORDERS_URL as STOCK_ORDERS_URL,
     StockOrder,
@@ -82,16 +83,20 @@ def stock_export(
     Raises:
         TypeError: An input of the wrong type, ``account_number`` a set or a generator
             included; nothing is sent.
-        ValueError: ``dir_path`` is empty, a number in ``account_number`` isn't ASCII letters and
-            digits or the sequence is empty, or ``file_name`` would place the file outside it or has
-            no name to put ``.csv`` on, such as one ending in a separator, and nothing is sent; or,
+        ValueError: ``dir_path`` is empty, ``dir_path`` or ``file_name`` holds a NUL character, a
+            number in ``account_number`` isn't ASCII letters and digits or the sequence is empty,
+            or ``file_name`` would place the file outside it or has no name to put ``.csv`` on,
+            such as ``"."`` or one ending in a separator, and nothing is sent; or,
             after the listing read, a number isn't one of the listed accounts, or matches two of
             them only when letter case is ignored.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
+        OSError: The CSV's path names a directory (``IsADirectoryError``), a FIFO or another
+            file that isn't a regular file, or a file the user can't write; nothing is sent.
+            Or, at the write, the file couldn't be written.
         DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
             several and marks none or several as the default.
-        UnexpectedResponseError: As ``_asked_place`` raises it for a written order, besides
-            the reads' own cases.
+        UnexpectedResponseError: As ``_asked_place`` raises it for a written order, or
+            ``_stock_symbols`` for an order's instrument link, besides the reads' own cases.
     """
     target, numbers = yield from _opening(state, "stock", dir_path, file_name, account_number)
     accounts = yield from read_accounts_asked(state, numbers)
@@ -135,12 +140,16 @@ def option_export(
     Raises:
         TypeError: An input of the wrong type, ``account_number`` a set or a generator
             included; nothing is sent.
-        ValueError: ``dir_path`` is empty, a number in ``account_number`` isn't ASCII letters and
-            digits or the sequence is empty, or ``file_name`` would place the file outside it or has
-            no name to put ``.csv`` on, such as one ending in a separator, and nothing is sent; or,
+        ValueError: ``dir_path`` is empty, ``dir_path`` or ``file_name`` holds a NUL character, a
+            number in ``account_number`` isn't ASCII letters and digits or the sequence is empty,
+            or ``file_name`` would place the file outside it or has no name to put ``.csv`` on,
+            such as ``"."`` or one ending in a separator, and nothing is sent; or,
             after the listing read, a number isn't one of the listed accounts, or matches two of
             them only when letter case is ignored.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
+        OSError: The CSV's path names a directory (``IsADirectoryError``), a FIFO or another
+            file that isn't a regular file, or a file the user can't write; nothing is sent.
+            Or, at the write, the file couldn't be written.
         DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
             several and marks none or several as the default.
         UnexpectedResponseError: As ``_asked_place`` raises it for a written order, besides
@@ -168,9 +177,13 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: ``dir_path`` is empty, or ``file_name`` would place the file outside it or
-            has no name to put ``.csv`` on, such as one ending in a separator; nothing is sent.
+        ValueError: ``dir_path`` is empty, ``dir_path`` or ``file_name`` holds a NUL character,
+            or ``file_name`` would place the file outside it or has no name to put ``.csv`` on,
+            such as ``"."`` or one ending in a separator; nothing is sent.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
+        OSError: The CSV's path names a directory (``IsADirectoryError``), a FIFO or another
+            file that isn't a regular file, or a file the user can't write; nothing is sent.
+            Or, at the write, the file couldn't be written.
     """
     target, _ = yield from _opening(state, "crypto", dir_path, file_name)
     yield from read_account_entries(state)
@@ -191,8 +204,8 @@ def _opening(
     """Check an export's inputs, then locate its CSV: the opening every export shares.
 
     The checks run in one order, ``dir_path``, ``file_name``, then ``account_number`` for an
-    export that takes it, all before any effect; the CSV's location, with its folder's check,
-    follows, before any request. So a bad input raises its own error even when the folder is
+    export that takes it, all before any effect; the CSV's location, with its folder's check and
+    the probe of the file at its path, follows, before any request. So a bad input raises its own error even when the folder is
     missing too.
 
     Returns:
@@ -240,11 +253,17 @@ def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list
 
     The distinct instrument ids go to ``instruments/?ids=`` reads, ``INSTRUMENTS_BATCH`` per
     request; an order without an id, or whose id no record matches, is read by its
-    ``instrument`` URL, each distinct URL once. Nothing is sent when ``orders`` is empty.
+    ``instrument`` URL, each distinct URL once, after the lookup's own check of that URL.
+    Nothing is sent when ``orders`` is empty.
 
     Raises:
         IncompleteResponseError: A matched instrument has no ``symbol``, or an order to read
             by URL has no ``instrument``.
+        UnexpectedResponseError: An order to read by URL has an ``instrument`` that isn't an
+            ``https`` instrument URL on a Robinhood host with no query, fragment or user name;
+            nothing more is sent.
+            Its ``body`` is the order as Robinhood sent it, it is raised from the check's
+            ``ValueError``, and its message names no URL.
     """
     ids = list(dict.fromkeys(o.instrument_id for o in orders if o.instrument_id is not None))
     answer = yield from instruments_for_ids(state, ids)
@@ -262,16 +281,36 @@ def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list
         if url is None:
             raise IncompleteResponseError("instrument")
         if url not in by_url:
+            _check_instrument_link(order, url)
             by_url[url] = yield from symbol_by_url(state, url)
         symbols.append(by_url[url])
     return symbols
+
+
+def _check_instrument_link(order: StockOrder, url: str) -> None:
+    """Refuse ``order``'s ``instrument`` by the rule ``symbol_by_url`` applies, before its read.
+
+    The check's ``ValueError`` names an argument the caller never passed, so it becomes
+    Robinhood's bad answer, as an off-host ``download_url`` does.
+
+    Raises:
+        UnexpectedResponseError: ``url`` isn't an ``https`` instrument URL on a Robinhood host
+            with no query, fragment or user name; ``body`` is the order as sent, raised from the
+            ``ValueError``.
+    """
+    try:
+        check_instrument_url(url, argument="an order's instrument")
+    except ValueError as error:
+        raise UnexpectedResponseError(
+            method="GET", url=STOCK_ORDERS_URL, body=order.raw, detail=str(error)
+        ) from error
 
 
 def _pair_symbols(state: ClientState, orders: list[CryptoOrder]) -> Routine[list[str]]:
     """Return each order's symbol, its pair's asset code then quote code, from one pairs read.
 
     Nothing is sent when ``orders`` is empty. Of pairs sharing an id, the first is used.
-    Only ``id`` is read from a pair before it is kept (see ``_keys``); an unreadable ``id``
+    Only ``id`` is read from a pair before it is kept (``read_field``); an unreadable ``id``
     raises.
 
     Raises:
@@ -287,7 +326,7 @@ def _pair_symbols(state: ClientState, orders: list[CryptoOrder]) -> Routine[list
     items = yield from paginate(state, CURRENCY_PAIRS_URL)
     by_id: dict[str, CryptoCurrencyPair] = {}
     for item in items:
-        pair_id = read_key(CryptoCurrencyPair, item, "id")
+        pair_id = cast("str | None", read_field(CryptoCurrencyPair, item, "id"))
         if pair_id is not None and pair_id in named and pair_id not in by_id:
             by_id[pair_id] = build(CryptoCurrencyPair, item)
     symbols: list[str] = []

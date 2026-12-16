@@ -27,7 +27,7 @@ class _Record:
 
 def _builder(payload: JSONValue | None) -> _Record:
     if not isinstance(payload, dict):
-        raise UnreadableFieldError("_Record: expected a JSON object")
+        raise UnreadableFieldError(model="_Record", path=None, expected="a JSON object")
     value = payload.get("id")
     return _Record(value if isinstance(value, str) else None)
 

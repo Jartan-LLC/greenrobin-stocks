@@ -2,6 +2,7 @@
 
 import datetime
 from decimal import Decimal
+from typing import cast
 
 from greenrobin_stocks._models.base import (
     Model,
@@ -57,7 +58,8 @@ class StockOrder(Model):
     """A stock order, as Robinhood records it: placed, open, filled or cancelled.
 
     Its instrument, position and account are its fields' ids and URLs; reading an order
-    reads none of them. Every field may be ``None`` when Robinhood leaves it out, and every
+    reads none of them. ``account_number`` is the number of the account it is of, read from
+    its ``account`` URL. Every field may be ``None`` when Robinhood leaves it out, and every
     other key Robinhood sends is in ``.raw``. These fields came back ``null`` or empty in
     every live read, so they stay in ``.raw``: ``agent_display_name``, ``agent_id``,
     ``approval_id``, ``canceled_agent_id``, ``canceled_agent_name``, ``ftt_fees``,
@@ -180,3 +182,17 @@ class StockOrder(Model):
     tax_lot_selection_type: str | None = text_field()
     user_cancel_request_state: str | None = text_field()
     user_uuid: str | None = text_field()
+
+    @property
+    def account_number(self) -> str | None:
+        """The number of the account the order is of, read from its ``account`` URL.
+
+        On a read of the default account or of the accounts given, the open-order read and
+        cancel-all included, it is in the listing's spelling: the read matches the number against
+        the account listing, and this is the listed number it matched, as
+        ``StockHolding.account_number`` holds it. On a read of one order, or the order a cancel
+        or a placement answers with, no listing is matched and it is the number as the URL
+        spells it. ``None`` when that URL names no account, and on a model not built by a client
+        method.
+        """
+        return cast("str | None", vars(self).get("_account_number"))

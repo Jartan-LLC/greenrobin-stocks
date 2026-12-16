@@ -8,8 +8,11 @@ import httpx2
 import pytest
 
 from greenrobin_stocks._documents._watchlists.lists import LISTS_URL
-from greenrobin_stocks._documents._watchlists.management import MANAGED_LISTS_URL, list_url
-from greenrobin_stocks._request import user_profile_url
+from greenrobin_stocks._documents._watchlists.management import (
+    MANAGED_LISTS_URL,
+    USER_PROFILE_URL,
+    list_url,
+)
 from tests.conftest import HttpMock
 from tests.integration.final_gate_offline import FinalGateRefusal
 
@@ -52,7 +55,7 @@ class WatchlistServer:
         assert self.handle is not None
         request.read()
         url = str(request.url).split("?", 1)[0]
-        if request.method == "GET" and url == user_profile_url():
+        if request.method == "GET" and url == USER_PROFILE_URL:
             self.http.get(url, json={"id": OWNER_ID})
         elif request.method == "GET" and url == LISTS_URL:
             self.http.get(url, json={"results": list(self.lists), "next": None})

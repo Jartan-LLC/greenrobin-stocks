@@ -13,7 +13,6 @@ not in ``ENDED_STATES``, read with a first page of ``OPEN_ORDERS_PAGE_SIZE`` thr
 refuses the first page's ``limit``.
 """
 
-import contextlib
 import datetime
 from dataclasses import dataclass
 
@@ -30,8 +29,9 @@ from greenrobin_stocks._crypto_trading_api.order_vocabulary import (
     CryptoApiSide,
 )
 from greenrobin_stocks._crypto_trading_api.reads import read_account_number
-from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST, checked_path
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._crypto_trading_api.signed import (
+    next_page_path,
     signed_exchange,
     signed_pages,
     signed_request,
@@ -179,20 +179,11 @@ def _first_and_following(state: ClientState, first: JSONValue) -> Routine[list[J
     link = first.get("next")
     if link is None or link == "":
         return results
-    following = yield from signed_pages(state, _next_path(link, first))
+    path = next_page_path(state, link)
+    if path is None:
+        raise _unusable(first, "next link refused")
+    following = yield from signed_pages(state, path)
     return [*results, *following]
-
-
-def _next_path(link: JSONValue, first: JSONValue) -> str:
-    """Return the path of the first page's ``next`` link, refusing one off the official paths.
-
-    The character after the host must be ``/``, so no userinfo, port or other host follows
-    it; the path must pass ``checked_path``, so the keys sign nothing outside ``/api/``.
-    """
-    if isinstance(link, str) and link.startswith(OFFICIAL_HOST + "/"):
-        with contextlib.suppress(ValueError):
-            return checked_path(link.removeprefix(OFFICIAL_HOST))
-    raise _unusable(first, "next link refused")
 
 
 def _unusable(first: JSONValue, detail: str) -> UnexpectedResponseError:

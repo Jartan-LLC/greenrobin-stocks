@@ -13,7 +13,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from tests.conftest import HttpMock
-from tests.documents.export.support import (
+from tests.order_export.support import (
     BTC_PAIR,
     CRYPTO_ACCOUNTS_URL,
     CRYPTO_HEADER,

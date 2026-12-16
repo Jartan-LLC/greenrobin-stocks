@@ -48,7 +48,7 @@ def prepare_order(
         spec: The checked order.
         account_number: The account to act on, or ``None`` for the default account.
         order_form_version: The ``order_form_version`` the body sends, unless the order is
-            a trailing stop.
+            a trailing stop or a by-dollar order.
 
     Returns:
         A new body for each call, which the caller may extend before sending it.
@@ -65,8 +65,7 @@ def prepare_order(
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The instrument has no ``url`` or has a ``min_tick_size``
             not above zero, or the quote price the order is computed from is absent, zero or
-            negative: a market or by-dollar buy's ask, a by-dollar sell's bid, or a trailing
-            stop's last trade price.
+            negative: a market buy's ask or a trailing stop's last trade price.
         UnreadableFieldError: A record holds a value its model can't read.
         RequestFailedError: A read failed.
     """

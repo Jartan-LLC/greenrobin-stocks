@@ -17,6 +17,7 @@ from greenrobin_stocks._models.base import (
     converted_field,
     count_field,
     date_field,
+    guaranteed,
     id_field,
     model_field,
     model_list_field,
@@ -31,8 +32,9 @@ class Fundamentals(Model):
     """A stock's fundamentals: its day's prices and volume, ratios, dividend and company facts.
 
     ``symbol`` reads the symbol asked for: Robinhood's record doesn't carry it, so ``.raw``
-    doesn't hold it. Every field is ``None`` when Robinhood leaves it out, sends ``null``
-    or sends ``""``. Fields not listed here stay reachable through ``.raw``.
+    doesn't hold it. ``instrument`` is always set: the read refuses a
+    record naming no instrument it sent. Every other field is ``None`` when Robinhood leaves
+    it out, sends ``null`` or sends ``""``. Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         open: The day's opening price.
@@ -99,7 +101,7 @@ class Fundamentals(Model):
     record_date: dt.date | None = date_field()
     num_employees: int | None = count_field()
     year_founded: int | None = count_field()
-    instrument: str | None = text_field()
+    instrument: str = guaranteed(text_field())
     description: str | None = text_field()
     ceo: str | None = text_field()
     headquarters_city: str | None = text_field()
@@ -177,7 +179,8 @@ class StockHistoricalBar(Model):
 class StockHistoricalSeries(Model):
     """One stock's price history: its bars over the span asked, one per interval.
 
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    ``symbol`` is always set: the read refuses a series naming no symbol it sent. Every other
+    field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
@@ -192,7 +195,7 @@ class StockHistoricalSeries(Model):
             it leaves the field out or sends ``null``.
     """
 
-    symbol: str | None = text_field()
+    symbol: str = guaranteed(text_field())
     interval: str | None = text_field()
     span: str | None = text_field()
     bounds: str | None = text_field()
@@ -374,7 +377,7 @@ class NewsArticle(Model):
     currency_id: str | None = text_field()
     num_clicks: int | None = count_field()
     published_at: dt.datetime | None = timestamp_field()
-    related_instruments: list[str] | None = converted_field(id_list)
+    related_instruments: list[str] | None = converted_field(id_list, "a list of hyphenated UUIDs")
 
 
 class Split(Model):

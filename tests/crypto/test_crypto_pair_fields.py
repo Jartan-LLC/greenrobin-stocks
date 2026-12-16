@@ -150,33 +150,48 @@ def test_a_monetization_model_sent_as_an_empty_string_reads_as_one():
 
 
 @pytest.mark.parametrize(
-    ("name", "value", "reader"),
+    ("name", "value", "expected"),
     [
-        pytest.param("features", [1, "x"], "_whole_numbers", id="features-not-a-number"),
-        pytest.param("features", [1, None], "_whole_numbers", id="features-null-item"),
-        pytest.param("features", [1, ""], "_whole_numbers", id="features-empty-item"),
-        pytest.param("features", [1, True], "_whole_numbers", id="features-boolean-item"),
-        pytest.param("features", [1, 2.5], "_whole_numbers", id="features-fraction"),
-        pytest.param("features", 1, "_whole_numbers", id="features-not-a-list"),
+        pytest.param("features", [1, "x"], "a list of whole numbers", id="features-not-a-number"),
+        pytest.param("features", [1, None], "a list of whole numbers", id="features-null-item"),
+        pytest.param("features", [1, ""], "a list of whole numbers", id="features-empty-item"),
+        pytest.param("features", [1, True], "a list of whole numbers", id="features-boolean-item"),
+        pytest.param("features", [1, 2.5], "a list of whole numbers", id="features-fraction"),
+        pytest.param("features", 1, "a list of whole numbers", id="features-not-a-list"),
         pytest.param(
-            "order_book_zoom_multipliers", ["1", "x"], "_decimal_numbers", id="zoom-not-a-number"
+            "order_book_zoom_multipliers",
+            ["1", "x"],
+            "a list of decimal numbers",
+            id="zoom-not-a-number",
         ),
         pytest.param(
-            "order_book_zoom_multipliers", ["1", None], "_decimal_numbers", id="zoom-null-item"
+            "order_book_zoom_multipliers",
+            ["1", None],
+            "a list of decimal numbers",
+            id="zoom-null-item",
         ),
         pytest.param(
-            "order_book_zoom_multipliers", ["1", ""], "_decimal_numbers", id="zoom-empty-item"
+            "order_book_zoom_multipliers",
+            ["1", ""],
+            "a list of decimal numbers",
+            id="zoom-empty-item",
         ),
         pytest.param(
-            "order_book_zoom_multipliers", ["1", " 2"], "_decimal_numbers", id="zoom-space"
+            "order_book_zoom_multipliers", ["1", " 2"], "a list of decimal numbers", id="zoom-space"
         ),
-        pytest.param("supported_monetization_models", ["a", 1], "_texts", id="models-number"),
-        pytest.param("supported_monetization_models", ["a", None], "_texts", id="models-null-item"),
-        pytest.param("supported_monetization_models", "a", "_texts", id="models-not-a-list"),
+        pytest.param(
+            "supported_monetization_models", ["a", 1], "a list of strings", id="models-number"
+        ),
+        pytest.param(
+            "supported_monetization_models", ["a", None], "a list of strings", id="models-null-item"
+        ),
+        pytest.param(
+            "supported_monetization_models", "a", "a list of strings", id="models-not-a-list"
+        ),
     ],
 )
 def test_a_list_holding_an_item_of_another_kind_raises_naming_the_field(
-    name: str, value: object, reader: str
+    name: str, value: object, expected: str
 ):
     payload = pair()
     payload[name] = value
@@ -184,7 +199,7 @@ def test_a_list_holding_an_item_of_another_kind_raises_naming_the_field(
     with pytest.raises(UnreadableFieldError) as raised:
         build(CryptoCurrencyPair, payload)
 
-    assert str(raised.value) == f"CryptoCurrencyPair.{name}: expected a value {reader} accepts"
+    assert str(raised.value) == f"CryptoCurrencyPair.{name}: expected {expected}"
 
 
 def test_the_pairs_null_or_empty_key_stays_in_raw():

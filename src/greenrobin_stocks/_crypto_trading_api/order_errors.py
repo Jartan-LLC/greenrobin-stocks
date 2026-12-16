@@ -11,7 +11,6 @@ and the status.
 """
 
 from collections.abc import Callable
-from functools import partial
 from typing import Literal
 
 from greenrobin_stocks._core import GreenrobinStocksError
@@ -69,15 +68,6 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
         """
         super().__init__(message)
         self.client_order_id = client_order_id
-
-    def __reduce__(self) -> tuple[object, ...]:
-        """Rebuild with the client order id, so the exception pickles and copies.
-
-        The default rebuilds with ``cls(*args)``, which the keyword-only ``client_order_id``
-        refuses. Each subclass uses its request-path kind's ``__reduce__``, first in its MRO.
-        """
-        rebuild = partial(type(self), client_order_id=self.client_order_id)
-        return (rebuild, self.args, self.__dict__)
 
 
 # Said of a 2xx answer that can't be read: Robinhood answered with success.

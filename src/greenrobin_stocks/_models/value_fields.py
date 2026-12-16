@@ -250,20 +250,20 @@ def timestamp_field() -> datetime.datetime | None:
     return kind_field(_TIMESTAMP)
 
 
-def converted_field(convert: Callable[[Any], _T]) -> _T | None:
+def converted_field(convert: Callable[[Any], _T], description: str) -> _T | None:
     """Declare a field read by the area's own conversion, for a value no other kind reads.
 
     ``convert`` takes the present value as received and returns the field's value, or
     refuses a value it can't read by raising ``TypeError``, ``ValueError`` or
     ``ArithmeticError`` (the ``UnreadableFieldError`` of a ``build`` it calls counts too);
     a missing, ``null`` or ``""`` value reads ``None`` without calling it. A refused value
-    raises ``UnreadableFieldError`` (``expected a value <callable> accepts``). Any other
-    exception, such as an ``AttributeError`` from a bug in ``convert``, leaves ``build`` as
-    raised.
+    raises ``UnreadableFieldError`` (``expected <description>``). Any other exception, such
+    as an ``AttributeError`` from a bug in ``convert``, leaves ``build`` as raised.
 
     Args:
-        convert: The area's conversion. Its ``__qualname__``, else its type's, names it in
-            the error message.
+        convert: The area's conversion.
+        description: What a readable value is, in the words the other kinds use, such as
+            ``"a list of whole numbers"``.
 
     Returns:
         The field's declaration, for a class attribute annotated ``<result type> | None``.
@@ -274,13 +274,12 @@ def converted_field(convert: Callable[[Any], _T]) -> _T | None:
         >>> def read_ratio(value: str) -> Fraction:
         ...     return Fraction(value)
         >>> class Split(Model):
-        ...     ratio: Fraction | None = converted_field(read_ratio)
+        ...     ratio: Fraction | None = converted_field(read_ratio, "a ratio such as 3/4")
         >>> build(Split, {"ratio": "3/4"}).ratio
         Fraction(3, 4)
         >>> build(Split, {"ratio": "three quarters"})
         Traceback (most recent call last):
         ...
-        greenrobin_stocks.UnreadableFieldError: Split.ratio: expected a value read_ratio accepts
+        greenrobin_stocks.UnreadableFieldError: Split.ratio: expected a ratio such as 3/4
     """
-    name = getattr(convert, "__qualname__", None) or type(convert).__qualname__
-    return kind_field(FieldKind(f"a value {name} accepts", convert))
+    return kind_field(FieldKind(description, convert))

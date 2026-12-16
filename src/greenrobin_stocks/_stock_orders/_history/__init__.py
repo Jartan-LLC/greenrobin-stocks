@@ -27,6 +27,7 @@ from greenrobin_stocks._stock_orders._history.vocabulary import (
     ORDERS_URL as ORDERS_URL,
     build_stock_order as build_stock_order,
     by_account_asked as by_account_asked,
+    in_listed_spelling as in_listed_spelling,
     list_order_items as list_order_items,
     order_of_reply as order_of_reply,
     order_url as order_url,

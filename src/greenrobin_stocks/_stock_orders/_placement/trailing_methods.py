@@ -82,17 +82,17 @@ class SyncMethods(SyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = trailing_order(
             symbol,
@@ -169,17 +169,17 @@ class SyncMethods(SyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = trailing_order(
             symbol,
@@ -261,17 +261,17 @@ class SyncMethods(SyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = trailing_order(
             symbol,
@@ -353,17 +353,17 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = trailing_order(
             symbol,
@@ -440,17 +440,17 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = trailing_order(
             symbol,
@@ -532,17 +532,17 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``.
-            UnexpectedResponseError: A read before the order's POST answered with something other
-                than what was asked for, such as a page of the account listing that isn't a page of
-                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+            UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+                off Robinhood's hosts; or another read before the order's POST answered with
+                something other than what was asked for; no order is sent. After the POST, a reply
                 that can't be read as an order, or holds no order id, raises it too, and the order
                 may have been placed: see ``RequestFailedError``.
-            UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read, such as an account listing entry that isn't a JSON object, an ``is_default``
-                that can't be read (without ``account_number``), an ``account_number`` that isn't a
-                string (given ``account_number``), or an account with no URL, no number, a number
-                that isn't ASCII letters and digits, or a URL that doesn't name its number; no order
-                is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object; or a read before the order's
+                POST answered with a value a field can't read, such as an ``is_default`` that can't
+                be read (without ``account_number``), an ``account_number`` that isn't a string
+                (given ``account_number``), or an account with no URL, no number, a number that
+                isn't ASCII letters and digits, or a URL that doesn't name its number; no order is
+                sent.
         """
         spec = trailing_order(
             symbol,

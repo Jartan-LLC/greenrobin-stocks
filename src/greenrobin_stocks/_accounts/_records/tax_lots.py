@@ -1,9 +1,10 @@
 """Tax lots as response models: a stock's open lots, and the lots an order selected or closed.
 
-Each read reads the account listing once, then every page of its lots: the open-lot read those of
-each account asked for, one account at a time, after every asked account's open positions and,
-when one holds no position in the stock, its instrument lookup; an order-lot read those of its one
-account.
+Each read reads the account listing once. The open-lot read then reads each asked account's open
+positions, one account at a time; looks the stock's instrument up once, when an asked account
+holds no position in it; and reads every page of each asked account's lots, one account at a
+time. An order-lot read then reads every page of the lots the order selected or closed in its one
+account, and checks that each lot is of that account.
 
 It also holds the methods of both clients that read the tax lots.
 """
@@ -40,6 +41,7 @@ from greenrobin_stocks._models.base import (
     boolean_field,
     build,
     date_field,
+    guaranteed,
     id_field,
     number_field,
     text_field,
@@ -53,11 +55,11 @@ _ASCII_UPPER = str.maketrans(string.ascii_lowercase, string.ascii_uppercase)
 class TaxLot(Model):
     """One open tax lot of one stock in one account: the shares bought together and their cost.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
-    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the open
-    date is a ``datetime.date``; the lot id and the term are text, as sent. Each field is a
-    key Robinhood's answers have been seen to carry.
+    It declares the fields below; every other key is in ``.raw``. Every field but
+    ``account_number``, which the read checks names an account asked, may be ``None`` when Robinhood
+    leaves it out, sends it null or sends an empty string. Quantities and amounts are exact
+    ``Decimal`` values, as Robinhood wrote them; the open date is a ``datetime.date``; the lot id
+    and the term are text, as sent. Each field is a key Robinhood's answers have been seen to carry.
 
     Attributes:
         open_lot_id: The lot's id, which a sell of specific lots names.
@@ -76,7 +78,7 @@ class TaxLot(Model):
     """
 
     open_lot_id: str | None = text_field()
-    account_number: str | None = text_field()
+    account_number: str = guaranteed(text_field())
     instrument_id: str | None = id_field()
     open_tran_type: str | None = text_field()
     quantity: Decimal | None = number_field()
@@ -93,12 +95,12 @@ class TaxLot(Model):
 class SelectedTaxLot(Model):
     """One tax lot a sell order selected: which open lot, and how many of its shares.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
-    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the lot's
-    open date is a ``datetime.date``; the selection and lot ids and the term are text, as
-    sent. Each field is a key
-    Robinhood's answers have been seen to carry. ``tax_cost_basis_per_share`` came back
+    It declares the fields below; every other key is in ``.raw``. Every field but
+    ``account_number``, which the read checks names the account read, may be ``None`` when
+    Robinhood leaves it out, sends it null or sends an empty string. Quantities and amounts are
+    exact ``Decimal`` values, as Robinhood wrote them; the lot's open date is a
+    ``datetime.date``; the selection and lot ids and the term are text, as sent. Each field is a
+    key Robinhood's answers have been seen to carry. ``tax_cost_basis_per_share`` came back
     ``null`` in every live read, so it stays in ``.raw``.
 
     Attributes:
@@ -115,7 +117,7 @@ class SelectedTaxLot(Model):
 
     id: str | None = text_field()
     open_lot_id: str | None = text_field()
-    account_number: str | None = text_field()
+    account_number: str = guaranteed(text_field())
     instrument_id: str | None = id_field()
     order_id: str | None = id_field()
     original_quantity: Decimal | None = number_field()
@@ -127,12 +129,13 @@ class SelectedTaxLot(Model):
 class ClosedTaxLot(Model):
     """One tax lot a sell order closed.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
-    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the open
-    date is a ``datetime.date``; the lot id and the term are text, as sent. Each field is a
-    key Robinhood's answers have been seen to carry. ``cost_per_share`` and ``is_wash_sale`` came back ``null`` in
-    every live read, so they stay in ``.raw``.
+    It declares the fields below; every other key is in ``.raw``. Every field but
+    ``account_number``, which the read checks names the account read, may be ``None`` when
+    Robinhood leaves it out, sends it null or sends an empty string. Quantities and amounts are
+    exact ``Decimal`` values, as Robinhood wrote them; the open date is a ``datetime.date``; the
+    lot id and the term are text, as sent. Each field is a key Robinhood's answers have been seen
+    to carry. ``cost_per_share`` and ``is_wash_sale`` came back ``null`` in every live read, so
+    they stay in ``.raw``.
 
     Attributes:
         account_number: The number of the account holding the lot.
@@ -147,7 +150,7 @@ class ClosedTaxLot(Model):
         term: The lot's holding term.
     """
 
-    account_number: str | None = text_field()
+    account_number: str = guaranteed(text_field())
     book_cost_basis: Decimal | None = number_field()
     book_proceeds: Decimal | None = number_field()
     instrument_id: str | None = id_field()

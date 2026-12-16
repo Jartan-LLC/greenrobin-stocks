@@ -880,6 +880,7 @@ reports it.
 | --- | --- |
 | Stock price | At most 4 decimal places below $1 and 2 from $1 up, on the instrument's tick. |
 | Stock quantity | At most 6 decimal places; a fractional quantity only on a market order in regular hours. |
+| `order_buy_fractional_by_price` and `order_sell_fractional_by_price` amount | Whole cents. |
 | Option price | The option's tick, never finer than a cent. |
 | Crypto price and quantity | The pair's increments. |
 
@@ -930,7 +931,10 @@ rh.order_sell_market("AAPL", 1)
 ```
 
 - `order_sell_market` defaults to `time_in_force="gfd"`, and `"gtc"` on a market sell is refused.
-- A by-dollar amount must be at least $1, and its quantity is rounded up to 6 decimal places.
+- A by-dollar amount must be at least $1. `order_buy_fractional_by_price` and
+  `order_sell_fractional_by_price` send Robinhood's dollar-based order: the amount, in whole
+  cents, and no quantity; Robinhood sizes the order. Read the order with `get_stock_order_info`
+  for the quantity it filled.
 - Stop-loss and stop-limit buys no longer carry the market-buy price collar, and trailing stops
   are computed from the last regular-hours trade price.
 
@@ -1161,9 +1165,8 @@ except NoCryptoAccountError:
 - A market order's price is the ask rounded up (buy) or the bid rounded down (sell) to the pair's
   price increment. A by-dollar quantity is rounded up to the pair's quantity step, on sells too,
   so a by-dollar sell may ask for a little more than you hold.
-- `order_crypto` returns a `CryptoOrder`. A success reply with no body raises
-  `UnexpectedResponseError`, and the order may have been placed: read the open orders and
-  `get_all_crypto_orders` before placing it again.
+- `order_crypto` returns a `CryptoOrder`. For a success reply with no body, see
+  [Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again).
 - Account, pair or quote data that can't place a crypto order raises `UnusableCryptoDataError`
   before the order is sent, from the app's crypto orders and the `order_crypto_api_*` methods
   alike; its `crypto_id` names the app pair, or is `None`.
@@ -1299,8 +1302,8 @@ rh.delete_symbols_from_watchlist(["TSLA"], name="My First List")
 The CSV exports, `export_completed_stock_orders`, `export_completed_option_orders` and
 `export_completed_crypto_orders`, return the absolute path of the file they wrote, and take
 `file_name` by keyword. `download_document` and `download_all_documents` return the saved files'
-absolute `pathlib.Path`s, and take `file_name`, `doctype` and `dir_path` by keyword: 3.4.0's `name`
-and `dirpath` take the exports' names.
+absolute `pathlib.Path`s, and take `file_name`, `doctype` and `dir_path` by keyword, the exports'
+names for a file and its directory.
 
 A `file_name` with a root, a drive or a `..` part raises `ValueError` before anything is sent, where
 3.4.0 wrote an export to an absolute `file_name` as given: pass its directory as `dir_path` and its
@@ -1334,10 +1337,11 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dir_path="sta
   `.csv`; with none, the file is `<kind>_orders_<Mon-DD-YYYY>.csv` there. `dir_path`, and any
   folder in `file_name`, must exist: otherwise the export raises `FileNotFoundError` before any
   request.
-- **Replacing an existing CSV.** An export writes the new file beside the one at its path and
-  renames it over it, so the folder must accept a new file. In a folder that refuses one, a CSV
-  you can write raises `PermissionError` and keeps its content, where 3.4.0 rewrote it: export
-  to a folder where you can create files.
+- **Replacing an existing file.** An export, and a download, writes the new file beside the one
+  at its path and renames it over it, so the folder must accept a new file. In a folder that
+  refuses one, a CSV or PDF you can write raises `PermissionError` and keeps its content, where
+  3.4.0 rewrote it: save to a folder where you can create files. A directory, a FIFO or another
+  file that isn't a regular file at the path raises an `OSError` and is left as it was.
 
 ## Renamed and removed names
 

@@ -15,7 +15,7 @@ that runs them, in one fixed order, so a call with several mistakes is refused f
 5. the whole-share rule on the quantity, by order kind and session, then its places against
    ``QUANTITY_PLACES``;
 6. each caller price's band places, every failing price named together; the by-dollar $1
-   minimum;
+   minimum, then the amount's whole cents;
 7. the market time-in-force rule: a market order refuses ``"gtc"``.
 
 Each builder (:func:`quantity_order`, :func:`dollar_order`, :func:`trailing_order`, and the
@@ -34,6 +34,7 @@ from greenrobin_stocks._market_data import normalize_symbol
 from greenrobin_stocks._orders.choices import check_choice
 from greenrobin_stocks._orders.increments import places
 from greenrobin_stocks._stock_orders._placement.increments import (
+    AMOUNT_PLACES,
     BELOW_ONE_PLACES,
     QUANTITY_PLACES,
     band_places,
@@ -320,6 +321,7 @@ def check_order(asked: Asked[_V]) -> Checked[_V]:
     check_prices(numbers.prices)
     if numbers.amount_in_dollars is not None:
         check_dollar_minimum(numbers.amount_in_dollars)
+        check_dollar_cents(numbers.amount_in_dollars)
     check_market_time_in_force(time_in_force, kind=numbers.kind, side=side)
     return Checked(
         symbol=symbol,
@@ -445,6 +447,26 @@ def check_dollar_minimum(amount: Decimal) -> None:
     """
     if amount < 1:
         msg = f"amount_in_dollars must be at least $1, not {plain_decimal(amount)}"
+        raise ValueError(msg)
+
+
+def check_dollar_cents(amount: Decimal) -> None:
+    """Check a by-dollar amount is in whole cents.
+
+    The amount is sent as written and never rounded, so one with more places is refused.
+    Places are counted on the value, so ``1.500`` has 1.
+
+    Args:
+        amount: An amount :func:`check_positive` returned.
+
+    Raises:
+        ValueError: ``amount`` has more than ``AMOUNT_PLACES`` decimal places.
+    """
+    if places(amount) > AMOUNT_PLACES:
+        msg = (
+            f"amount_in_dollars is {plain_decimal(amount)}, but a dollar amount takes at most "
+            f"{AMOUNT_PLACES} decimal places"
+        )
         raise ValueError(msg)
 
 
@@ -618,7 +640,7 @@ def dollar_order(
 
     Args:
         symbol: The caller's symbol.
-        amount_in_dollars: The amount, at least $1.
+        amount_in_dollars: The amount, at least $1, in whole cents.
         side: ``"buy"`` or ``"sell"``.
         time_in_force: ``"gtc"`` or ``"gfd"``.
         market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.

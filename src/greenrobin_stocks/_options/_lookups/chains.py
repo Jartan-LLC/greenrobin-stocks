@@ -6,6 +6,7 @@ every lookup by symbol resolves its chains through them.
 
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import cast
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import instrument_for_symbol, normalize_symbol
@@ -148,7 +149,8 @@ def chain_for_symbol(state: ClientState, symbol: str) -> Routine[OptionChain]:
     url = OPTION_CHAINS + ref.id + "/"
     answer = yield from request(state, "GET", url)
     chain = build(OptionChain, answer)
-    if chain.id is None:
+    # This refusal is what lets OptionChain.id be typed without None.
+    if cast("str | None", chain.id) is None:
         raise IncompleteResponseError("id", subject=sent)
     if chain.id.lower() != ref.id.lower():
         raise UnexpectedResponseError(
