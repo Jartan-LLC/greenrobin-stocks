@@ -13,7 +13,13 @@ from typing import Any, cast
 import httpx2
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, FullLoginRequiredError, RetryLaterError
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    FullLoginRequiredError,
+    LoginRequiredError,
+    RetryLaterError,
+)
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, build_client
 from tests.request.leak_check import leak_check
@@ -121,8 +127,10 @@ def test_a_refresh_answered_429_leaks_nothing(client: GuardedClient, http: HttpM
 
 
 def test_a_client_with_no_session_leaks_nothing(client: GuardedClient) -> None:
-    with pytest.raises(FullLoginRequiredError), leak_check(*PLANTED):
+    with pytest.raises(LoginRequiredError) as excinfo, leak_check(*PLANTED):
         client.refresh_token()
+
+    assert type(excinfo.value) is LoginRequiredError
 
 
 def test_taking_a_pair_another_sharer_saved_leaks_nothing(

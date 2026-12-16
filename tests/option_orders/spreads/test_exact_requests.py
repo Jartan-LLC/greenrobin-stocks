@@ -31,6 +31,7 @@ from tests.option_orders.spreads.support import (
     Sent,
     answer_by_id,
     answer_contract_lookups,
+    answer_instrument,
     answer_listing,
     answer_post,
     answer_spread,
@@ -193,9 +194,12 @@ def test_each_wrapper_returns_what_order_option_spread_returns(
 # Leg forms
 
 
-def test_legs_by_id_send_only_the_two_by_id_reads_and_the_same_body(client: Client, http: HttpMock):
+def test_legs_by_id_send_the_two_by_id_reads_the_instrument_read_and_the_same_body(
+    client: Client, http: HttpMock
+):
     answer_by_id(http, OPTION_ID)
     answer_by_id(http, SECOND_ID)
+    answer_instrument(http)
     answer_listing(http)
     answer_post(http)
 
@@ -205,12 +209,13 @@ def test_legs_by_id_send_only_the_two_by_id_reads_and_the_same_body(client: Clie
     assert sent == [
         by_id_read(OPTION_ID),
         by_id_read(SECOND_ID),
+        INSTRUMENT_READ,
         LISTING,
         order_post(expected_body()),
     ]
 
 
-def test_mixed_legs_send_a_contract_lookup_then_a_by_id_read_and_the_same_body(
+def test_mixed_legs_send_a_contract_lookup_a_by_id_read_the_instrument_read_and_the_same_body(
     client: Client, http: HttpMock
 ):
     answer_contract_lookups(http)
@@ -225,6 +230,7 @@ def test_mixed_legs_send_a_contract_lookup_then_a_by_id_read_and_the_same_body(
         INSTRUMENT_READ,
         search(STRIKE),
         by_id_read(SECOND_ID),
+        INSTRUMENT_READ,
         LISTING,
         order_post(expected_body()),
     ]

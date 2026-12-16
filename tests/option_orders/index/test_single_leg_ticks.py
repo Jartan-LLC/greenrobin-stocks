@@ -49,19 +49,19 @@ def lookup(option: Option, form: str) -> list[Any]:
 def buy_limit(client: Client, option: Option, form: str, price: str) -> Any:
     if form == "contract":
         return client.order_buy_option_limit(
-            "XSP", 1, "open", "debit", price, expiration_date=EXPIRATION, strike=option.strike,
+            "XSP", 1, "open", price, expiration_date=EXPIRATION, strike=option.strike,
             option_type="call",
         )  # fmt: skip
-    return client.order_buy_option_limit_by_id(option.id, 1, "open", "debit", price)
+    return client.order_buy_option_limit_by_id(option.id, 1, "open", price)
 
 
 def buy_stop_limit(client: Client, option: Option, form: str, limit: str, stop: str) -> Any:
     if form == "contract":
         return client.order_buy_option_stop_limit(
-            "XSP", 1, "open", "debit", limit, stop, expiration_date=EXPIRATION,
+            "XSP", 1, "open", limit, stop, expiration_date=EXPIRATION,
             strike=option.strike, option_type="call",
         )  # fmt: skip
-    return client.order_buy_option_stop_limit_by_id(option.id, 1, "open", "debit", limit, stop)
+    return client.order_buy_option_stop_limit_by_id(option.id, 1, "open", limit, stop)
 
 
 @pytest.mark.parametrize("form", FORMS)

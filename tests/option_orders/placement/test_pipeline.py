@@ -106,7 +106,6 @@ def spec(
     values: dict[str, object] = {
         "quantity": 2,
         "position_effect": "open",
-        "credit_or_debit": "debit",
         "time_in_force": "gfd",
         "account_number": None,
         **arguments,
@@ -225,7 +224,7 @@ def test_a_placement_sends_the_lookup_the_listing_and_one_post(client: Client, h
     ("order", "changes"),
     [
         pytest.param(
-            {"side": "sell", "position_effect": "close", "credit_or_debit": "credit"},
+            {"side": "sell", "position_effect": "close"},
             {
                 "direction": "credit",
                 "legs": [{**BODY["legs"][0], "position_effect": "close", "side": "sell"}],
@@ -248,7 +247,6 @@ def test_a_placement_sends_the_lookup_the_listing_and_one_post(client: Client, h
                 "limit_price": None,
                 "quantity": 1,
                 "position_effect": "close",
-                "credit_or_debit": "credit",
             },
             {
                 "direction": "credit",

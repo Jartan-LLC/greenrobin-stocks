@@ -46,9 +46,9 @@ from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import Answer
 from greenrobin_stocks._request.errors import RequestRefusedError, UnexpectedResponseError
 
-# The open orders' first page size through v2's ``limit``: the official API's symbol-list cap,
-# revisable. Unmeasured live, and v2's published reference lists ``limit`` for v1's order list
-# only, so v2 may refuse it (the read falls back) or ignore it.
+# The open orders' first page size through v2's ``limit``: a chosen value, tied to no other
+# limit, revisable. Unmeasured live, and v2's published reference lists ``limit`` for v1's order
+# list only, so v2 may refuse it (the read falls back) or ignore it.
 OPEN_ORDERS_PAGE_SIZE = 100
 # The statuses of a refused ``limit``: the first page is then sent once more without it.
 _LIMIT_REFUSED = frozenset({400, 422})
@@ -99,8 +99,9 @@ class OrderFilters:
                 ``datetime.date`` or a ``str``, or another filter isn't ``None`` and isn't a
                 ``str``.
             ValueError: A time bound is an empty or blank string, or a ``datetime`` outside the
-                years 1 to 9999 once in UTC; ``symbol`` is empty after trimming; or a ``side``,
-                ``order_type`` or ``state`` isn't one of the official API's values.
+                years 1 to 9999 once in UTC; ``symbol`` is empty after trimming or holds a
+                comma; or a ``side``, ``order_type`` or ``state`` isn't one of the official
+                API's values.
         """
         # A tuple's items are evaluated in order, so the first filter refused is the first in
         # the signature, and the query's keys keep that order.
@@ -277,8 +278,8 @@ class SyncMethods(SyncCore):
                 ``datetime``, a ``datetime.date`` or a ``str``, or another filter isn't
                 ``None`` and isn't a ``str``.
             ValueError: A time bound is an empty or blank string, or a ``datetime`` outside
-                the years 1 to 9999 once in UTC; ``symbol`` is empty after trimming; or
-                ``side``, ``order_type`` or ``state`` isn't one of its values.
+                the years 1 to 9999 once in UTC; ``symbol`` is empty after trimming or holds a
+                comma; or ``side``, ``order_type`` or ``state`` isn't one of its values.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the account read or a page with another
@@ -432,8 +433,8 @@ class AsyncMethods(AsyncCore):
                 ``datetime``, a ``datetime.date`` or a ``str``, or another filter isn't
                 ``None`` and isn't a ``str``.
             ValueError: A time bound is an empty or blank string, or a ``datetime`` outside
-                the years 1 to 9999 once in UTC; ``symbol`` is empty after trimming; or
-                ``side``, ``order_type`` or ``state`` isn't one of its values.
+                the years 1 to 9999 once in UTC; ``symbol`` is empty after trimming or holds a
+                comma; or ``side``, ``order_type`` or ``state`` isn't one of its values.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the account read or a page with another

@@ -192,22 +192,22 @@ _CONTRACT: dict[str, object] = {
 }
 
 CALLS: list[Call] = [
-    ("order_buy_option_limit", (SYMBOL, 2, "open", "debit", "0.35"), _CONTRACT),
-    ("order_sell_option_limit", (SYMBOL, 2, "close", "credit", "0.35"), _CONTRACT),
-    ("order_buy_option_stop_limit", (SYMBOL, 2, "open", "debit", "0.40", "0.35"), _CONTRACT),
-    ("order_sell_option_stop_limit", (SYMBOL, 2, "close", "credit", "0.30", "0.35"), _CONTRACT),
-    ("order_buy_option_market", (SYMBOL, 1, "open", "debit"), _CONTRACT),
-    ("order_sell_option_market", (SYMBOL, 1, "close", "credit"), _CONTRACT),
-    ("order_buy_option_limit_by_id", (OPTION_ID, 2, "open", "debit", "0.35"), {}),
-    ("order_sell_option_limit_by_id", (OPTION_ID, 2, "close", "credit", "0.35"), {}),
-    ("order_buy_option_stop_limit_by_id", (OPTION_ID, 2, "open", "debit", "0.40", "0.35"), {}),
+    ("order_buy_option_limit", (SYMBOL, 2, "open", "0.35"), _CONTRACT),
+    ("order_sell_option_limit", (SYMBOL, 2, "close", "0.35"), _CONTRACT),
+    ("order_buy_option_stop_limit", (SYMBOL, 2, "open", "0.40", "0.35"), _CONTRACT),
+    ("order_sell_option_stop_limit", (SYMBOL, 2, "close", "0.30", "0.35"), _CONTRACT),
+    ("order_buy_option_market", (SYMBOL, 1, "open"), _CONTRACT),
+    ("order_sell_option_market", (SYMBOL, 1, "close"), _CONTRACT),
+    ("order_buy_option_limit_by_id", (OPTION_ID, 2, "open", "0.35"), {}),
+    ("order_sell_option_limit_by_id", (OPTION_ID, 2, "close", "0.35"), {}),
+    ("order_buy_option_stop_limit_by_id", (OPTION_ID, 2, "open", "0.40", "0.35"), {}),
     (
         "order_sell_option_stop_limit_by_id",
-        (OPTION_ID, 2, "close", "credit", "0.30", "0.35"),
+        (OPTION_ID, 2, "close", "0.30", "0.35"),
         {},
     ),
-    ("order_buy_option_market_by_id", (OPTION_ID, 1, "open", "debit"), {}),
-    ("order_sell_option_market_by_id", (OPTION_ID, 1, "close", "credit"), {}),
+    ("order_buy_option_market_by_id", (OPTION_ID, 1, "open"), {}),
+    ("order_sell_option_market_by_id", (OPTION_ID, 1, "close"), {}),
 ]
 
 # The price arguments each kind takes, in signature order.
@@ -274,7 +274,7 @@ def place(client: Any, name: str, **overrides: object) -> Any:
 def leading_names(name: str) -> tuple[str, ...]:
     """The method's positional parameters, in order."""
     first = "option_id" if is_by_id(name) else "symbol"
-    return (first, "quantity", "position_effect", "credit_or_debit", *PRICE_NAMES[kind_of(name)])
+    return (first, "quantity", "position_effect", *PRICE_NAMES[kind_of(name)])
 
 
 def answer_placement(http: HttpMock, name: str, listed: list[dict[str, Any]] | None = None) -> None:

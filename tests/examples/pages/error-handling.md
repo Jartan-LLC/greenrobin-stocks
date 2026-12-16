@@ -271,12 +271,17 @@ shows how to find it.
 `GreenrobinStocksError`. A method that needs a logged-in client was called on one that isn't
 logged in; nothing was sent. Call `login()` first.
 
+[`refresh_token`](project:#greenrobin_stocks.Client.refresh_token) raises it too when a
+`logout()` on another thread or task ends the client's login during the call; the refresh may
+already have been sent then. `FullLoginRequiredError` derives from it, so
+`except LoginRequiredError` catches every failure whose remedy is to call `login()`.
+
 ### FullLoginRequiredError
 
 [`FullLoginRequiredError`](project:#greenrobin_stocks.FullLoginRequiredError) derives from
-`GreenrobinStocksError`. The session can't be renewed, so only a full login will do; the
-reference entry lists the reasons. The library doesn't retry the refresh and never logs in with a
-password by itself.
+`LoginRequiredError`, so a handler for that catches it too. The session can't be renewed, so
+only a full login will do; the reference entry lists the reasons. The library doesn't retry the
+refresh and never logs in with a password by itself.
 
 Log in again with `login()`, which may need approval in the Robinhood app. Until then, each call
 that needs the session raises it again without sending anything.
@@ -303,8 +308,9 @@ username needs its own file too: build its client with a different `session_name
 
 [`VerificationTimeoutError`](project:#greenrobin_stocks.VerificationTimeoutError) derives from
 `GreenrobinStocksError`. Robinhood asked to verify a login and one step of the verification ran
-out of time; `step` names it, such as `"app approval"`. The client stays logged out: log in again
-to start a new verification.
+out of time; `step` names it: `"challenge read"`, `"app approval"`, `"verification code"`,
+`"workflow completion"` or `"re-login"`. The client stays logged out: log in again to start a new
+verification.
 
 ## Lookups and other area errors
 
@@ -327,7 +333,9 @@ be account data. Robinhood's data changed shape, so retrying won't help: report 
 `GreenrobinStocksError`, not `RequestFailedError`: the request succeeded. A record in Robinhood's
 answer lacks a field or link the call needs, such as a name, symbol, id or price; `field` names
 it. An order call that raises it sent no order. Robinhood's data changed shape, so retrying won't
-help: report the message.
+help: report the message. A link that is present but doesn't parse or is off Robinhood's HTTPS
+hosts, such as a market's `todays_hours`, raises `UnexpectedResponseError` instead, with nothing
+sent to it.
 
 ### UnknownSymbolError
 
@@ -365,14 +373,18 @@ looked up; no chain or option request was sent. `symbol` holds the symbol as sen
 
 [`OptionNotFoundError`](project:#greenrobin_stocks.OptionNotFoundError) derives from
 `GreenrobinStocksError`. No option matches the contract asked for, or Robinhood has no option of
-the id asked. Check the contract against the symbol's chain.
+the id asked. For a contract, `symbol`, `expiration_date` (a `datetime.date`), `strike_price` and
+`option_type` hold what was asked; for an id, `option_id` holds it. The attributes not set are
+`None`. Check the contract against the symbol's chain.
 
 ### AmbiguousOptionError
 
 [`AmbiguousOptionError`](project:#greenrobin_stocks.AmbiguousOptionError) derives from
 `GreenrobinStocksError`. Several options, or several chains of one symbol, match what was asked,
 and the lookup won't pick one, so no order is built on an option you didn't name.
-`candidate_ids` lists the matches. Narrow the lookup.
+`candidate_ids` lists the matches, and `candidate_symbols` each match's chain symbol in the same
+order, `None` where it has none, which tells an index's chains apart. `expiration_date`, when a
+contract was asked, is a `datetime.date`. Narrow the lookup.
 
 ### InactiveOptionError
 
@@ -393,9 +405,9 @@ crypto.
 ### UnknownCryptoPairError
 
 [`UnknownCryptoPairError`](project:#greenrobin_stocks.UnknownCryptoPairError) derives from
-`GreenrobinStocksError`. No crypto currency pair has the asset symbol or the pair id asked for,
-through the app's API or the official Crypto Trading API; an order call that raises it sent no
-order. Check the symbol or id.
+`GreenrobinStocksError`. No crypto currency pair has the asset code, the pair symbol (such as
+`DOGE-USD`) or the pair id asked for, through the app's API or the official Crypto Trading API; an
+order call that raises it sent no order. Check the symbol or id.
 
 ### UnusableCryptoDataError
 
@@ -442,9 +454,23 @@ such symbol, and `symbol` holds the first of them. Remove them and edit again.
 ### UnknownContractError
 
 [`UnknownContractError`](project:#greenrobin_stocks.UnknownContractError) derives from
-`GreenrobinStocksError`. No futures or event contract has the symbol or the id a contract lookup
-or a single-contract quote read asked for. A read of several quotes reports such a contract as an
-`UnknownContract` instead. Check the symbol or id.
+`GreenrobinStocksError`. A futures or event-contract read found no contract, or no quote, for the
+symbol or id it asked for; `product` names which product. The attributes tell the cases apart:
+
+- No contract has the symbol or id a contract lookup or a single-contract quote read asked for:
+  `symbol` holds the symbol, trimmed and upper-cased, or `contract_id` the id, trimmed and
+  lower-cased, and the other is `None`. Check the symbol or id.
+- `get_futures_quote` found the contract for the symbol, but the contract has no quote: `symbol`
+  holds the symbol asked and `contract_id` the id of the contract found. `contract_id` set beside
+  `symbol` means the contract exists.
+- `get_futures_quote_by_id` or `get_event_contract_quote_by_id` found no quote for the id:
+  `contract_id` holds the id, and the error has no `__cause__`. Robinhood's answer doesn't tell an
+  id no contract has from a contract with no quote, so the message says only that no quote was
+  found. When Robinhood answers 404 instead, the message says no contract has the id.
+
+A 404 is chained as the `__cause__`, a `RequestRefusedError` holding Robinhood's status and body.
+A read of several quotes reports a contract it found no quote for as an `UnknownContract`
+instead, which may also stand for an id no contract has.
 
 ### NoContractAccountError
 
@@ -515,8 +541,9 @@ again.
 
 [`CryptoApiKeysMissingError`](project:#greenrobin_stocks.CryptoApiKeysMissingError) derives from
 `GreenrobinStocksError`. The client holds no keys for Robinhood's official Crypto Trading API, so
-`save_crypto_api_keys` wrote no file, or a request to the official API sent nothing. Give the
-client its keys with
+`save_crypto_api_keys` wrote no file, a request to the official API sent nothing, or
+[`sign_crypto_api_request`](project:#greenrobin_stocks.Client.sign_crypto_api_request), which
+sends nothing, signed nothing. Give the client its keys with
 [`set_crypto_api_keys`](project:#greenrobin_stocks.Client.set_crypto_api_keys), or load them with
 [`load_crypto_api_keys`](project:#greenrobin_stocks.Client.load_crypto_api_keys), first.
 

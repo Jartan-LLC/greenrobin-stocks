@@ -311,9 +311,9 @@ class SyncMethods(SyncCore):
                 that isn't a ``str``, a ``datetime`` expiration date or a ``float`` or
                 ``bool`` strike included; or a keyword the method doesn't take.
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list,
-                ``bounds="trading"`` with a ``span`` other than ``"day"``, a blank symbol, a
-                malformed date, a strike that isn't a finite number, or a type other than call
-                or put.
+                ``bounds="trading"`` with a ``span`` other than ``"day"``, a blank symbol or one
+                holding a comma, a malformed date, a strike that isn't a finite number, or a type
+                other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches the contract.
@@ -628,9 +628,9 @@ class AsyncMethods(AsyncCore):
                 that isn't a ``str``, a ``datetime`` expiration date or a ``float`` or
                 ``bool`` strike included; or a keyword the method doesn't take.
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list,
-                ``bounds="trading"`` with a ``span`` other than ``"day"``, a blank symbol, a
-                malformed date, a strike that isn't a finite number, or a type other than call
-                or put.
+                ``bounds="trading"`` with a ``span`` other than ``"day"``, a blank symbol or one
+                holding a comma, a malformed date, a strike that isn't a finite number, or a type
+                other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches the contract.

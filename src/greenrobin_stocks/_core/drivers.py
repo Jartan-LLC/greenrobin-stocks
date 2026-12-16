@@ -159,6 +159,22 @@ class _ThreadLockHandle:
         self._ledger.release(self.lock)
 
 
+class _LoopLockHandle:
+    """A named asyncio lock held for a routine until ``release``."""
+
+    def __init__(self, lock: asyncio.Lock) -> None:
+        self.lock = lock
+        self._released = False
+
+    def release(self) -> None:
+        # Once only: an asyncio lock has no owner, so a second call would free another task's
+        # hold of the same name.
+        if self._released:
+            return
+        self._released = True
+        self.lock.release()
+
+
 def _send_options(follow_redirects: bool | None, client_auth: bool) -> _SendOptions:
     """A send's overrides of the httpx2 client's settings; one left out keeps the client's."""
     options: _SendOptions = {}
@@ -234,7 +250,7 @@ async def _perform_async(http: httpx2.AsyncClient, state: ClientState, effect: E
         case LockEffect(name):
             held = _loop_lock(name)
             await held.acquire()
-            return held
+            return _LoopLockHandle(held)
         case OpenEffect() | ReceiveEffect() | MessageEffect() | CloseEffect():
             return await _connect_async(http, state, effect)
 

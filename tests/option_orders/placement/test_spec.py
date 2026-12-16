@@ -51,11 +51,10 @@ def make(call: Call, **changes: Any) -> SingleLegSpec:
     """Build the spec a method's call describes, with ``changes`` to its arguments."""
     name, positional, keywords = call
     side, kind, by_id = shape(name)
-    first, quantity, position_effect, credit_or_debit, *prices = positional
+    first, quantity, position_effect, *prices = positional
     arguments: dict[str, Any] = {
         "quantity": quantity,
         "position_effect": position_effect,
-        "credit_or_debit": credit_or_debit,
         **dict(zip(PRICE_NAMES[kind], prices, strict=True)),
         **keywords,
         "account_number": None,
@@ -76,7 +75,6 @@ def make(call: Call, **changes: Any) -> SingleLegSpec:
     args = SingleLegArgs(
         quantity=arguments.pop("quantity"),
         position_effect=arguments.pop("position_effect"),
-        credit_or_debit=arguments.pop("credit_or_debit"),
         limit_price=None if limit_name is None else RawPrice(limit_name, arguments.pop(limit_name)),
         stop_price=(
             RawPrice("stop_price", arguments.pop("stop_price")) if kind == "stop_limit" else None
@@ -109,10 +107,11 @@ def test_each_methods_valid_call_gives_its_checked_spec(call: Call):
 
     assert (built.side, built.kind) == (side, kind)
     assert str(built.quantity) == str(positional[1])
-    assert (built.position_effect, built.direction) == positional[2:4]
+    assert built.position_effect == positional[2]
+    assert built.direction == {"buy": "debit", "sell": "credit"}[side]
     prices = [price for price in (built.prices.limit, built.prices.stop) if price is not None]
     assert [(price.name, str(price.value)) for price in prices] == list(
-        zip(PRICE_NAMES[kind], positional[4:], strict=True)
+        zip(PRICE_NAMES[kind], positional[3:], strict=True)
     )
     assert all(type(price.value) is Decimal for price in prices)
     assert built.time_in_force == ("gfd" if kind == "market" else "gtc")
@@ -178,20 +177,6 @@ def test_the_by_id_twin_takes_no_option_type_and_refuses_nothing_about_one():
             id="position-effect",
         ),
         pytest.param(
-            LIMIT,
-            {"credit_or_debit": "credit", "price": "0.355"},
-            ValueError,
-            "credit_or_debit is 'credit'",
-            id="side-rule",
-        ),
-        pytest.param(
-            LIMIT,
-            {"credit_or_debit": "both", "price": "0.355"},
-            ValueError,
-            "credit_or_debit must be one of",
-            id="direction",
-        ),
-        pytest.param(
             STOP_LIMIT,
             {"limit_price": "0", "stop_price": "0.355"},
             ValueError,
@@ -249,13 +234,6 @@ def test_the_by_id_twin_takes_no_option_type_and_refuses_nothing_about_one():
         ),
         pytest.param(
             LIMIT, {"time_in_force": "day"}, ValueError, "time_in_force must be one of", id="tif"
-        ),
-        pytest.param(
-            CALL["order_sell_option_market"],
-            {"credit_or_debit": "debit", "time_in_force": 1},
-            ValueError,
-            "credit_or_debit is 'debit'",
-            id="market-side-rule",
         ),
         pytest.param(
             CALL["order_buy_option_limit_by_id"],
@@ -330,7 +308,6 @@ def test_prices_that_dont_match_the_kind_are_refused(
     args = SingleLegArgs(
         quantity=1,
         position_effect="open",
-        credit_or_debit="debit",
         limit_price=limit_price,
         stop_price=stop_price,
         account_number=None,

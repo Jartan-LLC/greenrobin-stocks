@@ -41,7 +41,8 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or the chart's answer has no ``lines`` list of
                 objects holding one ``returns`` line whose segments each hold a ``points``
-                list, or its span list doesn't hold ``span``.
+                list, names another account than the one read or none, or its span list doesn't
+                hold ``span``.
             UnreadableFieldError: The history holds a value its model can't read, or a
                 listing entry isn't an object. With ``account_number``, an entry's
                 ``account_number`` isn't a string; without it, an entry's ``is_default``
@@ -87,7 +88,8 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or the chart's answer has no ``lines`` list of
                 objects holding one ``returns`` line whose segments each hold a ``points``
-                list, or its span list doesn't hold ``span``.
+                list, names another account than the one read or none, or its span list doesn't
+                hold ``span``.
             UnreadableFieldError: The history holds a value its model can't read, or a
                 listing entry isn't an object. With ``account_number``, an entry's
                 ``account_number`` isn't a string; without it, an entry's ``is_default``

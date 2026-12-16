@@ -325,7 +325,12 @@ def test_the_builder_sends_through_its_handler_in_a_child_process():
 def _imports_outside_the_clients(source: str) -> list[str]:
     """Return each import of a module, or a root name, the harness may not depend on."""
     allowed_roots = set(sys.stdlib_module_names) | {"httpx2", "pytest"}
-    allowed_modules = {"greenrobin_stocks", "greenrobin_stocks._core", "tests.conftest"}
+    allowed_modules = {
+        "greenrobin_stocks",
+        "greenrobin_stocks._core",
+        "greenrobin_stocks._request",
+        "tests.conftest",
+    }
     found: list[str] = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):

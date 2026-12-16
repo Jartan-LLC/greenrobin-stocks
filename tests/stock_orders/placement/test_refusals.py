@@ -254,35 +254,31 @@ def test_a_fractional_quantity_on_a_whole_share_kind_is_refused_naming_the_kind(
     )
 
 
-def session_cases() -> list[Any]:
-    calls: list[tuple[str, str | None, dict[str, object]]] = [
-        (name, WHOLE_SHARE_KINDS.get(name), {}) for name in taking("quantity") if name != "order"
-    ]
-    calls += [("order", None, {}), *(("order", w, p) for w, p in ORDER_WITH_PRICES)]
-    return [
-        pytest.param(name, words, prices, session, id=f"{name}-{words}-{session}")
-        for name, words, prices in calls
-        for session in SESSIONS_OUTSIDE
-    ]
+# The session rule lets only a limit order through outside regular hours, so only a limit
+# order reaches the whole-share rule there.
+LIMIT_CALLS: list[tuple[str, dict[str, object]]] = [
+    ("order_buy_limit", {}),
+    ("order_sell_limit", {}),
+    ("order", {"limit_price": "0.38"}),
+]
 
 
-@pytest.mark.parametrize(("name", "words", "prices", "session"), session_cases())
-def test_a_fractional_quantity_outside_regular_hours_is_refused_naming_the_session(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
-    client: Client,
-    http: HttpMock,
-    name: str,
-    words: str | None,
-    prices: dict[str, object],
-    session: str,
+@pytest.mark.parametrize(
+    ("name", "prices", "session"),
+    [(n, p, s) for n, p in LIMIT_CALLS for s in SESSIONS_OUTSIDE],
+    ids=[f"{n}-{sorted(p)}-{s}" for n, p in LIMIT_CALLS for s in SESSIONS_OUTSIDE],
+)
+def test_a_fractional_limit_quantity_outside_regular_hours_is_refused_naming_the_session(
+    client: Client, http: HttpMock, name: str, prices: dict[str, object], session: str
 ):
     raised = refuse(
         client, http, name, ValueError, "^quantity", quantity="0.5", market_hours=session, **prices
     )
 
-    reasons = "orders outside regular hours take whole shares"
-    if words is not None:
-        reasons = f"a {words} order takes whole shares, and {reasons}"
-    assert str(raised.value) == f"quantity must be a whole number of shares, not 0.5: {reasons}"
+    assert str(raised.value) == (
+        "quantity must be a whole number of shares, not 0.5: a limit order takes whole shares, "
+        "and orders outside regular hours take whole shares"
+    )
 
 
 # The symbol
@@ -470,19 +466,27 @@ NOT_LIMIT: list[tuple[str, dict[str, object]]] = [
 ]
 
 
+# The session rule runs before the whole-share rule: a fractional quantity gets it too.
+NOT_LIMIT_CALLS = [
+    (name, {**overrides, **quantity}, session)
+    for name, overrides in NOT_LIMIT
+    for quantity in (
+        [{"quantity": 10}, {"quantity": "0.5"}] if "quantity" in parameters(name) else [{}]
+    )
+    for session in SESSIONS_OUTSIDE
+]
+
+
 @pytest.mark.parametrize(
     ("name", "overrides", "session"),
-    [(n, o, s) for n, o in NOT_LIMIT for s in SESSIONS_OUTSIDE],
-    ids=[f"{n}-{sorted(o)}-{s}" for n, o in NOT_LIMIT for s in SESSIONS_OUTSIDE],
+    NOT_LIMIT_CALLS,
+    ids=[f"{n}-{sorted(o.items())}-{s}" for n, o, s in NOT_LIMIT_CALLS],
 )
 def test_any_kind_but_a_limit_order_is_refused_outside_regular_hours(
     client: Client, http: HttpMock, name: str, overrides: dict[str, object], session: str
 ):
-    # A whole quantity, so the whole-share rule, checked first, passes.
-    whole = {"quantity": 10} if "quantity" in parameters(name) else {}
-
     raised = refuse(
-        client, http, name, ValueError, "^market_hours", market_hours=session, **whole, **overrides
+        client, http, name, ValueError, "^market_hours", market_hours=session, **overrides
     )
 
     assert str(raised.value) == (
@@ -513,7 +517,7 @@ def test_a_fractional_limit_quantity_is_refused_before_a_price_off_its_band(
     )
 
 
-def test_a_fractional_market_quantity_outside_regular_hours_raises_the_quantity_refusal(
+def test_a_fractional_market_quantity_outside_regular_hours_raises_the_session_refusal(
     client: Client, http: HttpMock
 ):
     refuse(
@@ -521,7 +525,7 @@ def test_a_fractional_market_quantity_outside_regular_hours_raises_the_quantity_
         http,
         "order_buy_market",
         ValueError,
-        "^quantity must be a whole number of shares, not 0.5: orders outside regular hours",
+        "^market_hours is 'extended_hours', but this library sends only limit orders outside",
         quantity="0.5",
         market_hours="extended_hours",
     )

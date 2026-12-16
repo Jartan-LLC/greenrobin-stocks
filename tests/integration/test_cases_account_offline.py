@@ -14,9 +14,9 @@ import pytest
 from greenrobin_stocks import (
     Client,
     Dividend,
-    Holding,
     OptionOrder,
     PortfolioHistoricalSeries,
+    StockHolding,
     StockOrder,
 )
 from greenrobin_stocks._accounts._history.models import series_from_answer
@@ -67,14 +67,14 @@ _SELLS = [
 _HOLDING_ID = "aaaa0000-0000-4000-8000-000000000001"
 
 
-def _holding(symbol: str | None, state: str, price: str | None, account: str) -> Holding:
+def _holding(symbol: str | None, state: str, price: str | None, account: str) -> StockHolding:
     """A holding's record, keyed as ``build_holdings`` keys it."""
     record = {"instrument_state": state, "account_number": account, "id": _HOLDING_ID}
     if symbol is not None:
         record["symbol"] = symbol
     if price is not None:
         record["price"] = price
-    return build(Holding, record)
+    return build(StockHolding, record)
 
 
 # An inactive holding, an unpriced one and one without a symbol, then two the case may read:

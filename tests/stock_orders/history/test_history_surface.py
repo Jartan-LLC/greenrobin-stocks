@@ -216,7 +216,7 @@ def test_the_slot_logs_nothing_of_its_own(
     with pytest.raises(ValueError, match="order_id"):
         client.get_stock_order_info("a/b")
     with pytest.raises(ValueError, match="stat"):
-        client.find_stock_orders(stat="filled")
+        client.find_stock_orders(stat="filled")  # pyright: ignore[reportCallIssue] -- refused input
 
     assert [r for r in caplog.records if r.name.startswith("greenrobin_stocks._stock_orders")] == []
     assert [str(call.request.url.copy_with(query=None)) for call in http.calls[:2]] == [

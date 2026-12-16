@@ -64,6 +64,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_watchlists(self._state))
@@ -91,6 +92,7 @@ class SyncMethods(SyncCore):
             WatchlistKindError: The list is an options watchlist.
             IncompleteResponseError: The matched list has no ``id``.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list or an item holds a value a field can't read.
         """
@@ -119,6 +121,7 @@ class SyncMethods(SyncCore):
             WatchlistKindError: The list isn't an options watchlist.
             IncompleteResponseError: The matched list has no ``id``.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list or an item holds a value a field can't read.
         """
@@ -162,6 +165,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed; no later symbol is sent, and the symbols
                 already added stay added. After an answered POST, the error carries a note,
                 added last, naming those symbols.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts, or the quotes read's answer doesn't match its symbols one to one; nothing
+                is posted.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is posted. Or a POST's
                 reply isn't a JSON object; that symbol was sent, and no later one is. After
@@ -212,6 +218,8 @@ class SyncMethods(SyncCore):
                 already removed stay removed. After an answered POST, the error carries a
                 note, added last, naming the symbols already removed, and a symbol only
                 some of whose items were removed as partly removed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                nothing is posted.
             UnreadableFieldError: A list's ``display_name`` isn't text, the matched list
                 holds a value a field can't read, or an item's ``symbol``, ``object_type``
                 or ``object_id`` isn't text; nothing is posted. Or a POST's reply isn't a
@@ -270,6 +278,8 @@ class SyncMethods(SyncCore):
             AmbiguousWatchlistError: Several lists have the name; nothing is changed.
             IncompleteResponseError: The matched list has no ``id``; nothing is changed.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                nothing is changed.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is changed. Or the PATCH's
                 reply isn't a JSON object; the list may have been renamed.
@@ -295,6 +305,8 @@ class SyncMethods(SyncCore):
             AmbiguousWatchlistError: Several lists have the name; nothing is deleted.
             IncompleteResponseError: The matched list has no ``id``; nothing is deleted.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                nothing is changed.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is deleted. Or the DELETE's
                 reply isn't a JSON object; the list may have been deleted.
@@ -317,6 +329,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_watchlists(self._state))
@@ -344,6 +357,7 @@ class AsyncMethods(AsyncCore):
             WatchlistKindError: The list is an options watchlist.
             IncompleteResponseError: The matched list has no ``id``.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list or an item holds a value a field can't read.
         """
@@ -372,6 +386,7 @@ class AsyncMethods(AsyncCore):
             WatchlistKindError: The list isn't an options watchlist.
             IncompleteResponseError: The matched list has no ``id``.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list or an item holds a value a field can't read.
         """
@@ -415,6 +430,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed; no later symbol is sent, and the symbols
                 already added stay added. After an answered POST, the error carries a note,
                 added last, naming those symbols.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts, or the quotes read's answer doesn't match its symbols one to one; nothing
+                is posted.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is posted. Or a POST's
                 reply isn't a JSON object; that symbol was sent, and no later one is. After
@@ -467,6 +485,8 @@ class AsyncMethods(AsyncCore):
                 already removed stay removed. After an answered POST, the error carries a
                 note, added last, naming the symbols already removed, and a symbol only
                 some of whose items were removed as partly removed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                nothing is posted.
             UnreadableFieldError: A list's ``display_name`` isn't text, the matched list
                 holds a value a field can't read, or an item's ``symbol``, ``object_type``
                 or ``object_id`` isn't text; nothing is posted. Or a POST's reply isn't a
@@ -527,6 +547,8 @@ class AsyncMethods(AsyncCore):
             AmbiguousWatchlistError: Several lists have the name; nothing is changed.
             IncompleteResponseError: The matched list has no ``id``; nothing is changed.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                nothing is changed.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is changed. Or the PATCH's
                 reply isn't a JSON object; the list may have been renamed.
@@ -552,6 +574,8 @@ class AsyncMethods(AsyncCore):
             AmbiguousWatchlistError: Several lists have the name; nothing is deleted.
             IncompleteResponseError: The matched list has no ``id``; nothing is deleted.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                nothing is changed.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is deleted. Or the DELETE's
                 reply isn't a JSON object; the list may have been deleted.

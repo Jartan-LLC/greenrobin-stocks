@@ -305,7 +305,8 @@ REFUSALS: list[Any] = [
     pytest.param(
         {"lots": LOTS, "market_hours": "extended_hours"},
         ValueError,
-        r'^lots\[1\]\["quantity"\] must be a whole number of shares, not 0.5: orders outside',
+        r"^market_hours is 'extended_hours', but this library sends only limit orders outside "
+        r"regular hours$",
         id="fractional-extended",
     ),
     *(

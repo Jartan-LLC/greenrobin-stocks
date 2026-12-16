@@ -15,7 +15,7 @@ pytestmark = [
 ]
 
 
-# test_download_document.py proves the same URL names one file inside dirpath elsewhere.
+# test_download_document.py proves the same URL names one file inside dir_path elsewhere.
 def test_a_backslash_in_the_url_that_climbs_out_raises_before_any_request(
     client: Client, http: HttpMock, tmp_path: Path
 ):
@@ -28,7 +28,7 @@ def test_a_backslash_in_the_url_that_climbs_out_raises_before_any_request(
             r"no root, drive or '\.\.' part$"
         ),
     ):
-        client.download_document(url, dirpath=tmp_path)
+        client.download_document(url, dir_path=tmp_path)
 
     assert http.calls == []
     assert files_under(tmp_path) == []

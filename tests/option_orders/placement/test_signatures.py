@@ -51,7 +51,7 @@ def tail(time_in_force: str) -> list[Row]:
     return [("account_number", KEYWORD, None), ("time_in_force", KEYWORD, time_in_force)]
 
 
-CHOICES = ("quantity", "position_effect", "credit_or_debit")
+CHOICES = ("quantity", "position_effect")
 LIMIT = [*leading("symbol", *CHOICES, "price"), *contract(), *tail("gfd")]
 STOP_LIMIT = [
     *leading("symbol", *CHOICES, "limit_price", "stop_price"),
@@ -85,7 +85,6 @@ STR_PARAMETERS = {
     "symbol",
     "option_id",
     "position_effect",
-    "credit_or_debit",
     "option_type",
     "time_in_force",
 }
@@ -203,13 +202,13 @@ def test_each_option_passed_by_position_raises_type_error_and_sends_nothing(
 
 def test_the_3_4_16_limit_shape_is_refused_and_sends_nothing(client: Client, http: HttpMock):
     # 3.4.16: (position_effect, credit_or_debit, price, symbol, *, quantity, ...).
-    with pytest.raises(ValueError, match=r"^quantity "):
+    with pytest.raises(TypeError, match="positional argument"):
         client.order_buy_option_limit(
             "open",
             "debit",
             "0.35",
             SYMBOL,
-            "0.35",
+            "0.35",  # pyright: ignore[reportCallIssue] -- the refused 3.4.16 shape
             expiration_date=EXPIRATION,
             strike=STRIKE,
             option_type="call",
@@ -225,7 +224,6 @@ def test_quantity_left_to_a_keyword_as_in_3_4_16_raises_type_error_and_sends_not
         client.order_buy_option_limit(  # pyright: ignore[reportCallIssue]
             SYMBOL,
             position_effect="open",
-            credit_or_debit="debit",
             price="0.35",
             expiration_date=EXPIRATION,
             strike=STRIKE,

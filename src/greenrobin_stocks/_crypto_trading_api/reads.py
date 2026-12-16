@@ -322,7 +322,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``.
-            ValueError: A symbol is empty after trimming.
+            ValueError: A symbol is empty after trimming or holds a comma.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status, such as 400 for a
@@ -382,7 +382,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``.
-            ValueError: A symbol is empty after trimming.
+            ValueError: A symbol is empty after trimming or holds a comma.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a request with another status, such as 400
@@ -417,9 +417,9 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``symbol`` or ``side`` isn't a ``str``, or ``quantity`` is a
                 ``bool``, a ``float`` or another type.
-            ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
-                decimal number greater than zero, or ``side`` is neither ``"bid"`` nor
-                ``"ask"``.
+            ValueError: ``symbol`` is empty after trimming or holds a comma, ``quantity``
+                isn't a finite decimal number greater than zero, or ``side`` is neither
+                ``"bid"`` nor ``"ask"``.
             IncompleteResponseError: The estimate has no ``symbol``, ``side`` or
                 ``quantity``.
             CryptoApiKeysMissingError: The client holds no keys.
@@ -499,7 +499,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``.
-            ValueError: A symbol is empty after trimming.
+            ValueError: A symbol is empty after trimming or holds a comma.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status, such as 400 for a
@@ -559,7 +559,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``.
-            ValueError: A symbol is empty after trimming.
+            ValueError: A symbol is empty after trimming or holds a comma.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a request with another status, such as 400
@@ -594,9 +594,9 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``symbol`` or ``side`` isn't a ``str``, or ``quantity`` is a
                 ``bool``, a ``float`` or another type.
-            ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
-                decimal number greater than zero, or ``side`` is neither ``"bid"`` nor
-                ``"ask"``.
+            ValueError: ``symbol`` is empty after trimming or holds a comma, ``quantity``
+                isn't a finite decimal number greater than zero, or ``side`` is neither
+                ``"bid"`` nor ``"ask"``.
             IncompleteResponseError: The estimate has no ``symbol``, ``side`` or
                 ``quantity``.
             CryptoApiKeysMissingError: The client holds no keys.

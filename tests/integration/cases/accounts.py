@@ -13,10 +13,10 @@ from typing import cast
 
 from greenrobin_stocks import (
     Dividend,
-    Holding,
     Money,
     PortfolioHistoricalPoint,
     PortfolioHistoricalSeries,
+    StockHolding,
     StockOrder,
 )
 from greenrobin_stocks._models.base import declared_fields
@@ -83,11 +83,11 @@ def _historical_portfolio(ctx: CaseContext) -> Noted:
 def _tax_lots(ctx: CaseContext) -> object:
     holdings = ctx.source_value
     if not isinstance(holdings, dict):
-        raise TypeError("the source holds no Holding dict")
-    readable: list[Holding] = []
+        raise TypeError("the source holds no StockHolding dict")
+    readable: list[StockHolding] = []
     for holding in cast("dict[str, object]", holdings).values():
-        if not isinstance(holding, Holding):
-            raise TypeError("the source holds no Holding dict")
+        if not isinstance(holding, StockHolding):
+            raise TypeError("the source holds no StockHolding dict")
         if holding.instrument_state == "active" and holding.price is not None and holding.symbol:
             readable.append(holding)
     if not readable:

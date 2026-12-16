@@ -1,4 +1,4 @@
-"""One document saved (#17): ``<name>.pdf`` inside ``dirpath``, or a raise and no file."""
+"""One document saved (#17): ``<file_name>.pdf`` inside ``dir_path``, or a raise and no file."""
 
 import os
 from pathlib import Path
@@ -52,7 +52,7 @@ def test_the_file_is_saved_inside_a_directory_given_with_a_separator(
     folder.mkdir()
     http.get(URL, body=CONTENT)
 
-    saved = client.download_document(URL, name="statement", dirpath=f"{folder}{os.sep}")
+    saved = client.download_document(URL, file_name="statement", dir_path=f"{folder}{os.sep}")
 
     assert saved == folder / "statement.pdf"
     assert isinstance(saved, Path)
@@ -74,7 +74,7 @@ def test_the_file_is_saved_inside_a_directory_given_without_a_separator(
     folder.mkdir()
     http.get(URL, body=CONTENT)
 
-    saved = client.download_document(URL, name="statement", dirpath=form(str(folder)))
+    saved = client.download_document(URL, file_name="statement", dir_path=form(str(folder)))
 
     assert saved == folder / "statement.pdf"
     assert saved.read_bytes() == CONTENT
@@ -88,7 +88,7 @@ def test_missing_nested_directories_are_created(client: Client, http: HttpMock, 
     folder = tmp_path / "a" / "b" / "c"
     http.get(URL, body=CONTENT)
 
-    saved = client.download_document(URL, name="statement", dirpath=folder)
+    saved = client.download_document(URL, file_name="statement", dir_path=folder)
 
     assert saved == folder / "statement.pdf"
     assert saved.read_bytes() == CONTENT
@@ -97,13 +97,13 @@ def test_missing_nested_directories_are_created(client: Client, http: HttpMock, 
 # robin_documents in the current directory by default
 
 
-def test_with_no_dirpath_the_file_goes_in_robin_documents(
+def test_with_no_dir_path_the_file_goes_in_robin_documents(
     client: Client, http: HttpMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     monkeypatch.chdir(tmp_path)
     http.get(URL, body=CONTENT)
 
-    saved = client.download_document(URL, name="statement")
+    saved = client.download_document(URL, file_name="statement")
 
     assert saved.is_absolute()
     assert saved == Path.cwd() / "robin_documents" / "statement.pdf"
@@ -111,13 +111,13 @@ def test_with_no_dirpath_the_file_goes_in_robin_documents(
     assert files_under(tmp_path) == ["robin_documents", "robin_documents/statement.pdf"]
 
 
-def test_a_relative_dirpath_gives_an_absolute_path(
+def test_a_relative_dir_path_gives_an_absolute_path(
     client: Client, http: HttpMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     monkeypatch.chdir(tmp_path)
     http.get(URL, body=CONTENT)
 
-    saved = client.download_document(URL, name="statement", dirpath="d")
+    saved = client.download_document(URL, file_name="statement", dir_path="d")
 
     assert saved == Path.cwd() / "d" / "statement.pdf"
 
@@ -130,7 +130,7 @@ def test_with_no_name_the_file_is_named_from_the_url(
 ):
     http.get(URL, body=CONTENT)
 
-    saved = client.download_document(URL, dirpath=tmp_path)
+    saved = client.download_document(URL, dir_path=tmp_path)
 
     assert saved == tmp_path / f"{ID_1}.pdf"
     assert saved.read_bytes() == CONTENT
@@ -140,7 +140,7 @@ def test_a_url_with_a_query_is_named_from_its_path(client: Client, http: HttpMoc
     url = f"{API}/documents/{ID_1}/download/?token-free=1"
     http.get(url, body=CONTENT)
 
-    saved = client.download_document(url, dirpath=tmp_path)
+    saved = client.download_document(url, dir_path=tmp_path)
 
     assert saved == tmp_path / f"{ID_1}.pdf"
 
@@ -163,7 +163,7 @@ def test_the_extension_is_added_once(
 ):
     http.get(URL, body=CONTENT)
 
-    saved = client.download_document(URL, name=name, dirpath=tmp_path)
+    saved = client.download_document(URL, file_name=name, dir_path=tmp_path)
 
     assert saved == tmp_path / file_name
     assert files_under(tmp_path) == [file_name]
@@ -176,7 +176,7 @@ def test_a_file_already_there_is_replaced(client: Client, http: HttpMock, tmp_pa
     (tmp_path / "statement.pdf").write_bytes(b"older, longer synthetic bytes than the new ones")
     http.get(URL, body=CONTENT)
 
-    saved = client.download_document(URL, name="statement", dirpath=tmp_path)
+    saved = client.download_document(URL, file_name="statement", dir_path=tmp_path)
 
     assert saved.read_bytes() == CONTENT
 
@@ -193,7 +193,7 @@ def test_a_failed_download_raises_and_writes_nothing(
     http.get(URL, **reply)
 
     with pytest.raises(expected):
-        client.download_document(URL, name="statement", dirpath=folder)
+        client.download_document(URL, file_name="statement", dir_path=folder)
 
     assert not folder.exists()
     assert files_under(tmp_path) == []
@@ -217,7 +217,7 @@ def test_a_url_with_nothing_to_name_the_file_from_raises_before_any_request(
     client: Client, http: HttpMock, tmp_path: Path, url: str
 ):
     with pytest.raises(ValueError, match=r"^url has no path segment after 'documents/'") as raised:
-        client.download_document(url, dirpath=tmp_path)
+        client.download_document(url, dir_path=tmp_path)
 
     assert url not in str(raised.value)
     assert http.calls == []
@@ -228,29 +228,29 @@ def test_such_a_url_with_a_name_is_saved(client: Client, http: HttpMock, tmp_pat
     url = f"{API}/statements/{ID_1}/"
     http.get(url, body=CONTENT)
 
-    saved = client.download_document(url, name="statement", dirpath=tmp_path)
+    saved = client.download_document(url, file_name="statement", dir_path=tmp_path)
 
     assert saved == tmp_path / "statement.pdf"
 
 
-# The file never lands outside dirpath
+# The file never lands outside dir_path
 
 
 @pytest.mark.parametrize(
     "name",
-    # {root} is the test's tmp_path, which holds dirpath.
+    # {root} is the test's tmp_path, which holds dir_path.
     ["../out", "2026/../../out", "{root}/out"],
     ids=["parent", "climbs-back-out", "absolute"],
 )
-def test_a_name_leaving_dirpath_raises_before_any_request(
+def test_a_name_leaving_dir_path_raises_before_any_request(
     client: Client, http: HttpMock, tmp_path: Path, name: str
 ):
     http.get(URL, body=CONTENT)
     target = tmp_path / "target"
     (target / "2026").mkdir(parents=True)
 
-    with pytest.raises(ValueError, match=r"^name must name a file inside the directory"):
-        client.download_document(URL, name=name.format(root=tmp_path), dirpath=target)
+    with pytest.raises(ValueError, match=r"^file_name must name a file inside the directory"):
+        client.download_document(URL, file_name=name.format(root=tmp_path), dir_path=target)
 
     assert http.calls == []
     assert files_under(tmp_path) == ["target", "target/2026"]
@@ -262,8 +262,8 @@ def test_a_name_ending_in_a_separator_raises_before_any_request(
 ):
     http.get(URL, body=CONTENT)
 
-    with pytest.raises(ValueError, match=r"^name must end in a file name, not a separator$"):
-        client.download_document(URL, name=name, dirpath=tmp_path / "d")
+    with pytest.raises(ValueError, match=r"^file_name must end in a file name, not a separator$"):
+        client.download_document(URL, file_name=name, dir_path=tmp_path / "d")
 
     assert http.calls == []
     assert files_under(tmp_path) == []
@@ -277,8 +277,8 @@ def test_a_name_that_is_only_the_suffix_raises_before_any_request(
 ):
     http.get(URL, body=CONTENT)
 
-    with pytest.raises(ValueError, match=r"^name must end in a file name, not just '\.pdf'$"):
-        client.download_document(URL, name=name, dirpath=tmp_path / "d")
+    with pytest.raises(ValueError, match=r"^file_name must end in a file name, not just '\.pdf'$"):
+        client.download_document(URL, file_name=name, dir_path=tmp_path / "d")
 
     assert http.calls == []
     assert files_under(tmp_path) == []
@@ -293,7 +293,7 @@ def test_a_url_segment_that_is_only_the_suffix_raises_before_any_request(
     with pytest.raises(
         ValueError, match=r"^the name taken from url must end in a file name, not just '\.pdf'$"
     ):
-        client.download_document(url, dirpath=tmp_path / "d")
+        client.download_document(url, dir_path=tmp_path / "d")
 
     assert http.calls == []
     assert files_under(tmp_path) == []
@@ -308,31 +308,31 @@ def test_a_url_off_robinhoods_hosts_raises_before_any_request(
     with pytest.raises(
         ValueError, match=r"^url must be an https URL on robinhood\.com or a subdomain$"
     ):
-        client.download_document(url, name="statement", dirpath=tmp_path / "d")
+        client.download_document(url, file_name="statement", dir_path=tmp_path / "d")
 
     assert http.calls == []
     assert files_under(tmp_path) == []
 
 
-def test_a_name_with_folders_lands_in_them_under_dirpath(
+def test_a_name_with_folders_lands_in_them_under_dir_path(
     client: Client, http: HttpMock, tmp_path: Path
 ):
     http.get(URL, body=CONTENT)
 
-    saved = client.download_document(URL, name="2026/statement", dirpath=tmp_path)
+    saved = client.download_document(URL, file_name="2026/statement", dir_path=tmp_path)
 
     assert saved == tmp_path / "2026" / "statement.pdf"
 
 
 # tests/documents/test_document_paths.py proves the check refuses this name on Windows.
 @posix_only("Windows reads a backslash as a separator")
-def test_a_backslash_in_the_url_names_one_file_inside_dirpath(
+def test_a_backslash_in_the_url_names_one_file_inside_dir_path(
     client: Client, http: HttpMock, tmp_path: Path
 ):
     url = f"{API}/documents/..\\..\\out/download/"
     http.get(url, body=CONTENT)
 
-    saved = client.download_document(url, dirpath=tmp_path)
+    saved = client.download_document(url, dir_path=tmp_path)
 
     assert saved == tmp_path / "..\\..\\out.pdf"
     assert files_under(tmp_path) == ["..\\..\\out.pdf"]
@@ -348,45 +348,55 @@ def test_a_backslash_in_the_url_names_one_file_inside_dirpath(
         pytest.param({"url": None}, TypeError, r"^url must be a str, not NoneType$", id="url-none"),
         pytest.param({"url": ""}, ValueError, r"^url must not be empty$", id="url-empty"),
         pytest.param(
-            {"name": 5}, TypeError, r"^name must be a str or None, not int$", id="name-int"
-        ),
-        pytest.param({"name": ""}, ValueError, r"^name must not be empty$", id="name-empty"),
-        pytest.param(
-            {"dirpath": 5},
+            {"file_name": 5},
             TypeError,
-            r"^dirpath must be a str or an os\.PathLike of str, not int$",
-            id="dirpath-int",
+            r"^file_name must be a str or None, not int$",
+            id="file_name-int",
         ),
         pytest.param(
-            {"dirpath": b"d"},
+            {"file_name": ""}, ValueError, r"^file_name must not be empty$", id="file_name-empty"
+        ),
+        pytest.param(
+            {"dir_path": 5},
             TypeError,
-            r"^dirpath must be a str or an os\.PathLike of str, not bytes$",
-            id="dirpath-bytes",
+            r"^dir_path must be a str or an os\.PathLike of str, not int$",
+            id="dir_path-int",
         ),
         pytest.param(
-            {"dirpath": BytesPath()},
+            {"dir_path": b"d"},
             TypeError,
-            r"^dirpath must be a str or an os\.PathLike of str, not BytesPath$",
-            id="dirpath-bytes-path",
+            r"^dir_path must be a str or an os\.PathLike of str, not bytes$",
+            id="dir_path-bytes",
         ),
         pytest.param(
-            {"dirpath": ""}, ValueError, r"^dirpath must not be empty$", id="dirpath-empty"
+            {"dir_path": BytesPath()},
+            TypeError,
+            r"^dir_path must be a str or an os\.PathLike of str, not BytesPath$",
+            id="dir_path-bytes-path",
         ),
         pytest.param(
-            {"dirpath": TextPath("")},
+            {"dir_path": ""}, ValueError, r"^dir_path must not be empty$", id="dir_path-empty"
+        ),
+        pytest.param(
+            {"dir_path": TextPath("")},
             ValueError,
-            r"^dirpath must not be empty$",
-            id="dirpath-empty-path",
-        ),
-        pytest.param({"url": 5, "name": 5}, TypeError, r"^url must be a str", id="url-before-name"),
-        pytest.param(
-            {"name": "", "dirpath": 5}, ValueError, r"^name must not be empty$", id="name-first"
+            r"^dir_path must not be empty$",
+            id="dir_path-empty-path",
         ),
         pytest.param(
-            {"url": f"{API}/documents/", "dirpath": 5},
+            {"url": 5, "file_name": 5}, TypeError, r"^url must be a str", id="url-before-file_name"
+        ),
+        pytest.param(
+            {"file_name": "", "dir_path": 5},
+            ValueError,
+            r"^file_name must not be empty$",
+            id="file_name-first",
+        ),
+        pytest.param(
+            {"url": f"{API}/documents/", "dir_path": 5},
             TypeError,
-            r"^dirpath must be",
-            id="dirpath-before-url-name",
+            r"^dir_path must be",
+            id="dir_path-before-url-file_name",
         ),
     ],
 )
@@ -400,7 +410,7 @@ def test_a_bad_input_raises_before_any_request(  # noqa: PLR0913, PLR0917 -- pyt
     message: str,
 ):
     monkeypatch.chdir(tmp_path)
-    call: dict[str, object] = {"url": URL, "name": None, "dirpath": None, **arguments}
+    call: dict[str, object] = {"url": URL, "file_name": None, "dir_path": None, **arguments}
     url = call.pop("url")
 
     with pytest.raises(error, match=message):

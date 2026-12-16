@@ -11,7 +11,7 @@ from decimal import Decimal
 
 import pytest
 
-from greenrobin_stocks import Client, Holding
+from greenrobin_stocks import Client, StockHolding
 from greenrobin_stocks._accounts._records import figures
 from greenrobin_stocks._core import Routine
 from tests.accounts.holdings.support import (
@@ -45,13 +45,13 @@ def quotient(numerator: int, denominator: int) -> Decimal:
         return Decimal(numerator) / Decimal(denominator)
 
 
-def standard(client: Client, http: HttpMock) -> Holding:
+def standard(client: Client, http: HttpMock) -> StockHolding:
     return one_holding(
         client, http, position_fields=POSITION, portfolio_fields=PORTFOLIO, account_fields=ACCOUNT
     )
 
 
-def uneven(client: Client, http: HttpMock) -> Holding:
+def uneven(client: Client, http: HttpMock) -> StockHolding:
     return one_holding(
         client,
         http,
@@ -62,7 +62,7 @@ def uneven(client: Client, http: HttpMock) -> Holding:
     )
 
 
-def assert_standard_figures(result: Holding) -> None:
+def assert_standard_figures(result: StockHolding) -> None:
     assert result.price == Decimal("5.00")
     assert result.equity == Decimal("10.00")
     assert result.equity_change == Decimal("2.00")

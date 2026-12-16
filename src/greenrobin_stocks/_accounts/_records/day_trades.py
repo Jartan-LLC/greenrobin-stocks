@@ -4,7 +4,11 @@ It also holds the method of both clients that reads the day trades.
 """
 
 from greenrobin_stocks._accounts._records.urls import day_trades_url
-from greenrobin_stocks._accounts._selection import listed_account_number
+from greenrobin_stocks._accounts._selection import (
+    account_of_read,
+    check_account_number,
+    read_accounts_asked,
+)
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
 from greenrobin_stocks._models.base import Model, build, model_list_field, text_field
 from greenrobin_stocks._request import request
@@ -43,7 +47,8 @@ def read_day_trades(state: ClientState, account_number: str | None) -> Routine[D
             anything is sent.
 
     Returns:
-        The account's recent day trades, from one request after the account is resolved.
+        The account's recent day trades, from one request after the account is resolved, once
+        the record is checked to be of that account.
 
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
@@ -53,13 +58,26 @@ def read_day_trades(state: ClientState, account_number: str | None) -> Routine[D
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default; no day-trade request is sent.
         UnexpectedResponseError: A page of the account listing isn't a page of results,
-            or links off Robinhood's hosts; no day-trade request is sent.
+            or links off Robinhood's hosts, with no day-trade request sent; or the record is
+            of another account than the one read, or names none.
         UnreadableFieldError: The record holds a value its model can't read, or the listing
-            can't be read, as ``listed_account_number`` raises it.
+            can't be read, as ``read_accounts_asked`` raises it.
     """
-    number = yield from listed_account_number(state, account_number)
-    record = yield from request(state, "GET", day_trades_url(number))
-    return build(DayTradeHistory, record)
+    accounts = yield from read_accounts_asked(
+        state, None if account_number is None else check_account_number(account_number)
+    )
+    url = day_trades_url(accounts.asked[0])
+    record = yield from request(state, "GET", url)
+    history = build(DayTradeHistory, record)
+    account_of_read(
+        history.account_number,
+        accounts.listed,
+        accounts.asked,
+        record="the day-trade record",
+        url=url,
+        body=record,
+    )
+    return history
 
 
 class SyncMethods(SyncCore):
@@ -88,7 +106,8 @@ class SyncMethods(SyncCore):
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
-                or links off Robinhood's hosts.
+                or links off Robinhood's hosts; or the day-trade record is of another account
+                than the one read, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """
@@ -121,7 +140,8 @@ class AsyncMethods(AsyncCore):
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
-                or links off Robinhood's hosts.
+                or links off Robinhood's hosts; or the day-trade record is of another account
+                than the one read, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """

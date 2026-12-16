@@ -1,9 +1,10 @@
 """Spread placement: the legs' options, the checks they allow, the account, then one POST.
 
-A spread sends, in this order, each leg's lookup requests in leg order, for an index
-spread with a leg by id one ``indexes/`` read, the account read and one POST, and nothing
+A spread sends, in this order, each leg's lookup requests in leg order, for a spread with a
+leg by id one read of the chains its symbol trades on (``indexes/`` for an index, the
+``instruments/`` record for any other symbol), the account read and one POST, and nothing
 else. A net price below 3.00 off the legs' coarsest tick stops it after the legs' lookups,
-before the ``indexes/`` read. The find step with its opening rule, the tick step, and the
+before that chain read. The find step with its opening rule, the tick step, and the
 account, body and send step, are placement's: the single leg calls the same find and send
 definitions. No exception is caught here: any raised after the POST, an unreadable reply
 included, may follow an order Robinhood accepted, and the spread methods' docstrings say what a
@@ -33,16 +34,30 @@ def place_spread(state: ClientState, spec: SpreadSpec) -> Routine[OptionOrder]:
 
     Raises:
         ValueError: An opening leg's option isn't tradable, two legs found the same option, the
-            net price is below 3.00 and off the legs' coarsest tick, or a leg by id is of
-            another symbol (on an index spread, not on a chain the index lists); no account read
-            and no POST follow.
+            net price is below 3.00 and off the legs' coarsest tick, or a leg by id is not on a
+            chain of the spread's symbol (on an index spread, a chain the index lists; otherwise
+            the instrument's ``tradable_chain_id``), with no account read and no POST; or the
+            account isn't listed, as :func:`place_order` raises it.
+        OptionNotFoundError: No option matches a leg's contract or has its id, as
+            :func:`find_option` raises it.
+        AmbiguousOptionError: Several options match a leg's contract, as :func:`find_option`
+            raises it.
+        NoTradableChainError: The symbol has no tradable option chain, as :func:`find_option`
+            raises it.
+        UnknownSymbolError: Robinhood doesn't know the symbol, as :func:`find_option` raises it
+            for a contract leg, or, with a leg by id on a stock spread, has no instrument for
+            ``symbol``; no account read and no POST follow.
+        InactiveOptionError: An opening leg's option isn't active, as :func:`find_option` raises
+            it.
         IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
-            option has no ``state`` or ``tradability``.
+            option has no ``state`` or ``tradability``, as :func:`find_option` raises it.
         DefaultAccountError: Without an account number, Robinhood lists no account, or lists several
             and marks none or several as the default.
+        UnexpectedResponseError: A read answered with something other than what was asked for,
+            before the POST with no order sent, or after it, as :func:`place_order` raises it.
         UnreadableFieldError: A read before the POST can't be read; no order is sent.
-        RequestFailedError: A request failed, or the reply to the POST holds no order with an
-            id (``UnexpectedResponseError``).
+        RequestFailedError: A request failed. The instrument read's failures, an answer without
+            one instrument included, are raised before any account read.
     """
     options = yield from resolve_spread_legs(state, spec.legs)
     check_distinct_options(spec.legs, options)

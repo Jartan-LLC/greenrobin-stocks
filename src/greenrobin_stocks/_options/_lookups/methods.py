@@ -36,7 +36,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``.
-            ValueError: ``symbol`` is empty after trimming.
+            ValueError: ``symbol`` is empty after trimming or holds a comma.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
@@ -86,8 +86,8 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
-            ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
-                or a type other than call or put.
+            ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
+                isn't a finite number, or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             UnexpectedResponseError: An answer isn't the shape the call reads.
@@ -136,8 +136,8 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
-            ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
-                or a type other than call or put.
+            ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
+                isn't a finite number, or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches.
@@ -205,7 +205,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``.
-            ValueError: ``symbol`` is empty after trimming.
+            ValueError: ``symbol`` is empty after trimming or holds a comma.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
@@ -255,8 +255,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
-            ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
-                or a type other than call or put.
+            ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
+                isn't a finite number, or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             UnexpectedResponseError: An answer isn't the shape the call reads.
@@ -305,8 +305,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
-            ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
-                or a type other than call or put.
+            ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
+                isn't a finite number, or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches.

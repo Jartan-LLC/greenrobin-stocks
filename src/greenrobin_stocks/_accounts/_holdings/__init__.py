@@ -1,7 +1,7 @@
 """Holdings: positions joined with their instruments, quotes and fundamentals.
 
 This sub-package holds ``build_holdings`` and ``build_all_holdings`` on ``SyncMethods`` and
-``AsyncMethods``, and the ``Holding`` model. It imports the account selection from
+``AsyncMethods``, and the ``StockHolding`` model. It imports the account selection from
 ``greenrobin_stocks._accounts._selection`` and the routines it reads positions and
 dividends with from ``greenrobin_stocks._accounts._records``, never from
 ``greenrobin_stocks._accounts``, which imports this package. No other sub-package or slot
@@ -14,8 +14,8 @@ from greenrobin_stocks._accounts._holdings.methods import (
     AsyncMethods as AsyncMethods,
     SyncMethods as SyncMethods,
 )
-from greenrobin_stocks._accounts._holdings.models import Holding as Holding
+from greenrobin_stocks._accounts._holdings.models import StockHolding as StockHolding
 
-__all__: list[str] = ["Holding"]
+__all__: list[str] = ["StockHolding"]
 
 CLIENT_DOC = ""

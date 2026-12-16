@@ -9,7 +9,7 @@ from decimal import Decimal
 
 import pytest
 
-from greenrobin_stocks import Client, Holding, RequestRefusedError
+from greenrobin_stocks import Client, RequestRefusedError, StockHolding
 from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BATCH
 from greenrobin_stocks._market_data._lookups.instruments import INSTRUMENTS_BATCH
 from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
@@ -253,7 +253,7 @@ def test_the_result_is_a_dict_of_holdings_keyed_by_symbol(client: Client, http: 
     assert isinstance(result, dict)
     assert list(result) == [record["symbol"] for record in records]
     for (symbol, one), entry in zip(result.items(), held, strict=True):
-        assert isinstance(one, Holding)
+        assert isinstance(one, StockHolding)
         assert one.account_number == A
         assert one.symbol == symbol
         assert one.id == entry["instrument_id"]

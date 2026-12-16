@@ -142,7 +142,7 @@ class TokenAnswer:
         Args:
             token_type: The record's token type: the answer's, or the caller's fallback.
             device_token: The device token the tokens were issued to.
-            issued_at: When the request that brought the answer was sent.
+            issued_at: When the answer arrived.
             username: The username the session records, or ``None``.
 
         Returns:

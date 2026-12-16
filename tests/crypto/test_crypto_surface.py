@@ -280,7 +280,7 @@ def test_the_exception_for_an_id():
 @pytest.mark.parametrize(
     "arguments", [{}, {"symbol": "DOGE", "crypto_id": DOGE_PAIR_ID}], ids=["neither", "both"]
 )
-def test_the_exception_takes_exactly_one_value(arguments: dict[str, str]):
+def test_the_exception_takes_exactly_one_value(arguments: dict[str, Any]):
     with pytest.raises(TypeError, match=r"^give exactly one of symbol and crypto_id$"):
         UnknownCryptoPairError(**arguments)
 

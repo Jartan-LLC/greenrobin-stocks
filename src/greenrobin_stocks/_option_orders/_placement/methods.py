@@ -31,7 +31,6 @@ class SyncMethods(SyncCore):
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         price: Decimal | str | int,
         *,
         expiration_date: str | datetime.date,
@@ -54,7 +53,6 @@ class SyncMethods(SyncCore):
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             price: The limit price per share of the option.
             expiration_date: The option's expiration date.
             strike: The option's strike price.
@@ -79,14 +77,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -104,7 +104,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("price", price),
                         account_number=account_number,
                         time_in_force=time_in_force,
@@ -119,7 +118,6 @@ class SyncMethods(SyncCore):
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         price: Decimal | str | int,
         *,
         expiration_date: str | datetime.date,
@@ -142,7 +140,6 @@ class SyncMethods(SyncCore):
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             price: The limit price per share of the option.
             expiration_date: The option's expiration date.
             strike: The option's strike price.
@@ -167,14 +164,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -192,7 +191,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("price", price),
                         account_number=account_number,
                         time_in_force=time_in_force,
@@ -202,12 +200,11 @@ class SyncMethods(SyncCore):
         )
 
     @requires_login
-    def order_buy_option_stop_limit(  # noqa: PLR0913, PLR0917 -- arguments fixed by the convention (A-1, A-4, #59)
+    def order_buy_option_stop_limit(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
         self,
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
@@ -232,7 +229,6 @@ class SyncMethods(SyncCore):
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             expiration_date: The option's expiration date.
@@ -258,14 +254,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -283,7 +281,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("limit_price", limit_price),
                         stop_price=RawPrice("stop_price", stop_price),
                         account_number=account_number,
@@ -294,12 +291,11 @@ class SyncMethods(SyncCore):
         )
 
     @requires_login
-    def order_sell_option_stop_limit(  # noqa: PLR0913, PLR0917 -- arguments fixed by the convention (A-1, A-4, #59)
+    def order_sell_option_stop_limit(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
         self,
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
@@ -324,7 +320,6 @@ class SyncMethods(SyncCore):
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             expiration_date: The option's expiration date.
@@ -350,14 +345,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -375,7 +372,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("limit_price", limit_price),
                         stop_price=RawPrice("stop_price", stop_price),
                         account_number=account_number,
@@ -391,7 +387,6 @@ class SyncMethods(SyncCore):
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         *,
         expiration_date: str | datetime.date,
         strike: Decimal | str | int,
@@ -406,11 +401,14 @@ class SyncMethods(SyncCore):
         ``order_buy_option_market_by_id`` names the option by its id, as an index contract two
         chains list needs.
 
+        With the default ``"gfd"`` (good for the day), a market order that hasn't filled expires
+        at the close; this method refuses ``"gtc"`` (good till cancelled), so no market order
+        stays open past the day.
+
         Args:
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             expiration_date: The option's expiration date.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
@@ -435,14 +433,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -460,7 +460,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         account_number=account_number,
                         time_in_force=time_in_force,
                     ),
@@ -474,7 +473,6 @@ class SyncMethods(SyncCore):
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         *,
         expiration_date: str | datetime.date,
         strike: Decimal | str | int,
@@ -489,11 +487,14 @@ class SyncMethods(SyncCore):
         ``order_sell_option_market_by_id`` names the option by its id, as an index contract two
         chains list needs.
 
+        With the default ``"gfd"`` (good for the day), a market order that hasn't filled expires
+        at the close; this method refuses ``"gtc"`` (good till cancelled), so no market order
+        stays open past the day.
+
         Args:
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             expiration_date: The option's expiration date.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
@@ -518,14 +519,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -543,7 +546,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         account_number=account_number,
                         time_in_force=time_in_force,
                     ),
@@ -557,7 +559,6 @@ class SyncMethods(SyncCore):
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         price: Decimal | str | int,
         *,
         account_number: str | None = None,
@@ -576,7 +577,6 @@ class SyncMethods(SyncCore):
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             price: The limit price per share of the option.
             account_number: The account to place the order in, or ``None`` for the default account.
             time_in_force: How long the order stays open, ``"gfd"`` by default.
@@ -596,14 +596,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -621,7 +623,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("price", price),
                         account_number=account_number,
                         time_in_force=time_in_force,
@@ -636,7 +637,6 @@ class SyncMethods(SyncCore):
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         price: Decimal | str | int,
         *,
         account_number: str | None = None,
@@ -655,7 +655,6 @@ class SyncMethods(SyncCore):
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             price: The limit price per share of the option.
             account_number: The account to place the order in, or ``None`` for the default account.
             time_in_force: How long the order stays open, ``"gfd"`` by default.
@@ -675,14 +674,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -700,7 +701,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("price", price),
                         account_number=account_number,
                         time_in_force=time_in_force,
@@ -710,12 +710,11 @@ class SyncMethods(SyncCore):
         )
 
     @requires_login
-    def order_buy_option_stop_limit_by_id(  # noqa: PLR0913, PLR0917 -- arguments fixed by the convention (A-1, A-4, #59)
+    def order_buy_option_stop_limit_by_id(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
         self,
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
@@ -736,7 +735,6 @@ class SyncMethods(SyncCore):
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in, or ``None`` for the default account.
@@ -757,14 +755,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -782,7 +782,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("limit_price", limit_price),
                         stop_price=RawPrice("stop_price", stop_price),
                         account_number=account_number,
@@ -793,12 +792,11 @@ class SyncMethods(SyncCore):
         )
 
     @requires_login
-    def order_sell_option_stop_limit_by_id(  # noqa: PLR0913, PLR0917 -- arguments fixed by the convention (A-1, A-4, #59)
+    def order_sell_option_stop_limit_by_id(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
         self,
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
@@ -819,7 +817,6 @@ class SyncMethods(SyncCore):
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in, or ``None`` for the default account.
@@ -840,14 +837,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -865,7 +864,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("limit_price", limit_price),
                         stop_price=RawPrice("stop_price", stop_price),
                         account_number=account_number,
@@ -876,12 +874,11 @@ class SyncMethods(SyncCore):
         )
 
     @requires_login
-    def order_buy_option_market_by_id(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
+    def order_buy_option_market_by_id(
         self,
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         *,
         account_number: str | None = None,
         time_in_force: str = "gfd",
@@ -892,11 +889,14 @@ class SyncMethods(SyncCore):
         option and when its ``state`` is checked, the market order and what each argument takes;
         ``order_buy_option_market`` names the option by its contract instead.
 
+        With the default ``"gfd"`` (good for the day), a market order that hasn't filled expires
+        at the close; this method refuses ``"gtc"`` (good till cancelled), so no market order
+        stays open past the day.
+
         Args:
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             account_number: The account to place the order in, or ``None`` for the default account.
             time_in_force: How long the order stays open, ``"gfd"`` by default.
 
@@ -916,14 +916,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -941,7 +943,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         account_number=account_number,
                         time_in_force=time_in_force,
                     ),
@@ -950,12 +951,11 @@ class SyncMethods(SyncCore):
         )
 
     @requires_login
-    def order_sell_option_market_by_id(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
+    def order_sell_option_market_by_id(
         self,
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         *,
         account_number: str | None = None,
         time_in_force: str = "gfd",
@@ -966,11 +966,14 @@ class SyncMethods(SyncCore):
         option and when its ``state`` is checked, the market order and what each argument takes;
         ``order_sell_option_market`` names the option by its contract instead.
 
+        With the default ``"gfd"`` (good for the day), a market order that hasn't filled expires
+        at the close; this method refuses ``"gtc"`` (good till cancelled), so no market order
+        stays open past the day.
+
         Args:
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             account_number: The account to place the order in, or ``None`` for the default account.
             time_in_force: How long the order stays open, ``"gfd"`` by default.
 
@@ -990,14 +993,16 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1015,7 +1020,6 @@ class SyncMethods(SyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         account_number=account_number,
                         time_in_force=time_in_force,
                     ),
@@ -1033,7 +1037,6 @@ class AsyncMethods(AsyncCore):
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         price: Decimal | str | int,
         *,
         expiration_date: str | datetime.date,
@@ -1056,7 +1059,6 @@ class AsyncMethods(AsyncCore):
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             price: The limit price per share of the option.
             expiration_date: The option's expiration date.
             strike: The option's strike price.
@@ -1081,14 +1083,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1106,7 +1110,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("price", price),
                         account_number=account_number,
                         time_in_force=time_in_force,
@@ -1121,7 +1124,6 @@ class AsyncMethods(AsyncCore):
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         price: Decimal | str | int,
         *,
         expiration_date: str | datetime.date,
@@ -1144,7 +1146,6 @@ class AsyncMethods(AsyncCore):
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             price: The limit price per share of the option.
             expiration_date: The option's expiration date.
             strike: The option's strike price.
@@ -1169,14 +1170,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1194,7 +1197,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("price", price),
                         account_number=account_number,
                         time_in_force=time_in_force,
@@ -1204,12 +1206,11 @@ class AsyncMethods(AsyncCore):
         )
 
     @requires_login
-    async def order_buy_option_stop_limit(  # noqa: PLR0913, PLR0917 -- arguments fixed by the convention (A-1, A-4, #59)
+    async def order_buy_option_stop_limit(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
         self,
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
@@ -1234,7 +1235,6 @@ class AsyncMethods(AsyncCore):
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             expiration_date: The option's expiration date.
@@ -1260,14 +1260,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1285,7 +1287,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("limit_price", limit_price),
                         stop_price=RawPrice("stop_price", stop_price),
                         account_number=account_number,
@@ -1296,12 +1297,11 @@ class AsyncMethods(AsyncCore):
         )
 
     @requires_login
-    async def order_sell_option_stop_limit(  # noqa: PLR0913, PLR0917 -- arguments fixed by the convention (A-1, A-4, #59)
+    async def order_sell_option_stop_limit(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
         self,
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
@@ -1326,7 +1326,6 @@ class AsyncMethods(AsyncCore):
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             expiration_date: The option's expiration date.
@@ -1352,14 +1351,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1377,7 +1378,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("limit_price", limit_price),
                         stop_price=RawPrice("stop_price", stop_price),
                         account_number=account_number,
@@ -1393,7 +1393,6 @@ class AsyncMethods(AsyncCore):
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         *,
         expiration_date: str | datetime.date,
         strike: Decimal | str | int,
@@ -1408,11 +1407,14 @@ class AsyncMethods(AsyncCore):
         ``order_buy_option_market_by_id`` names the option by its id, as an index contract two
         chains list needs.
 
+        With the default ``"gfd"`` (good for the day), a market order that hasn't filled expires
+        at the close; this method refuses ``"gtc"`` (good till cancelled), so no market order
+        stays open past the day.
+
         Args:
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             expiration_date: The option's expiration date.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
@@ -1437,14 +1439,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1462,7 +1466,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         account_number=account_number,
                         time_in_force=time_in_force,
                     ),
@@ -1476,7 +1479,6 @@ class AsyncMethods(AsyncCore):
         symbol: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         *,
         expiration_date: str | datetime.date,
         strike: Decimal | str | int,
@@ -1491,11 +1493,14 @@ class AsyncMethods(AsyncCore):
         ``order_sell_option_market_by_id`` names the option by its id, as an index contract two
         chains list needs.
 
+        With the default ``"gfd"`` (good for the day), a market order that hasn't filled expires
+        at the close; this method refuses ``"gtc"`` (good till cancelled), so no market order
+        stays open past the day.
+
         Args:
             symbol: The underlying's symbol.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             expiration_date: The option's expiration date.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
@@ -1520,14 +1525,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1545,7 +1552,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         account_number=account_number,
                         time_in_force=time_in_force,
                     ),
@@ -1559,7 +1565,6 @@ class AsyncMethods(AsyncCore):
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         price: Decimal | str | int,
         *,
         account_number: str | None = None,
@@ -1578,7 +1583,6 @@ class AsyncMethods(AsyncCore):
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             price: The limit price per share of the option.
             account_number: The account to place the order in, or ``None`` for the default account.
             time_in_force: How long the order stays open, ``"gfd"`` by default.
@@ -1598,14 +1602,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1623,7 +1629,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("price", price),
                         account_number=account_number,
                         time_in_force=time_in_force,
@@ -1638,7 +1643,6 @@ class AsyncMethods(AsyncCore):
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         price: Decimal | str | int,
         *,
         account_number: str | None = None,
@@ -1657,7 +1661,6 @@ class AsyncMethods(AsyncCore):
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             price: The limit price per share of the option.
             account_number: The account to place the order in, or ``None`` for the default account.
             time_in_force: How long the order stays open, ``"gfd"`` by default.
@@ -1677,14 +1680,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1702,7 +1707,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("price", price),
                         account_number=account_number,
                         time_in_force=time_in_force,
@@ -1712,12 +1716,11 @@ class AsyncMethods(AsyncCore):
         )
 
     @requires_login
-    async def order_buy_option_stop_limit_by_id(  # noqa: PLR0913, PLR0917 -- arguments fixed by the convention (A-1, A-4, #59)
+    async def order_buy_option_stop_limit_by_id(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
         self,
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
@@ -1738,7 +1741,6 @@ class AsyncMethods(AsyncCore):
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in, or ``None`` for the default account.
@@ -1759,14 +1761,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1784,7 +1788,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("limit_price", limit_price),
                         stop_price=RawPrice("stop_price", stop_price),
                         account_number=account_number,
@@ -1795,12 +1798,11 @@ class AsyncMethods(AsyncCore):
         )
 
     @requires_login
-    async def order_sell_option_stop_limit_by_id(  # noqa: PLR0913, PLR0917 -- arguments fixed by the convention (A-1, A-4, #59)
+    async def order_sell_option_stop_limit_by_id(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
         self,
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
@@ -1821,7 +1823,6 @@ class AsyncMethods(AsyncCore):
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in, or ``None`` for the default account.
@@ -1842,14 +1843,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1867,7 +1870,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         limit_price=RawPrice("limit_price", limit_price),
                         stop_price=RawPrice("stop_price", stop_price),
                         account_number=account_number,
@@ -1878,12 +1880,11 @@ class AsyncMethods(AsyncCore):
         )
 
     @requires_login
-    async def order_buy_option_market_by_id(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
+    async def order_buy_option_market_by_id(
         self,
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         *,
         account_number: str | None = None,
         time_in_force: str = "gfd",
@@ -1894,11 +1895,14 @@ class AsyncMethods(AsyncCore):
         option and when its ``state`` is checked, the market order and what each argument takes;
         ``order_buy_option_market`` names the option by its contract instead.
 
+        With the default ``"gfd"`` (good for the day), a market order that hasn't filled expires
+        at the close; this method refuses ``"gtc"`` (good till cancelled), so no market order
+        stays open past the day.
+
         Args:
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"debit"``, the side a buy takes.
             account_number: The account to place the order in, or ``None`` for the default account.
             time_in_force: How long the order stays open, ``"gfd"`` by default.
 
@@ -1918,14 +1922,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1943,7 +1949,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         account_number=account_number,
                         time_in_force=time_in_force,
                     ),
@@ -1952,12 +1957,11 @@ class AsyncMethods(AsyncCore):
         )
 
     @requires_login
-    async def order_sell_option_market_by_id(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-4, #59)
+    async def order_sell_option_market_by_id(
         self,
         option_id: str,
         quantity: Decimal | str | int,
         position_effect: str,
-        credit_or_debit: str,
         *,
         account_number: str | None = None,
         time_in_force: str = "gfd",
@@ -1968,11 +1972,14 @@ class AsyncMethods(AsyncCore):
         option and when its ``state`` is checked, the market order and what each argument takes;
         ``order_sell_option_market`` names the option by its contract instead.
 
+        With the default ``"gfd"`` (good for the day), a market order that hasn't filled expires
+        at the close; this method refuses ``"gtc"`` (good till cancelled), so no market order
+        stays open past the day.
+
         Args:
             option_id: The option's id.
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
-            credit_or_debit: ``"credit"``, the side a sell takes.
             account_number: The account to place the order in, or ``None`` for the default account.
             time_in_force: How long the order stays open, ``"gfd"`` by default.
 
@@ -1992,14 +1999,16 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_option_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a
+                timeout, a lost connection or any answer but a 401, which gets one resend, with the
+                same ``ref_id``, once the session is renewed. A failure of the POST after it was
+                sent, such as a 5xx, a read or write timeout or a dropped connection, carries the
+                note "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_option_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -2017,7 +2026,6 @@ class AsyncMethods(AsyncCore):
                     SingleLegArgs(
                         quantity=quantity,
                         position_effect=position_effect,
-                        credit_or_debit=credit_or_debit,
                         account_number=account_number,
                         time_in_force=time_in_force,
                     ),

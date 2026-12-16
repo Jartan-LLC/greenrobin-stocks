@@ -16,7 +16,12 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, FullLoginRequiredError, LoginKind
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    LoginKind,
+    LoginRequiredError,
+)
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._sessions import login, renewal
 from greenrobin_stocks._sessions.record import SessionRecord
@@ -298,7 +303,7 @@ def test_the_refused_point_decides_from_the_outcome_renew_returns(  # noqa: PLR0
 
 
 @pytest.mark.parametrize("cleared_at", [1, 2], ids=["first-renewal", "second-renewal"])
-def test_the_refresh_raises_full_login_when_a_renewal_leaves_no_session(
+def test_the_refresh_raises_login_required_when_a_renewal_leaves_no_session(
     logged_out_client: GuardedClient, monkeypatch: pytest.MonkeyPatch, cleared_at: int
 ) -> None:
     # GIVEN a first renewal that adopts a pair older than the call (so a second follows), and
@@ -322,6 +327,7 @@ def test_the_refresh_raises_full_login_when_a_renewal_leaves_no_session(
     monkeypatch.setattr(renewal, "renew", stub)
 
     # WHEN the public refresh runs, THEN it raises, after as many renewals as ran
-    with pytest.raises(FullLoginRequiredError):
+    with pytest.raises(LoginRequiredError) as excinfo:
         support.run_on(logged_out_client, refresh_session)
+    assert type(excinfo.value) is LoginRequiredError
     assert len(calls) == cleared_at

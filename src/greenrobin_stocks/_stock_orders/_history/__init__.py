@@ -12,6 +12,9 @@ Only the classes in ``__all__`` are exported from the package.
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
 
+from greenrobin_stocks._stock_orders._history.matching import (
+    StockOrderFilters as StockOrderFilters,
+)
 from greenrobin_stocks._stock_orders._history.methods import (
     AsyncMethods as AsyncMethods,
     SyncMethods as SyncMethods,
@@ -29,6 +32,6 @@ from greenrobin_stocks._stock_orders._history.vocabulary import (
     order_url as order_url,
 )
 
-__all__: list[str] = ["StockOrder", "StockOrderExecution"]
+__all__: list[str] = ["StockOrder", "StockOrderExecution", "StockOrderFilters"]
 
 CLIENT_DOC = ""

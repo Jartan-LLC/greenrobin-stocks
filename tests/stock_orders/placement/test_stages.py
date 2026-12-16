@@ -39,7 +39,7 @@ from greenrobin_stocks._stock_orders._placement.pipeline import (
     prepare_order,
     send_order,
 )
-from tests.conftest import HttpMock, posts
+from tests.conftest import UUID, HttpMock, posts
 from tests.harness import HarnessRun, run_routine
 from tests.stock_orders.placement.support import (
     DEFAULT_URL,
@@ -84,7 +84,7 @@ def limit_buy() -> OrderSpec:
     )
 
 
-def limit_buy_body(run: HarnessRun, ref_id: str = REF_ID) -> dict[str, Any]:
+def limit_buy_body(run: HarnessRun, ref_id: str) -> dict[str, Any]:
     """The whole body of ``limit_buy`` on the default quote, for the run's clock, in sent order."""
     return {
         "account": DEFAULT_URL,
@@ -105,6 +105,14 @@ def limit_buy_body(run: HarnessRun, ref_id: str = REF_ID) -> dict[str, Any]:
         "market_hours": "regular_hours",
         "extended_hours": False,
     }
+
+
+def drawn_ref_id(body: dict[str, JSONValue]) -> str:
+    """The ``ref_id`` ``prepare_order`` drew for ``body``, checked to be a random UUID."""
+    ref_id = body["ref_id"]
+    assert isinstance(ref_id, str)
+    assert UUID.match(ref_id)
+    return ref_id
 
 
 @pytest.mark.parametrize("name", sorted(CONTRACT))
@@ -135,9 +143,9 @@ def test_prepare_order_reads_the_account_instrument_and_quote_in_order_and_posts
     answer_instrument(http)
     answer_quote(http)
 
-    body = run_routine(client, prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
+    body = run_routine(client, prepare_order(client._state, limit_buy(), None))
 
-    assert json.dumps(body) == json.dumps(limit_buy_body(harness_run))
+    assert json.dumps(body) == json.dumps(limit_buy_body(harness_run, drawn_ref_id(body)))
     assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
     assert posts(http) == []
 
@@ -149,12 +157,12 @@ def test_prepare_order_returns_a_new_body_on_each_call(
     answer_instrument(http)
     answer_quote(http)
 
-    first = run_routine(client, prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
+    first = run_routine(client, prepare_order(client._state, limit_buy(), None))
     first["tax_lots"] = []
     first["quantity"] = "1"
-    second = run_routine(client, prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
+    second = run_routine(client, prepare_order(client._state, limit_buy(), None))
 
-    assert second == limit_buy_body(harness_run)
+    assert second == limit_buy_body(harness_run, drawn_ref_id(second))
     assert second is not first
 
 
@@ -342,9 +350,9 @@ def test_a_spec_built_directly_for_a_total_prepares_the_matching_market_sells_bo
 
     sent = posted(http)
 
-    body = run_routine(client, prepare_order(client._state, total, None, ref_id=sent["ref_id"]))
+    body = run_routine(client, prepare_order(client._state, total, None))
 
-    assert body == sent
+    assert body == {**sent, "ref_id": drawn_ref_id(body)}
     assert body["order_form_version"] == 4
 
 

@@ -36,7 +36,7 @@ def _saved(ctx: CaseContext) -> list[Path]:
 
 def _download_document(ctx: CaseContext) -> object:
     document = first(ctx.source_value, Document)
-    ctx.client.download_document(given(document.download_url), dirpath=ctx.tmp_dir)
+    ctx.client.download_document(given(document.download_url), dir_path=ctx.tmp_dir)
     return _saved(ctx)
 
 
@@ -53,7 +53,7 @@ def _download_all_documents(ctx: CaseContext) -> object:
     # and each one is a request.
     counts = Counter(types)
     doctype = min(counts, key=lambda t: (counts[t], t))
-    ctx.client.download_all_documents(doctype=doctype, dirpath=ctx.tmp_dir)
+    ctx.client.download_all_documents(doctype=doctype, dir_path=ctx.tmp_dir)
     return _saved(ctx)
 
 

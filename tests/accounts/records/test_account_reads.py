@@ -21,8 +21,10 @@ from tests.accounts.records.lot_support import (
     OPEN_LOT_QUERY,
     SYMBOL,
     answer_instrument,
+    answer_positions,
     open_lot,
     open_lots_url,
+    positions_request,
 )
 from tests.accounts.records.support import (
     DIVIDENDS,
@@ -60,9 +62,9 @@ class Read:
     query: Callable[[str], dict[str, str]]
     records: Callable[[str], list[Entry]]
     of: Callable[[Entry, str], Entry]
-    # Requests between the listing and the first account's read.
-    before: tuple[Request, ...]
-    answer_before: Callable[[HttpMock], None]
+    # Requests between the listing and the first account's read, for the accounts asked.
+    before: Callable[[list[str]], list[Request]]
+    answer_before: Callable[[HttpMock, list[str]], None]
     # A number field of the record's model.
     number_field: str
     # The error a record of another account holding an unreadable value raises.
@@ -75,8 +77,23 @@ class Read:
         return get(self.url(number), **self.query(number))
 
 
-def _no_requests(_: HttpMock) -> None:
+def _no_requests(_: list[str]) -> list[Request]:
+    return []
+
+
+def _no_answers(_: HttpMock, __: list[str]) -> None:
     return None
+
+
+def _lot_requests(asked: list[str]) -> list[Request]:
+    # Each asked account's open positions, then the lookup none of them answers.
+    return [*map(positions_request, asked), INSTRUMENT_REQUEST]
+
+
+def _answer_lot_requests(http: HttpMock, asked: list[str]) -> None:
+    for number in asked:
+        answer_positions(http, number)
+    answer_instrument(http)
 
 
 POSITIONS_READ = Read(
@@ -85,8 +102,8 @@ POSITIONS_READ = Read(
     query=lambda number: {"account_number": number},
     records=lambda number: renumbered(position_entries(), number),
     of=lambda entry, number: edited(entry, account_number=number),
-    before=(),
-    answer_before=_no_requests,
+    before=_no_requests,
+    answer_before=_no_answers,
     number_field="quantity",
     foreign_unreadable=UnreadableFieldError,
 )
@@ -96,8 +113,8 @@ LOTS_READ = Read(
     query=lambda _: OPEN_LOT_QUERY,
     records=lambda number: [open_lot(n, number) for n in (1, 2, 3)],
     of=lambda entry, number: edited(entry, account_number=number),
-    before=(INSTRUMENT_REQUEST,),
-    answer_before=answer_instrument,
+    before=_lot_requests,
+    answer_before=_answer_lot_requests,
     number_field="quantity",
     foreign_unreadable=UnreadableFieldError,
 )
@@ -109,8 +126,8 @@ DIVIDENDS_READ = Read(
         edited(entry, account=account_url(number)) for entry in dividend_entries()
     ],
     of=lambda entry, number: edited(entry, account=account_url(number)),
-    before=(),
-    answer_before=_no_requests,
+    before=_no_requests,
+    answer_before=_no_answers,
     number_field="amount",
     foreign_unreadable=UnexpectedResponseError,
 )
@@ -130,21 +147,22 @@ def test_each_asked_account_is_read_in_the_order_asked_every_page_and_its_record
     client: Client, http: HttpMock, read: Read
 ):
     # GIVEN SECOND asked before FIRST, against the listing's order; SECOND's answer on two pages
+    asked = [SECOND, FIRST]
     answer_listing(http, accounts())
-    read.answer_before(http)
+    read.answer_before(http, asked)
     second_first, *second_rest = read.records(SECOND)
     read.answer(http, SECOND, [second_first], second_rest)
     firsts = read.records(FIRST)[:1]
     read.answer(http, FIRST, firsts)
 
     # WHEN
-    result = read.call(client, [SECOND, FIRST])
+    result = read.call(client, asked)
 
     # THEN
     assert raws(result) == [second_first, *second_rest, *firsts]
     assert sent(http) == [
         LISTING_REQUEST,
-        *read.before,
+        *read.before(asked),
         read.request(SECOND),
         get(read.url(SECOND), cursor="page2"),
         read.request(FIRST),
@@ -157,7 +175,7 @@ def test_a_record_of_another_account_holding_an_unreadable_value_raises_where_it
 ):
     # GIVEN FIRST's read answering a record of SECOND whose number field can't be read
     answer_listing(http, accounts())
-    read.answer_before(http)
+    read.answer_before(http, [FIRST])
     stray = edited(read.of(read.records(FIRST)[0], SECOND), **{read.number_field: UNREADABLE})
     read.answer(http, FIRST, [stray])
 
@@ -176,7 +194,7 @@ def test_the_same_unreadable_value_in_a_record_of_the_account_read_is_unreadable
     client: Client, http: HttpMock, read: Read
 ):
     answer_listing(http, accounts())
-    read.answer_before(http)
+    read.answer_before(http, [FIRST])
     own = edited(read.records(FIRST)[0], **{read.number_field: UNREADABLE})
     read.answer(http, FIRST, [own])
 
@@ -189,19 +207,20 @@ def test_a_refusal_in_the_second_accounts_read_returns_nothing_and_sends_nothing
     client: Client, http: HttpMock, read: Read
 ):
     # GIVEN three accounts asked; the second's read answers a record of the third
+    asked = [FIRST, SECOND, THIRD]
     answer_listing(http, accounts())
-    read.answer_before(http)
+    read.answer_before(http, asked)
     read.answer(http, FIRST, read.records(FIRST))
     read.answer(http, SECOND, [read.of(read.records(SECOND)[0], THIRD)])
     read.answer(http, THIRD, read.records(THIRD))
 
     # WHEN / THEN
     with pytest.raises(UnexpectedResponseError, match="is of an account not asked for"):
-        read.call(client, [FIRST, SECOND, THIRD])
+        read.call(client, asked)
 
     assert sent(http) == [
         LISTING_REQUEST,
-        *read.before,
+        *read.before(asked),
         read.request(FIRST),
         read.request(SECOND),
     ]

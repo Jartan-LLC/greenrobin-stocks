@@ -71,14 +71,17 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote's ``last_trade_price`` is absent, zero or negative; no order is
                 sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_stock_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
+                a lost connection or any answer but a 401, which gets one resend, with the same
+                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_stock_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it. The open orders are
+                ``get_all_open_stock_orders``, called with the same ``account_number``.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for, such as a page of the account listing that isn't a page of
                 results or links off Robinhood's hosts; no order is sent. After the POST, a reply
@@ -155,14 +158,17 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote's ``last_trade_price`` is absent, zero or negative; no order is
                 sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_stock_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
+                a lost connection or any answer but a 401, which gets one resend, with the same
+                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_stock_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it. The open orders are
+                ``get_all_open_stock_orders``, called with the same ``account_number``.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for, such as a page of the account listing that isn't a page of
                 results or links off Robinhood's hosts; no order is sent. After the POST, a reply
@@ -244,14 +250,17 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote's ``last_trade_price`` is absent, zero or negative; no order is
                 sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_stock_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
+                a lost connection or any answer but a 401, which gets one resend, with the same
+                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_stock_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it. The open orders are
+                ``get_all_open_stock_orders``, called with the same ``account_number``.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for, such as a page of the account listing that isn't a page of
                 results or links off Robinhood's hosts; no order is sent. After the POST, a reply
@@ -333,14 +342,17 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote's ``last_trade_price`` is absent, zero or negative; no order is
                 sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_stock_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
+                a lost connection or any answer but a 401, which gets one resend, with the same
+                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_stock_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it. The open orders are
+                ``get_all_open_stock_orders``, called with the same ``account_number``.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for, such as a page of the account listing that isn't a page of
                 results or links off Robinhood's hosts; no order is sent. After the POST, a reply
@@ -417,14 +429,17 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote's ``last_trade_price`` is absent, zero or negative; no order is
                 sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_stock_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
+                a lost connection or any answer but a 401, which gets one resend, with the same
+                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_stock_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it. The open orders are
+                ``get_all_open_stock_orders``, called with the same ``account_number``.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for, such as a page of the account listing that isn't a page of
                 results or links off Robinhood's hosts; no order is sent. After the POST, a reply
@@ -506,14 +521,17 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote's ``last_trade_price`` is absent, zero or negative; no order is
                 sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
-                5xx, a read or write timeout or a dropped connection, carries the note "The order
-                may have been placed, so read the open orders and the recent order history before
-                placing it again." A 4xx refusal other than a 408 or 409 carries none, and a reply
-                that can't be read as an order ends its message with the same advice. The recent
-                order history is ``get_all_stock_orders``, called with the ``account_number`` the
-                order was placed with; an order that filled is no longer open, so the open orders
-                alone won't show it.
+            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
+                a lost connection or any answer but a 401, which gets one resend, with the same
+                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." A 4xx refusal other than a 408 or 409 carries
+                none, and a reply that can't be read as an order ends its message with the same
+                advice. The recent order history is ``get_all_stock_orders``, called with the
+                ``account_number`` the order was placed with; an order that filled is no longer
+                open, so the open orders alone won't show it. The open orders are
+                ``get_all_open_stock_orders``, called with the same ``account_number``.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for, such as a page of the account listing that isn't a page of
                 results or links off Robinhood's hosts; no order is sent. After the POST, a reply

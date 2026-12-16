@@ -6,8 +6,10 @@ other 4xx answer, a send that never connected and a call interrupted after sendi
 """
 
 import json
-from collections import deque
+from collections import UserList, deque
+from collections.abc import Callable, Iterator, Mapping
 from decimal import Decimal
+from types import MappingProxyType
 
 import httpx2
 import pytest
@@ -57,6 +59,22 @@ RAW_POST_NOTE = (
     "through get_crypto_api_order_info(); whether those reads see an order placed through v2 is "
     "unchecked live, as the Limitations page says, so look in the Robinhood app too."
 )
+
+
+class Pairs(Mapping[str, object]):
+    """A read-only mapping that is neither a ``dict`` nor one of the standard library's kinds."""
+
+    def __init__(self, items: dict[str, object]) -> None:
+        self._items = items
+
+    def __getitem__(self, key: str) -> object:
+        return self._items[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._items)
+
+    def __len__(self) -> int:
+        return len(self._items)
 
 
 def assert_signed_now(request: httpx2.Request, harness_run: HarnessRun) -> None:
@@ -229,27 +247,85 @@ def test_a_tuple_in_a_json_body_is_sent_as_an_array(
 
 
 @pytest.mark.parametrize(
-    ("value", "kind"),
+    ("value", "sent"),
     [
-        (deque([1]), "deque"),
-        (b"1", "bytes"),
-        ({1}, "set"),
-        ({"legs": deque([1])}, "deque"),
-        ({"legs": b"1"}, "bytes"),
-        ([deque([1])], "deque"),
-        ([b"1"], "bytes"),
+        (deque([1, "a"]), [1, "a"]),
+        (MappingProxyType({"a": 1}), {"a": 1}),
+        (Pairs({"a": 1}), {"a": 1}),
+        (UserList([1, "a"]), [1, "a"]),
+        (range(3), [0, 1, 2]),
+        ({"legs": deque([1])}, {"legs": [1]}),
+        ([deque([1])], [[1]]),
+        ([MappingProxyType({"a": deque([1])})], [{"a": [1]}]),
+        (MappingProxyType({"legs": (deque([1]),)}), {"legs": [[1]]}),
+        (Pairs({"legs": UserList([Pairs({"a": range(2)})])}), {"legs": [{"a": [0, 1]}]}),
     ],
     ids=[
         "deque",
-        "bytes",
-        "set",
+        "mappingproxy",
+        "mapping-subclass",
+        "userlist",
+        "range",
         "deque-in-dict",
-        "bytes-in-dict",
         "deque-in-list",
-        "bytes-in-list",
+        "mappingproxy-in-list",
+        "deque-in-tuple-in-mappingproxy",
+        "nested-subclasses",
     ],
 )
+def test_any_mapping_and_non_text_sequence_in_a_json_body_is_sent_as_json_in_one_post(
+    client: Client, harness_run: HarnessRun, http: HttpMock, value: object, sent: object
+):
+    http.post(ORDERS, status=201, json=PLACED)
+
+    assert keyed(client).post_crypto_api_raw(ORDERS_PATH, json=value) == PLACED  # pyright: ignore[reportArgumentType]
+
+    (call,) = http.calls
+    assert json.loads(call.request.content) == sent
+    assert_signed_now(call.request, harness_run)
+
+
+def test_a_container_a_json_body_holds_twice_is_sent_twice(client: Client, http: HttpMock):
+    http.post(ORDERS, status=201, json=PLACED)
+    shared = deque([1])
+
+    keyed(client).post_crypto_api_raw(ORDERS_PATH, json={"a": shared, "b": [shared, shared]})  # pyright: ignore[reportArgumentType]
+
+    (call,) = http.calls
+    assert json.loads(call.request.content) == {"a": [1], "b": [[1], [1]]}
+
+
+@pytest.mark.parametrize(
+    ("value", "kind"),
+    [
+        (b"1", "bytes"),
+        ({1}, "set"),
+        ({"legs": b"1"}, "bytes"),
+        ([b"1"], "bytes"),
+        (bytearray(b"1"), "bytearray"),
+        (memoryview(b"1"), "memoryview"),
+    ],
+    ids=["bytes", "set", "bytes-in-dict", "bytes-in-list", "bytearray", "memoryview"],
+)
 def test_a_json_body_holding_another_kind_of_container_raises_type_error_before_sending(
+    client: Client, http: HttpMock, value: object, kind: str
+):
+    with pytest.raises(TypeError, match=f"Object of type {kind} is not JSON serializable"):
+        keyed(client).post_crypto_api_raw(ORDERS_PATH, json=value)  # pyright: ignore[reportArgumentType]
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(
+    ("value", "kind"),
+    [
+        (MappingProxyType({"limit_price": Decimal(1)}), "Decimal"),
+        (deque([{1}]), "set"),
+        (Pairs({"legs": UserList([b"1"])}), "bytes"),
+    ],
+    ids=["Decimal-in-mappingproxy", "set-in-deque", "bytes-in-userlist-in-mapping-subclass"],
+)
+def test_a_value_json_cant_encode_inside_a_converted_container_raises_type_error_before_sending(
     client: Client, http: HttpMock, value: object, kind: str
 ):
     with pytest.raises(TypeError, match=f"Object of type {kind} is not JSON serializable"):
@@ -266,6 +342,40 @@ def test_a_json_body_that_holds_itself_raises_value_error_before_sending(
 
     with pytest.raises(ValueError, match="Circular reference"):
         keyed(client).post_crypto_api_raw(ORDERS_PATH, json=body)
+
+    assert http.calls == []
+
+
+def self_holding_deque() -> deque[object]:
+    """Return a ``deque`` whose only item is itself."""
+    body: deque[object] = deque()
+    body.append(body)
+    return body
+
+
+def self_holding_proxy() -> MappingProxyType[str, object]:
+    """Return a ``MappingProxyType`` over a dict that holds the proxy."""
+    inner: dict[str, object] = {}
+    proxy = MappingProxyType(inner)
+    inner["self"] = proxy
+    return proxy
+
+
+@pytest.mark.parametrize(
+    "make", [self_holding_deque, self_holding_proxy], ids=["deque", "mappingproxy"]
+)
+def test_a_converted_json_body_that_holds_itself_raises_value_error_before_sending(
+    client: Client, http: HttpMock, make: Callable[[], object]
+):
+    with pytest.raises(ValueError, match=r"^Circular reference detected$"):
+        keyed(client).post_crypto_api_raw(ORDERS_PATH, json=make())  # pyright: ignore[reportArgumentType]
+
+    assert http.calls == []
+
+
+def test_a_bad_path_is_refused_before_a_json_body_that_holds_itself(client: Client, http: HttpMock):
+    with pytest.raises(ValueError, match=r"^path must be the official API's path, starting /api/$"):
+        keyed(client).post_crypto_api_raw("/v2/orders/", json=self_holding_deque())  # pyright: ignore[reportArgumentType]
 
     assert http.calls == []
 

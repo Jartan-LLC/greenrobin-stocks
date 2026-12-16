@@ -391,7 +391,7 @@ def test_a_hook_whose_401_call_raises_gets_no_info_record(
     assert library(caplog) == [sent("POST", URL, 401)]
 
 
-def test_with_the_default_hook_the_one_resend_gets_its_info_record(
+def test_with_the_logged_in_clients_hook_the_one_resend_gets_its_info_record(
     caplog: pytest.LogCaptureFixture, client: Client, http: HttpMock
 ):
     http.post(URL, status=401, json=REFUSAL)

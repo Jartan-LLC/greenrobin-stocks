@@ -454,20 +454,20 @@ SELL_FIELDS: dict[str, Any] = {"side": "sell", "position_effect": "close", "dire
 SingleLeg: TypeAlias = tuple[str, tuple[object, ...], dict[str, Any]]
 
 CONTRACT_CALLS: list[SingleLeg] = [
-    ("order_buy_option_limit", (1, "open", "debit", "0.35"), {}),
-    ("order_sell_option_limit", (1, "close", "credit", "0.35"), SELL_FIELDS),
+    ("order_buy_option_limit", (1, "open", "0.35"), {}),
+    ("order_sell_option_limit", (1, "close", "0.35"), SELL_FIELDS),
     (
         "order_buy_option_stop_limit",
-        (1, "open", "debit", "0.40", "0.35"),
+        (1, "open", "0.40", "0.35"),
         {"trigger": "stop", "prices": {"price": "0.40", "stop_price": "0.35"}},
     ),
     (
         "order_sell_option_stop_limit",
-        (1, "close", "credit", "0.30", "0.35"),
+        (1, "close", "0.30", "0.35"),
         {**SELL_FIELDS, "trigger": "stop", "prices": {"price": "0.30", "stop_price": "0.35"}},
     ),
-    ("order_buy_option_market", (1, "open", "debit"), MARKET_FIELDS),
-    ("order_sell_option_market", (1, "close", "credit"), {**SELL_FIELDS, **MARKET_FIELDS}),
+    ("order_buy_option_market", (1, "open"), MARKET_FIELDS),
+    ("order_sell_option_market", (1, "close"), {**SELL_FIELDS, **MARKET_FIELDS}),
 ]
 CONTRACT_METHODS = [name for name, _, _ in CONTRACT_CALLS]
 ID_METHODS = [f"{name}_by_id" for name in CONTRACT_METHODS]

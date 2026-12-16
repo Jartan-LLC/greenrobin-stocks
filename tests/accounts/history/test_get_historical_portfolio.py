@@ -58,7 +58,7 @@ WITH_AND_WITHOUT_NUMBER = pytest.mark.parametrize(
 
 def chart_with(**keys: Any) -> dict[str, Any]:
     """The chart answer with ``keys`` set, or removed where the value is ``...``."""
-    answer = chart()
+    answer = chart(OTHER)
     for name, value in keys.items():
         if value is ...:
             del answer[name]
@@ -201,7 +201,7 @@ def test_a_refused_number_raises_without_its_value_and_sends_nothing(
 
 @pytest.mark.parametrize("span", SPANS)
 def test_each_span_is_sent_as_given(client: Client, http: HttpMock, span: str):
-    answer = chart()
+    answer = chart(OTHER)
     answer["display_span"] = span
     register_listing(http, listing())
     register_history(http, OTHER, query=query_for(span), json=answer)
@@ -256,7 +256,7 @@ def lines_with(*lines: Any) -> dict[str, Any]:
 
 def returns_with(**keys: Any) -> dict[str, Any]:
     """The chart answer with its ``returns`` line's ``keys`` set, or removed where ``...``."""
-    answer = chart()
+    answer = chart(OTHER)
     line = returns_line(answer)
     for name, value in keys.items():
         if value is ...:
@@ -346,7 +346,7 @@ def test_a_line_with_another_identifier_before_the_returns_line_is_skipped(
 @pytest.mark.parametrize("span", SPANS)
 def test_a_span_list_without_the_asked_span_raises(client: Client, http: HttpMock, span: str):
     # GIVEN an answer echoing the span asked, whose span list holds every other span
-    answer = chart()
+    answer = chart(OTHER)
     answer["display_span"] = span
     answer["spans"]["available_spans"] = [
         entry for entry in answer["spans"]["available_spans"] if entry["query_value"] != span
@@ -365,7 +365,7 @@ def test_a_span_list_without_the_asked_span_raises(client: Client, http: HttpMoc
 
 def spans_with(**keys: Any) -> dict[str, Any]:
     """The chart answer with its span list's ``keys`` set, or removed where ``...``."""
-    answer = chart()
+    answer = chart(OTHER)
     for name, value in keys.items():
         if value is ...:
             del answer["spans"][name]
@@ -376,7 +376,7 @@ def spans_with(**keys: Any) -> dict[str, Any]:
 
 def query_values(value: object) -> dict[str, Any]:
     """The chart answer with every listed span's ``query_value`` set, or removed where ``...``."""
-    answer = chart()
+    answer = chart(OTHER)
     for entry in answer["spans"]["available_spans"]:
         if value is ...:
             del entry["query_value"]

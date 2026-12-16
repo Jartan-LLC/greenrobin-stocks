@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._market_data import instrument_for_symbol
 from greenrobin_stocks._option_orders._placement import IdTarget
 from greenrobin_stocks._option_orders._spreads.legs import LegTarget, SpreadLeg
 from greenrobin_stocks._options import FoundOption, index_chain_ids, is_index_symbol
@@ -16,11 +17,14 @@ def check_leg_underlyings(
 ) -> Routine[None]:
     """Refuse a leg named by id whose option is not an option of the spread's underlying.
 
-    A leg by id names its option without the spread's ``symbol``, so its found option is
-    checked against it. For an index symbol, the option's ``chain_id`` must be one of the
-    chains the index's record lists, whatever its ``chain_symbol``; that costs one ``indexes/``
-    read, sent only when the spread has a leg by id. For any other symbol, the option's
-    ``chain_symbol`` must equal ``symbol``. An option missing the compared field is refused.
+    A leg by id names its option without the spread's ``symbol``, so its found option's
+    ``chain_id`` is checked against the chains ``symbol`` trades on, compared case-folded and
+    whatever the option's ``chain_symbol``. For an index symbol, those are the chains the
+    index's record lists, read with one ``indexes/`` request. For any other symbol, it is the
+    instrument's ``tradable_chain_id``, read with one ``instruments/`` request, the chain a
+    contract leg's lookup searches. Either read is sent only when the spread has a leg by id.
+    An option without a ``chain_id``, or a stock instrument without a tradable chain, refuses
+    the leg.
 
     Args:
         state: The client's state.
@@ -29,7 +33,13 @@ def check_leg_underlyings(
         options: The option found for each leg, in leg order.
 
     Raises:
-        ValueError: A leg's option is of another underlying; the first such leg is named.
+        ValueError: A leg's option is not on a chain of the spread's underlying; the first
+            such leg is named.
+        UnknownSymbolError: Robinhood has no instrument for a stock ``symbol``.
+        UnexpectedResponseError: The instrument read's answer has no ``results`` list, more
+            than one instrument, or a result that isn't an object.
+        UnreadableFieldError: The instrument can't be read.
+        RequestFailedError: The read failed otherwise.
     """
     id_legs = [
         (leg.index, found.option)
@@ -39,11 +49,17 @@ def check_leg_underlyings(
     if not id_legs:
         return
     if not is_index_symbol(symbol):
+        instrument = yield from instrument_for_symbol(state, symbol)
+        tradable = instrument.tradable_chain_id
         for index, option in id_legs:
-            if option.chain_symbol != symbol:
+            if (
+                tradable is None
+                or option.chain_id is None
+                or option.chain_id.lower() != tradable.lower()
+            ):
                 msg = (
                     f"spread[{index}] names an option of {option.chain_symbol!r}, "
-                    f"not of the spread's symbol {symbol!r}"
+                    f"which is not on {symbol!r}'s tradable chain"
                 )
                 raise ValueError(msg)
         return

@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, Holding, UnexpectedResponseError
+from greenrobin_stocks import AsyncClient, Client, StockHolding, UnexpectedResponseError
 from tests.accounts.holdings.support import (
     LISTING,
     POSITIONS,
@@ -182,7 +182,7 @@ def test_instruments_sharing_a_symbol_each_give_a_holding_of_every_account(
     older = edited(by_state("unlisted")[0], symbol=record["symbol"])
     answer_everything(http, {A: positions([record, older])}, [record, older])
 
-    holdings: list[Holding] = client.build_all_holdings()
+    holdings: list[StockHolding] = client.build_all_holdings()
 
     assert [one.id for one in holdings] == [record["id"], older["id"]]
 

@@ -8,9 +8,9 @@ No check bounds a quantity or price below that rule's 100 digits: the library ha
 source for Robinhood's size limits, so an order too large is left to Robinhood to refuse.
 
 :func:`single_leg_order` checks that one single-leg call's prices match its kind, then its
-arguments in signature order, and returns a :class:`SingleLegSpec` holding only checked
-values; every later stage reads the spec, never the raw arguments, and checks none of them
-again. Building a spec directly runs no check. :data:`ORDER_KINDS` is the one table of what
+arguments in signature order, ``symbol`` last, and returns a :class:`SingleLegSpec` holding
+only checked values; every later stage reads the spec, never the raw arguments, and checks none
+of them again. Building a spec directly runs no check. :data:`ORDER_KINDS` is the one table of what
 each kind sends and takes: its order ``type``, its ``trigger`` and the class of its prices,
 whose fields are the prices it takes, so a spec's prices can't disagree with its kind.
 
@@ -43,7 +43,7 @@ POSITION_EFFECTS: Final[tuple[str, ...]] = ("open", "close")
 """The accepted ``position_effect`` values."""
 
 DIRECTIONS: Final[tuple[str, ...]] = ("credit", "debit")
-"""The accepted ``credit_or_debit`` and spread ``direction`` values."""
+"""The accepted spread ``direction`` values."""
 
 SIDES: Final[tuple[Side, ...]] = ("buy", "sell")
 """The accepted leg sides."""
@@ -58,6 +58,9 @@ TIMES_IN_FORCE: Final[tuple[TimeInForce, ...]] = ("gtc", "gfd", "ioc", "opg")
 """The accepted ``time_in_force`` values."""
 
 _CENT_PLACES: Final = 2
+
+# A buy pays a premium and a sell receives one, so a single leg's side sets its direction.
+_DIRECTION_OF_SIDE: Final[Mapping[Side, str]] = {"buy": "debit", "sell": "credit"}
 
 
 def check_whole_quantity(value: object, name: str, unit: str) -> Decimal:
@@ -109,25 +112,6 @@ def check_price(value: object, name: str) -> Decimal:
     return number
 
 
-def check_direction_for_side(direction: str, side: Side, name: str) -> None:
-    """Refuse a buy marked ``credit`` or a sell marked ``debit``.
-
-    Args:
-        direction: The checked ``credit_or_debit``.
-        side: The leg's side.
-        name: The caller's label for the direction, shown verbatim.
-
-    Raises:
-        ValueError: The direction contradicts the side.
-    """
-    if (side, direction) in (("buy", "credit"), ("sell", "debit")):
-        msg = (
-            f"{name} is {direction!r}, "
-            "but a buy pays a premium ('debit') and a sell receives one ('credit')"
-        )
-        raise ValueError(msg)
-
-
 @dataclass(frozen=True, slots=True)
 class ContractTarget:
     """An option named by its contract, every value checked: the lookup searches with them.
@@ -163,21 +147,22 @@ class RawOptionId:
     option_id: object
 
 
-def check_option_id(raw: RawOptionId) -> IdTarget:
+def check_option_id(raw: RawOptionId, name: str) -> IdTarget:
     """Check a caller's option id: the one check an id gets on the order path.
 
     Args:
         raw: The caller's id.
+        name: The caller's label for it, shown verbatim: ``"option_id"`` for a single leg,
+            or a spread's ``"spread[1].option_id"``.
 
     Returns:
         The target holding the id lower-cased.
 
     Raises:
-        TypeError: The id isn't a ``str``; the message names ``option_id``.
-        ValueError: The id isn't 8-4-4-4-12 hexadecimal digits; the message names
-            ``option_id``.
+        TypeError: The id isn't a ``str``; the message names ``name``.
+        ValueError: The id isn't 8-4-4-4-12 hexadecimal digits; the message names ``name``.
     """
-    return IdTarget(check_instrument_id(raw.option_id, argument="option_id"))
+    return IdTarget(check_instrument_id(raw.option_id, argument=name))
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,7 +271,7 @@ class SingleLegSpec:
         target: The option, by contract or by id.
         quantity: The number of contracts.
         position_effect: ``"open"`` or ``"close"``.
-        direction: ``"credit"`` or ``"debit"``.
+        direction: ``"debit"`` for a buy, ``"credit"`` for a sell: it follows the side.
         prices: The order's prices, of its kind's class in :data:`ORDER_KINDS`.
         time_in_force: The time in force.
         account_number: The account asked for, or ``None`` for the default.
@@ -318,7 +303,7 @@ class RawContract:
         option_type: The caller's ``option_type``.
     """
 
-    symbol: str
+    symbol: object
     expiration_date: object
     strike: object
     option_type: object
@@ -331,7 +316,6 @@ class SingleLegArgs:
     Attributes:
         quantity: The caller's ``quantity``.
         position_effect: The caller's ``position_effect``.
-        credit_or_debit: The caller's ``credit_or_debit``.
         limit_price: The caller's limit price with its argument name, ``price`` or
             ``limit_price``; ``None`` for a market order.
         stop_price: The caller's ``stop_price`` with its name; ``None`` unless the order is a
@@ -342,7 +326,6 @@ class SingleLegArgs:
 
     quantity: object
     position_effect: object
-    credit_or_debit: object
     limit_price: RawPrice | None = None
     stop_price: RawPrice | None = None
     account_number: object
@@ -386,8 +369,6 @@ def single_leg_order(
         raise ValueError(msg)
     quantity = check_whole_quantity(args.quantity, "quantity", "contracts")
     position_effect = check_choice(args.position_effect, "position_effect", POSITION_EFFECTS)
-    direction = check_choice(args.credit_or_debit, "credit_or_debit", DIRECTIONS)
-    check_direction_for_side(direction, side, "credit_or_debit")
     prices = rule.prices(**{name: _checked_price(given[name]) for name in taken})
     pending = (
         target
@@ -409,7 +390,7 @@ def single_leg_order(
         target=_checked_target(pending),
         quantity=quantity,
         position_effect=position_effect,
-        direction=direction,
+        direction=_DIRECTION_OF_SIDE[side],
         prices=prices,
         time_in_force=time_in_force,
         account_number=account_number,
@@ -421,11 +402,11 @@ def _checked_price(price: RawPrice) -> CallerPrice:
 
 
 def _checked_target(
-    pending: RawOptionId | tuple[str, CheckedContract],
+    pending: RawOptionId | tuple[object, CheckedContract],
 ) -> ContractTarget | IdTarget:
     """Check the id, or the symbol of a contract whose other values are checked."""
     if isinstance(pending, RawOptionId):
-        return check_option_id(pending)
+        return check_option_id(pending, "option_id")
     symbol, contract = pending
     return ContractTarget(normalize_symbol(symbol), contract)
 
@@ -444,9 +425,12 @@ def check_contract_target(contract: RawContract, prefix: str = "") -> CheckedCon
         TypeError: A value of a type its rule refuses: an ``expiration_date`` that is a
             ``datetime`` or neither a ``datetime.date`` nor a ``str``, a ``strike`` the
             numeric-input rule refuses, or an ``option_type`` that isn't a ``str``.
-        ValueError: A value its rule refuses.
+        ValueError: A value its rule refuses, a ``strike`` at or below zero included.
     """
     day = check_day(contract.expiration_date, f"{prefix}expiration_date")
     strike = check_number(contract.strike, f"{prefix}strike")
+    if strike <= 0:
+        msg = f"{prefix}strike must be greater than zero, not {plain_decimal(strike)}"
+        raise ValueError(msg)
     option_type = check_choice(contract.option_type, f"{prefix}option_type", OPTION_TYPES)
     return CheckedContract(day, strike, option_type)

@@ -23,7 +23,7 @@ from greenrobin_stocks._accounts._holdings.assembly import (
     fundamentals_refs,
     keyed,
 )
-from greenrobin_stocks._accounts._holdings.models import Holding
+from greenrobin_stocks._accounts._holdings.models import StockHolding
 from greenrobin_stocks._accounts._records import (
     Dividend,
     StockPosition,
@@ -53,7 +53,7 @@ from greenrobin_stocks._models.base import UnreadableFieldError
 
 def holdings_of_account(
     state: ClientState, account_number: str | None, with_dividends: bool
-) -> Routine[dict[str, Holding]]:
+) -> Routine[dict[str, StockHolding]]:
     """The holdings of the given or the default account, as ``build_holdings`` returns them.
 
     Args:
@@ -93,7 +93,9 @@ def holdings_of_account(
     return keyed(assembled)
 
 
-def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routine[list[Holding]]:
+def holdings_of_every_account(
+    state: ClientState, with_dividends: bool
+) -> Routine[list[StockHolding]]:
     """The holdings of every listed account, as ``build_all_holdings`` returns them.
 
     The default-account rule isn't used.
@@ -187,7 +189,7 @@ def _assembled(
     with_dividends: bool,
     *,
     listed: tuple[str, ...],
-) -> Routine[list[tuple[HeldPosition, Holding]]]:
+) -> Routine[list[tuple[HeldPosition, StockHolding]]]:
     """Read the positions' instruments, quotes, fundamentals and dividends; then each holding.
 
     Each account's dividends are read on their own and matched to that account against

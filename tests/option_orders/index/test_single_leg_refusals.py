@@ -43,19 +43,16 @@ pytestmark = pytest.mark.unit
 CONTRACT = {"expiration_date": EXPIRATION, "strike": "600", "option_type": "call"}
 
 REFUSED: list[Any] = [
-    pytest.param((1, "open", "debit", 0.35), CONTRACT, TypeError, "price", id="float-price"),
-    pytest.param((True, "open", "debit", "0.35"), CONTRACT, TypeError, "quantity", id="bool-qty"),
-    pytest.param((0, "open", "debit", "0.35"), CONTRACT, ValueError, "quantity", id="zero-qty"),
-    pytest.param(("1.5", "open", "debit", "0.35"), CONTRACT, ValueError, "quantity", id="frac"),
+    pytest.param((1, "open", 0.35), CONTRACT, TypeError, "price", id="float-price"),
+    pytest.param((True, "open", "0.35"), CONTRACT, TypeError, "quantity", id="bool-qty"),
+    pytest.param((0, "open", "0.35"), CONTRACT, ValueError, "quantity", id="zero-qty"),
+    pytest.param(("1.5", "open", "0.35"), CONTRACT, ValueError, "quantity", id="frac"),
     pytest.param(
-        (1, "open", "debit", "0.35"),
+        (1, "open", "0.35"),
         {**CONTRACT, "option_type": "both"},
         ValueError,
         "option_type",
         id="both",
-    ),
-    pytest.param(
-        (1, "open", "credit", "0.35"), CONTRACT, ValueError, "credit_or_debit", id="buy-credit"
     ),
 ]
 
@@ -79,7 +76,7 @@ def test_a_fractional_decimal_quantity_on_a_market_order_sends_nothing(
     client: Client, http: HttpMock
 ):
     with pytest.raises(ValueError, match="quantity"):
-        client.order_sell_option_market("XSP", Decimal("1.5"), "close", "credit", **CONTRACT)
+        client.order_sell_option_market("XSP", Decimal("1.5"), "close", **CONTRACT)
 
     assert http.calls == []
 

@@ -1,9 +1,9 @@
 """The crypto order placement routine and its parts, shared by every order method.
 
 :func:`place_order` sends, in this order and each only if no refusal stopped it: the crypto account
-read, the currency pairs read, the quote read for the pair (market orders only) and one POST of the
-order. Every part is its own function: the checks in ``order_checks``, the price and quantity
-computation, the body and the POST. The package docstring states what no part does; the POST
+read, the currency pairs read, the quote read for the one pair quoted in USD the symbol names
+(market orders only) and one POST of the order. Every part is its own function: the checks in
+``order_checks``, the price and quantity computation, the body and the POST. The package docstring states what no part does; the POST
 the request path resends after a 401 carries the same body and so the same ``ref_id``.
 No part swallows a request's exception: a failure of the POST that ``noting_outcome`` notes
 propagates with a note that the order may have been placed.
@@ -36,7 +36,7 @@ from greenrobin_stocks._crypto.order_errors import (
     UnusableCryptoDataError,
 )
 from greenrobin_stocks._crypto.orders import ORDERS_URL, order_of_reply
-from greenrobin_stocks._crypto.reads import read_account, read_pair_by_symbol, read_quote_by_id
+from greenrobin_stocks._crypto.reads import read_account, read_order_pair, read_quote_by_id
 from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._orders.increments import by_dollar_quantity, round_down, round_up
 from greenrobin_stocks._request import JSONValue
@@ -158,7 +158,7 @@ def place_order(state: ClientState, spec: MarketOrderSpec | LimitOrderSpec) -> R
     """
     account = yield from read_account(state)
     account_id = account_id_of(account, spec.symbol)
-    pair = yield from read_pair_by_symbol(state, spec.code)
+    pair = yield from read_order_pair(state, spec.code, symbol=spec.symbol)
     terms = pair_terms(pair, spec.symbol)
     if isinstance(spec, LimitOrderSpec):
         check_on_increment(

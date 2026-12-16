@@ -27,10 +27,13 @@ given. Each leg is a mapping that names its option either by ``option_id`` or by
 values a single leg's contract takes. Every leg also gives ``effect`` (``"open"`` or
 ``"close"``), ``action`` (``"buy"`` or ``"sell"``) and ``ratio_quantity`` (a positive whole
 number of contracts per spread); any other key is refused. Each leg's option comes from the
-option lookup, by contract or by id, and a leg named by id must be an option of ``symbol``. A
-leg named by id with ``effect`` ``"close"`` is taken whatever its option's ``state``, for
-Robinhood to accept or refuse the order; one with ``effect`` ``"open"`` whose option isn't
-active raises ``InactiveOptionError``. ``direction`` is ``"credit"`` or ``"debit"``.
+option lookup, by contract or by id. A leg named by id must be an option on ``symbol``'s
+tradable chain, the chain a leg by contract is searched on: its ``chain_id`` must equal, letter
+case aside, the ``tradable_chain_id`` of ``symbol``'s instrument, which costs one read of the
+instrument, sent only when a leg is named by id. A leg named by id with ``effect`` ``"close"``
+is taken whatever its option's ``state``, for Robinhood to accept or refuse the order; one with
+``effect`` ``"open"`` whose option isn't active raises ``InactiveOptionError``. ``direction`` is
+``"credit"`` or ``"debit"``.
 
 On an index spread, a leg by id may name an option on any of the chains the index lists (an SPX
 spread takes an SPXW option); a contract leg two of the index's chains list raises
@@ -54,5 +57,5 @@ spreads.
 A spread's ``TypeError`` also covers a ``spread`` that is a ``str`` or a mapping and a leg that
 isn't a mapping. Its ``ValueError`` also covers fewer than two legs, an unknown leg key, a leg
 giving both ``option_id`` and its contract, two legs whose lookups found the same option, a net
-price off the rule above, and a leg by id whose option is of another symbol (on an index spread,
-not on a chain the index lists)."""
+price off the rule above, and a leg by id whose option isn't on ``symbol``'s tradable chain (on
+an index spread, not on a chain the index lists)."""

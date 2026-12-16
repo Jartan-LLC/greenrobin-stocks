@@ -1,6 +1,6 @@
 """The holdings methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
 
-from greenrobin_stocks._accounts._holdings.models import Holding
+from greenrobin_stocks._accounts._holdings.models import StockHolding
 from greenrobin_stocks._accounts._holdings.routines import (
     holdings_of_account,
     holdings_of_every_account,
@@ -14,7 +14,7 @@ class SyncMethods(SyncCore):
     @requires_login
     def build_holdings(
         self, *, account_number: str | None = None, with_dividends: bool = False
-    ) -> dict[str, Holding]:
+    ) -> dict[str, StockHolding]:
         """Build one account's holdings, each measured against that account's portfolio and cash.
 
         It sends a few requests, more past a page or a batch.
@@ -67,7 +67,7 @@ class SyncMethods(SyncCore):
         return self._run(holdings_of_account(self._state, account_number, with_dividends))
 
     @requires_login
-    def build_all_holdings(self, *, with_dividends: bool = False) -> list[Holding]:
+    def build_all_holdings(self, *, with_dividends: bool = False) -> list[StockHolding]:
         """Build the holdings of every account, in one call.
 
         Every listed account is covered, deactivated ones included. Each holding names its
@@ -118,7 +118,7 @@ class AsyncMethods(AsyncCore):
     @requires_login
     async def build_holdings(
         self, *, account_number: str | None = None, with_dividends: bool = False
-    ) -> dict[str, Holding]:
+    ) -> dict[str, StockHolding]:
         """Build one account's holdings, each measured against that account's portfolio and cash.
 
         It sends a few requests, more past a page or a batch.
@@ -171,7 +171,7 @@ class AsyncMethods(AsyncCore):
         return await self._run(holdings_of_account(self._state, account_number, with_dividends))
 
     @requires_login
-    async def build_all_holdings(self, *, with_dividends: bool = False) -> list[Holding]:
+    async def build_all_holdings(self, *, with_dividends: bool = False) -> list[StockHolding]:
         """Build the holdings of every account, in one call.
 
         Every listed account is covered, deactivated ones included. Each holding names its

@@ -13,7 +13,6 @@ import os
 import secrets
 import stat
 import sys
-import tempfile
 from pathlib import Path
 from typing import Final
 
@@ -71,9 +70,10 @@ def write_private(path: Path, data: bytes) -> None:
         data: Its whole new content.
     """
     make_private_dirs(path.parent)
-    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    # ``mkstemp``'s 0600 goes through the umask, which can strip the owner's bits.
-    _replace_from(path, data, fd, Path(name), _PRIVATE_FILE)
+    # The session store removes leftover temporaries by this name's shape.
+    temporary = path.parent / f".{path.name}.{secrets.token_hex(4)}.tmp"
+    # The create's 0600 goes through the umask, which can strip the owner's bits.
+    _replace_from(path, data, temporary, _PRIVATE_FILE, _PRIVATE_FILE)
     if sys.platform != "win32":
         # Without it a power loss can bring back the old file, whose refresh token a refresh
         # has rotated: a full login. Some file systems refuse a directory's fsync, and the new
@@ -110,18 +110,20 @@ def replace_whole(path: Path, data: bytes, mode: int | None) -> None:
             refuses a new file.
     """
     temporary = path.parent / f".{path.name}.{secrets.token_hex(8)}.tmp"
-    fd = os.open(temporary, _NEW_FILE, _DEFAULT_FILE if mode is None else _PRIVATE_FILE)
-    _replace_from(path, data, fd, temporary, mode)
+    _replace_from(path, data, temporary, _DEFAULT_FILE if mode is None else _PRIVATE_FILE, mode)
 
 
-def _replace_from(path: Path, data: bytes, fd: int, temporary: Path, mode: int | None) -> None:
-    """Write ``data`` through ``fd``, ``temporary``'s descriptor, sync it and rename it to ``path``.
+def _replace_from(
+    path: Path, data: bytes, temporary: Path, create_mode: int, mode: int | None
+) -> None:
+    """Create ``temporary`` with ``create_mode``, write ``data``, sync it and rename it to ``path``.
 
-    ``mode``, when given, is set before the first byte is written. On any failure the
-    temporary file is removed and the exception propagates.
+    ``mode``, when given, is set before the first byte is written. On any failure, an interrupt
+    right after the create included, the temporary file is removed and the exception
+    propagates; a file already holding ``temporary``'s name is someone else's and is kept.
     """
     try:
-        with os.fdopen(fd, "wb") as file:
+        with os.fdopen(os.open(temporary, _NEW_FILE, create_mode), "wb") as file:
             # By path: ``os.fchmod`` doesn't exist on Windows before 3.13.
             if mode is not None:
                 temporary.chmod(mode)
@@ -129,6 +131,9 @@ def _replace_from(path: Path, data: bytes, fd: int, temporary: Path, mode: int |
             file.flush()
             os.fsync(file.fileno())
         temporary.replace(path)
+    except FileExistsError:
+        # Only the exclusive create raises it: the name was taken, so the file isn't ours.
+        raise
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise

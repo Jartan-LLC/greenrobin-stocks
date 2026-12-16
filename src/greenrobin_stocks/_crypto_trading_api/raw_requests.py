@@ -6,9 +6,10 @@ decoded JSON. ``sign_crypto_api_request`` signs a request the caller sends, at t
 """
 
 from collections.abc import Mapping, Sequence
-from typing import cast
+from typing import Literal, cast
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
+from greenrobin_stocks._crypto_trading_api.routes import checked_path
 from greenrobin_stocks._crypto_trading_api.signed import (
     sign_caller_request,
     signed_post_noting_outcome,
@@ -24,10 +25,59 @@ _RAW_POST_OUTCOME = (
 )
 
 
+# Sequences sent as they are, not as arrays: text, and binary data an array of byte values would
+# misrepresent; the encoder refuses all but str.
+_NOT_ARRAYS = (str, bytes, bytearray, memoryview)
+
+
+def _container_kind(value: object) -> Literal["object", "array"] | None:
+    """Return ``"object"`` for a mapping, ``"array"`` for an array, ``None`` for any other value."""
+    if isinstance(value, Mapping):
+        return "object"
+    if isinstance(value, Sequence) and not isinstance(value, _NOT_ARRAYS):
+        return "array"
+    return None
+
+
+def _plain_containers(value: object) -> object:
+    """Return ``value`` with every mapping rebuilt as a ``dict`` and every array as a ``list``.
+
+    An array is a ``Sequence`` other than a ``str``, ``bytes``, ``bytearray`` or ``memoryview``.
+    Nested values are rebuilt too; keys and every other value are kept as they are, for the
+    encoder to send or refuse. A container met twice, but not inside itself, is rebuilt twice.
+
+    Raises:
+        ValueError: A container holds itself, at any depth; the message is the encoder's own.
+    """
+    open_ids: set[int] = set()
+
+    def plain(item: object) -> object:
+        kind = _container_kind(item)
+        if kind is None:
+            return item
+        item_id = id(item)
+        if item_id in open_ids:
+            msg = "Circular reference detected"
+            raise ValueError(msg)
+        open_ids.add(item_id)
+        rebuilt: object
+        if kind == "object":
+            pairs = cast("Mapping[object, object]", item)
+            rebuilt = {key: plain(child) for key, child in pairs.items()}
+        else:
+            rebuilt = [plain(child) for child in cast("Sequence[object]", item)]
+        open_ids.remove(item_id)
+        return rebuilt
+
+    return plain(value)
+
+
 def _post(state: ClientState, path: str, json: object) -> Routine[JSONValue | None]:
-    # The public annotation is wider than what encodes on purpose, as dict and list are invariant;
-    # the encoder raises TypeError for any other value before anything is sent.
-    body = cast("JSONValue", json)
+    # The path first, so its refusals keep their precedence over the body's.
+    checked_path(path)
+    # The annotation admits any mapping and sequence, as dict and list are invariant; rebuilt as
+    # dict and list, they encode, and the encoder raises TypeError for any other value.
+    body = cast("JSONValue", _plain_containers(json))
     answer = yield from signed_post_noting_outcome(
         state, path, json=body, outcome=_RAW_POST_OUTCOME
     )
@@ -143,12 +193,14 @@ class SyncMethods(SyncCore):
                 ``"/api/v2/crypto/trading/orders/?account_number=..."``; the rules are
                 ``get_crypto_api_raw``'s.
             json: The body, sent as JSON; ``None``, the default, sends no body, so a JSON ``null``
-                body can't be sent. A mapping must be a ``dict`` and a sequence a ``list`` or a
-                ``tuple``, nested values included: another kind, such as a ``deque`` or ``bytes``,
-                raises ``TypeError`` before anything is sent. Pass ``str`` keys: an ``int``,
-                ``float``, ``bool`` or ``None`` key is sent as its JSON text, so ``{1: "x"}`` goes
-                out as ``{"1": "x"}``, and a key of another kind raises ``TypeError`` before
-                anything is sent.
+                body can't be sent. Any mapping is sent as a JSON object and any sequence other
+                than a ``str``, ``bytes``, ``bytearray`` or ``memoryview`` as an array, nested
+                values included, so a ``deque`` or a ``MappingProxyType`` goes out as a ``list``
+                or a ``dict`` would. A value JSON can't encode, such as a ``set``, ``bytes`` or a
+                ``Decimal``, raises ``TypeError`` before anything is sent. Pass ``str`` keys: an
+                ``int``, ``float``, ``bool`` or ``None`` key is sent as its JSON text, so
+                ``{1: "x"}`` goes out as ``{"1": "x"}``, and a key of another kind raises
+                ``TypeError`` before anything is sent.
 
         Returns:
             The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
@@ -159,7 +211,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
-                as a ``Decimal``; nothing is sent.
+                as a ``set``, ``bytes`` or a ``Decimal``; nothing is sent.
             ValueError: ``path`` breaks a rule, or ``json`` holds a NaN, an infinity or a
                 reference to itself; nothing is sent, and the message doesn't hold the path.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
@@ -346,12 +398,14 @@ class AsyncMethods(AsyncCore):
                 ``"/api/v2/crypto/trading/orders/?account_number=..."``; the rules are
                 ``get_crypto_api_raw``'s.
             json: The body, sent as JSON; ``None``, the default, sends no body, so a JSON ``null``
-                body can't be sent. A mapping must be a ``dict`` and a sequence a ``list`` or a
-                ``tuple``, nested values included: another kind, such as a ``deque`` or ``bytes``,
-                raises ``TypeError`` before anything is sent. Pass ``str`` keys: an ``int``,
-                ``float``, ``bool`` or ``None`` key is sent as its JSON text, so ``{1: "x"}`` goes
-                out as ``{"1": "x"}``, and a key of another kind raises ``TypeError`` before
-                anything is sent.
+                body can't be sent. Any mapping is sent as a JSON object and any sequence other
+                than a ``str``, ``bytes``, ``bytearray`` or ``memoryview`` as an array, nested
+                values included, so a ``deque`` or a ``MappingProxyType`` goes out as a ``list``
+                or a ``dict`` would. A value JSON can't encode, such as a ``set``, ``bytes`` or a
+                ``Decimal``, raises ``TypeError`` before anything is sent. Pass ``str`` keys: an
+                ``int``, ``float``, ``bool`` or ``None`` key is sent as its JSON text, so
+                ``{1: "x"}`` goes out as ``{"1": "x"}``, and a key of another kind raises
+                ``TypeError`` before anything is sent.
 
         Returns:
             The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
@@ -362,7 +416,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
-                as a ``Decimal``; nothing is sent.
+                as a ``set``, ``bytes`` or a ``Decimal``; nothing is sent.
             ValueError: ``path`` breaks a rule, or ``json`` holds a NaN, an infinity or a
                 reference to itself; nothing is sent, and the message doesn't hold the path.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.

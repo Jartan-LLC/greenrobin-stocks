@@ -45,6 +45,7 @@ from greenrobin_stocks._market_data._company import (
 from greenrobin_stocks._market_data._lookups import *  # noqa: F403
 from greenrobin_stocks._market_data._lookups import (
     check_instrument_id as check_instrument_id,
+    check_instrument_url as check_instrument_url,
     instrument_for_symbol as instrument_for_symbol,
     instrument_id_for_symbol as instrument_id_for_symbol,
     instrument_refs_for_symbols as instrument_refs_for_symbols,

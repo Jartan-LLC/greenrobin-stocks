@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from greenrobin_stocks import Client, Holding
+from greenrobin_stocks import Client, StockHolding
 from greenrobin_stocks._accounts._records import figures
 from tests.accounts.holdings.support import (
     LISTING,
@@ -115,7 +115,7 @@ def test_the_result_is_a_flat_list_account_by_account(client: Client, http: Http
     result = client.build_all_holdings()
 
     assert isinstance(result, list)
-    assert all(isinstance(holding, Holding) for holding in result)
+    assert all(isinstance(holding, StockHolding) for holding in result)
     assert [(holding.account_number, holding.id) for holding in result] == [
         *[(A, record["id"]) for record in a_records],
         *[(B, record["id"]) for record in b_records],

@@ -228,7 +228,6 @@ _CHOICE_PARAMETERS = frozenset(
     {
         "amount_in",
         "bounds",
-        "credit_or_debit",
         "direction",
         "interval",
         "market_hours",
@@ -261,7 +260,15 @@ def _check_keyword_choices(parameter: inspect.Parameter, *, is_order: bool) -> I
     """Judge each choice key of a ``**kwargs: Unpack[TypedDict]`` parameter."""
     if typing.get_origin(parameter.annotation) is not typing.Unpack:
         return
+    # Imported here: the signature check's child imports this module beside a package built
+    # for its own tests, which has no such name.
+    from greenrobin_stocks import StockOrderFilters  # noqa: PLC0415
+
     keywords = typing.get_args(parameter.annotation)[0]
+    # Its keys share names with choices but match Robinhood's value for equality: no value is
+    # refused for being outside a fixed list, so none is a choice in A-7's sense.
+    if keywords is StockOrderFilters:
+        return
     try:
         hints = typing.get_type_hints(keywords)
     except Exception as exc:

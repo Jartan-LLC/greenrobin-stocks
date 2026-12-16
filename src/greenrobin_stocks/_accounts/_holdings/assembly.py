@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum, auto
 
-from greenrobin_stocks._accounts._holdings.models import Holding
+from greenrobin_stocks._accounts._holdings.models import StockHolding
 from greenrobin_stocks._accounts._records import (
     Dividend,
     StockPosition,
@@ -105,14 +105,14 @@ def key_of(held: HeldPosition) -> str:
     return held.instrument_id if symbol is None else symbol
 
 
-def keyed(assembled: Iterable[tuple[HeldPosition, Holding]]) -> dict[str, Holding]:
+def keyed(assembled: Iterable[tuple[HeldPosition, StockHolding]]) -> dict[str, StockHolding]:
     """Key each holding as ``build_holdings`` returns it, in order; a repeated key takes the id.
 
     Raises:
         UnreadableFieldError: Two holdings would be keyed alike, as when one's symbol is
             another's instrument id.
     """
-    holdings: dict[str, Holding] = {}
+    holdings: dict[str, StockHolding] = {}
     for held, one in assembled:
         key = key_of(held)
         if key in holdings:
@@ -236,8 +236,8 @@ def build_holding(
     quotes: Mapping[str, StockQuote | UnknownSymbol],
     fundamentals: Mapping[str, Fundamentals | UnknownSymbol],
     dividends: Mapping[str, Sequence[Dividend]] | None,
-) -> Holding:
-    """Compose one holding's values and build the ``Holding`` from them.
+) -> StockHolding:
+    """Compose one holding's values and build the ``StockHolding`` from them.
 
     Args:
         held: The position, its account's records and its instrument's entry.
@@ -281,7 +281,7 @@ def build_holding(
         **_dividend_figures(held, account_dividends),
     }
     values = {name: value for name, value in (text | numbers).items() if value is not None}
-    return build_from_figures(Holding, values)
+    return build_from_figures(StockHolding, values)
 
 
 def _dividend_figures(

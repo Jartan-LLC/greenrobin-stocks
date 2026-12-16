@@ -15,8 +15,7 @@ The order methods are in one module per order kind (``market_methods``, ``priced
 define fails naming it. Nothing here is exported from the package.
 """
 
-# The _core module, not its names: besides the mixins, this package binds only what the tax-lot
-# sell imports from it.
+# The _core module, not its names.
 from greenrobin_stocks import _core
 from greenrobin_stocks._stock_orders._placement import (
     generic_methods,

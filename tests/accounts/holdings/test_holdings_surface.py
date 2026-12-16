@@ -14,7 +14,7 @@ import pytest
 
 import greenrobin_stocks
 import greenrobin_stocks._accounts as accounts_slot
-from greenrobin_stocks import AsyncClient, Client, Holding, LoginRequiredError
+from greenrobin_stocks import AsyncClient, Client, LoginRequiredError, StockHolding
 from greenrobin_stocks._accounts import _holdings
 from greenrobin_stocks._accounts._holdings import routines
 from greenrobin_stocks._accounts._holdings.models import ABSENT_VALUES
@@ -58,8 +58,8 @@ def test_the_mixins_derive_from_the_core_bases_and_carry_the_two_methods():
     assert set(METHODS) <= core_seam._members(_holdings.AsyncMethods)
 
 
-def test_the_sub_package_exports_holding_and_has_no_hook():
-    assert _holdings.__all__ == ["Holding"]
+def test_the_sub_package_exports_stock_holding_and_has_no_hook():
+    assert _holdings.__all__ == ["StockHolding"]
     assert _holdings.CLIENT_DOC == ""
     assert not hasattr(_holdings, "construct")
     assert _holdings.__doc__
@@ -76,16 +76,23 @@ def test_the_slot_root_binds_no_other_name_of_holdings():
         ).startswith(f"{HOLDINGS}.")
     ]
 
-    assert from_holdings == ["Holding"]
+    assert from_holdings == ["StockHolding"]
 
 
 # The export
 
 
-def test_holding_is_exported_from_the_package():
-    assert "Holding" in greenrobin_stocks.__all__
-    assert greenrobin_stocks.Holding is _holdings.Holding
-    assert issubclass(Holding, Model)
+def test_stock_holding_is_exported_from_the_package():
+    assert "StockHolding" in greenrobin_stocks.__all__
+    assert greenrobin_stocks.StockHolding is _holdings.StockHolding
+    assert issubclass(StockHolding, Model)
+
+
+def test_the_old_name_holding_is_gone_from_the_package():
+    assert "Holding" not in greenrobin_stocks.__all__
+    assert "Holding" not in _holdings.__all__
+    assert not hasattr(_holdings, "Holding")
+    assert not hasattr(accounts_slot, "Holding")
 
 
 # Imports
@@ -153,7 +160,7 @@ def test_build_holdings_takes_two_keyword_only_options():
     assert parameters["account_number"].default is None
     assert parameters["with_dividends"].kind is inspect.Parameter.KEYWORD_ONLY
     assert parameters["with_dividends"].default is False
-    assert signature.return_annotation == dict[str, Holding]
+    assert signature.return_annotation == dict[str, StockHolding]
 
 
 def test_build_all_holdings_takes_no_account_number():
@@ -163,7 +170,7 @@ def test_build_all_holdings_takes_no_account_number():
     assert list(parameters) == ["self", "with_dividends"]
     assert parameters["with_dividends"].kind is inspect.Parameter.KEYWORD_ONLY
     assert parameters["with_dividends"].default is False
-    assert signature.return_annotation == list[Holding]
+    assert signature.return_annotation == list[StockHolding]
 
 
 # The Raises sections
@@ -232,7 +239,7 @@ def test_a_logged_out_client_raises_and_sends_nothing(
 
 @pytest.mark.parametrize(
     "owner",
-    [Holding, *(getattr(cls, name) for cls in (Client, AsyncClient) for name in METHODS)],
+    [StockHolding, *(getattr(cls, name) for cls in (Client, AsyncClient) for name in METHODS)],
     ids=lambda owner: owner.__qualname__,
 )
 def test_the_absent_values_rule_is_written_into_each_docstring(owner: object):
@@ -258,9 +265,9 @@ SPHINX = pytest.mark.skipif(
 
 
 @SPHINX
-def test_the_page_documents_holding_and_its_fields(reference_page: dict[str, str]):
-    section = reference_page["greenrobin_stocks.Holding"]
-    model: type = Holding
+def test_the_page_documents_stock_holding_and_its_fields(reference_page: dict[str, str]):
+    section = reference_page["greenrobin_stocks.StockHolding"]
+    model: type = StockHolding
 
     for field in dataclasses.fields(model):
         assert re.search(rf"^ +{field.name}$", section, re.MULTILINE), field.name

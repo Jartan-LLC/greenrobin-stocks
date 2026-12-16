@@ -92,10 +92,10 @@ EXPECTED: dict[str, Expected] = {
     "get_crypto_info_by_id": (_PAIR_MODEL, lambda _: call.get_crypto_info_by_id(_PAIR)),
     "get_crypto_quote_by_id": (_PAIR_MODEL, lambda _: call.get_crypto_quote_by_id(_PAIR)),
     "get_crypto_order_info": (_CRYPTO_ORDERS, lambda _: call.get_crypto_order_info(_ORDER_1)),
-    "download_document": (_DOCUMENTS, lambda d: call.download_document(_DOC_1, dirpath=d)),
+    "download_document": (_DOCUMENTS, lambda d: call.download_document(_DOC_1, dir_path=d)),
     "download_all_documents": (
         _DOCUMENTS,
-        lambda d: call.download_all_documents(doctype="trade_confirm", dirpath=d),
+        lambda d: call.download_all_documents(doctype="trade_confirm", dir_path=d),
     ),
     "export_completed_stock_orders": (None, call.export_completed_stock_orders),
     "export_completed_option_orders": (None, call.export_completed_option_orders),
@@ -169,7 +169,7 @@ def _entry_id(item: tuple[ModuleType, NeverCall]) -> str:
 
 def _write_one_file(*args: object, **kwargs: object) -> Path:
     """Stand in for a file-saving method: write one file into the directory it was given."""
-    directory = kwargs.get("dirpath", args[0] if args else None)
+    directory = kwargs.get("dir_path", args[0] if args else None)
     assert isinstance(directory, Path)
     saved = directory / "saved.file"
     saved.write_bytes(b"")
@@ -229,7 +229,7 @@ def test_download_all_documents_breaks_a_frequency_tie_by_type_name(tmp_path: Pa
     case.call(CaseContext(stand_in, source, tmp_path))
 
     assert stand_in.method_calls == [
-        call.download_all_documents(doctype="account_statement", dirpath=tmp_path)
+        call.download_all_documents(doctype="account_statement", dir_path=tmp_path)
     ]
 
 

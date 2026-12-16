@@ -42,7 +42,7 @@ def test_a_limit_buy_by_contract_on_xsp_sends_the_lookup_the_listing_and_one_pos
     answer_placement(http)
 
     order = client.order_buy_option_limit(
-        "xsp", 1, "open", "debit", "0.35", expiration_date="2026-01-02", strike="600",
+        "xsp", 1, "open", "0.35", expiration_date="2026-01-02", strike="600",
         option_type="call",
     )  # fmt: skip
 

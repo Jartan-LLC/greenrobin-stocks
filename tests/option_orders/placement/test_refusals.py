@@ -45,9 +45,6 @@ from tests.option_orders.placement.support import (
 
 pytestmark = pytest.mark.unit
 
-BUYS = [name for name in METHODS if "_buy_" in name]
-SELLS = [name for name in METHODS if "_sell_" in name]
-
 
 def price_arguments() -> list[tuple[str, str]]:
     """Each (method, price argument) pair, every price of every price method."""
@@ -177,7 +174,6 @@ def test_a_price_finer_than_a_cent_is_refused_and_sends_nothing(
 
 CHOICES = [
     ("position_effect", "'open', 'close'", ["opened", "OPEN", " open", ""]),
-    ("credit_or_debit", "'credit', 'debit'", ["both", "Debit", ""]),
     ("time_in_force", "'gtc', 'gfd', 'ioc', 'opg'", ["gtd", "GTC", "day", ""]),
 ]
 
@@ -227,7 +223,7 @@ def test_an_option_type_other_than_call_or_put_is_refused_and_sends_nothing(
 
 
 @pytest.mark.parametrize("name", METHODS)
-@pytest.mark.parametrize("argument", ["position_effect", "credit_or_debit", "time_in_force"])
+@pytest.mark.parametrize("argument", ["position_effect", "time_in_force"])
 @pytest.mark.parametrize(
     ("value", "type_name"), [(1, "int"), (None, "NoneType"), (b"open", "bytes")]
 )
@@ -246,31 +242,6 @@ def test_an_option_type_that_isnt_a_str_raises_type_error_and_sends_nothing(
 ):
     with pytest.raises(TypeError, match=exactly("option_type must be a str, not NoneType")):
         refused(client, http, name, option_type=None)
-
-    assert http.calls == []
-
-
-# A buy pays a premium, a sell receives one
-
-SIDE_RULE = "but a buy pays a premium ('debit') and a sell receives one ('credit')"
-
-
-@pytest.mark.parametrize("name", BUYS)
-def test_a_buy_marked_credit_is_refused_and_sends_nothing(
-    client: Client, http: HttpMock, name: str
-):
-    with pytest.raises(ValueError, match=exactly(f"credit_or_debit is 'credit', {SIDE_RULE}")):
-        refused(client, http, name, credit_or_debit="credit")
-
-    assert http.calls == []
-
-
-@pytest.mark.parametrize("name", SELLS)
-def test_a_sell_marked_debit_is_refused_and_sends_nothing(
-    client: Client, http: HttpMock, name: str
-):
-    with pytest.raises(ValueError, match=exactly(f"credit_or_debit is 'debit', {SIDE_RULE}")):
-        refused(client, http, name, credit_or_debit="debit")
 
     assert http.calls == []
 
@@ -306,11 +277,11 @@ def test_a_bad_quantity_is_reported_before_a_bad_time_in_force(
 
 
 @pytest.mark.parametrize("name", METHODS)
-def test_a_bad_position_effect_is_reported_before_a_bad_direction_and_account(
+def test_a_bad_position_effect_is_reported_before_a_bad_account(
     client: Client, http: HttpMock, name: str
 ):
     with pytest.raises(ValueError, match=r"^position_effect "):
-        refused(client, http, name, position_effect="x", credit_or_debit="x", account_number="")
+        refused(client, http, name, position_effect="x", account_number="")
 
     assert http.calls == []
 
@@ -543,7 +514,6 @@ def test_an_opening_order_by_id_on_a_record_without_state_is_refused_after_its_r
 def test_a_closing_order_by_id_on_an_inactive_option_sends_its_post(
     client: Client, http: HttpMock, name: str, record: Callable[[], dict[str, Any]]
 ):
-    # A buy keeps its "debit", which the side rule accepts with a close.
     answer_inactive(http, record())
 
     order = place(client, name, position_effect="close")

@@ -143,11 +143,15 @@ def place_order(  # noqa: PLR0913 -- the account asked for, then one argument pe
         The order Robinhood sends back, with ``.raw``.
 
     Raises:
+        ValueError: ``account_number`` isn't one of the listed accounts, or matches two of them
+            only when letter case is ignored; no order is sent.
         DefaultAccountError: Without an account number, Robinhood lists no account, or lists several
             and marks none or several as the default.
+        UnexpectedResponseError: A page of the account listing isn't a page of results, or links
+            off Robinhood's hosts; no order is sent. After the POST, the reply holds no order with
+            an id, and the order may have been placed.
         UnreadableFieldError: The account read can't be read; no order is sent.
-        RequestFailedError: A request failed, or the reply to the POST holds no order with an
-            id (``UnexpectedResponseError``).
+        RequestFailedError: A request failed.
     """
     account = yield from resolve_account(state, account_number)
     body = build_order_body(
@@ -206,13 +210,24 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
         The order Robinhood sends back, with ``.raw``.
 
     Raises:
-        ValueError: An opening order's option isn't tradable, or a price is off the found
-            option's tick; nothing more is sent.
+        ValueError: An opening order's option isn't tradable, a price is off the found option's
+            tick, or the account isn't listed, as :func:`place_order` raises it; no order is sent.
+        OptionNotFoundError: No option matches the contract or has the id, as :func:`find_option`
+            raises it.
+        AmbiguousOptionError: Several options match the contract, as :func:`find_option` raises it.
+        NoTradableChainError: The symbol has no tradable option chain, as :func:`find_option`
+            raises it.
+        UnknownSymbolError: Robinhood doesn't know the symbol, as :func:`find_option` raises it.
+        InactiveOptionError: An opening order's option isn't active, as :func:`find_option`
+            raises it.
+        IncompleteResponseError: The option's record lacks a field the order needs, as
+            :func:`find_option` raises it.
         DefaultAccountError: Without an account number, Robinhood lists no account, or lists several
             and marks none or several as the default.
+        UnexpectedResponseError: A read answered with something other than what was asked for,
+            before the POST with no order sent, or after it, as :func:`place_order` raises it.
         UnreadableFieldError: A read before the POST can't be read; no order is sent.
-        RequestFailedError: A request failed, or the reply to the POST holds no order with an
-            id (``UnexpectedResponseError``).
+        RequestFailedError: A request failed.
     """
     found = yield from find_option(state, spec.target, opening=spec.position_effect != "close")
     prices = spec.prices

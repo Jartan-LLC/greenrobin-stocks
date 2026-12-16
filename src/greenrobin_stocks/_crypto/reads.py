@@ -11,7 +11,8 @@ first request. A pair id Robinhood sent is checked when the pair is built
 historicals URL. The package docstring states what no routine does.
 """
 
-from typing import Literal, TypeAlias, cast, get_args
+from dataclasses import dataclass
+from typing import Final, Literal, TypeAlias, cast, get_args
 
 from greenrobin_stocks._accounts import MultipleProductAccountsError
 from greenrobin_stocks._core import ClientState, Routine
@@ -23,6 +24,12 @@ from greenrobin_stocks._crypto.models import (
     CryptoHistoricalSeries,
     CryptoPosition,
     CryptoQuote,
+)
+from greenrobin_stocks._crypto.order_errors import (
+    NO_USD_PAIR,
+    QUOTE_CURRENCY,
+    SEVERAL_USD_PAIRS,
+    UnusableCryptoDataError,
 )
 from greenrobin_stocks._market_data import HistoricalsRule, check_historicals_arguments
 from greenrobin_stocks._models.base import build, set_at_construction
@@ -39,6 +46,8 @@ from greenrobin_stocks._request import (
 ACCOUNTS_URL = "https://nummus.robinhood.com/accounts/"
 CURRENCY_PAIRS_URL = "https://nummus.robinhood.com/currency_pairs/"
 HOLDINGS_URL = "https://nummus.robinhood.com/holdings/"
+# The only quote currency an order is placed in: orders are sized in US dollars.
+ORDER_QUOTE_CODE: Final = "USD"
 
 # The historical arguments Robinhood serves, in the order the docstrings list them.
 CryptoInterval: TypeAlias = Literal[
@@ -93,7 +102,7 @@ def checked_crypto_id(crypto_id: object) -> str:
 
 
 def checked_symbol(symbol: object) -> str:
-    """Return ``symbol`` trimmed and upper-cased, as a pair's asset code is written.
+    """Return ``symbol`` trimmed and upper-cased, as a pair's codes are written.
 
     Raises:
         TypeError: ``symbol`` isn't a ``str``.
@@ -107,6 +116,44 @@ def checked_symbol(symbol: object) -> str:
         msg = f"symbol must name a crypto asset, got {symbol!r}"
         raise ValueError(msg)
     return normalized
+
+
+@dataclass(frozen=True, slots=True)
+class PairName:
+    """The pair or pairs a checked symbol names.
+
+    Attributes:
+        text: The symbol, trimmed and upper-cased, which the errors name.
+        asset_code: The asset code the pairs have.
+        quote_code: The quote code the pair has, for the pair form; ``None`` for an asset code,
+            which names every pair of its asset.
+    """
+
+    text: str
+    asset_code: str
+    quote_code: str | None
+
+
+def parsed_symbol(symbol: object) -> PairName:
+    """Return the pair or pairs ``symbol`` names: by asset code, or as ``"<ASSET>-<QUOTE>"``.
+
+    A text holding exactly one ``-``, with something on each side, is the pair form; any other
+    text is an asset code, so one such as ``"-DOGE"`` or ``"A-B-C"`` matches no listed pair.
+
+    >>> parsed_symbol(" doge-usd ")
+    PairName(text='DOGE-USD', asset_code='DOGE', quote_code='USD')
+    >>> parsed_symbol("A-B-C")
+    PairName(text='A-B-C', asset_code='A-B-C', quote_code=None)
+
+    Raises:
+        TypeError: ``symbol`` isn't a ``str``.
+        ValueError: ``symbol`` is empty once trimmed.
+    """
+    text = checked_symbol(symbol)
+    asset_code, dash, quote_code = text.partition("-")
+    if dash and asset_code and quote_code and "-" not in quote_code:
+        return PairName(text, asset_code, quote_code)
+    return PairName(text, text, None)
 
 
 def read_account_entries(state: ClientState) -> Routine[list[JSONValue]]:
@@ -139,31 +186,72 @@ def read_pairs(state: ClientState) -> Routine[list[CryptoCurrencyPair]]:
 
 
 def read_pair_by_symbol(state: ClientState, symbol: object) -> Routine[CryptoCurrencyPair]:
-    """Read the first pair whose asset code is ``symbol``, trimmed and upper-cased.
+    """Read the first pair ``symbol`` names, as :func:`parsed_symbol` reads it.
 
-    Every listed pair's asset code is read with :func:`_listed_code`, then only the first
-    match is built, so another pair's other fields don't stop the lookup.
+    Only the first match is built, so another pair's other fields don't stop the lookup.
 
     Raises:
-        UnknownCryptoPairError: No pair has that asset code; it names the code, trimmed and
-            upper-cased.
-        UnreadableFieldError: A listed item's asset code can't be read, or the pair found
-            holds a value a field can't read.
+        UnknownCryptoPairError: No pair matches; it names the symbol, trimmed and upper-cased.
+        UnreadableFieldError: A listed item's asset code, or for the pair form the quote code
+            of an item with that asset code, can't be read, or the pair found holds a value a
+            field can't read.
     """
-    normalized = checked_symbol(symbol)
-    items = yield from paginate(state, CURRENCY_PAIRS_URL)
-    matches = [item for item in items if _listed_code(item) == normalized]
-    if not matches:
-        raise UnknownCryptoPairError(symbol=normalized)
+    matches = yield from _matching_items(state, parsed_symbol(symbol))
     return build(CryptoCurrencyPair, matches[0])
+
+
+def read_order_pair(state: ClientState, code: str, *, symbol: str) -> Routine[CryptoCurrencyPair]:
+    """Read the one pair quoted in USD among those ``code`` names, the pair an order uses.
+
+    Args:
+        state: The client's state.
+        code: The order's symbol as ``check_order`` returned it, trimmed and upper-cased.
+        symbol: The order's symbol as the caller gave it, which ``UnusableCryptoDataError``
+            names.
+
+    Raises:
+        UnknownCryptoPairError: No pair matches, as :func:`read_pair_by_symbol` raises it.
+        UnusableCryptoDataError: The pairs ``code`` names hold none quoted in USD, or more
+            than one; its ``crypto_id`` is ``None``.
+        UnreadableFieldError: A listed item's asset code, or the quote code of an item with
+            that asset code, can't be read, or the pair found holds a value a field can't read.
+    """
+    matches = yield from _matching_items(state, parsed_symbol(code))
+    in_usd = [item for item in matches if _listed_quote_code(item) == ORDER_QUOTE_CODE]
+    if len(in_usd) != 1:
+        raise UnusableCryptoDataError(
+            symbol=symbol,
+            crypto_id=None,
+            field=QUOTE_CURRENCY,
+            reason=SEVERAL_USD_PAIRS if in_usd else NO_USD_PAIR,
+        )
+    return build(CryptoCurrencyPair, in_usd[0])
+
+
+def _matching_items(state: ClientState, name: PairName) -> Routine[list[JSONValue]]:
+    """Read every page of pairs and keep the items ``name`` matches, in Robinhood's order.
+
+    Raises:
+        UnknownCryptoPairError: No item matches.
+    """
+    items = yield from paginate(state, CURRENCY_PAIRS_URL)
+    matches = [item for item in items if _listed_code(item) == name.asset_code]
+    if name.quote_code is None:
+        if not matches:
+            raise UnknownCryptoPairError(symbol=name.text)
+        return matches
+    matches = [item for item in matches if _listed_quote_code(item) == name.quote_code]
+    if not matches:
+        raise UnknownCryptoPairError(symbol=name.text, noun="symbol")
+    return matches
 
 
 def read_pair_id(state: ClientState, symbol: object) -> Routine[str]:
     """Read the id of the pair ``read_pair_by_symbol`` finds.
 
     Raises:
-        IncompleteResponseError: The pair found has no id; its subject is the asset code,
-            trimmed and upper-cased.
+        IncompleteResponseError: The pair found has no id; its subject is the symbol, trimmed
+            and upper-cased.
     """
     code = checked_symbol(symbol)
     pair = yield from read_pair_by_symbol(state, code)
@@ -194,11 +282,12 @@ def read_pair_by_id(state: ClientState, crypto_id: object) -> Routine[CryptoCurr
     return build(CryptoCurrencyPair, matches[0])
 
 
-# The two readers below read only the match key, through the model base's one-field reader,
+# The three readers below read only the match key, through the model base's one-field reader,
 # so a malformed key raises the UnreadableFieldError a full build would, wherever the item is
 # listed: a pair skipped for a malformed key could make the pair asked for read as unknown.
-# An absent, null or "" key reads None, which matches no symbol or id. The item's other
-# fields aren't read.
+# The quote code is read only on the items whose asset code matched, since no other item can
+# be the pair asked for. An absent, null or "" key reads None, which matches no symbol or id.
+# The item's other fields aren't read.
 
 
 def _listed_code(item: JSONValue) -> str | None:
@@ -209,6 +298,16 @@ def _listed_code(item: JSONValue) -> str | None:
             object, or the code isn't a string.
     """
     return cast("str | None", read_field(CryptoCurrencyPair, item, "asset_currency", "code"))
+
+
+def _listed_quote_code(item: JSONValue) -> str | None:
+    """Read a listed item's quote code as ``CryptoCurrencyPair`` reads it, or ``None``.
+
+    Raises:
+        UnreadableFieldError: The item isn't an object, its ``quote_currency`` isn't an
+            object, or the code isn't a string.
+    """
+    return cast("str | None", read_field(CryptoCurrencyPair, item, "quote_currency", "code"))
 
 
 def _listed_id(item: JSONValue) -> str | None:
@@ -230,7 +329,7 @@ def read_quote(state: ClientState, symbol: object) -> Routine[CryptoQuote]:
     """Read the quote of the pair ``read_pair_by_symbol`` finds.
 
     Raises:
-        UnknownCryptoPairError: No pair has that asset code; no quote request is sent.
+        UnknownCryptoPairError: No pair matches the symbol; no quote request is sent.
     """
     crypto_id = yield from read_pair_id(state, symbol)
     return (yield from read_quote_by_id(state, crypto_id))

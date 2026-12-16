@@ -171,7 +171,7 @@ class OptionSection:
             step,
             most,
             lambda: self._client.order_buy_option_limit_by_id(
-                option_id, 1, "open", "debit", price, account_number=self._number
+                option_id, 1, "open", price, account_number=self._number
             ),
             on_refusal=OnRefusal.ENDS_SECTION,
         )
@@ -182,7 +182,7 @@ class OptionSection:
             step,
             most,
             lambda: self._client.order_buy_option_limit_by_id(
-                option_id, 1, "open", "debit", price, account_number=self._number
+                option_id, 1, "open", price, account_number=self._number
             ),
             self._option_orders,
         )
@@ -241,7 +241,6 @@ class OptionSection:
                 contract.symbol,
                 quantity,
                 "open",
-                "debit",
                 price,
                 expiration_date=contract.expiration_date,
                 strike=contract.strike,
@@ -262,7 +261,6 @@ class OptionSection:
                 contract.symbol,
                 1,
                 "open",
-                "debit",
                 stop,
                 stop,
                 expiration_date=contract.expiration_date,

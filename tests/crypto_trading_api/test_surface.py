@@ -110,8 +110,9 @@ def test_save_and_load_warn_to_keep_the_key_file_private(cls: type[Client] | typ
         "or share it." in save
     )
     assert (
-        "The file's mode isn't checked on load: a key file other users can read loads without a "
-        "warning, so keep it ``0600``, as ``save_crypto_api_keys`` leaves it." in load
+        "Where the platform has POSIX modes, a file group or others can read, or one you don't "
+        "own, logs a WARNING naming it and advising ``chmod 600``, and still loads: keep it "
+        "``0600``, as ``save_crypto_api_keys`` leaves it." in load
     )
 
 

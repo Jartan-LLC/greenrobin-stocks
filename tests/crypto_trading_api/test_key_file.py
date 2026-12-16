@@ -5,7 +5,6 @@ import json
 import logging
 import os
 import re
-import tempfile
 from pathlib import Path
 
 import pytest
@@ -117,19 +116,15 @@ def test_the_temporary_file_a_save_writes_first_is_one_git_ignores(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, file_name: str
 ):
     made: list[str] = []
-    mkstemp = tempfile.mkstemp
+    real_open = os.open
 
-    def recording_mkstemp(
-        *,
-        dir: Path,  # noqa: A002 -- write_private passes dir=
-        prefix: str,
-        suffix: str,
-    ) -> tuple[int, str]:
-        fd, name = mkstemp(dir=dir, prefix=prefix, suffix=suffix)
-        made.append(Path(name).name)
-        return fd, name
+    def recording_open(path: str | os.PathLike[str], flags: int, mode: int = 0o777) -> int:
+        fd = real_open(path, flags, mode)
+        if Path(path).name.endswith(".tmp"):
+            made.append(Path(path).name)
+        return fd
 
-    monkeypatch.setattr(tempfile, "mkstemp", recording_mkstemp)
+    monkeypatch.setattr(os, "open", recording_open)
     write_private(tmp_path / file_name, b"synthetic")
     lines = GITIGNORE.read_text(encoding="utf-8").splitlines()
     patterns = [line for line in lines if line and not line.startswith(("#", "!"))]

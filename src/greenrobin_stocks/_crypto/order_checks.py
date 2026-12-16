@@ -27,7 +27,7 @@ from greenrobin_stocks._crypto.order_errors import (
     UnusableCryptoDataError,
     UnusableField,
 )
-from greenrobin_stocks._crypto.reads import checked_symbol
+from greenrobin_stocks._crypto.reads import ORDER_QUOTE_CODE, parsed_symbol
 from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
 from greenrobin_stocks._orders.choices import check_choice
 
@@ -47,8 +47,8 @@ class OrderSpec:
     Attributes:
         symbol: The symbol as the caller gave it, which the errors about the account's, the
             pair's or the quote's data name.
-        code: The pair's asset code: ``symbol`` trimmed and upper-cased. The pair is looked up
-            by it, so the error for an unknown pair names it.
+        code: ``symbol`` trimmed and upper-cased: an asset code, or a pair quoted in USD. The
+            pair is looked up by it, so the error for an unknown pair names it.
         side: ``"buy"`` or ``"sell"``.
         amount_in: ``"quantity"`` or ``"price"`` (a dollar amount).
         amount: The amount, an exact ``Decimal`` greater than zero.
@@ -127,8 +127,9 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
             price included; a ``side``, ``amount_in``, ``symbol`` or ``time_in_force`` that
             isn't a ``str``.
         ValueError: A malformed or non-finite number, a number zero or below, a ``side``
-            or ``amount_in`` ``str`` outside its values, a ``symbol`` empty once trimmed, or a
-            ``time_in_force`` other than ``"gtc"``.
+            or ``amount_in`` ``str`` outside its values, a ``symbol`` empty once trimmed or naming
+            a pair quoted in another currency than USD, or a ``time_in_force`` other than
+            ``"gtc"``.
     """
     checked_amount = check_number(amount, amount_name)
     checked_limit = None
@@ -142,7 +143,14 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     if not isinstance(symbol, str):
         msg = f"symbol must be a str, not {type(symbol).__name__}"
         raise TypeError(msg)
-    code = checked_symbol(symbol)
+    name = parsed_symbol(symbol)
+    if name.quote_code not in {None, ORDER_QUOTE_CODE}:
+        msg = (
+            f"symbol must be an asset code or a pair quoted in {ORDER_QUOTE_CODE}: crypto orders "
+            "are sized in US dollars"
+        )
+        raise ValueError(msg)
+    code = name.text
     if not isinstance(time_in_force, str):
         msg = f"time_in_force must be a str, not {type(time_in_force).__name__}"
         raise TypeError(msg)

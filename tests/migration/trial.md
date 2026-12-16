@@ -138,7 +138,7 @@ other call must send the requests `fixtures/expected.json` gives for its line.
 | Pass numbers as str, Decimal or int; Use market_hours for stock orders outside regular hours; renamed argument; removed argument | 39 | `rh.order_buy_limit("F", 2, 11.5, timeInForce="gfd", extendedHours=True)` | no |
 | Use market_hours for stock orders outside regular hours; renamed argument | 40 | `rh.order_sell_market("GE", 1, timeInForce="gtc")` | no |
 | Decide what to do with a price or quantity off its increment; Pass numbers as str, Decimal or int | 41 | `rh.order_buy_limit("OCGN", 100, 0.38005)` | yes |
-| Put the symbol first in single-leg option orders; Pass numbers as str, Decimal or int | 43 | `rh.order_buy_option_limit("open", "debit", 1.25, "AMD", 1, "2026-12-18", 150, "call")` | no |
+| Put the symbol first in single-leg option orders; Pass numbers as str, Decimal or int; removed argument | 43 | `rh.order_buy_option_limit("open", "debit", 1.25, "AMD", 1, "2026-12-18", 150, "call")` | no |
 | Put the symbol first in option spreads; Pass numbers as str, Decimal or int | 60 | `rh.order_option_debit_spread(3.10, "TSLA", 1, legs)` | no |
 | Read option market data as a flat list | 61 | `rh.get_option_market_data("NVDA", "2026-12-18", "500", "call")` | no |
 | Pass side after the amount to order_crypto; Pass numbers as str, Decimal or int | 64 | `rh.order_crypto("ETH", "buy", 0.05)` | no |
@@ -151,9 +151,9 @@ other call must send the requests `fixtures/expected.json` gives for its line.
 The entry kinds count a `now required` argument item, such as `get_watchlist_by_name`'s `name`,
 as `removed argument`: its default was removed.
 
-Caller-decision notes in the last run's script (run 2), by script line:
+Caller-decision notes in the last run's script (run 3), by script line:
 
-- Line 78, for sample line 41 (`rh.order_buy_limit("OCGN", 100, 0.38005)`): the script keeps the
+- Line 81, for sample line 41 (`rh.order_buy_limit("OCGN", 100, 0.38005)`): the script keeps the
   call with the price as `"0.38005"` and `time_in_force="gtc"` (to keep 3.4.0's default, its
   notes say), catches the `ValueError` the package raises before sending anything, and leaves
   the comment `# Decide: place it at a price on the increment you choose, or don't place it.`
@@ -199,4 +199,27 @@ after the run, with the environment cleared but for what the CLI needs to run an
 The CLI's stored login had expired. The CLI ran with a new, empty configuration directory, deleted
 after the run, so it read no stored login; the call was authenticated by the API endpoint the
 environment named, so the `init` event's `apiKeySource` is `none`. No credential is recorded here,
+and the transcript holds none.
+
+## Run 3
+
+- Means: A
+- Model: claude-sonnet-5-5
+- Client: claude CLI 2.1.347 (the `init` event's `claude_code_version`)
+- Date: 2026-12-15
+- Guide blob: `3d6cd43434dfa23b68620b8a13947c208dd857f5`
+- Prompt SHA-256: `a183eb142e332cef6395ef99b94a1411b9ece35af0697a94479e9490b134277a`
+- Output SHA-256: `6fe52d1954a98ae048e5031daf2315ea068e612e617b1fb84e2986c95bb7497b`
+- Init tools: `[]`
+- Init mcp_servers: `[]`
+- Init cwd: `/tmp/tmp.RGwC1wewCh`
+- Outcome: passed: the agent answered in one turn with one python block; the trial test ran the
+  script to its end, every request answered, each `no` row's requests sent as the sample meant,
+  and no order request for the OCGN caller-decision call.
+
+Run 3 checks the guide once single-leg option orders took no `credit_or_debit`: the script's
+`order_buy_option_limit` call drops the sample's `"debit"`. It used the means A command as
+written, from a new empty directory outside any repository, with the prompt template's parts
+byte for byte as run 2's. The CLI ran with a new, empty configuration directory, so it read no
+stored login, and the `init` event's `apiKeySource` is `none`. No credential is recorded here,
 and the transcript holds none.
