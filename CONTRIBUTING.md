@@ -37,7 +37,9 @@ builds the site into `docs/_build/html`). It also runs the dependency audit, whi
 advisory. `make test` fails when the unit suite's total coverage is below `COVERAGE_FLOOR` in
 the `Makefile`.
 
-CI runs the unit suite on the lowest and highest supported Python. `make test-versions` runs
+CI runs the unit suite on the lowest and highest supported Python, and enforces the coverage
+floor on the highest only: on the lowest, measuring coverage doubles the suite's time. A
+test that fails on either leg fails CI. `make test-versions` runs
 it, coverage floor included, on each supported Python; uv fetches a version you don't have.
 
 `make check` doesn't run the integration tests: they log in to a real Robinhood account. A PR
