@@ -103,8 +103,7 @@ or below the user's value threshold without asking. Its default time in force is
 - A market buy is sent as a limit order at the ask, rounded up, with `preset_percent_limit` 0.05.
   The library adds nothing above the ask itself. Stock market sells, option market orders and crypto
   market orders carry no collar.
-- An order by dollar amount rounds the share quantity up, so a sell can sell slightly more than the
-  amount asked.
+- An order by dollar amount, buy or sell, sends the amount, and Robinhood sizes the order.
 - A spread's net price below $3.00 off the coarsest of its legs' ticks is refused before it is
   sent; at or above $3.00 it is checked for whole cents only
   ([issue 151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)).

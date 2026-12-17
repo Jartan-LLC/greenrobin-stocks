@@ -13,15 +13,15 @@ from greenrobin_stocks._accounts._selection import (
     read_portfolio,
 )
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
-from greenrobin_stocks._models.base import Model, number_field
+from greenrobin_stocks._models.base import Model, guaranteed, number_field
 
 
 class AccountSummary(Model):
     """The summary of one account: its equity, cash and dividend total, all that account's.
 
-    It is computed from the account, its portfolio and its dividends. Its ``.raw`` holds
-    each figure as a written decimal string. Every field, and its ``.raw`` entry, may be
-    ``None`` when its source is absent or null.
+    It is computed from the account, its portfolio and its dividends. Its ``.raw`` holds each figure
+    as a written decimal string. ``dividend_total`` is always set, ``0`` when no dividend counts.
+    Every other field, and its ``.raw`` entry, may be ``None`` when its source is absent or null.
 
     Attributes:
         equity: The account's equity, from its portfolio.
@@ -33,7 +33,7 @@ class AccountSummary(Model):
     equity: Decimal | None = number_field()
     extended_hours_equity: Decimal | None = number_field()
     cash: Decimal | None = number_field()
-    dividend_total: Decimal | None = number_field()
+    dividend_total: Decimal = guaranteed(number_field())
 
 
 def account_summary(state: ClientState, account_number: str | None) -> Routine[AccountSummary]:

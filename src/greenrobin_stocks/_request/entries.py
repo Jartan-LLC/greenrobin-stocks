@@ -67,10 +67,14 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
             JSON still raises ``UnexpectedResponseError``.
 
     Raises:
+        RetryLaterError: As ``request`` raises it.
         RequestRefusedError: As ``request`` raises it, a signed request's 401, 403 and
             redirect included.
         UnexpectedResponseError: As ``request`` raises it, except for a 2xx ``text/plain``
             body when ``plain_text_ok``.
+        RequestTimeoutError: As ``request`` raises it.
+        ConnectionFailedError: As ``request`` raises it.
+        httpx2.InvalidURL: As ``request`` raises it; nothing is sent.
         ValueError: As ``request`` raises it; nothing is sent.
     """
     response = yield from attempt(

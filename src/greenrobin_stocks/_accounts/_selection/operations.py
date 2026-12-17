@@ -83,7 +83,7 @@ def choose_account(state: ClientState, account_number: str | None = None) -> Rou
             marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts.
-        UnreadableFieldError: A listing entry isn't an object; with a number, an entry's
+        UnreadableFieldError: A listed entry isn't a JSON object; with a number, an entry's
             ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
             ``true``, ``false``, ``null`` or ``""``; or the account's entry holds a value its model
             can't read.
@@ -152,7 +152,8 @@ def resolve_account(state: ClientState, account_number: str | None = None) -> Ro
         DefaultAccountError: As ``choose_account`` raises it.
         UnexpectedResponseError: As ``choose_account`` raises it.
         UnreadableFieldError: As ``choose_account`` raises it, or the account has no URL, no
-            number, or a number that isn't ASCII letters and digits.
+            number, or a number that isn't ASCII letters and digits, or a URL that doesn't
+            name its number.
     """
     return order_account((yield from choose_account(state, account_number)))
 
@@ -182,7 +183,7 @@ def listed_account_number(state: ClientState, account_number: object = None) -> 
             marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts.
-        UnreadableFieldError: A listing entry isn't an object; with a number, an entry's
+        UnreadableFieldError: A listed entry isn't a JSON object; with a number, an entry's
             ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
             ``true``, ``false``, ``null`` or ``""``, or the default has no number or one that isn't
             ASCII letters and digits.
@@ -214,7 +215,7 @@ def listed_account_entry(state: ClientState, account_number: object = None) -> R
             and marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts.
-        UnreadableFieldError: A listing entry isn't an object; with a number, an entry's
+        UnreadableFieldError: A listed entry isn't a JSON object; with a number, an entry's
             ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
             ``true``, ``false``, ``null`` or ``""``.
     """
@@ -258,7 +259,7 @@ def read_accounts_asked(
             and marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts.
-        UnreadableFieldError: A listing entry isn't an object; with a number, an entry's
+        UnreadableFieldError: A listed entry isn't a JSON object; with a number, an entry's
             ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
             ``true``, ``false``, ``null`` or ``""``, or the default account has no number or one
             that isn't ASCII letters and digits.

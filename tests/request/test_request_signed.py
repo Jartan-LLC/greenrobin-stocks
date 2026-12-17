@@ -23,6 +23,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._crypto_trading_api.routes import SIGNED_PAGE_HOST, SIGNED_PATH_PREFIX
 from greenrobin_stocks._request import (
     JSONValue,
     Signer,
@@ -32,7 +33,7 @@ from greenrobin_stocks._request import (
     request,
 )
 from greenrobin_stocks._request.entries import exchange
-from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST, SIGNED_PATH_PREFIX, SignedMode
+from greenrobin_stocks._request.signing import SignedMode
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun, run_routine

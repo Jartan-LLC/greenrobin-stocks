@@ -5,6 +5,7 @@ model: no test here makes a request or needs a client.
 import datetime
 import enum
 import traceback
+from collections.abc import Callable
 from fractions import Fraction
 from typing import Any
 
@@ -296,7 +297,7 @@ def test_an_absent_value_reads_none_without_calling_the_conversion(absent: objec
         return value
 
     class Recorded(Model):
-        ratio: object = converted_field(record)
+        ratio: object = converted_field(record, "a recorded ratio")
 
     assert build(Recorded, {"ratio": "3/4"}).ratio == "3/4"
     assert calls == ["3/4"]
@@ -316,7 +317,7 @@ def test_a_failing_conversion_raises_without_the_value():
         build(SampleOrder, {"ratio": MARKER})
     exc = info.value
 
-    assert str(exc) == "SampleOrder.ratio: expected a value parse_ratio accepts"
+    assert str(exc) == "SampleOrder.ratio: expected a ratio such as 3/4"
     assert exc.args == (str(exc),)
     assert MARKER not in repr(exc.args)
     assert MARKER not in "".join(traceback.format_exception(exc))
@@ -324,20 +325,43 @@ def test_a_failing_conversion_raises_without_the_value():
     assert exc.__context__ is None
 
 
-class SampleRatioReader:
+def sample_reader_name(value: str) -> Fraction:
+    return Fraction(value)
+
+
+class SampleReaderName:
     def __call__(self, value: str) -> Fraction:
         return Fraction(value)
 
 
-def test_a_conversion_without_a_qualname_is_described_by_its_type():
-    class Called(Model):
-        ratio: Fraction | None = converted_field(SampleRatioReader())
+def sample_reader_lambda() -> Callable[[str], Fraction]:
+    return lambda value: Fraction(value.strip())
 
-    assert build(Called, {"ratio": "3/4"}).ratio == Fraction(3, 4)
-    with pytest.raises(
-        UnreadableFieldError, match=r"^Called\.ratio: expected a value SampleRatioReader accepts$"
-    ):
-        build(Called, {"ratio": "x"})
+
+CONVERSIONS = [
+    pytest.param(sample_reader_name, id="function"),
+    pytest.param(SampleReaderName(), id="callable-object"),
+    pytest.param(sample_reader_lambda(), id="lambda"),
+]
+
+
+@pytest.mark.parametrize("convert", CONVERSIONS)
+def test_a_refused_value_names_the_description_not_the_conversion(convert: Any):
+    class Described(Model):
+        ratio: Fraction | None = converted_field(convert, "a sample ratio")
+
+    assert build(Described, {"ratio": "3/4"}).ratio == Fraction(3, 4)
+    with pytest.raises(UnreadableFieldError) as info:
+        build(Described, {"ratio": "x"})
+
+    assert str(info.value) == "Described.ratio: expected a sample ratio"
+    name = getattr(convert, "__qualname__", None) or type(convert).__qualname__
+    assert name not in str(info.value)
+
+
+def test_a_conversion_without_a_description_is_refused():
+    with pytest.raises(TypeError, match="description"):
+        converted_field(sample_reader_name)  # pyright: ignore[reportCallIssue]
 
 
 # Each kind, missing, null or "", reads None

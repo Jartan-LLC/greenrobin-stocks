@@ -85,7 +85,7 @@ class _Order:
 def _build(item: JSONValue) -> _Order:
     """Build like a model: refuse a non-object or one marked unreadable."""
     if not isinstance(item, dict) or item.get("unreadable"):
-        raise UnreadableFieldError("_Order: unreadable")
+        raise UnreadableFieldError(model="_Order", path=None, expected="a readable order")
     order_id, account = item.get("id"), item.get("account")
     return _Order(
         order_id if isinstance(order_id, str) else None,

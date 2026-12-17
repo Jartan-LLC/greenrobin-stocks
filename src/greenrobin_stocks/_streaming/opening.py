@@ -68,6 +68,7 @@ NOT_SWITCHED: Final = "the server didn't switch to a WebSocket"
 NO_HANDSHAKE: Final = "the stream didn't open within the read bound"
 _TOKEN_PATH: Final = ("data", "data", "token")
 _TOKEN_FIELD: Final = ".".join(_TOKEN_PATH)
+_STREAM_ANSWER: Final = "stream token answer"
 
 
 @dataclass(frozen=True)
@@ -100,9 +101,9 @@ def _access_token(built: httpx2.Request) -> str:
     return built.headers.get("Authorization", "").partition(" ")[2]
 
 
-def _token_path(depth: int) -> str:
-    """The token read's answer, or the field ``depth`` keys into it, as an error names it."""
-    return ".".join(("stream token answer", *_TOKEN_PATH[:depth]))
+def _token_path(depth: int) -> str | None:
+    """The path of the field ``depth`` keys into the token answer; ``None`` for the answer."""
+    return ".".join(_TOKEN_PATH[:depth]) or None
 
 
 def read_stream_token(state: ClientState) -> Routine[str]:
@@ -122,14 +123,16 @@ def read_stream_token(state: ClientState) -> Routine[str]:
     value: object = yield from request(state, "GET", protocol.TOKEN_URL, params=params)
     for depth, key in enumerate(_TOKEN_PATH):
         if not isinstance(value, dict):
-            msg = f"{_token_path(depth)}: expected a JSON object"
-            raise UnreadableFieldError(msg)
+            raise UnreadableFieldError(
+                model=_STREAM_ANSWER, path=_token_path(depth), expected="a JSON object"
+            )
         value = cast("dict[str, object]", value).get(key)
         if value is None:
             raise IncompleteResponseError(_TOKEN_FIELD)
     if not isinstance(value, str):
-        msg = f"{_token_path(len(_TOKEN_PATH))}: expected a string"
-        raise UnreadableFieldError(msg)
+        raise UnreadableFieldError(
+            model=_STREAM_ANSWER, path=_token_path(len(_TOKEN_PATH)), expected="a string"
+        )
     if not value:
         raise IncompleteResponseError(_TOKEN_FIELD)
     return value

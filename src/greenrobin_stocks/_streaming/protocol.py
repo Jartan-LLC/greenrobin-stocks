@@ -5,8 +5,11 @@ decodes a received text, numbers as exact ``Decimal`` and dxLink's bare ``NaN``,
 ``Infinity`` and ``-Infinity`` kept as those names, and ``kind_of`` says what a decoded
 message is. ``quote_updates`` turns a ``FEED_DATA`` message into one update per ``Quote``
 event for a subscribed symbol, in order; it logs each other event it drops at DEBUG,
-naming the event's type or symbol only. ``ended_by`` and ``failed_receive`` give the
-``QuoteStreamEndedError`` an end calls for, Robinhood's own text masked (``masked``).
+naming the event's type or symbol only. The stream spells a share class's ``.`` as ``/``
+(``BRK/B``): ``subscription_message`` sends that spelling, and ``quote_updates`` gives each
+update the caller's, through the map ``subscribed_symbols`` builds. ``ended_by`` and
+``failed_receive`` give the ``QuoteStreamEndedError`` an end calls for, Robinhood's own text
+masked (``masked``).
 dxLink's ``ERROR`` types are the one shape kept elsewhere: ``QuoteStreamEndedError`` names
 a refused message's type from its own set in ``errors.py``, and any other as ``UNKNOWN``,
 so that its message never holds Robinhood's text.
@@ -162,14 +165,31 @@ def event_fields_message() -> str:
     )
 
 
+def _feed_spelling(symbol: str) -> str:
+    """Return ``symbol`` as the stream spells it: a share class's ``.`` written as ``/``."""
+    return symbol.replace(".", "/")
+
+
+def subscribed_symbols(symbols: Iterable[str]) -> dict[str, str]:
+    """Map each symbol, as the stream spells it, to the caller's spelling.
+
+    >>> subscribed_symbols(["BRK.B", "AAPL"])
+    {'BRK/B': 'BRK.B', 'AAPL': 'AAPL'}
+    """
+    return {_feed_spelling(symbol): symbol for symbol in symbols}
+
+
 def subscription_message(symbols: Iterable[str]) -> str:
-    """Return the one ``FEED_SUBSCRIPTION`` adding a ``Quote`` for each symbol, in order."""
+    """Return the one ``FEED_SUBSCRIPTION`` adding a ``Quote`` for each symbol, in order.
+
+    Each symbol is sent as the stream spells it: ``BRK.B`` as ``BRK/B``.
+    """
     return _text(
         {
             "type": "FEED_SUBSCRIPTION",
             "channel": FEED_CHANNEL,
             "reset": True,
-            "add": [{"type": "Quote", "symbol": symbol} for symbol in symbols],
+            "add": [{"type": "Quote", "symbol": _feed_spelling(symbol)} for symbol in symbols],
         }
     )
 
@@ -217,15 +237,17 @@ def kind_of(message: Mapping[str, Any]) -> Kind:
     return found or Kind.LIFE
 
 
-def quote_updates(message: Mapping[str, Any], symbols: frozenset[str]) -> list[StockQuoteUpdate]:
+def quote_updates(message: Mapping[str, Any], symbols: Mapping[str, str]) -> list[StockQuoteUpdate]:
     """Return one update per ``Quote`` event for a subscribed symbol, in the message's order.
 
     Args:
         message: A ``FEED_DATA`` message whose ``data`` is a list (``Kind.DATA``).
-        symbols: The subscribed symbols.
+        symbols: The subscribed symbols as the stream spells them, each mapped to the
+            caller's spelling (``subscribed_symbols``).
 
     Returns:
-        The updates; every other event is dropped and logged at DEBUG.
+        The updates, each under the caller's spelling; every other event is dropped and
+        logged at DEBUG, an event under a spelling ``symbols`` doesn't hold included.
 
     Raises:
         UnreadableFieldError: An update's field can't be read, its symbol included.
@@ -239,11 +261,13 @@ def quote_updates(message: Mapping[str, Any], symbols: frozenset[str]) -> list[S
         symbol = event.get("eventSymbol")
         if event.get("eventType") != "Quote":
             logger.debug(DROPPED_EVENT, _shown(event.get("eventType")))
-        elif isinstance(symbol, str | None) and symbol not in symbols:
+        elif isinstance(symbol, str) and symbol in symbols:
+            updates.append(update_from_event(event, symbols[symbol]))
+        elif isinstance(symbol, str | None):
             logger.debug(DROPPED_SYMBOL, _shown(symbol))
         else:
             # A symbol that isn't text reaches the model, which raises for it.
-            updates.append(update_from_event(event))
+            updates.append(update_from_event(event, symbol))
     return updates
 
 

@@ -27,7 +27,13 @@ from greenrobin_stocks._crypto_trading_api.errors import (
     CryptoApiKeysRefusedError,
 )
 from greenrobin_stocks._crypto_trading_api.keys import CryptoApiKeys, CryptoTradingApiState
-from greenrobin_stocks._crypto_trading_api.routes import CheckedUrl, checked_path, checked_url
+from greenrobin_stocks._crypto_trading_api.routes import (
+    SIGNED_PAGE_HOST,
+    SIGNED_PATH_PREFIX,
+    CheckedUrl,
+    checked_path,
+    checked_url,
+)
 from greenrobin_stocks._request import (
     JSONValue,
     RequestRefusedError,
@@ -35,9 +41,10 @@ from greenrobin_stocks._request import (
     Signer,
     SigningInput,
     paginate,
+    parsed_url,
 )
 from greenrobin_stocks._request.entries import Answer, exchange, noting_outcome
-from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST, SIGNED_PATH_PREFIX
+from greenrobin_stocks._request.pagination import is_signed_link
 from greenrobin_stocks._request.values import Method, QueryParams
 
 _T = TypeVar("_T")
@@ -66,6 +73,29 @@ def _signed_mode(state: ClientState) -> SignedMode:
         CryptoApiKeysMissingError: The client holds no keys.
     """
     return SignedMode(signer=_signer(state), host=SIGNED_PAGE_HOST, path_prefix=SIGNED_PATH_PREFIX)
+
+
+def next_page_path(state: ClientState, link: object) -> str | None:
+    """Return the path a page read alone leads to through its ``next`` link, or ``None``.
+
+    The link is followed only when ``is_signed_link`` accepts it under this call's signed
+    mode, the rule ``paginate`` applies to every later page, and its own text from the first
+    ``/`` after its ``//`` passes ``checked_path``, the guard every signed entry point runs.
+    That text is what is returned: the page is read at ``OFFICIAL_HOST`` plus it.
+
+    Raises:
+        CryptoApiKeysMissingError: The client holds no keys.
+    """
+    if not isinstance(link, str):
+        return None
+    parsed = parsed_url(link)
+    if parsed is None or not is_signed_link(parsed, _signed_mode(state)):
+        return None
+    _, slash, after_slash = link.partition("//")[2].partition("/")
+    try:
+        return checked_path(slash + after_slash)
+    except ValueError:
+        return None
 
 
 def sign_caller_request(

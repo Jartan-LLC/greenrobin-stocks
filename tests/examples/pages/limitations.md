@@ -332,10 +332,6 @@ field names only. These are unknown:
 - Whether Robinhood sends a quote field as `Infinity`, or a fractional `bidSize` or `askSize`;
   either raises `UnreadableFieldError` and ends the stream.
 - Whether Robinhood sends a `bidTime` or `askTime` of 0, which reads as 1970-01-01 00:00:00 UTC.
-- Whether Robinhood answers a share-class symbol such as `BRK.B` under another spelling. On
-  2026-12-08, `BRK.B` got no update in 160 seconds while `SPY` streamed. If Robinhood does, the
-  library drops its events, so that symbol gets no update and, while Robinhood's keepalives
-  arrive, raises no `QuoteStreamTimeoutError` either.
 - Whether Robinhood ends a stream while your code spends a minute or more on one update; the
   library sends its keepalive only while the loop waits for the next one.
 

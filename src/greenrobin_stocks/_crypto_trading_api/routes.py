@@ -12,12 +12,14 @@ from typing import NewType
 
 import httpx2
 
-from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
+# The official API's host, the only one a signed read's ``next`` link is followed to.
+SIGNED_PAGE_HOST = "trading.robinhood.com"
+# The path prefix of every official API operation, and of every signed ``next`` link followed.
+# Without its leading slash a path would join onto the host name, sending the keys elsewhere.
+SIGNED_PATH_PREFIX = "/api/"
 
 OFFICIAL_HOST = f"https://{SIGNED_PAGE_HOST}"
 
-# Without its leading slash a path would join onto the host name, sending the keys elsewhere.
-_PATH_PREFIX = "/api/"
 # The only characters a route may hold, before its query. With no '%' among them, no encoding
 # reaches a server that may decode it into a separator, a path parameter or a '.' segment.
 _ROUTE_CHARACTERS = frozenset(string.ascii_letters + string.digits + "-._~/")
@@ -46,7 +48,7 @@ def checked_path(path: object) -> str:
         raise TypeError(msg)
     # A plain copy: a subclass's own methods could show the checks other text than is sent.
     path = str.__str__(path)
-    if not path.startswith(_PATH_PREFIX):
+    if not path.startswith(SIGNED_PATH_PREFIX):
         msg = "path must be the official API's path, starting /api/"
         raise ValueError(msg)
     if not all("!" <= char <= "~" and char != "#" for char in path):
@@ -65,7 +67,7 @@ def checked_path(path: object) -> str:
     except httpx2.InvalidURL:
         msg = "path can't be built into a URL"
         raise ValueError(msg) from None
-    if not built.startswith(_PATH_PREFIX.encode("ascii")):
+    if not built.startswith(SIGNED_PATH_PREFIX.encode("ascii")):
         msg = "path must still start /api/ once normalized"
         raise ValueError(msg)
     return path

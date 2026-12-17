@@ -163,13 +163,11 @@ def listed_number(entry: JSONValue) -> str | None:
             the message ``Account`` gives.
     """
     if not isinstance(entry, dict):
-        msg = "Account: expected a JSON object"
-        raise UnreadableFieldError(msg)
+        raise UnreadableFieldError(model="Account", path=None, expected="a JSON object")
     number = entry.get("account_number")
     if number is None or isinstance(number, str):
         return number
-    msg = "Account.account_number: expected a string"
-    raise UnreadableFieldError(msg)
+    raise UnreadableFieldError(model="Account", path="account_number", expected="a string")
 
 
 def listed_numbers(entries: Sequence[JSONValue]) -> tuple[str, ...]:
@@ -217,13 +215,13 @@ def order_account(account: Account) -> OrderAccount:
     """
     number = account_number_of(account)
     if account.url is None:
-        msg = "Account.url: expected a string"
-        raise UnreadableFieldError(msg)
+        raise UnreadableFieldError(model="Account", path="url", expected="a string")
     named = account_url_number(account.url)
     # Both pass the account-number rule, so lower() folds ASCII letter case only.
     if named is None or named.lower() != number.lower():
-        msg = "Account.url: expected the URL of the account's own number"
-        raise UnreadableFieldError(msg)
+        raise UnreadableFieldError(
+            model="Account", path="url", expected="the URL of the account's own number"
+        )
     return OrderAccount(account=account, number=number, url=account.url)
 
 
@@ -407,11 +405,13 @@ def asked_account_number(number: str, asked: Sequence[str], listed: Sequence[str
 def _required_number(number: str | None) -> str:
     """Return an account's number, raising unless it is present and ASCII letters and digits."""
     if number is None:
-        msg = "Account.account_number: expected a string"
-        raise UnreadableFieldError(msg)
+        raise UnreadableFieldError(model="Account", path="account_number", expected="a string")
     if not is_account_number(number):
-        msg = "Account.account_number: expected a string of ASCII letters and digits"
-        raise UnreadableFieldError(msg)
+        raise UnreadableFieldError(
+            model="Account",
+            path="account_number",
+            expected="a string of ASCII letters and digits",
+        )
     return number
 
 

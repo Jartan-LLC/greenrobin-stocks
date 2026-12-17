@@ -11,7 +11,7 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, _request
 from greenrobin_stocks._core import REMOVED_NAMES
-from greenrobin_stocks._request import entries, errors, urls
+from greenrobin_stocks._request import entries, errors
 from tests.client.reference_page_support import words
 
 pytestmark = pytest.mark.unit
@@ -74,15 +74,7 @@ def test_neither_client_has_a_public_request_method(cls: type[object]):
         assert not hasattr(cls, name), name
 
 
-# The user/ URL builder is the slot's, importable from it, exported nowhere
-
-
-def test_the_user_profile_url_is_the_slots_and_exported_nowhere():
-    assert _request.user_profile_url() == "https://api.robinhood.com/user/"
-    assert _request.user_profile_url is urls.user_profile_url
-    assert "user_profile_url" not in _request.__all__
-    assert "user_profile_url" not in greenrobin_stocks.__all__
-    assert not hasattr(greenrobin_stocks, "user_profile_url")
+# The document entry is the slot's, importable from it, exported nowhere
 
 
 def test_the_document_entry_is_the_slots_and_exported_nowhere():

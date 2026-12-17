@@ -70,9 +70,8 @@ TRANSFER_PHRASES = [
     "every failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the "
     "transfer may have been made",
     "a 5xx, a read or write timeout and a dropped connection among them",
-    "A success reply that has no body, isn't a JSON object, holds a value a field can't read or "
-    "has no ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``; its message "
-    "says the transfer may have been made.",
+    "A success reply with no body, a 204 included, can't be read, nor can one that isn't a JSON "
+    "object or holds a value a field can't read; the error's ``body`` is the reply.",
     "an ``AsyncClient`` call cancelled once its request was sent",
     "the ``CancelledError`` carries no note",
 ]

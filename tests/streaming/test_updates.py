@@ -230,14 +230,20 @@ def test_an_update_holds_only_what_its_message_carries(subscriber: Subscriber):
     assert summary(second) == ("AAPL", Decimal(3), None)
 
 
+def value_type(annotation: object) -> object:
+    """The annotation's one type, ``None`` left out: an update's ``symbol`` is typed without it."""
+    (kind,) = [arg for arg in typing.get_args(annotation) or (annotation,) if arg is not type(None)]
+    return kind
+
+
 def test_the_fields_shared_with_stock_quote_have_its_names_and_number_types():
     shared = ("symbol", "bid_price", "bid_size", "ask_price", "ask_size")
     update_hints = typing.get_type_hints(StockQuoteUpdate)
     quote_hints = typing.get_type_hints(StockQuote)
 
     assert set(shared) <= set(declared_fields(StockQuote))
-    assert {name: update_hints[name] for name in shared} == {
-        name: quote_hints[name] for name in shared
+    assert {name: value_type(update_hints[name]) for name in shared} == {
+        name: value_type(quote_hints[name]) for name in shared
     }
 
 
@@ -260,23 +266,23 @@ def test_the_fields_shared_with_stock_quote_have_its_names_and_number_types():
         ),
         pytest.param(
             {"askTime": 1.5},
-            "StockQuoteUpdate.ask_time: expected a value read_epoch_milliseconds accepts",
+            "StockQuoteUpdate.ask_time: expected a whole number of milliseconds since the epoch",
             id="time-fraction",
         ),
         pytest.param(
             {"bidTime": "soon"},
-            "StockQuoteUpdate.bid_time: expected a value read_epoch_milliseconds accepts",
+            "StockQuoteUpdate.bid_time: expected a whole number of milliseconds since the epoch",
             id="time-text",
         ),
         pytest.param({"bidTime": True}, "StockQuoteUpdate.bid_time", id="time-bool"),
         pytest.param(
             {"bidTime": LAST_MILLISECOND + 1},
-            "StockQuoteUpdate.bid_time: expected a value read_epoch_milliseconds accepts",
+            "StockQuoteUpdate.bid_time: expected a whole number of milliseconds since the epoch",
             id="time-after-9999",
         ),
         pytest.param(
             {"askTime": FIRST_MILLISECOND - 1},
-            "StockQuoteUpdate.ask_time: expected a value read_epoch_milliseconds accepts",
+            "StockQuoteUpdate.ask_time: expected a whole number of milliseconds since the epoch",
             id="time-before-year-1",
         ),
         pytest.param(
@@ -327,7 +333,7 @@ def test_a_time_with_a_huge_exponent_raises_at_once(subscriber: Subscriber, valu
 
     with pytest.raises(
         UnreadableFieldError,
-        match=r"^StockQuoteUpdate\.bid_time: expected a value read_epoch_milliseconds accepts",
+        match=r"^StockQuoteUpdate\.bid_time: expected a whole number of milliseconds since the epoch",
     ):
         subscriber.next_update()
 
@@ -336,11 +342,56 @@ def test_a_time_with_a_huge_exponent_raises_at_once(subscriber: Subscriber, valu
 
 def test_the_first_and_last_millisecond_a_datetime_holds_read():
     update = update_from_event(
-        messages.quote("AAPL", bidTime=FIRST_MILLISECOND, askTime=Decimal(LAST_MILLISECOND))
+        messages.quote("AAPL", bidTime=FIRST_MILLISECOND, askTime=Decimal(LAST_MILLISECOND)), "AAPL"
     )
 
     assert update.bid_time == datetime.datetime(1, 1, 1, tzinfo=UTC)
     assert update.ask_time == datetime.datetime(9999, 12, 31, 23, 59, 59, 999000, tzinfo=UTC)
+
+
+# A share-class symbol: the stream spells BRK.B as BRK/B
+
+
+def test_a_share_class_quote_reaches_the_caller_under_the_symbol_asked(subscriber: Subscriber):
+    # GIVEN a subscription to BRK.B and AAPL, and the stream's quotes for BRK/B and AAPL
+    subscriber.prepare(("BRK.B", "AAPL"))
+    subscriber.stream.text(
+        messages.feed_data(messages.quote("BRK/B", bidPrice=1), messages.quote("AAPL", bidPrice=2))
+    )
+    subscriber.subscribe(["BRK.B", "AAPL"])
+
+    # WHEN the caller reads both updates
+    brk, aapl = subscriber.take(2)
+
+    # THEN BRK/B's update reads BRK.B, AAPL's AAPL, and .raw keeps the stream's spelling
+    assert [summary(brk), summary(aapl)] == [
+        ("BRK.B", Decimal(1), None),
+        ("AAPL", Decimal(2), None),
+    ]
+    assert brk.raw["eventSymbol"] == "BRK/B"
+
+
+@pytest.mark.parametrize("sent", ["BRK.B", "BRK/A", "BRKB"])
+def test_a_quote_under_a_spelling_not_subscribed_is_dropped(
+    subscriber: Subscriber, caplog: pytest.LogCaptureFixture, sent: str
+):
+    # GIVEN a subscription to BRK.B, and a quote under another spelling before BRK/B's
+    caplog.set_level(logging.DEBUG)
+    subscriber.prepare(("BRK.B",))
+    subscriber.stream.text(
+        messages.feed_data(messages.quote(sent, bidPrice=9)),
+        messages.feed_data(messages.quote("BRK/B", bidPrice=1)),
+    )
+    subscriber.subscribe("BRK.B")
+
+    # WHEN the caller reads the next update
+    (update,) = subscriber.take(1)
+
+    # THEN it is BRK/B's, and the other spelling's quote was dropped
+    assert summary(update) == ("BRK.B", Decimal(1), None)
+    assert f"Quote stream: dropped a quote for {sent!r}, which isn't subscribed" in [
+        r.getMessage() for r in caplog.records
+    ]
 
 
 # Other kinds, other event types and unsubscribed symbols are dropped

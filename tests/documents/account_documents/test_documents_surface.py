@@ -18,7 +18,7 @@ import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, Document, _documents
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._core.seam import defined_in
-from greenrobin_stocks._documents import _account_documents, _export, _watchlists
+from greenrobin_stocks._documents import _account_documents, _watchlists
 from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
@@ -86,6 +86,8 @@ ALLOWED_PACKAGES = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.base",
+    "greenrobin_stocks._inputs.path_input",
+    "greenrobin_stocks._inputs.text_input",
     "greenrobin_stocks._documents",
 )
 
@@ -126,16 +128,14 @@ def test_document_is_exported_from_the_package():
 # One composition over the sub-packages
 
 
-def test_the_mixins_derive_from_the_three_sub_packages_in_order():
-    assert _documents.SyncMethods.__mro__[1:4] == (
+def test_the_mixins_derive_from_the_sub_packages_in_order():
+    assert _documents.SyncMethods.__mro__[1:3] == (
         _account_documents.SyncMethods,
         _watchlists.SyncMethods,
-        _export.SyncMethods,
     )
-    assert _documents.AsyncMethods.__mro__[1:4] == (
+    assert _documents.AsyncMethods.__mro__[1:3] == (
         _account_documents.AsyncMethods,
         _watchlists.AsyncMethods,
-        _export.AsyncMethods,
     )
 
 
@@ -151,7 +151,7 @@ def test_the_composite_mixins_define_no_member(cls: type):
 
 
 def test_the_exports_merge_in_sub_package_order():
-    merged = _account_documents.__all__ + _watchlists.__all__ + _export.__all__
+    merged = _account_documents.__all__ + _watchlists.__all__
 
     assert _documents.__all__ == merged
     assert "Document" in _account_documents.__all__
@@ -173,11 +173,11 @@ def test_the_account_documents_mixins_hold_the_three_methods():
     assert issubclass(_account_documents.AsyncMethods, AsyncCore)
 
 
-# The watchlists and the export are core-based mixins holding none of the account documents'
-# names; their own tests prove what they add
+# The watchlists are core-based mixins holding none of the account documents' names; their
+# own tests prove what they add
 
 
-@pytest.mark.parametrize("package", [_watchlists, _export], ids=["watchlists", "export"])
+@pytest.mark.parametrize("package", [_watchlists], ids=["watchlists"])
 def test_the_other_sub_packages_hold_none_of_the_account_documents_names(package: ModuleType):
     sync, asynchronous = package.SyncMethods, package.AsyncMethods
 

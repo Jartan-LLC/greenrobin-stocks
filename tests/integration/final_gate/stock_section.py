@@ -20,6 +20,7 @@ from greenrobin_stocks import (
     StockInstrument,
     StockPosition,
     TaxLot,
+    TaxLotToSell,
     UnknownSymbolError,
 )
 from tests.integration.final_gate.attempt import attempt
@@ -279,7 +280,9 @@ class StockSection:
 
     def _tax_lot_sell(self, step: Step) -> Outcome:
         symbol, lot, price = self._lot_figures(step)
-        chosen = [{"open_lot_id": lot.open_lot_id, "quantity": lot.quantity_available}]
+        chosen: list[TaxLotToSell] = [
+            {"open_lot_id": lot.open_lot_id or "", "quantity": lot.quantity_available or 0}
+        ]
         return self._desk.rest_order(
             step,
             None,
@@ -367,7 +370,12 @@ class StockSection:
         return most_market_buy(quote.ask, _ONE, tick)
 
     def _fractional_cost(self) -> Decimal:
-        """The fractional round trip's pricing half: the most its dollar buy may cost."""
+        """The fractional round trip's pricing half: the most its dollar buy may cost.
+
+        Robinhood sizes the dollar-based buy from its $1 when it executes, rounding the quantity
+        to 6 places in a direction no live fill has settled, so the cost keeps one quantity step
+        at the ask over the $1: a bound that holds whichever way it rounds.
+        """
         quote, _ = self._stock_quote(self._fractional)
         if quote.ask is None:
             raise Skip(NO_QUOTE)

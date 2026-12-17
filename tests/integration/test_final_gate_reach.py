@@ -518,7 +518,7 @@ def test_a_model_a_test_defines_in_its_body_is_not_found_out_of_reach(
         """Define and use the models a killer test might, which the library's registry keeps."""
 
         class Placed(Model):
-            id: str | None = converted_field(original)
+            id: str | None = converted_field(original, "an id")
 
         class Reply(Model):
             check = staticmethod(original)
@@ -777,7 +777,7 @@ class Reply(Model):
 
 
 class Placed(Model):
-    id: Optional[str] = converted_field(original)
+    id: Optional[str] = converted_field(original, "an id")
 
 
 class Checked(Model):

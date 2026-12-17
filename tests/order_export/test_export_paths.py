@@ -13,7 +13,8 @@ import pytest
 
 from greenrobin_stocks import Client
 from tests.conftest import HttpMock
-from tests.documents.export.support import (
+from tests.harness import FakeClock, HarnessRun
+from tests.order_export.support import (
     CRYPTO_HEADER,
     CRYPTO_ORDERS_URL,
     OPTION_HEADER,
@@ -26,7 +27,6 @@ from tests.documents.export.support import (
     read_csv,
     register_crypto_account,
 )
-from tests.harness import FakeClock, HarnessRun
 
 pytestmark = pytest.mark.unit
 
@@ -156,8 +156,9 @@ def test_a_name_with_folders_lands_in_them_under_dir_path(
 @pytest.mark.parametrize(
     "file_name",
     # {root} is the test's tmp_path, which holds dir_path.
-    ["../out", "2026/../../out", "..", "{root}/out"],
-    ids=["parent", "climbs-back-out", "dot-dot", "absolute"],
+    # A bare ".." names no file, so it gets that message (test_export_safety.py).
+    ["../out", "2026/../../out", "{root}/out"],
+    ids=["parent", "climbs-back-out", "absolute"],
 )
 @pytest.mark.usefixtures("empty_history")
 def test_a_name_leaving_dir_path_raises_before_any_request(
@@ -193,7 +194,7 @@ def utc_minus_five(seconds: float) -> time.struct_time:
 @pytest.fixture
 def five_hours_behind_utc(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make the exports' local time UTC-5, so the local date differs from UTC's."""
-    monkeypatch.setattr("greenrobin_stocks._documents._export.files.localtime", utc_minus_five)
+    monkeypatch.setattr("greenrobin_stocks._order_export.files.localtime", utc_minus_five)
 
 
 @pytest.mark.parametrize("kind", EXPORTS)
@@ -331,7 +332,12 @@ def test_a_missing_folder_raises_before_any_request(  # noqa: PLR0913, PLR0917 -
             r"^file_name must be a str, an os\.PathLike of str or None, not BytesPath$",
             id="file_name-bytes-path",
         ),
-        pytest.param({"file_name": "."}, ValueError, "empty name", id="file_name-no-stem"),
+        pytest.param(
+            {"file_name": "."},
+            ValueError,
+            r"^file_name must end in a file name: ",
+            id="file_name-no-stem",
+        ),
         pytest.param(
             {"file_name": "reports/"},
             ValueError,

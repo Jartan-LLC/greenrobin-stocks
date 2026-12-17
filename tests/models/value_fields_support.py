@@ -31,7 +31,7 @@ class SampleOrder(samples.SampleOrder):
     cancelled: bool | None = boolean_field()
     date: datetime.date | None = date_field()
     created_at: datetime.datetime | None = timestamp_field()
-    ratio: Fraction | None = converted_field(parse_ratio)
+    ratio: Fraction | None = converted_field(parse_ratio, "a ratio such as 3/4")
 
 
 ID = "0f8fad5b-d9cb-469f-a165-70867728950e"

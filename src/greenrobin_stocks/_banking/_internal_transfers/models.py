@@ -1,6 +1,6 @@
 """The internal-transfer sub-package's own model: Robinhood's reply to a transfer."""
 
-from greenrobin_stocks._models.base import Model, text_field
+from greenrobin_stocks._models.base import Model, guaranteed, text_field
 
 
 class InternalTransfer(Model):
@@ -16,4 +16,4 @@ class InternalTransfer(Model):
     Every other field Robinhood sends is in ``raw``.
     """
 
-    transfer_id: str | None = text_field()
+    transfer_id: str = guaranteed(text_field())

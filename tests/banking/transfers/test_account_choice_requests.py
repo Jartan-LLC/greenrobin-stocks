@@ -157,7 +157,7 @@ def test_an_ira_listed_in_another_letter_case_is_refused(client: Client, http: H
     register_listing(http, page({**entry_of("ira_roth"), "account_number": MIXED_NUMBER}))
     http.post(TRANSFERS_URL, json=transfer_reply())
 
-    with pytest.raises(ValueError, match=r"^account_number names an IRA: "):
+    with pytest.raises(ValueError, match=r"^account_number names a retirement account \(IRA\): "):
         transfer_with_account(client, name, RELATIONSHIP_URL, "100", MIXED_NUMBER.lower())
 
     assert requests_sent(http) == [LISTING_GET]

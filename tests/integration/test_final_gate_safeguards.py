@@ -579,6 +579,17 @@ def test_fitting_lot_at_exactly_the_available_shares() -> None:
     assert fitting_lot([exact], D("3")) is exact
 
 
+def test_fitting_lot_passes_over_a_fractional_lot_for_a_whole_one_after_it() -> None:
+    whole = lot("lot-whole", "1.00000000")
+    lots = [lot("lot-fractional", "0.91387200"), lot("lot-mixed", "1.5"), whole]
+
+    assert fitting_lot(lots, D("3")) is whole
+
+
+def test_fitting_lot_of_fractional_lots_only_is_none() -> None:
+    assert fitting_lot([lot("lot-fractional", "0.91387200")], D("1.91387200")) is None
+
+
 def test_fitting_lot_none_fits() -> None:
     assert fitting_lot([lot("lot-too-big", "3.000001")], D("3")) is None
     assert fitting_lot([], D("3")) is None

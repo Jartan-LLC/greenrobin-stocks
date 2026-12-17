@@ -9,7 +9,7 @@ the account listing spells it, which the caller supplies. A field that is absent
 an empty cell, as ``csv.writer`` writes ``None``, except a crypto order's absent ``fees``, which
 is ``0.0``.
 Which orders are written is decided on an order record's ``state`` and cancel link alone, read
-by the order model's rules (``read_keys``) before the order is built, so an order the export
+by the order model's rules (``read_field``) before the order is built, so an order the export
 leaves out is never built, and one whose ``state`` or cancel link can't be read raises rather
 than drop out. Every function is pure.
 """
@@ -18,7 +18,7 @@ from collections.abc import Mapping
 from typing import Any, Literal
 
 from greenrobin_stocks._crypto import CryptoOrder
-from greenrobin_stocks._documents._keys import read_keys
+from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._option_orders import OptionOrder
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._stock_orders import StockOrder
@@ -79,10 +79,11 @@ def stock_kind(item: JSONValue) -> StockKind | None:
         UnreadableFieldError: ``item`` isn't an object, or its ``state`` or ``cancel``
             isn't text.
     """
-    fields = read_keys(StockOrder, item, "state", "cancel")
-    if fields["state"] == "cancelled":
+    cancel = read_field(StockOrder, item, "cancel")
+    state = read_field(StockOrder, item, "state")
+    if state == "cancelled":
         return "cancelled"
-    if fields["state"] == "filled" and fields["cancel"] is None:
+    if state == "filled" and cancel is None:
         return "filled"
     return None
 
@@ -93,7 +94,7 @@ def is_written_option(item: JSONValue) -> bool:
     Raises:
         UnreadableFieldError: ``item`` isn't an object, or its ``state`` isn't text.
     """
-    return read_keys(OptionOrder, item, "state")["state"] == "filled"
+    return read_field(OptionOrder, item, "state") == "filled"
 
 
 def is_written_crypto(item: JSONValue) -> bool:
@@ -103,8 +104,9 @@ def is_written_crypto(item: JSONValue) -> bool:
         UnreadableFieldError: ``item`` isn't an object, or its ``state`` or ``cancel_url``
             isn't text.
     """
-    fields = read_keys(CryptoOrder, item, "state", "cancel_url")
-    return fields["state"] == "filled" and fields["cancel_url"] is None
+    state = read_field(CryptoOrder, item, "state")
+    cancel_url = read_field(CryptoOrder, item, "cancel_url")
+    return state == "filled" and cancel_url is None
 
 
 def stock_rows(order: StockOrder, kind: StockKind) -> list[list[str]]:

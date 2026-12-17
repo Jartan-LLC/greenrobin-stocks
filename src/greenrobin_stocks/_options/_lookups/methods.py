@@ -80,8 +80,8 @@ class SyncMethods(SyncCore):
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
-            Every option Robinhood answers that fits the filters, in page order; ``[]``
-            when none.
+            Every option Robinhood answers that fits the filters, is ``active`` and belongs
+            to the chain searched, in page order; ``[]`` when none.
 
         Raises:
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
@@ -249,8 +249,8 @@ class AsyncMethods(AsyncCore):
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
-            Every option Robinhood answers that fits the filters, in page order; ``[]``
-            when none.
+            Every option Robinhood answers that fits the filters, is ``active`` and belongs
+            to the chain searched, in page order; ``[]`` when none.
 
         Raises:
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a

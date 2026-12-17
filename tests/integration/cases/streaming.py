@@ -48,8 +48,7 @@ from greenrobin_stocks import (
 from tests.integration.registry import CaseContext, NeverCall, Noted, ReadCase
 
 LIVE_SYMBOL = "SPY"
-# Whether Robinhood's stream answers a share-class symbol under the spelling sent isn't
-# known; an event under another spelling is dropped.
+# Subscribed as the stream spells it, BRK/B; its updates read BRK.B.
 SHARE_CLASS_SYMBOL = "BRK.B"
 LIVE_WAIT_SECONDS = 160
 

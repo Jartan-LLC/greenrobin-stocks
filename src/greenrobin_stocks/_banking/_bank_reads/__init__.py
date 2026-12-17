@@ -41,6 +41,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_linked_bank_accounts(self._state))
@@ -61,6 +63,7 @@ class SyncMethods(SyncCore):
             ValueError: ``bank_id`` isn't ASCII letters, digits and hyphens.
             RequestFailedError: A request failed.
             RequestRefusedError: Robinhood answers 404 for a ``bank_id`` it doesn't know.
+            UnexpectedResponseError: The answer isn't JSON, an empty one included.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_bank_account(self._state, bank_id))
@@ -83,6 +86,8 @@ class SyncMethods(SyncCore):
             TypeError: ``direction`` is neither ``None`` nor a ``str``.
             ValueError: ``direction`` is a ``str`` other than ``"received"``.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_bank_transfers(self._state, direction))
@@ -100,6 +105,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_unified_transfers(self._state))
@@ -123,6 +130,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_linked_bank_accounts(self._state))
@@ -143,6 +152,7 @@ class AsyncMethods(AsyncCore):
             ValueError: ``bank_id`` isn't ASCII letters, digits and hyphens.
             RequestFailedError: A request failed.
             RequestRefusedError: Robinhood answers 404 for a ``bank_id`` it doesn't know.
+            UnexpectedResponseError: The answer isn't JSON, an empty one included.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_bank_account(self._state, bank_id))
@@ -165,6 +175,8 @@ class AsyncMethods(AsyncCore):
             TypeError: ``direction`` is neither ``None`` nor a ``str``.
             ValueError: ``direction`` is a ``str`` other than ``"received"``.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_bank_transfers(self._state, direction))
@@ -182,6 +194,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_unified_transfers(self._state))

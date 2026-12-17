@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from greenrobin_stocks._models.base import Model, id_field, number_field, text_field
+from greenrobin_stocks._models.base import Model, guaranteed, id_field, number_field, text_field
 
 # The values a holding lacks. ``StockHolding``'s docstring and the holdings methods' each state
 # them, so ``help()`` on each shows the rule whole; a test holds each to this text.
@@ -26,7 +26,7 @@ class StockHolding(Model):
     The library computes it from the position, its instrument, its quote and fundamentals,
     and its own account's portfolio and cash. Its ``.raw`` holds the values under the field
     names below, numbers as written decimal strings, with no key for an absent value. Every
-    field may be ``None``.
+    field but ``account_number`` and ``id``, which the library always sets, may be ``None``.
 
     An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
     ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with no
@@ -47,7 +47,9 @@ class StockHolding(Model):
         account_number: The number of the account the holding belongs to, as the
             account's record gives it.
         instrument_state: The instrument's state, such as ``"active"`` or ``"unlisted"``;
-            ``"inactive"`` for a delisted stock.
+            ``"inactive"`` for a delisted stock, and for a holding whose instrument Robinhood
+            doesn't return, which the library writes itself and which then has no ``name``
+            or ``type``.
         name: The instrument's short name, else its full name.
         type: The instrument's kind, such as ``"stock"``.
         id: The instrument's id, lower-cased: the key of a holding keyed by its id.
@@ -73,11 +75,11 @@ class StockHolding(Model):
     """
 
     symbol: str | None = text_field()
-    account_number: str | None = text_field()
+    account_number: str = guaranteed(text_field())
     instrument_state: str | None = text_field()
     name: str | None = text_field()
     type: str | None = text_field()
-    id: str | None = id_field()
+    id: str = guaranteed(id_field())
     quantity: Decimal | None = number_field()
     average_buy_price: Decimal | None = number_field()
     price: Decimal | None = number_field()

@@ -158,7 +158,7 @@ def _link_step(
     if (
         isinstance(after, str)
         and parsed is not None
-        and (is_robinhood_url(parsed) if signed is None else _is_signed_page(parsed, signed))
+        and (is_robinhood_url(parsed) if signed is None else is_signed_link(parsed, signed))
     ):
         return _Page(after, None, _key(parsed, None))
     raise UnexpectedResponseError(
@@ -195,7 +195,14 @@ def _cursor_step(  # noqa: PLR0913 -- the step's four arguments, then the mode's
     return _Page(url, cursor_params, _key(first, cursor_params))
 
 
-def _is_signed_page(parsed: httpx2.URL, signed: SignedMode) -> bool:
+def is_signed_link(parsed: httpx2.URL, signed: SignedMode) -> bool:
+    """Return whether a signed read follows the ``next`` link ``parsed`` under ``signed``.
+
+    The rule every signed read's links pass: a URL ``is_robinhood_url`` accepts, on the
+    mode's host, whose path starts with its prefix, with no ``.`` or ``..`` segment and no
+    userinfo. ``paginate`` applies it to each signed page's link; the official API's open
+    orders apply it to the link of the first page they read alone.
+    """
     return (
         is_robinhood_url(parsed)
         and parsed.host == signed.host

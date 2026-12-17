@@ -10,7 +10,6 @@ from typing import Literal
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._documents._keys import read_keys
-from greenrobin_stocks._documents._paths import check_text
 from greenrobin_stocks._documents._watchlists.errors import UnknownSymbolsError, WatchlistKindError
 from greenrobin_stocks._documents._watchlists.lists import (
     ITEMS_URL,
@@ -18,6 +17,7 @@ from greenrobin_stocks._documents._watchlists.lists import (
     resolve_list,
 )
 from greenrobin_stocks._documents._watchlists.models import WatchlistEdit, WatchlistItem
+from greenrobin_stocks._inputs.text_input import check_text
 from greenrobin_stocks._market_data import (
     UnknownSymbol,
     instrument_refs_for_symbols,

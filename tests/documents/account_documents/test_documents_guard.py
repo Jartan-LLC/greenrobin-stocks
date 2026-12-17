@@ -85,9 +85,9 @@ def test_the_login_is_checked_before_the_inputs(logged_out_client: Client, http:
 
 @pytest.fixture
 def disk_threads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
-    """Each ``Path.mkdir`` and ``Path.write_bytes`` call's name and thread, in order."""
+    """Each ``Path.mkdir`` and ``Path.replace`` call's name and thread, in order."""
     seen: list[tuple[str, int]] = []
-    for name in ("mkdir", "write_bytes"):
+    for name in ("mkdir", "replace"):
         original = getattr(pathlib.Path, name)
 
         def recorded(
@@ -101,7 +101,7 @@ def disk_threads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
 
 
 def assert_on_the_drivers_thread(seen: list[tuple[str, int]], run: HarnessRun) -> None:
-    assert {name for name, _ in seen} >= {"mkdir", "write_bytes"}
+    assert {name for name, _ in seen} >= {"mkdir", "replace"}
     here = threading.get_ident()
     if run.kind == "AsyncClient":
         assert all(thread != here for _, thread in seen)
@@ -139,5 +139,5 @@ def test_download_all_documents_saves_off_the_event_loop(
     saved = client.download_all_documents(dir_path=tmp_path / "d")
 
     assert len(saved) == 2
-    assert [name for name, _ in disk_threads].count("write_bytes") == 2
+    assert [name for name, _ in disk_threads].count("replace") == 2
     assert_on_the_drivers_thread(disk_threads, harness_run)

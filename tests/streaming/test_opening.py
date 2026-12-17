@@ -331,6 +331,21 @@ def test_one_str_is_one_symbol(subscriber: Subscriber):
     assert subscriptions(subscriber)[0]["add"] == [{"type": "Quote", "symbol": "AAPL"}]
 
 
+def test_a_share_class_symbol_is_subscribed_as_the_stream_spells_it(subscriber: Subscriber):
+    # GIVEN the lookup knows BRK.B and AAPL
+    subscriber.prepare(("BRK.B", "AAPL"))
+
+    # WHEN the caller subscribes both in Robinhood's spelling
+    subscriber.subscribe(["brk.b", "AAPL"])
+
+    # THEN the lookup asks for BRK.B, and the subscription names it BRK/B and AAPL as asked
+    assert subscriber.http.calls[0].request.url.params["symbols"] == "BRK.B,AAPL"
+    assert subscriptions(subscriber)[0]["add"] == [
+        {"type": "Quote", "symbol": "BRK/B"},
+        {"type": "Quote", "symbol": "AAPL"},
+    ]
+
+
 @pytest.mark.parametrize(
     ("input_symbols", "error", "match"),
     [

@@ -20,12 +20,13 @@ from greenrobin_stocks._accounts import (
     AccountsAsked,
     account_of_read,
     account_url_number,
+    asked_account_number,
     checked_account_numbers,
     read_accounts_asked,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._inputs.time_input import check_instant
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import build, set_at_construction
 from greenrobin_stocks._orders.ids import check_order_id
 from greenrobin_stocks._orders.reads import order_of_read
 from greenrobin_stocks._request import JSONValue, paginate
@@ -52,6 +53,9 @@ def order_url(order_id: str) -> str:
 def build_stock_order(payload: object) -> StockOrder:
     """Read an order Robinhood sent, from a list, a one-order read, a placement or a cancel.
 
+    Its ``account_number`` is the number its ``account`` URL names, as the URL spells it; a
+    read that checks the order against the listing passes it to :func:`in_listed_spelling`.
+
     Args:
         payload: The order, as parsed from JSON.
 
@@ -62,7 +66,29 @@ def build_stock_order(payload: object) -> StockOrder:
         UnreadableFieldError: ``payload`` isn't an object, or holds a field the model can't
             read.
     """
-    return build(StockOrder, payload)
+    order = build(StockOrder, payload)
+    set_at_construction(order, _account_number=account_url_number(order.account))
+    return order
+
+
+def in_listed_spelling(order: StockOrder, accounts: AccountsAsked) -> StockOrder:
+    """Set a just-built order's ``account_number`` to the listed spelling its number matches.
+
+    The number is matched as ``asked_account_number`` matches it, so an order the read's
+    account check keeps gets the spelling that check returns.
+
+    Args:
+        order: The order, as :func:`build_stock_order` built it.
+        accounts: The accounts the read asked for, and the listing's numbers.
+
+    Returns:
+        ``order``, completed.
+    """
+    number = order.account_number
+    if number is not None:
+        number = asked_account_number(number, accounts.asked, accounts.listed)
+    set_at_construction(order, _account_number=number)
+    return order
 
 
 def order_of_reply(answer: Answer, *, url: str, outcome: str) -> StockOrder:
@@ -161,7 +187,8 @@ def list_stock_orders(
     """
     accounts = yield from read_accounts_asked(state, numbers)
     items = yield from list_order_items(state, accounts.asked, start_date=start_date)
-    return by_account_asked([(sent, build_stock_order(item)) for sent, item in items], accounts)
+    built = [(sent, in_listed_spelling(build_stock_order(item), accounts)) for sent, item in items]
+    return by_account_asked(built, accounts)
 
 
 def list_order_items(

@@ -10,6 +10,7 @@ another host.
 """
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,13 +32,9 @@ from greenrobin_stocks._documents._account_documents.files import (
 )
 from greenrobin_stocks._documents._account_documents.models import Document
 from greenrobin_stocks._documents._keys import read_key
-from greenrobin_stocks._documents._paths import (
-    check_directory,
-    check_optional_text,
-    check_text,
-    is_inside,
-)
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._inputs.path_input import check_directory
+from greenrobin_stocks._inputs.text_input import check_optional_text, check_text
+from greenrobin_stocks._models.base import build, set_at_construction
 from greenrobin_stocks._request import (
     IncompleteResponseError,
     JSONValue,
@@ -48,6 +45,8 @@ from greenrobin_stocks._request import (
 )
 
 DOCUMENTS_URL = "https://api.robinhood.com/documents/"
+# ASCII, with no separator, ':' or '.': the type is one part of the file name, inside the folder.
+_SAFE_TYPE = re.compile(r"[A-Za-z0-9_-]+", re.ASCII)
 
 
 def list_documents(state: ClientState, *, account_number: object) -> Routine[list[Document]]:
@@ -69,7 +68,24 @@ def list_documents(state: ClientState, *, account_number: object) -> Routine[lis
     numbers = checked_account_numbers(account_number)
     accounts = yield from read_accounts_asked(state, numbers)
     listed = yield from _account_items(state, accounts)
-    return [build(Document, entry.record) for entry in listed]
+    return [_build_document(entry.record, accounts) for entry in listed]
+
+
+def _build_document(record: JSONValue, accounts: AccountsAsked | None = None) -> Document:
+    """Build a listed document, its ``account_number`` the number its ``account`` URL names.
+
+    Given ``accounts``, the number is matched as ``asked_account_number`` matches it, so a kept
+    document gets the listed spelling :func:`_account_items` matched.
+
+    Raises:
+        UnreadableFieldError: ``record`` holds a value a field can't read.
+    """
+    document = build(Document, record)
+    number = account_url_number(document.account)
+    if number is not None and accounts is not None:
+        number = asked_account_number(number, accounts.asked, accounts.listed)
+    set_at_construction(document, _account_number=number)
+    return document
 
 
 @dataclass(frozen=True)
@@ -122,9 +138,10 @@ def download_one(
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
         ValueError: An empty input, a ``url`` that isn't ``https`` on a Robinhood host, no
-            ``file_name`` and nothing in ``url`` to name the file from, or a name ending in a
-            separator or in ``.pdf`` alone, or with a root, a drive or a ``..`` part; nothing
-            is sent.
+            ``file_name`` and nothing in ``url`` to name the file from, a ``file_name`` or
+            ``dir_path`` holding a NUL character, or a name ending in a separator or in ``.pdf``
+            alone, with a last part that is empty, ``.`` or ``..``, or with a root, a drive or a
+            ``..`` part; nothing is sent.
     """
     check_text("url", url)
     _check_robinhood_url(url)
@@ -189,7 +206,7 @@ def _downloads_to_save(listed: list[_Listed], doctype: str | None) -> list[_Down
         UnexpectedResponseError: As ``_to_download`` raises it.
     """
     kept = [
-        (entry, build(Document, entry.record))
+        (entry, _build_document(entry.record))
         for entry in listed
         if doctype is None or read_key(Document, entry.record, "type") == doctype
     ]
@@ -204,9 +221,9 @@ def _to_download(position: int, document: Document) -> _Download:
             absent; its subject is the document's id, or ``documents[<position>]``, its
             place in Robinhood's list, when the id is absent.
         UnexpectedResponseError: ``download_url`` isn't ``https`` on a Robinhood host, or
-            the file name built from ``type`` has a ``..`` part; the error's ``body`` is the
-            document's record, and its message doesn't echo the name. The name starts with
-            the date, so a ``type`` can't give it a root or a drive.
+            ``type`` isn't ASCII letters, digits, ``_`` and ``-`` only, so the file name is
+            always one part inside the folder; the error's ``body`` is the document's record,
+            and its message doesn't echo the value.
     """
     if document.id is None:
         raise IncompleteResponseError("id", subject=f"documents[{position}]")
@@ -220,9 +237,11 @@ def _to_download(position: int, document: Document) -> _Download:
         raise _bad_record(
             document, "a document's download_url isn't an https URL on robinhood.com or a subdomain"
         )
+    if not _SAFE_TYPE.fullmatch(document.type):
+        raise _bad_record(
+            document, "a document's type isn't ASCII letters, digits, '_' and '-' only"
+        )
     name = Path(all_documents_name(document.created_at.date(), document.type, document.id))
-    if not is_inside(name):
-        raise _bad_record(document, "a document's type gives a file name with a '..' part")
     return _Download(document.download_url, name)
 
 

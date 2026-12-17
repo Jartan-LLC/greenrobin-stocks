@@ -16,6 +16,7 @@ from greenrobin_stocks import (
     _models,
     _option_orders,
     _options,
+    _order_export,
     _request,
     _sessions,
     _stock_orders,
@@ -40,6 +41,7 @@ from greenrobin_stocks._market_data import *  # noqa: F403
 from greenrobin_stocks._models import *  # noqa: F403
 from greenrobin_stocks._option_orders import *  # noqa: F403
 from greenrobin_stocks._options import *  # noqa: F403
+from greenrobin_stocks._order_export import *  # noqa: F403
 from greenrobin_stocks._request import *  # noqa: F403
 from greenrobin_stocks._sessions import *  # noqa: F403
 from greenrobin_stocks._stock_orders import *  # noqa: F403
@@ -66,6 +68,7 @@ __all__ += _stock_orders.__all__
 __all__ += _option_orders.__all__
 __all__ += _crypto.__all__
 __all__ += _documents.__all__
+__all__ += _order_export.__all__
 __all__ += _futures.__all__
 __all__ += _streaming.__all__
 __all__ += _crypto_trading_api.__all__

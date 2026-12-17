@@ -85,6 +85,7 @@ SECTIONS_BY_PATH: Final[tuple[tuple[str, frozenset[GateSection]], ...]] = (
     (f"{_SRC}_crypto_trading_api/", _API),
     # Areas the gate places nothing through.
     (f"{_SRC}_documents/", _NONE),
+    (f"{_SRC}_order_export/", _NONE),
     (f"{_SRC}_ipo/", _NONE),
     (f"{_SRC}_streaming/", _NONE),
     # The gate's own code: what it sends, how it logs in, and how it words its lines.

@@ -17,7 +17,13 @@ from typing import Any
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client, RequestFailedError, UnreadableFieldError
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    RequestFailedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
 from greenrobin_stocks._banking import _activity
 from greenrobin_stocks._banking._activity import models, urls
 from greenrobin_stocks._core import (
@@ -124,6 +130,7 @@ def test_each_read_docstring_names_the_exceptions_it_raises(cls: type, name: str
     assert raised(getattr(cls, name)) == {
         LoginRequiredError,
         RequestFailedError,
+        UnexpectedResponseError,
         UnreadableFieldError,
     }
 

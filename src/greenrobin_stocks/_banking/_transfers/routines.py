@@ -32,6 +32,7 @@ from greenrobin_stocks._banking._bank_records import (
     check_bank_id,
     check_relationship_url,
     names_another_account,
+    refusal_messages,
     refuse_ira,
 )
 from greenrobin_stocks._core import ClientState, Routine
@@ -56,11 +57,7 @@ _Record = TypeVar("_Record", BankTransfer, BankAccount)
 
 Direction = Literal["deposit", "withdraw"]
 
-IRA_MESSAGE = "account_number names an IRA: transfers into or out of an IRA aren't supported"
-UNTYPED_MESSAGE = (
-    "account_number names an account whose type Robinhood didn't send, "
-    "so it can't be shown not to be an IRA"
-)
+IRA_MESSAGE, UNTYPED_MESSAGE = refusal_messages("account_number")
 DEFAULT_IRA_MESSAGE = (
     "the default account is an IRA: transfers into or out of an IRA aren't supported, and a "
     "bank deposit or withdrawal can only use the default account"
@@ -260,6 +257,9 @@ def unlink(state: ClientState, bank_id: object) -> Routine[BankAccount | None]:
         The bank account, or ``None`` when Robinhood sends no record.
 
     Raises:
+        TypeError: ``bank_id`` isn't a ``str``; nothing is sent.
+        ValueError: ``bank_id`` isn't one or more ASCII letters, digits and hyphens; nothing
+            is sent.
         RequestFailedError: The POST failed; one Robinhood may have acted on carries the
             note ``post_noting_outcome`` adds.
         UnexpectedResponseError: The success reply isn't a JSON object, holds a value a

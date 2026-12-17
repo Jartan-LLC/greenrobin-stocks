@@ -4,7 +4,7 @@ A caller's price or quantity is sent as given or refused, never rounded: :func:`
 only checks it, and :func:`shortest` gives the shortest form a value the library computed is
 sent in. The library's own values, a market price on the pair's price increment and a by-dollar
 quantity on its quantity step, come from ``_orders.increments``'s ``round_up``, ``round_down``
-and ``by_dollar_quantity``, shared with stock orders. Each result is exact.
+and ``by_dollar_quantity``. Each result is exact.
 
 Every call runs in a decimal context of its own from ``_orders.increments``, sized from its
 operands' digits and trapping ``Inexact`` and ``InvalidOperation``, never the caller's:

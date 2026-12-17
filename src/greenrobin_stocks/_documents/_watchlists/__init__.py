@@ -160,8 +160,8 @@ class SyncMethods(SyncCore):
                 checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
-            IncompleteResponseError: The list has no ``id``, or a symbol's quote no
-                instrument; nothing is posted.
+            IncompleteResponseError: The list has no ``id``, or a symbol's quote has no
+                ``instrument_id``; nothing is posted.
             RequestFailedError: A request failed; no later symbol is sent, and the symbols
                 already added stay added. After an answered POST, the error carries a note,
                 added last, naming those symbols.
@@ -169,9 +169,9 @@ class SyncMethods(SyncCore):
                 hosts, or the quotes read's answer doesn't match its symbols one to one; nothing
                 is posted.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
-                list holds a value a field can't read; nothing is posted. Or a POST's
-                reply isn't a JSON object; that symbol was sent, and no later one is. After
-                an answered POST, the error carries the same note.
+                list or a symbol's quote holds a value a field can't read; nothing is
+                posted. Or a POST's reply isn't a JSON object; that symbol was sent, and no
+                later one is. After an answered POST, the error carries the same note.
         """
         return self._run(edit_symbols(self._state, input_symbols, name=name, operation="create"))
 
@@ -425,8 +425,8 @@ class AsyncMethods(AsyncCore):
                 checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
-            IncompleteResponseError: The list has no ``id``, or a symbol's quote no
-                instrument; nothing is posted.
+            IncompleteResponseError: The list has no ``id``, or a symbol's quote has no
+                ``instrument_id``; nothing is posted.
             RequestFailedError: A request failed; no later symbol is sent, and the symbols
                 already added stay added. After an answered POST, the error carries a note,
                 added last, naming those symbols.
@@ -434,9 +434,9 @@ class AsyncMethods(AsyncCore):
                 hosts, or the quotes read's answer doesn't match its symbols one to one; nothing
                 is posted.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
-                list holds a value a field can't read; nothing is posted. Or a POST's
-                reply isn't a JSON object; that symbol was sent, and no later one is. After
-                an answered POST, the error carries the same note.
+                list or a symbol's quote holds a value a field can't read; nothing is
+                posted. Or a POST's reply isn't a JSON object; that symbol was sent, and no
+                later one is. After an answered POST, the error carries the same note.
         """
         return await self._run(
             edit_symbols(self._state, input_symbols, name=name, operation="create")

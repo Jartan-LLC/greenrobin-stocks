@@ -11,15 +11,15 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client
-from greenrobin_stocks._documents import _export, _paths
-from greenrobin_stocks._documents._export import routines, rows
+from greenrobin_stocks import Client, _order_export
+from greenrobin_stocks._inputs import path_input
+from greenrobin_stocks._order_export import routines, rows
 from tests.conftest import HttpMock
-from tests.documents.export.support import answer_listing
+from tests.order_export.support import answer_listing
 
 pytestmark = pytest.mark.unit
 
-PACKAGE = Path(_export.__file__).parent
+PACKAGE = Path(_order_export.__file__).parent
 
 
 def calls_of(source: Path, name: str) -> int:
@@ -58,7 +58,7 @@ def test_the_cell_text_is_private_to_the_rows():
 def test_the_file_name_check_lives_with_the_other_input_checks():
     exporting = [source.name for source in sorted(PACKAGE.rglob("*.py"))]
 
-    assert defines(Path(_paths.__file__), "check_file_name")
+    assert defines(Path(path_input.__file__), "check_file_name")
     assert {"files.py", "routines.py"} <= set(exporting)
     assert [name for name in exporting if defines(PACKAGE / name, "check_file_name")] == []
 

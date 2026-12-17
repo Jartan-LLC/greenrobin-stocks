@@ -1,8 +1,8 @@
 """The import path of the model base for the areas.
 
-An area imports the base class, the field specifiers, the id form ``ID_REGEX``, ``build``,
-the construction setter and the conversion exception from here, whichever module of
-``_models`` defines them. The one-field reader is the exception: an area imports it from
+An area imports the base class, the field specifiers and the ``guaranteed`` marker, the id form
+``ID_REGEX``, ``build``, the construction setter and the conversion exception from here, whichever
+module of ``_models`` defines them. The one-field reader is the exception: an area imports it from
 ``_models.model``, where it is defined.
 """
 
@@ -14,6 +14,7 @@ from greenrobin_stocks._models.model import (
     Model as Model,
     build as build,
     declared_fields as declared_fields,
+    guaranteed as guaranteed,
     model_field as model_field,
     model_list_field as model_list_field,
     set_at_construction as set_at_construction,

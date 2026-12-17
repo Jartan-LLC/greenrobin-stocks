@@ -4,7 +4,7 @@ It adds to ``Client``, ``AsyncClient`` and the package exports from this package
 the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
 by the contract ``greenrobin_stocks._core.seam`` states.
 
-The slot reaches Robinhood's official Crypto Trading API (#86): it holds a client's API key
+The slot reaches Robinhood's official Crypto Trading API: it holds a client's API key
 and Ed25519 private key, and signs each request with them instead of the app session, for
 the account and market reads and the orders. ``SyncMethods`` and ``AsyncMethods`` here
 derive from the ``key_methods``, ``reads``, ``order_placement``, ``order_reads``,

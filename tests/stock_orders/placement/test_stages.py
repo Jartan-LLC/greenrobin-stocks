@@ -29,6 +29,7 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     LimitSpec,
     MarketSpec,
     OrderSpec,
+    Side,
     StopLimitSpec,
     StopLossSpec,
     TrailingSpec,
@@ -208,6 +209,32 @@ def test_build_body_gives_equal_bodies_for_one_spec_reads_and_ref_id():
     assert first["ref_id"] == REF_ID
 
 
+@pytest.mark.parametrize("version", [4, 6])
+@pytest.mark.parametrize("side", ["buy", "sell"])
+def test_a_dollar_orders_body_sends_its_own_order_form_version_whatever_is_passed(
+    side: Side, version: int
+):
+    reads = bodies.Reads(
+        account_url=DEFAULT_URL,
+        instrument_url=INSTRUMENT_URL,
+        tick=None,
+        quote=build(StockQuote, quote()),
+        now=1_700_000_000.25,
+    )
+    spec = DollarSpec(
+        symbol=SYMBOL,
+        side=side,
+        amount_in_dollars=Decimal("1.5"),
+        time_in_force="gfd",
+        market_hours="regular_hours",
+    )
+
+    body = bodies.build_body(spec, reads, ref_id=REF_ID, order_form_version=version)
+
+    assert body["order_form_version"] == 7
+    assert body["dollar_based_amount"] == {"amount": "1.5", "currency_code": "USD"}
+
+
 # One valid spec of each kind on the default quote, and the type and trigger its body sends.
 SPECS: list[tuple[OrderSpec, str, str]] = [
     (
@@ -229,7 +256,7 @@ SPECS: list[tuple[OrderSpec, str, str]] = [
             time_in_force="gfd",
             market_hours="regular_hours",
         ),
-        "limit",
+        "market",
         "immediate",
     ),
     (

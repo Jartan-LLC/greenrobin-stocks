@@ -17,6 +17,7 @@ from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
     build,
+    guaranteed,
     model_field,
     number_field,
     text_field,
@@ -90,10 +91,11 @@ class UnifiedAccountMarginHealth(Model):
 class UnifiedAccount(Model):
     """One account's unified record: buying power, cash held, equity, market values and margin.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be ``None``
-    when Robinhood leaves it out, sends it null or sends an empty string. These fields came
-    back ``null`` in every live read, so they stay in ``.raw``: ``advisory_account_variant``,
-    ``buying_power_display_currency`` and ``off_intraday_account_buying_power``.
+    It declares the fields below; every other key is in ``.raw``. Every field but
+    ``account_number``, the account read, may be ``None`` when Robinhood leaves it out, sends it
+    null or sends an empty string. These fields came back ``null`` in every live read, so they stay
+    in ``.raw``: ``advisory_account_variant``, ``buying_power_display_currency`` and
+    ``off_intraday_account_buying_power``.
 
     Attributes:
         account_buying_power: The account's buying power.
@@ -140,7 +142,7 @@ class UnifiedAccount(Model):
     """
 
     account_buying_power: Money | None = model_field(Money)
-    account_number: str | None = text_field()
+    account_number: str = guaranteed(text_field())
     agentic_allowed: bool | None = boolean_field()
     agentic_audience: str | None = text_field()
     brokerage_account_type: str | None = text_field()

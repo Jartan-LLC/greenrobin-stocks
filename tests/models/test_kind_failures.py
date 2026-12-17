@@ -40,7 +40,7 @@ class KindSample(Model):
 
 
 class ConvertedSample(Model):
-    code: object | None = converted_field(read_sample)
+    code: object | None = converted_field(read_sample, "a sample code")
 
 
 class HoldsKindSample(Model):
@@ -56,7 +56,7 @@ SAMPLES = [
     pytest.param(KindSample, "KindSample.code: expected a sample code", id="FieldKind"),
     pytest.param(
         ConvertedSample,
-        "ConvertedSample.code: expected a value read_sample accepts",
+        "ConvertedSample.code: expected a sample code",
         id="converted_field",
     ),
 ]
@@ -145,11 +145,11 @@ def read_inner(value: object) -> Inner:
 
 
 class Wrapping(Model):
-    inner: Inner | None = converted_field(read_inner)
+    inner: Inner | None = converted_field(read_inner, "an inner record")
 
 
 def test_a_nested_build_failure_raises_unreadable_naming_the_outer_field():
-    expected = "Wrapping.inner: expected a value read_inner accepts"
+    expected = "Wrapping.inner: expected an inner record"
 
     with pytest.raises(UnreadableFieldError, match=exact(expected)) as info:
         build(Wrapping, {"inner": {"symbol": [MARKER]}})

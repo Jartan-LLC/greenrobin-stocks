@@ -28,8 +28,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             UnreadableFieldError: An account holds a value its model can't read.
-            UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts.
+            UnexpectedResponseError: A page of the account listing isn't a page of results,
+                or links off Robinhood's hosts.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """
@@ -111,8 +111,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             UnreadableFieldError: An account holds a value its model can't read.
-            UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts.
+            UnexpectedResponseError: A page of the account listing isn't a page of results,
+                or links off Robinhood's hosts.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """

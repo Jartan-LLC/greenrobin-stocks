@@ -1,7 +1,8 @@
 """The one id-list reader: the two model fields that hold a list of Robinhood ids.
 
 ``NewsArticle.related_instruments`` and ``IndexRecord.tradable_chain_ids`` both read through
-``id_list``, so a value either can't read names that reader, and a valid list reads as sent.
+``id_list``, so a value either can't read names the ids it expects, and a valid list reads as
+sent.
 """
 
 from typing import Any
@@ -54,13 +55,13 @@ READ = [
 
 @pytest.mark.parametrize("value", REFUSED)
 @pytest.mark.parametrize(("model", "field"), FIELDS)
-def test_a_value_that_isnt_a_list_of_ids_names_the_reader(
+def test_a_value_that_isnt_a_list_of_ids_names_what_it_expects(
     model: type[Model], field: str, value: Any
 ):
     with pytest.raises(UnreadableFieldError) as raised:
         build(model, {field: value})
 
-    assert str(raised.value) == f"{model.__name__}.{field}: expected a value id_list accepts"
+    assert str(raised.value) == f"{model.__name__}.{field}: expected a list of hyphenated UUIDs"
 
 
 @pytest.mark.parametrize("value", READ)

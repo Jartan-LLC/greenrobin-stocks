@@ -58,9 +58,9 @@ def ids(cases: list[Case]) -> list[str]:
 MARKET_BUYS: list[Case] = [
     ("order_buy_market", {}),
     ("order_buy_fractional_by_quantity", {}),
-    ("order_buy_fractional_by_price", {}),
     ("order", {"side": "buy"}),
 ]
+DOLLAR_BUYS: list[Case] = [("order_buy_fractional_by_price", {})]
 MARKET_SELLS: list[Case] = [
     ("order_sell_market", {}),
     ("order_sell_fractional_by_quantity", {}),
@@ -107,6 +107,18 @@ def test_a_market_buy_is_a_limit_at_the_collar_with_the_preset_percent_limit(
     assert kind(body) == ("limit", "immediate")
     assert (body["price"], body["preset_percent_limit"]) == ("0.3813", "0.05")
     assert "stop_price" not in body
+
+
+@pytest.mark.parametrize(("name", "extra"), DOLLAR_BUYS, ids=ids(DOLLAR_BUYS))
+def test_a_dollar_buy_is_an_immediate_market_order_with_no_price_or_collar(
+    client: Client, http: HttpMock, name: str, extra: dict[str, object]
+):
+    body = placed(client, http, name, **extra)
+
+    assert kind(body) == ("market", "immediate")
+    assert "price" not in body
+    assert "stop_price" not in body
+    assert "preset_percent_limit" not in body
 
 
 def test_order_with_no_price_checks_neither_and_places_a_market_order(
@@ -202,6 +214,7 @@ GTC_KINDS: list[Case] = [
 # Every kind on every method that places it; MARKET_SELLS' order case passes "gfd" itself.
 DEFAULT_KINDS: list[Case] = [
     *MARKET_BUYS,
+    *DOLLAR_BUYS,
     *MARKET_SELLS[:3],
     ("order", {"side": "sell"}),
     *GTC_KINDS,

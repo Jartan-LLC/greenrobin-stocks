@@ -20,7 +20,7 @@ pytestmark = pytest.mark.unit
 
 
 class SampleMismatch(Model):
-    ratio: Decimal | None = converted_field(parse_ratio)  # pyright: ignore[reportAssignmentType]
+    ratio: Decimal | None = converted_field(parse_ratio, "a ratio")  # pyright: ignore[reportAssignmentType]
 
 
 PAYLOAD: dict[str, object] = {

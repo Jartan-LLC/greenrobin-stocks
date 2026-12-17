@@ -18,6 +18,7 @@ import datetime
 from pathlib import Path
 from typing import Any
 
+from greenrobin_stocks import TaxLotToSell
 from greenrobin_stocks._accounts._selection.operations import ACCOUNTS_URL, LISTING_PARAMS
 from greenrobin_stocks._market_data._lookups.urls import INSTRUMENTS, QUOTES
 from greenrobin_stocks._stock_orders._history import ORDERS_URL
@@ -44,12 +45,12 @@ ASK = "0.381250"
 BID = "0.381249"
 
 # The lots: one whole, one fractional.
-LOTS: list[dict[str, object]] = [
+LOTS: list[TaxLotToSell] = [
     {"open_lot_id": LOT_A, "quantity": "10"},
     {"open_lot_id": LOT_B, "quantity": "0.5"},
 ]
 # Two whole-share lots, for a limit sell.
-WHOLE_LOTS: list[dict[str, object]] = [
+WHOLE_LOTS: list[TaxLotToSell] = [
     {"open_lot_id": LOT_A, "quantity": "10"},
     {"open_lot_id": LOT_B, "quantity": "5"},
 ]

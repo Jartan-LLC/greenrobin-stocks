@@ -42,7 +42,10 @@ MIXED_NUMBER = "5RX00001"
 
 UNLISTED_MESSAGE = "account_number isn't one of the accounts Robinhood lists for this login"
 CASE_MESSAGE = "account_number matches more than one listed account when letter case is ignored"
-IRA_MESSAGE = "account_number names an IRA: transfers into or out of an IRA aren't supported"
+IRA_MESSAGE = (
+    "account_number names a retirement account (IRA): transfers into or out of an IRA "
+    "aren't supported"
+)
 UNTYPED_MESSAGE = (
     "account_number names an account whose type Robinhood didn't send, "
     "so it can't be shown not to be an IRA"

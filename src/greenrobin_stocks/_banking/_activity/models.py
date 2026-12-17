@@ -20,12 +20,13 @@ from greenrobin_stocks._models.money import Money
 class CardTransaction(Model):
     """One transaction on the debit card.
 
-    No recorded reply has shown a card transaction. ``direction``, ``state`` and ``amount``
-    take the names and kinds the module's other activity models were read with. Every field
-    may be ``None`` when Robinhood leaves it out or sends it empty. Robinhood's
-    ``category``, ``completed_at``, ``description``, ``id`` and ``initiated_at`` aren't
-    attributes: read them from ``.raw`` when the answer holds them. Every other key
-    Robinhood sends is in ``.raw`` too.
+    No recorded reply has shown a card transaction. ``direction`` and ``state`` are read as
+    text, as ``InterestPayment.direction`` and ``SubscriptionFee.state`` are, and ``amount`` as a
+    number, as ``SubscriptionFee`` and ``SubscriptionFeeRefund`` read theirs;
+    ``InterestPayment.amount`` is a ``Money`` instead. Every field may be ``None`` when
+    Robinhood leaves it out or sends it empty. Robinhood's ``category``, ``completed_at``,
+    ``description``, ``id`` and ``initiated_at`` aren't attributes: read them from ``.raw`` when
+    the answer holds them. Every other key Robinhood sends is in ``.raw`` too.
 
     Attributes:
         direction: The transaction's direction.

@@ -65,8 +65,14 @@ def order_with(argument: str, value: str, name: str, other: str | None = None) -
 
 # Session fields
 
+DOLLAR_BUY = "order_buy_fractional_by_price"
+DOLLAR_SELL = "order_sell_fractional_by_price"
+DOLLAR_ORDERS = [DOLLAR_BUY, DOLLAR_SELL]
+# A by-dollar order sends Robinhood's dollar body, which has no extended_hours flag.
+FLAGGED_CALLS = [call for call in CALLS if call[0] not in DOLLAR_ORDERS]
 
-@pytest.mark.parametrize("call", CALLS, ids=call_ids)
+
+@pytest.mark.parametrize("call", FLAGGED_CALLS, ids=call_ids)
 def test_the_default_session_is_sent_as_regular_hours(client: Client, http: HttpMock, call: Call):
     answer_placement(http)
 
@@ -74,6 +80,19 @@ def test_the_default_session_is_sent_as_regular_hours(client: Client, http: Http
 
     body = posted(http)
     assert (body["market_hours"], body["extended_hours"]) == ("regular_hours", False)
+
+
+@pytest.mark.parametrize("name", DOLLAR_ORDERS)
+def test_a_dollar_order_sends_regular_hours_and_no_extended_hours_flag(
+    client: Client, http: HttpMock, name: str
+):
+    answer_placement(http)
+
+    place(client, name)
+
+    body = posted(http)
+    assert body["market_hours"] == "regular_hours"
+    assert "extended_hours" not in body
 
 
 @pytest.mark.parametrize("session", ["extended_hours", "all_day_hours"])
@@ -274,52 +293,64 @@ def test_no_placement_module_rounds_with_round_price():
         assert "round_price" not in path.read_text(encoding="utf-8"), path
 
 
-# By-dollar sizing
+# By-dollar orders
 
 
 @pytest.mark.parametrize(
-    ("name", "amount", "ask", "bid", "quantity"),
+    ("amount", "sent"),
     [
-        ("order_buy_fractional_by_price", "1", "353.56", "1.00", "0.002829"),
-        ("order_buy_fractional_by_price", "10", "2.50", "1.00", "4.000000"),
-        ("order_buy_fractional_by_price", "1", "0.3812", "1.00", "2.623295"),
-        ("order_buy_fractional_by_price", "1.00", "353.56", "1.00", "0.002829"),
-        ("order_sell_fractional_by_price", "1", "1.00", "353.55", "0.002829"),
-        ("order_sell_fractional_by_price", "10", "1.00", "2.50", "4.000000"),
+        ("1", "1"),
+        ("1.00", "1.00"),
+        ("1.5", "1.5"),
+        ("1.000", "1.000"),
+        ("12.34", "12.34"),
+        ("1E+2", "100"),
+        (Decimal("2.10"), "2.10"),
+        (25, "25"),
     ],
 )
-def test_a_by_dollar_quantity_is_the_amount_over_the_ask_or_bid_rounded_up(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
-    client: Client, http: HttpMock, name: str, amount: str, ask: str, bid: str, quantity: str
+@pytest.mark.parametrize(("ask", "bid"), [("353.56", "353.55"), ("0.3812", "0.3811")])
+@pytest.mark.parametrize(("name", "effect"), [(DOLLAR_BUY, "open"), (DOLLAR_SELL, "close")])
+def test_a_dollar_order_sends_the_amount_as_written_and_no_quantity_whatever_the_quote(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client,
+    http: HttpMock,
+    name: str,
+    effect: str,
+    amount: object,
+    sent: str,
+    ask: str,
+    bid: str,
 ):
     answer_placement(http, ask=ask, bid=bid)
 
     place(client, name, amount_in_dollars=amount)
 
-    assert posted(http)["quantity"] == quantity
+    body = posted(http)
+    assert body["dollar_based_amount"] == {"amount": sent, "currency_code": "USD"}
+    assert (body["type"], body["trigger"], body["position_effect"]) == (
+        "market",
+        "immediate",
+        effect,
+    )
+    assert body["order_form_version"] == 7
+    assert {"quantity", "price", "preset_percent_limit", "stop_price", "extended_hours"}.isdisjoint(
+        body
+    )
     assert requests(http) == PLACEMENT_REQUESTS
 
 
-@pytest.mark.parametrize(
-    ("name", "field"),
-    [
-        ("order_buy_fractional_by_price", "ask_price"),
-        ("order_sell_fractional_by_price", "bid_price"),
-    ],
-)
-@pytest.mark.parametrize("price", ["0.00", "-1"])
-def test_a_zero_or_negative_quote_price_raises_the_absent_price_error_with_no_post(
-    client: Client, http: HttpMock, name: str, field: str, price: str
+@pytest.mark.parametrize(("price", "sent"), [("0.00", "0.0000"), ("-1", "-1.0000")])
+@pytest.mark.parametrize("side", ["ask", "bid"])
+@pytest.mark.parametrize("name", DOLLAR_ORDERS)
+def test_a_dollar_order_against_a_zero_or_negative_quote_side_is_sent_with_it_as_quoted(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client, http: HttpMock, name: str, side: str, price: str, sent: str
 ):
-    answer_listing(http)
-    answer_instrument(http)
-    answer_quote(http, **{field.removesuffix("_price"): price})
+    answer_placement(http, **{side: price})
 
-    with pytest.raises(IncompleteResponseError) as raised:
-        place(client, name)
+    place(client, name)
 
-    assert (raised.value.field, raised.value.subject) == (field, SYMBOL)
-    assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
-    assert posts(http) == []
+    assert posted(http)[f"{side}_price"] == sent
+    assert requests(http) == PLACEMENT_REQUESTS
 
 
 @pytest.mark.parametrize("name", ["order_buy_market", "order_buy_fractional_by_quantity", "order"])
@@ -340,7 +371,7 @@ def test_a_market_buy_against_a_zero_or_negative_ask_raises_the_absent_price_err
 
 
 # A trailing stop is computed from the last trade price and sends no bid or ask. Every other
-# kind sends both, needing only the side it is sized or collared from (test_quote_sides.py).
+# kind sends both, needing only the side it is collared from (test_quote_sides.py).
 TRAILING = [name for name, _, _ in CALLS if "trailing" in name]
 QUOTE_SIDES = ["ask_price", "bid_price"]
 
@@ -379,7 +410,6 @@ def test_a_by_dollar_sell_robinhood_refuses_raises_its_status_and_body_after_one
 MARKET_BUYS: list[tuple[str, dict[str, object]]] = [
     ("order_buy_market", {}),
     ("order_buy_fractional_by_quantity", {}),
-    ("order_buy_fractional_by_price", {}),
     ("order", {"side": "buy"}),
 ]
 

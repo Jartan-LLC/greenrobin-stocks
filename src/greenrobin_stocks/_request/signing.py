@@ -26,11 +26,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TypeAlias
 
-# The official API's host, the only one a signed read's ``next`` link is followed to.
-SIGNED_PAGE_HOST = "trading.robinhood.com"
-# The path prefix of every official API operation, and of every signed ``next`` link followed.
-SIGNED_PATH_PREFIX = "/api/"
-
 
 @dataclass(frozen=True)
 class SigningInput:

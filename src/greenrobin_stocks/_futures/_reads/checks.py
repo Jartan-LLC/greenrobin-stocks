@@ -1,6 +1,6 @@
 """The argument checks of the futures slot: symbols and ids, as they go into a URL.
 
-The reads and the futures cancel run them before their first request; nothing here sends one.
+The reads run them before their first request; nothing here sends one.
 """
 
 from collections.abc import Iterable
@@ -21,12 +21,12 @@ def checked_identifier(value: object, argument: str) -> str:
     """Return a symbol or id trimmed, as it goes into a URL path or a comma-separated list.
 
     Example:
-        >>> checked_identifier("  f0f0f0f0-0000-4000-8000-0000000000d1 ", "order_id")
+        >>> checked_identifier("  f0f0f0f0-0000-4000-8000-0000000000d1 ", "contract_id")
         'f0f0f0f0-0000-4000-8000-0000000000d1'
-        >>> checked_identifier("..", "order_id")
+        >>> checked_identifier("..", "contract_id")
         Traceback (most recent call last):
         ...
-        ValueError: order_id must not be . or ..
+        ValueError: contract_id must not be . or ..
 
     Args:
         value: The caller's value.

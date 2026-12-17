@@ -36,8 +36,9 @@ def find_quoted(
         state: The client's state.
         symbols: The symbols, already normalized.
         filters: The search's filters, already checked; one left ``None`` is not sent.
-            Only options whose expiration date, strike and type equal those given are
-            kept; the others are not sent for market data.
+            Only options whose expiration date, strike and type equal those given, that
+            are ``active`` and that belong to the chain searched are kept; the others are
+            not sent for market data.
         keep: Keep only the results it accepts; every result when ``None``.
 
     Returns:
@@ -49,7 +50,7 @@ def find_quoted(
         NoTradableChainError: A symbol has no tradable chain; no market data is read.
         UnexpectedResponseError: An answer isn't the shape the call reads, such as a
             market-data answer without a ``results`` list.
-        IncompleteResponseError: An option that fits the filters has no ``id``; also as
+        IncompleteResponseError: An option the search keeps has no ``id``; also as
             ``search_symbol``.
         OptionNotFoundError: A market-data answer has no entry for an option asked.
         UnreadableFieldError: A record can't be read.

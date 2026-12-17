@@ -784,7 +784,8 @@ def _final_gate_stock_buy_key(body: Mapping[str, Any], trip: str) -> str:
         return "extended-hours limit buy"
     if body.get("trigger") == "stop":
         return "stop-limit buy"
-    if "preset_percent_limit" in body:
+    # A market buy carries the collar; a by-dollar buy, Robinhood's dollar-based order.
+    if "preset_percent_limit" in body or "dollar_based_amount" in body:
         return f"{trip} buy"
     padded = _final_gate_padded(body.get("price"))
     return "limit buy with trailing zeros" if padded else "limit buy"

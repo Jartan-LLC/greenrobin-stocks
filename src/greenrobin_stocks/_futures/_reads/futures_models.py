@@ -16,6 +16,7 @@ from greenrobin_stocks._models.base import (
     converted_field,
     count_field,
     date_field,
+    guaranteed,
     id_field,
     number_field,
     text_field,
@@ -102,13 +103,16 @@ class FuturesContract(
     state: str | None = text_field()
     customer_last_close_date: datetime.date | None = date_field()
     first_trade_date: datetime.date | None = date_field()
-    settlement_start_time: datetime.time | None = converted_field(read_time_of_day)
+    settlement_start_time: datetime.time | None = converted_field(
+        read_time_of_day, "a time of day (HH:MM or HH:MM:SS)"
+    )
 
 
 class FuturesQuote(Model):
     """A futures contract's quote, with exact prices and whole sizes.
 
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``;
+    ``instrument_id`` is always set: every quote read refuses a quote naming no id it sent.
+    Every other field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``;
     every other key stays in ``.raw``.
 
     Attributes:
@@ -129,7 +133,7 @@ class FuturesQuote(Model):
             timestamp.
     """
 
-    instrument_id: str | None = id_field()
+    instrument_id: str = guaranteed(id_field())
     symbol: str | None = text_field()
     bid_price: Decimal | None = number_field()
     ask_price: Decimal | None = number_field()

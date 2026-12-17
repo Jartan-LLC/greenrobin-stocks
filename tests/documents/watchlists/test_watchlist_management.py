@@ -765,7 +765,7 @@ ALLOWED_IMPORTS = {
     "greenrobin_stocks._request.entries",
     "greenrobin_stocks._models.base",
     "greenrobin_stocks._market_data",
-    "greenrobin_stocks._documents._paths",
+    "greenrobin_stocks._inputs.text_input",
     "greenrobin_stocks._documents._watchlists.lists",
     "greenrobin_stocks._documents._watchlists.models",
 }

@@ -24,7 +24,7 @@ import functools
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, Inexact, InvalidOperation, Overflow, Rounded
-from typing import Final, cast
+from typing import Final, TypedDict, cast
 
 from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._orders.increments import exact_context, finite_exponent
@@ -40,6 +40,19 @@ from greenrobin_stocks._stock_orders._placement import (
 
 LOT_KEYS: Final = ("open_lot_id", "quantity")
 _KEYS_WORDS: Final = "the keys 'open_lot_id' and 'quantity'"
+
+
+class TaxLotToSell(TypedDict):
+    """One lot ``order_sell_tax_lot`` sells, both keys required.
+
+    Attributes:
+        open_lot_id: The lot's ``open_lot_id`` as ``get_tax_lots`` returns it; sent trimmed.
+        quantity: The number of shares to sell from the lot, greater than zero, as a
+            ``Decimal``, ``str`` or ``int``.
+    """
+
+    open_lot_id: str
+    quantity: Decimal | str | int
 
 
 @dataclass(frozen=True, slots=True)

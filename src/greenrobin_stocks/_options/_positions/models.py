@@ -2,12 +2,14 @@
 
 import datetime
 from decimal import Decimal
+from typing import cast
 
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
     count_field,
     date_field,
+    guaranteed,
     id_field,
     model_list_field,
     number_field,
@@ -19,7 +21,8 @@ from greenrobin_stocks._models.base import (
 class OptionPosition(Model):
     """One option contract position in an account.
 
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Every field but ``account_number``, which the read checks names an account asked, is
+    ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``, the entry as received.
 
     Attributes:
@@ -61,7 +64,7 @@ class OptionPosition(Model):
     option_id: str | None = id_field()
     chain_id: str | None = id_field()
     account: str | None = text_field()
-    account_number: str | None = text_field()
+    account_number: str = guaranteed(text_field())
     account_number_rhs: str | None = text_field()
     option: str | None = text_field()
     url: str | None = text_field()
@@ -129,7 +132,8 @@ class OptionAggregatePositionLeg(Model):
 class OptionAggregatePosition(Model):
     """One option strategy in an account, its legs grouped.
 
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Every field but ``account_number``, which the read checks names an account asked, is
+    ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``, the entry as received.
 
     Attributes:
@@ -164,7 +168,7 @@ class OptionAggregatePosition(Model):
     id: str | None = id_field()
     chain: str | None = text_field()
     account: str | None = text_field()
-    account_number: str | None = text_field()
+    account_number: str = guaranteed(text_field())
     account_number_rhs: str | None = text_field()
     symbol: str | None = text_field()
     strategy: str | None = text_field()
@@ -217,7 +221,7 @@ class OptionHistoricalBar(Model):
     volume: int | None = count_field()
     session: str | None = text_field()
     interpolated: bool | None = boolean_field()
-    symbol: str | None = text_field()
+    symbol: str = guaranteed(text_field())
 
 
 class OptionHistoricalSeries(Model):
@@ -233,17 +237,28 @@ class OptionHistoricalSeries(Model):
 class OptionEvent(Model):
     """An event on an option position of a stock, such as an exercise, assignment or expiry.
 
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
-    Fields not listed here stay reachable through ``.raw``, among them
-    ``cash_component`` and ``equity_components``, whose shape isn't known. Robinhood's
-    ``chain_id``, ``created_at``, ``direction``, ``event_date``, ``id``, ``option``,
-    ``position``, ``quantity``, ``state``, ``total_cash_amount``, ``underlying_price`` and
-    ``updated_at`` aren't attributes: read them from ``.raw`` when the answer holds them.
+    ``account_number`` is the number of the account the position is in, read from its ``account``
+    URL. Every field but ``account``, which the read checks is an account URL, is ``None`` when
+    Robinhood leaves it out, sends ``null`` or sends ``""``. Fields not listed here stay reachable
+    through ``.raw``, among them ``cash_component`` and ``equity_components``, whose shape isn't
+    known. Robinhood's ``chain_id``, ``created_at``, ``direction``, ``event_date``, ``id``,
+    ``option``, ``position``, ``quantity``, ``state``, ``total_cash_amount``, ``underlying_price``
+    and ``updated_at`` aren't attributes: read them from ``.raw`` when the answer holds them.
 
     Attributes:
         account: The URL of the account the position is in.
         type: The kind of event, as text.
     """
 
-    account: str | None = text_field()
+    account: str = guaranteed(text_field())
     type: str | None = text_field()
+
+    @property
+    def account_number(self) -> str | None:
+        """The number of the account the event is of, read from its ``account`` URL.
+
+        In the listing's spelling: the read matches the number against the account listing,
+        and this is the listed number it matched, as ``StockHolding.account_number`` holds it.
+        ``None`` on a model not built by a client method.
+        """
+        return cast("str | None", vars(self).get("_account_number"))

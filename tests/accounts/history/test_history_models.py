@@ -365,7 +365,7 @@ def test_an_unreadable_timestamp_raises_naming_the_field_not_the_value(
 
     assert str(raised.value) == (
         f"PortfolioHistoricalSeries.points[{POINT}].timestamp: "
-        "expected a value read_epoch_seconds accepts"
+        "expected a number of seconds since the epoch"
     )
     assert "1764000000" not in str(raised.value)
 

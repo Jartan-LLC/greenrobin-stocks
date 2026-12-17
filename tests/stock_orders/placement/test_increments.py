@@ -1,6 +1,6 @@
 """Increments and exact arithmetic of stock placement.
 
-The shaping and by-dollar properties are checked against oracles written with
+The shaping properties are checked against oracles written with
 ``fractions.Fraction``, which no decimal context reaches: a parametrized grid of the
 boundary values and a fixed-seed sample.
 """
@@ -23,7 +23,6 @@ from greenrobin_stocks._stock_orders._placement.increments import (
     QUANTITY_PLACES,
     Rounding,
     band_places,
-    dollar_quantity,
     on_band,
     on_tick,
     shape_price,
@@ -204,29 +203,6 @@ def test_the_trailing_buy_limit_lands_on_the_tick() -> None:
     assert str(trailing_buy_limit(Decimal("10.01"), tick=Decimal("0.25"))) == "10.75"
 
 
-# dollar_quantity
-
-
-@pytest.mark.parametrize(
-    ("amount", "price", "written"),
-    [
-        ("1", "353.56", "0.002829"),
-        ("10", "2.50", "4.000000"),
-        ("1", "0.3812", "2.623295"),
-        ("1", "353.55", "0.002829"),
-        ("1.00", "1", "1.000000"),
-    ],
-)
-def test_dollar_quantity_on_the_worked_values(amount: str, price: str, written: str) -> None:
-    assert str(dollar_quantity(Decimal(amount), Decimal(price))) == written
-
-
-@pytest.mark.parametrize("price", ["0", "0.00", "-1"])
-def test_dollar_quantity_refuses_a_price_that_isnt_positive(price: str) -> None:
-    with pytest.raises(ValueError, match="price must be greater than zero"):
-        dollar_quantity(Decimal(1), Decimal(price))
-
-
 # Properties against Fraction oracles
 
 GRID_VALUES = [
@@ -322,41 +298,6 @@ def test_every_shaped_price_is_the_nearest_passing_value_in_its_direction(
             assert result <= value
 
 
-def _sample_dollar_pairs() -> list[tuple[str, str]]:
-    rng = random.Random(44)  # noqa: S311 -- a seeded test sample, not a secret
-    pairs: list[tuple[str, str]] = []
-    for _ in range(300):
-        amount = Decimal(rng.randint(100, 100_000)).scaleb(-2)
-        if rng.random() < 0.5:
-            price = Decimal(rng.randint(1, 9999)).scaleb(-4)
-        else:
-            price = Decimal(rng.randint(100, 500_000)).scaleb(-2)
-        pairs.append((str(amount), str(price)))
-    return pairs
-
-
-DOLLAR_PAIRS = [
-    ("1", "353.56"),
-    ("10", "2.50"),
-    ("1", "0.3812"),
-    ("1", "0.0001"),
-    ("1000", "0.0001"),
-    ("1", "5000.00"),
-    *_sample_dollar_pairs(),
-]
-
-
-def test_every_dollar_quantity_is_never_under_the_amount_and_one_step_over_at_most() -> None:
-    step = Fraction(1, 10**6)
-    for amount_text, price_text in DOLLAR_PAIRS:
-        amount, price = Fraction(amount_text), Fraction(price_text)
-        result = dollar_quantity(Decimal(amount_text), Decimal(price_text))
-        assert result.as_tuple().exponent == -6, (amount_text, price_text)
-        quantity = Fraction(result)
-        assert quantity * price >= amount, (amount_text, price_text)
-        assert (quantity - step) * price < amount, (amount_text, price_text)
-
-
 # The caller's decimal context
 
 ContextCall = Callable[[], object]
@@ -371,8 +312,6 @@ CONTEXT_CALLS: list[tuple[str, ContextCall]] = [
     ("shape_price tick", lambda: shape_price(Decimal("12345.01"), "up", tick=Decimal("0.05"))),
     ("shape_price half_up", lambda: shape_price(Decimal("0.381250"), "half_up")),
     ("shape_price down", lambda: shape_price(Decimal("1.01"), "down", tick=Decimal("0.0003"))),
-    ("dollar_quantity", lambda: dollar_quantity(Decimal(1), Decimal("0.3812"))),
-    ("dollar_quantity big", lambda: dollar_quantity(Decimal("1000.00"), Decimal("0.0001"))),
     (
         "trailing_stop",
         lambda: trailing_stop(Decimal("0.3811"), Decimal(50), percentage=True, sell=True),
@@ -392,6 +331,7 @@ CONTEXT_CALLS: list[tuple[str, ContextCall]] = [
     ),
     ("check_ticks refused", lambda: checks.check_ticks({"p": Decimal("10.07")}, Decimal("0.05"))),
     ("check_dollar_minimum", lambda: checks.check_dollar_minimum(Decimal("0.999"))),
+    ("check_dollar_cents", lambda: checks.check_dollar_cents(Decimal("1.005"))),
     (
         "quantity_order",
         lambda: checks.quantity_order(

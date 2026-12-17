@@ -63,6 +63,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, CARD_TRANSACTIONS_URL, CardTransaction))
@@ -80,6 +82,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, STOCK_LOAN_PAYMENTS_URL, StockLoanPayment))
@@ -96,6 +100,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, INTEREST_PAYMENTS_URL, InterestPayment))
@@ -113,6 +119,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, MARGIN_INTEREST_URL, MarginInterestCharge))
@@ -130,6 +138,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, SUBSCRIPTION_FEES_URL, SubscriptionFee))
@@ -144,6 +154,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, REFERRALS_URL, Referral))
@@ -161,6 +173,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, NOTIFICATION_DEVICES_URL, NotificationDevice))
@@ -182,6 +196,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, CARD_TRANSACTIONS_URL, CardTransaction))
@@ -199,6 +215,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, STOCK_LOAN_PAYMENTS_URL, StockLoanPayment))
@@ -215,6 +233,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, INTEREST_PAYMENTS_URL, InterestPayment))
@@ -232,6 +252,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, MARGIN_INTEREST_URL, MarginInterestCharge))
@@ -249,6 +271,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, SUBSCRIPTION_FEES_URL, SubscriptionFee))
@@ -263,6 +287,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, REFERRALS_URL, Referral))
@@ -280,6 +306,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(

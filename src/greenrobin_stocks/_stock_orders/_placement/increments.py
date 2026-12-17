@@ -3,20 +3,20 @@
 A caller's price or quantity is never rounded here: ``_orders.increments.places``,
 :func:`on_band` and :func:`on_tick` only tell whether it is on an increment Robinhood accepts.
 Values the library computes itself (the market-buy collar, a trailing stop's prices, the quote
-fields, a by-dollar quantity) are put on an increment by :func:`shape_price` and
-:func:`dollar_quantity`, in the direction each order states.
+fields) are put on an increment by :func:`shape_price`, in the direction each order states.
 
 A price below $1 takes at most :data:`BELOW_ONE_PLACES` decimal places, a price from $1 up at
 most :data:`FROM_ONE_PLACES`, and, when the instrument has a ``min_tick_size``, a trading price
 is a whole multiple of it. The below-$1 rule is applied at or below $0.01 too. A quantity takes
-at most :data:`QUANTITY_PLACES` decimal places.
+at most :data:`QUANTITY_PLACES` decimal places, and a by-dollar amount at most
+:data:`AMOUNT_PLACES`.
 Places are counted on the value, so ``0.38000`` has 2.
 
 Every step runs in a decimal context of its own from ``_orders.increments``, sized from its
 operands so that products, sums and remainders are exact, and trapping ``Inexact``: the
 caller's precision, rounding, traps and flags are neither read nor changed, and a step that
 couldn't be exact raises instead of rounding. The only rounding is the choice of a neighbouring
-multiple in :func:`shape_price` and :func:`dollar_quantity`, made by an exact remainder.
+multiple in :func:`shape_price`, made by an exact remainder.
 
 Each argument is a finite ``Decimal``: order code passes values its checks returned.
 
@@ -24,8 +24,6 @@ Each argument is a finite ``Decimal``: order code passes values its checks retur
 '0.3813'
 >>> str(shape_price(Decimal("0.99995"), "up"))
 '1.00'
->>> str(dollar_quantity(Decimal("1"), Decimal("353.56")))
-'0.002829'
 """
 
 import math
@@ -33,7 +31,6 @@ from decimal import Decimal, localcontext
 from typing import Final, Literal
 
 from greenrobin_stocks._orders.increments import (
-    by_dollar_quantity,
     is_multiple,
     places,
     sized_context,
@@ -52,7 +49,9 @@ BELOW_ONE_PLACES: Final = 4
 FROM_ONE_PLACES: Final = 2
 """The most decimal places a price from $1 up takes."""
 
-_QUANTITY_STEP: Final = Decimal(1).scaleb(-QUANTITY_PLACES)
+AMOUNT_PLACES: Final = 2
+"""The most decimal places a by-dollar amount takes: whole cents."""
+
 _BUY_LIMIT_FACTOR: Final = Decimal("1.05")
 _HUNDRED: Final = Decimal(100)
 
@@ -133,34 +132,6 @@ def shape_price(value: Decimal, rounding: Rounding, *, tick: Decimal | None = No
     exponent = Decimal(1).scaleb(-band_places(result))
     with localcontext(sized_context(result, exponent)):
         return result.quantize(exponent)
-
-
-def dollar_quantity(amount: Decimal, price: Decimal) -> Decimal:
-    """Size a by-dollar order: the fewest quantity steps worth at least the amount.
-
-    Args:
-        amount: The dollar amount asked.
-        price: The quote price the quantity is measured at.
-
-    Returns:
-        The smallest multiple of the quantity step, one unit in the last of
-        :data:`QUANTITY_PLACES` places, whose value at ``price`` is ``amount`` or more,
-        written with exactly that many places. It is never under the amount, and over it by
-        less than one step times ``price``: ``_orders.increments.by_dollar_quantity`` sizes
-        it and checks both bounds by exact multiplication.
-
-    Raises:
-        ValueError: ``price`` isn't greater than zero, or ``amount`` is negative.
-        ArithmeticError: A bound check failed, a library defect.
-
-    >>> str(dollar_quantity(Decimal("10"), Decimal("2.50")))
-    '4.000000'
-    """
-    with localcontext(sized_context(amount, price, _QUANTITY_STEP)):
-        if not price > 0:
-            msg = f"price must be greater than zero, not {price}"
-            raise ValueError(msg)
-        return by_dollar_quantity(amount, price, _QUANTITY_STEP).quantize(_QUANTITY_STEP)
 
 
 def trailing_stop(last: Decimal, trail: Decimal, *, percentage: bool, sell: bool) -> Decimal:

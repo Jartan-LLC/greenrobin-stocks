@@ -162,7 +162,12 @@ def test_each_model_declares_exactly_its_recorded_paths_but_the_null_only_in_rec
 
     assert declared_fields(model) == tuple(wanted)
     for name, kind in wanted.items():
-        assert hints[name] == expected_annotation(name, kind), name
+        expected = expected_annotation(name, kind)
+        if prefix is None and name == "account_number":
+            # The one field load_phoenix_account guarantees: it builds only the item naming
+            # the account asked, so the field is typed without None.
+            expected = str
+        assert hints[name] == expected, name
 
 
 def test_the_money_model_declares_a_decimal_amount_and_two_text_fields():

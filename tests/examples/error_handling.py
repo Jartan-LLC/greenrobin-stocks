@@ -20,7 +20,6 @@ import re
 from collections.abc import Iterator, Mapping
 
 import greenrobin_stocks
-from greenrobin_stocks._core import RemovedNameError
 from tests.examples.runner import Walk
 
 PAGE_PATH = "tests/examples/pages/error-handling.md"
@@ -28,7 +27,6 @@ PAGE_PATH = "tests/examples/pages/error-handling.md"
 NOT_EXPORTED: Mapping[str, type[BaseException]] = {
     "TypeError": TypeError,
     "ValueError": ValueError,
-    "RemovedNameError": RemovedNameError,
 }
 """The exceptions the page has an entry for that the package doesn't export."""
 

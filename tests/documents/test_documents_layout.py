@@ -67,7 +67,7 @@ def test_the_optional_name_and_doctype_have_the_one_check_and_no_other():
         and isinstance(node.func, ast.Name)
         and node.func.id == "check_optional_text"
     }
-    # Every type check is in ``_paths``: a second optional-name check here would raise TypeError.
+    # Every type check is in ``_inputs.text_input``: a second optional-name check here would raise TypeError.
     type_errors = [
         ast.unparse(node)
         for node in ast.walk(tree)

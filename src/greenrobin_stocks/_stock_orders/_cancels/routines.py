@@ -39,6 +39,7 @@ from greenrobin_stocks._stock_orders._history import (
     StockOrder,
     build_stock_order,
     by_account_asked,
+    in_listed_spelling,
     list_order_items,
     order_of_reply,
     order_url,
@@ -83,7 +84,12 @@ def open_orders(state: ClientState, account_number: object) -> Routine[list[Stoc
     accounts = yield from read_accounts_asked(state, numbers)
     items = yield from list_order_items(state, accounts.asked, start_date=start)
     return by_account_asked(
-        [(sent, build_stock_order(item)) for sent, item in items if is_open(item)], accounts
+        [
+            (sent, in_listed_spelling(build_stock_order(item), accounts))
+            for sent, item in items
+            if is_open(item)
+        ],
+        accounts,
     )
 
 
@@ -207,7 +213,7 @@ def _sort_open_orders(
     """
     return sort_open_orders(
         ((sent, item) for sent, item in items if is_open(item)),
-        build=build_stock_order,
+        build=lambda item: in_listed_spelling(build_stock_order(item), accounts),
         order_id=lambda order: order.id,
         account=lambda order: account_url_number(order.account),
         listed=accounts.listed,

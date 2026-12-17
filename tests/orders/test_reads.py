@@ -23,10 +23,10 @@ class _Order:
 def _builder(payload: JSONValue | None) -> _Order:
     """Build like a model: refuse a non-object or an unreadable ``state``; read ``""`` as text."""
     if not isinstance(payload, dict):
-        raise UnreadableFieldError("_Order: expected a JSON object")
+        raise UnreadableFieldError(model="_Order", path=None, expected="a JSON object")
     order_id, state = payload.get("id"), payload.get("state")
     if state is not None and not isinstance(state, str):
-        raise UnreadableFieldError("_Order.state: expected a string")
+        raise UnreadableFieldError(model="_Order", path="state", expected="a string")
     return _Order(order_id if isinstance(order_id, str) else None, state)
 
 

@@ -5,9 +5,9 @@ A stock list's items are read as ``WatchlistItem`` models, and an options watchl
 """
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._documents._paths import check_text
 from greenrobin_stocks._documents._watchlists.lists import ITEMS_URL, resolve_list_id_of_kind
 from greenrobin_stocks._documents._watchlists.models import OptionWatchlistItem, WatchlistItem
+from greenrobin_stocks._inputs.text_input import check_text
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import paginate
 

@@ -173,7 +173,7 @@ class CryptoCurrencyPair(Model):
     asset_currency: CryptoCurrency | None = model_field(CryptoCurrency)
     quote_currency: CryptoCurrency | None = model_field(CryptoCurrency)
     display_symbol: str | None = text_field()
-    features: list[int] | None = converted_field(_whole_numbers)
+    features: list[int] | None = converted_field(_whole_numbers, "a list of whole numbers")
     is_stablecoin: bool | None = boolean_field()
     market_orders_only: bool | None = boolean_field()
     min_fee_order_quote_amount: Decimal | None = number_field()
@@ -181,10 +181,12 @@ class CryptoCurrencyPair(Model):
     order_book_default_zoom_index: int | None = count_field()
     order_book_min_tick_size: Decimal | None = number_field()
     order_book_starting_bin_size: Decimal | None = number_field()
-    order_book_zoom_multipliers: list[Decimal] | None = converted_field(_decimal_numbers)
+    order_book_zoom_multipliers: list[Decimal] | None = converted_field(
+        _decimal_numbers, "a list of decimal numbers"
+    )
     price_stepper_increment: Decimal | None = number_field()
     quantity_stepper_increment: Decimal | None = number_field()
-    supported_monetization_models: list[str] | None = converted_field(_texts)
+    supported_monetization_models: list[str] | None = converted_field(_texts, "a list of strings")
     type: str | None = text_field()
 
 

@@ -544,11 +544,12 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``side`` isn't a ``str``, ``quantity`` is a ``bool``, a
                 ``float`` or another type, or ``client_order_id`` is neither a ``str`` nor
                 ``None``; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
-                ``client_order_id`` isn't a UUID in lower case with hyphens, ``quantity``
-                isn't a finite decimal number greater than zero, or ``side`` is neither
-                ``"buy"`` nor ``"sell"``, and nothing is sent; or ``quantity`` isn't a whole
-                multiple of the pair's ``asset_increment``, and only the pair was read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, ``symbol`` holds
+                a comma, ``client_order_id`` isn't a UUID in lower case with hyphens, ``quantity``
+                isn't a finite decimal number greater than zero with at most 100 digits on either
+                side of the decimal point, or ``side`` is neither ``"buy"`` nor ``"sell"``, and
+                nothing is sent; or ``quantity`` isn't a whole multiple of the pair's
+                ``asset_increment``, and only the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -620,11 +621,12 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
-                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
-                a finite decimal number greater than zero, or ``side`` or ``amount_in`` isn't
-                one of its values, and nothing is sent; or a number isn't a whole multiple of
-                the pair's increment for it, and only the pair was read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, ``symbol`` holds
+                a comma, ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero with at most 100 digits on either side of
+                the decimal point, or ``side`` or ``amount_in`` isn't one of its values, and nothing
+                is sent; or a number isn't a whole multiple of the pair's increment for it, and only
+                the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -705,12 +707,12 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
-                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
-                a finite decimal number greater than zero, or ``side``, ``amount_in`` or
-                ``time_in_force`` isn't one of its values, and nothing is sent; or a number
-                isn't a whole multiple of the pair's increment for it, and only the pair was
-                read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, ``symbol`` holds
+                a comma, ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero with at most 100 digits on either side of
+                the decimal point, or ``side``, ``amount_in`` or ``time_in_force`` isn't one of its
+                values, and nothing is sent; or a number isn't a whole multiple of the pair's
+                increment for it, and only the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -796,12 +798,12 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
-                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
-                a finite decimal number greater than zero, or ``side``, ``amount_in`` or
-                ``time_in_force`` isn't one of its values, and nothing is sent; or a number
-                isn't a whole multiple of the pair's increment for it, and only the pair was
-                read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, ``symbol`` holds
+                a comma, ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero with at most 100 digits on either side of
+                the decimal point, or ``side``, ``amount_in`` or ``time_in_force`` isn't one of its
+                values, and nothing is sent; or a number isn't a whole multiple of the pair's
+                increment for it, and only the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -878,11 +880,12 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``side`` isn't a ``str``, ``quantity`` is a ``bool``, a
                 ``float`` or another type, or ``client_order_id`` is neither a ``str`` nor
                 ``None``; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
-                ``client_order_id`` isn't a UUID in lower case with hyphens, ``quantity``
-                isn't a finite decimal number greater than zero, or ``side`` is neither
-                ``"buy"`` nor ``"sell"``, and nothing is sent; or ``quantity`` isn't a whole
-                multiple of the pair's ``asset_increment``, and only the pair was read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, ``symbol`` holds
+                a comma, ``client_order_id`` isn't a UUID in lower case with hyphens, ``quantity``
+                isn't a finite decimal number greater than zero with at most 100 digits on either
+                side of the decimal point, or ``side`` is neither ``"buy"`` nor ``"sell"``, and
+                nothing is sent; or ``quantity`` isn't a whole multiple of the pair's
+                ``asset_increment``, and only the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -954,11 +957,12 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
-                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
-                a finite decimal number greater than zero, or ``side`` or ``amount_in`` isn't
-                one of its values, and nothing is sent; or a number isn't a whole multiple of
-                the pair's increment for it, and only the pair was read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, ``symbol`` holds
+                a comma, ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero with at most 100 digits on either side of
+                the decimal point, or ``side`` or ``amount_in`` isn't one of its values, and nothing
+                is sent; or a number isn't a whole multiple of the pair's increment for it, and only
+                the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -1039,12 +1043,12 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
-                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
-                a finite decimal number greater than zero, or ``side``, ``amount_in`` or
-                ``time_in_force`` isn't one of its values, and nothing is sent; or a number
-                isn't a whole multiple of the pair's increment for it, and only the pair was
-                read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, ``symbol`` holds
+                a comma, ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero with at most 100 digits on either side of
+                the decimal point, or ``side``, ``amount_in`` or ``time_in_force`` isn't one of its
+                values, and nothing is sent; or a number isn't a whole multiple of the pair's
+                increment for it, and only the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -1130,12 +1134,12 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
-                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
-                a finite decimal number greater than zero, or ``side``, ``amount_in`` or
-                ``time_in_force`` isn't one of its values, and nothing is sent; or a number
-                isn't a whole multiple of the pair's increment for it, and only the pair was
-                read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, ``symbol`` holds
+                a comma, ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero with at most 100 digits on either side of
+                the decimal point, or ``side``, ``amount_in`` or ``time_in_force`` isn't one of its
+                values, and nothing is sent; or a number isn't a whole multiple of the pair's
+                increment for it, and only the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.

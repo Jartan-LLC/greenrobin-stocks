@@ -1,12 +1,15 @@
 """What the banking sub-packages share: bank records, input checks and URLs.
 
 ``BankAccount`` and ``BankTransfer`` are exported. ``check_bank_id``,
-``check_relationship_url``, ``check_amount``, ``refuse_ira``, ``names_another_account``,
-``ANOTHER_ACCOUNT_REASON`` and the URLs are package-private: the sub-packages import them from
-here. Each argument check raises before anything is sent, with a fixed message that never holds
-the value. ``refuse_ira`` is no argument check: it runs on listing entries already read, with
-the caller's messages. ``names_another_account`` is the one rule every transfer applies to the
-account its reply names.
+``check_relationship_url``, ``check_amount``, ``refuse_ira``, ``refusal_messages``,
+``names_another_account``, ``ANOTHER_ACCOUNT_REASON`` and the URLs are package-private: the
+sub-packages import them from here. Each argument check raises before anything is sent.
+``check_bank_id`` and ``check_relationship_url`` raise with a fixed message that never holds the
+value; ``check_amount``'s messages follow the numeric-input rule, which quotes a refused value.
+``refuse_ira`` is no argument check: it runs on listing entries already read, with the caller's
+messages, and ``refusal_messages`` words the IRA and untyped refusals every transfer gives for an
+argument. ``names_another_account`` is the one rule every transfer applies to the account its
+reply names.
 """
 
 import re
@@ -216,6 +219,24 @@ def refuse_ira(
     if any(a.is_ira is None for a in accounts):
         raise ValueError(untyped_message)
     return accounts
+
+
+def refusal_messages(name: str) -> tuple[str, str]:
+    """The IRA and untyped refusals of the account the argument ``name`` names.
+
+    Every transfer takes both texts from here, so the money paths word them alike.
+
+    Args:
+        name: The argument naming the account, as the caller wrote it.
+
+    Returns:
+        The message when the account is an IRA, then the one when its type wasn't sent.
+    """
+    return (
+        f"{name} names a retirement account (IRA): transfers into or out of an IRA aren't supported",
+        f"{name} names an account whose type Robinhood didn't send, so it can't be shown not to "
+        "be an IRA",
+    )
 
 
 def names_another_account(value: JSONValue | None, sent: str) -> bool:

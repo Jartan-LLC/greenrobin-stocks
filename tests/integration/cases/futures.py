@@ -92,7 +92,7 @@ def _quotes_by_id(ctx: CaseContext) -> object:
 
 def _event_contract_quote_by_id(ctx: CaseContext) -> object:
     found = _first(ctx.source_value, EventContractQuote)
-    return ctx.client.get_event_contract_quote_by_id(cast("str", found.instrument_id))
+    return ctx.client.get_event_contract_quote_by_id(found.instrument_id)
 
 
 CASES = (

@@ -44,7 +44,7 @@ class SyncMethods(SyncCore):
                 list, names another account than the one read or none, or its span list doesn't
                 hold ``span``.
             UnreadableFieldError: The history holds a value its model can't read, or a
-                listing entry isn't an object. With ``account_number``, an entry's
+                listed entry isn't a JSON object. With ``account_number``, an entry's
                 ``account_number`` isn't a string; without it, an entry's ``is_default``
                 isn't ``true``, ``false``, ``null`` or ``""``, or the default account has no
                 number or one that isn't ASCII letters and digits.
@@ -91,7 +91,7 @@ class AsyncMethods(AsyncCore):
                 list, names another account than the one read or none, or its span list doesn't
                 hold ``span``.
             UnreadableFieldError: The history holds a value its model can't read, or a
-                listing entry isn't an object. With ``account_number``, an entry's
+                listed entry isn't a JSON object. With ``account_number``, an entry's
                 ``account_number`` isn't a string; without it, an entry's ``is_default``
                 isn't ``true``, ``false``, ``null`` or ``""``, or the default account has no
                 number or one that isn't ASCII letters and digits.

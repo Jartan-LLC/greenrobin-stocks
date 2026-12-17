@@ -62,7 +62,8 @@ Nothing is sent until the owner types `approve`; any other answer declines that 
      the gate buys nothing for them. Each takes the first held position with at least one
      whole share available for sells, not halted, whose stock Robinhood lists as tradable and
      quotes with a bid and an ask, and the tax-lot sell the first such position with an open
-     lot that fits; without one, they are skipped. A delisted stock doesn't count: hold one
+     lot that fits: selectable, of a whole number of shares, and no larger than the shares
+     available for sells. Without one, they are skipped. A delisted stock doesn't count: hold one
      whole share of a listed, tradable stock on the gate account.
    - On a margin account, the recent day-trade count decides the stock round trips: with 2
      the fractional round trip is held, with 3 or more both are. A cash account runs both.
@@ -449,9 +450,10 @@ back.<!-- end copy -->
     live proof of #73, selling the open lots chosen. It is not a round trip and adds no day
     trade.
   - Safeguard: the limit is at least one and a half times the ask read in this step; it sells
-    a lot of the first position the limit sell's safeguard describes that has an open lot whose
-    quantity is no more than the shares available for sells, so the gate buys nothing for it;
-    cancelled at once.
+    a lot of the first position the limit sell's safeguard describes that has a selectable open
+    lot whose quantity is a whole number of shares, since a limit order takes whole shares, and
+    no more than the shares available for sells, so the gate buys nothing for it; cancelled at
+    once.
   - Session: none.
   - Expected answer: `tax-lot limit sell: rested, cancel confirmed`, or
     `tax-lot limit sell: skipped, no open lot (the chosen-lot sell of #73 stays proven offline)`.
@@ -528,13 +530,16 @@ back.<!-- end copy -->
   - Expected answer: `penny round trip: filled`, or `penny round trip: held`.
 - fractional round trip — a $1 buy of `--fractional-stock` by dollar amount, then a sell of
   the quantity it filled.
-  - Purpose: Robinhood fills a $1 buy by dollar amount, which the library never sends under
-    the amount asked, and the sell of the quantity it filled. This is #44's fix: under 3.4.16
-    the $1 fractional buy was rejected ("Fractional orders must be at least $1.") because the
-    quantity was rounded down.
-  - Safeguard: settled cash covers $1 plus one quantity step; the buy must fill within its
-    wait; the sell sells exactly the filled quantity; on a margin account with 2 or more recent
-    day trades it is held.
+  - Purpose: Robinhood fills a $1 buy by dollar amount, sent as Robinhood's dollar-based order,
+    which Robinhood sizes, and the sell of the quantity it filled. This is #44's fix: under
+    3.4.16 the $1 fractional buy was rejected ("Fractional orders must be at least $1.") because
+    the quantity was rounded down, and Robinhood checks that minimum at the bid, so a quantity
+    sized from the ask is refused too.
+  - Safeguard: the buy's screen shows `dollar_based_amount` `{"amount": "1", "currency_code":
+    "USD"}`, `type` `market` and no `quantity` or `price`; settled cash covers $1 plus one
+    quantity step at the ask, whichever way Robinhood rounds the quantity; the buy must fill
+    within its wait; the sell sells exactly the filled quantity; on a margin account with 2 or
+    more recent day trades it is held.
   - Session: regular hours. A sell reached outside it stops the run, the round trip unfinished.
   - Expected answer: `fractional round trip: filled`, or `fractional round trip: held`.
 - no crypto account check — the crypto section's first step, run when the login has no crypto
@@ -1395,20 +1400,18 @@ updates' fields. When no update arrived in the 160 seconds it fails with
 `stream_quotes: NoQuoteUpdateError no status`: the stream stayed open, but the library read no
 quote from it. Then the BRK.B read doesn't run.
 
-The BRK.B read checks whether Robinhood answers the share-class symbol `BRK.B` under the
-spelling sent, which the limitations page lists as unknown. It never fails the case, and prints
-one more line, holding no value:
+The BRK.B read checks that a share-class symbol streams: the library subscribes `BRK.B` as the
+stream spells it, `BRK/B`, and gives its updates the symbol `BRK.B`. It never fails the case,
+and prints one more line, holding no value:
 
-- `stream_quotes: share class: updates arrived`: Robinhood answers `BRK.B` under the spelling
-  sent.
+- `stream_quotes: share class: updates arrived`: BRK.B's updates arrived.
 - `stream_quotes: share class: no update in 160 s`: the stream stayed open but gave no BRK.B
-  update. The library drops an event under a symbol it didn't send, so Robinhood may answer
-  `BRK.B` under another spelling.
+  update. The library drops an event under a spelling it didn't subscribe, so the stream may
+  have stopped spelling `BRK.B` as `BRK/B`.
 - `stream_quotes: share class: unknown to the quotes lookup`: Robinhood's quotes lookup doesn't
-  know `BRK.B` (`UnknownQuoteSymbolsError`), so nothing was subscribed and the question stays
-  open.
+  know `BRK.B` (`UnknownQuoteSymbolsError`), so nothing was subscribed.
 - `stream_quotes: share class: ended: <end>` or `stream_quotes: share class: raised <type>`:
-  the read ended or failed otherwise, so the question stays open. `<end>` reads as in the
+  the read ended or failed otherwise. `<end>` reads as in the
   [quiet-stream probe's lines](#quiet-stream-probe).
 
 A session that can't be renewed during the BRK.B read stops the run, as during any other read.

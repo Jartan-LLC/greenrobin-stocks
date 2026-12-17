@@ -6,19 +6,20 @@ request path, which raises every failure. None catches, logs or remembers anythi
 """
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._documents._paths import check_text
 from greenrobin_stocks._documents._watchlists.lists import resolve_list_id
 from greenrobin_stocks._documents._watchlists.models import Watchlist, WatchlistOwner
+from greenrobin_stocks._inputs.text_input import check_text
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     IncompleteResponseError,
     JSONValue,
     request,
-    user_profile_url,
 )
 from greenrobin_stocks._request.entries import exchange, reply_record
 
 MANAGED_LISTS_URL = "https://api.robinhood.com/midlands/lists/"
+# The user's profile, whose ``id`` is the owner a new list is created for.
+USER_PROFILE_URL = "https://api.robinhood.com/user/"
 
 
 def list_url(list_id: str) -> str:
@@ -36,10 +37,10 @@ def read_owner_id(state: ClientState) -> Routine[str]:
     Raises:
         IncompleteResponseError: The profile has no ``id``.
     """
-    reply = yield from request(state, "GET", user_profile_url())
+    reply = yield from request(state, "GET", USER_PROFILE_URL)
     owner = build(WatchlistOwner, reply)
     if owner.id is None:
-        raise IncompleteResponseError("id", subject=user_profile_url())
+        raise IncompleteResponseError("id", subject=USER_PROFILE_URL)
     return owner.id
 
 

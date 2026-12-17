@@ -10,7 +10,7 @@ import inspect
 import logging
 import re
 import typing
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
 
@@ -24,6 +24,7 @@ from greenrobin_stocks import (
     LoginRequiredError,
     RequestFailedError,
     StockOrder,
+    TaxLotToSell,
     UnexpectedResponseError,
     UnknownSymbolError,
     UnreadableFieldError,
@@ -89,7 +90,7 @@ def test_the_method_has_the_signature_on_both_clients(cls: type):
 def test_the_annotations_resolve_to_the_contracts_types(cls: type):
     assert typing.get_type_hints(getattr(cls, NAME)) == {
         "symbol": str,
-        "lots": Sequence[Mapping[str, object]],
+        "lots": Sequence[TaxLotToSell],
         "limit_price": Decimal | str | int | None,
         "account_number": str | None,
         "time_in_force": str,
@@ -242,8 +243,8 @@ def test_the_reference_page_states_the_day_order_expiry_warning_under_both_clien
 # The slot's shape, nothing remembered, no record of its own
 
 
-def test_the_sub_package_exports_nothing_and_adds_no_client_docs_or_hook():
-    assert _tax_lots.__all__ == []
+def test_the_sub_package_exports_only_the_lot_type_and_adds_no_client_docs_or_hook():
+    assert _tax_lots.__all__ == ["TaxLotToSell"]
     assert _tax_lots.CLIENT_DOC == ""
     assert not hasattr(_tax_lots, "construct")
 

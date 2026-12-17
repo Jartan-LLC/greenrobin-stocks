@@ -1,23 +1,28 @@
-"""The CSV export: completed stock, option and crypto orders as CSV.
+"""The completed-orders export: completed stock, option and crypto orders as CSV.
 
-This sub-package holds the export methods of ``SyncMethods`` and ``AsyncMethods``,
-each guarded and one line over a routine of ``routines.py``. ``files.py`` decides where the
-CSV goes and holds the one callable that writes it; ``rows.py`` decides which orders are
-written and their cells. It exports nothing.
+This slot adds to ``Client`` and ``AsyncClient`` from this package only, and exports nothing.
+It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
+
+This slot holds the export methods of ``SyncMethods`` and ``AsyncMethods``, each guarded and
+one line over a routine of ``routines.py``. ``files.py`` decides where the CSV goes and holds
+the one callable that writes it; ``rows.py`` decides which orders are written and their cells.
 """
 
 import os
 from collections.abc import Sequence
 from pathlib import Path
 
-from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
-from greenrobin_stocks._documents._export.routines import (
+from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, requires_login
+from greenrobin_stocks._order_export.routines import (
     crypto_export,
     option_export,
     stock_export,
 )
 
 __all__: list[str] = []
+
+CLIENT_DOC = ""
 
 
 class SyncMethods(SyncCore):
@@ -50,9 +55,9 @@ class SyncMethods(SyncCore):
         sent as ``null`` is an empty cell. The last cell, ``account_number``, is the account the
         order's ``account`` URL names, as the account listing spells it, whatever letter case the
         order uses. It is never empty: an order it writes that names no account raises before the
-        file is opened.
+        file is written.
 
-        Every order and symbol is read before the file is opened: when a read fails, the
+        Every order and symbol is read before the file is written: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
 
         Args:
@@ -70,14 +75,17 @@ class SyncMethods(SyncCore):
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``dir_path`` is empty, or ``file_name`` has a root, a drive or a ``..``
-                part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any letter case, or one
-                ending in a separator.
+                Also when ``dir_path`` is empty, ``dir_path`` or ``file_name`` holds a NUL
+                character, or ``file_name`` has a root, a drive or a ``..`` part, or no name to put
+                ``.csv`` on: ``"."``, ``".."``, ``".csv"`` in any letter case, or one ending in a
+                separator.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
-            OSError: The file couldn't be written.
+            OSError: Before any request, the path names a directory (``IsADirectoryError``), a
+                FIFO or another file that isn't a regular file, or a file the user can't write; or
+                the file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
@@ -92,7 +100,10 @@ class SyncMethods(SyncCore):
                 to read by URL has no ``instrument``.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
                 or an order it writes is of an account not asked for, or names none; or a batch of
-                instruments doesn't match its ids one to one.
+                instruments doesn't match its ids one to one; or an order to read by URL has an
+                ``instrument`` that isn't an ``https`` instrument URL on a Robinhood host with no
+                query, fragment or user name, raised before that URL is read, with the order as
+                ``body``.
         """
         return self._run(
             stock_export(self._state, dir_path, file_name=file_name, account_number=account_number)
@@ -121,9 +132,9 @@ class SyncMethods(SyncCore):
         cell but the last is the value as Robinhood sent it; a field it left out or sent as ``null``
         is an empty cell. The last cell, ``account_number``, is the order's ``account_number``, as
         the account listing spells it, whatever letter case the order uses. It is never empty: an
-        order it writes that names no account raises before the file is opened.
+        order it writes that names no account raises before the file is written.
 
-        Every order is read before the file is opened: when a read fails, the call
+        Every order is read before the file is written: when a read fails, the call
         raises, no file is written, and a file already at the path is left untouched.
         Otherwise that file is replaced whole and keeps its mode: a write that fails leaves it
         as it was.
@@ -143,13 +154,15 @@ class SyncMethods(SyncCore):
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``dir_path`` is empty, or ``file_name`` is refused as
-                ``export_completed_stock_orders`` refuses it.
+                Also when ``dir_path`` is empty or holds a NUL character, or ``file_name`` is
+                refused as ``export_completed_stock_orders`` refuses it.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
-            OSError: The file couldn't be written.
+            OSError: Before any request, the path names a directory (``IsADirectoryError``), a
+                FIFO or another file that isn't a regular file, or a file the user can't write; or
+                the file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
@@ -193,7 +206,7 @@ class SyncMethods(SyncCore):
         the same rule.
 
         The crypto account listing is read first, then every order and pair, all before the
-        file is opened: when a read fails, the call raises, no file is written, and a file
+        file is written: when a read fails, the call raises, no file is written, and a file
         already at the path is left untouched. Otherwise that file is replaced whole and keeps
         its mode: a write that fails leaves it as it was.
 
@@ -206,11 +219,13 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument of the wrong type.
-            ValueError: ``dir_path`` is empty, or ``file_name`` is refused as
-                ``export_completed_stock_orders`` refuses it.
+            ValueError: ``dir_path`` is empty or holds a NUL character, or ``file_name`` is
+                refused as ``export_completed_stock_orders`` refuses it.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
-            OSError: The file couldn't be written.
+            OSError: Before any request, the path names a directory (``IsADirectoryError``), a
+                FIFO or another file that isn't a regular file, or a file the user can't write; or
+                the file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
@@ -258,9 +273,9 @@ class AsyncMethods(AsyncCore):
         sent as ``null`` is an empty cell. The last cell, ``account_number``, is the account the
         order's ``account`` URL names, as the account listing spells it, whatever letter case the
         order uses. It is never empty: an order it writes that names no account raises before the
-        file is opened.
+        file is written.
 
-        Every order and symbol is read before the file is opened: when a read fails, the
+        Every order and symbol is read before the file is written: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
 
         Args:
@@ -278,14 +293,17 @@ class AsyncMethods(AsyncCore):
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``dir_path`` is empty, or ``file_name`` has a root, a drive or a ``..``
-                part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any letter case, or one
-                ending in a separator.
+                Also when ``dir_path`` is empty, ``dir_path`` or ``file_name`` holds a NUL
+                character, or ``file_name`` has a root, a drive or a ``..`` part, or no name to put
+                ``.csv`` on: ``"."``, ``".."``, ``".csv"`` in any letter case, or one ending in a
+                separator.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
-            OSError: The file couldn't be written.
+            OSError: Before any request, the path names a directory (``IsADirectoryError``), a
+                FIFO or another file that isn't a regular file, or a file the user can't write; or
+                the file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
@@ -300,7 +318,10 @@ class AsyncMethods(AsyncCore):
                 to read by URL has no ``instrument``.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
                 or an order it writes is of an account not asked for, or names none; or a batch of
-                instruments doesn't match its ids one to one.
+                instruments doesn't match its ids one to one; or an order to read by URL has an
+                ``instrument`` that isn't an ``https`` instrument URL on a Robinhood host with no
+                query, fragment or user name, raised before that URL is read, with the order as
+                ``body``.
         """
         return await self._run(
             stock_export(self._state, dir_path, file_name=file_name, account_number=account_number)
@@ -329,9 +350,9 @@ class AsyncMethods(AsyncCore):
         cell but the last is the value as Robinhood sent it; a field it left out or sent as ``null``
         is an empty cell. The last cell, ``account_number``, is the order's ``account_number``, as
         the account listing spells it, whatever letter case the order uses. It is never empty: an
-        order it writes that names no account raises before the file is opened.
+        order it writes that names no account raises before the file is written.
 
-        Every order is read before the file is opened: when a read fails, the call
+        Every order is read before the file is written: when a read fails, the call
         raises, no file is written, and a file already at the path is left untouched.
         Otherwise that file is replaced whole and keeps its mode: a write that fails leaves it
         as it was.
@@ -351,13 +372,15 @@ class AsyncMethods(AsyncCore):
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``dir_path`` is empty, or ``file_name`` is refused as
-                ``export_completed_stock_orders`` refuses it.
+                Also when ``dir_path`` is empty or holds a NUL character, or ``file_name`` is
+                refused as ``export_completed_stock_orders`` refuses it.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
-            OSError: The file couldn't be written.
+            OSError: Before any request, the path names a directory (``IsADirectoryError``), a
+                FIFO or another file that isn't a regular file, or a file the user can't write; or
+                the file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
@@ -401,7 +424,7 @@ class AsyncMethods(AsyncCore):
         the same rule.
 
         The crypto account listing is read first, then every order and pair, all before the
-        file is opened: when a read fails, the call raises, no file is written, and a file
+        file is written: when a read fails, the call raises, no file is written, and a file
         already at the path is left untouched. Otherwise that file is replaced whole and keeps
         its mode: a write that fails leaves it as it was.
 
@@ -414,11 +437,13 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument of the wrong type.
-            ValueError: ``dir_path`` is empty, or ``file_name`` is refused as
-                ``export_completed_stock_orders`` refuses it.
+            ValueError: ``dir_path`` is empty or holds a NUL character, or ``file_name`` is
+                refused as ``export_completed_stock_orders`` refuses it.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
-            OSError: The file couldn't be written.
+            OSError: Before any request, the path names a directory (``IsADirectoryError``), a
+                FIFO or another file that isn't a regular file, or a file the user can't write; or
+                the file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
@@ -434,3 +459,11 @@ class AsyncMethods(AsyncCore):
                 pair lacks an asset or quote code.
         """
         return await self._run(crypto_export(self._state, dir_path, file_name=file_name))
+
+
+def construct(state: ClientState) -> None:
+    """Set up this slot's part of a new client; its constructor calls this once.
+
+    Args:
+        state: The new client's state.
+    """

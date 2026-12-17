@@ -150,8 +150,8 @@ def tradable_options(
 
     Returns:
         Every option the search answers for each of the symbol's chains that fits the
-        filters, in chain and page order; ``[]`` when none. A result that doesn't fit is
-        dropped.
+        filters, is ``active`` and carries that chain's id, in chain and page order; ``[]``
+        when none. Any other result is dropped.
 
     Raises:
         TypeError: An argument of a type its rule refuses; nothing is sent.

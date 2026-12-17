@@ -12,6 +12,7 @@ from greenrobin_stocks._models.base import (
     converted_field,
     count_field,
     date_field,
+    guaranteed,
     id_field,
     model_field,
     model_list_field,
@@ -70,7 +71,8 @@ class OptionChainUnderlying(Model):
 class OptionChain(Model):
     """A symbol's option chain: its expiration dates, multiplier and tick sizes.
 
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    ``id`` is always set: the read refuses a chain without one. Every other field is ``None``
+    when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
@@ -89,10 +91,12 @@ class OptionChain(Model):
         settle_on_open: Whether options of the chain settle at the open.
     """
 
-    id: str | None = id_field()
+    id: str = guaranteed(id_field())
     symbol: str | None = text_field()
     can_open_position: bool | None = boolean_field()
-    expiration_dates: list[datetime.date] | None = converted_field(read_date_list)
+    expiration_dates: list[datetime.date] | None = converted_field(
+        read_date_list, "a list of dates (YYYY-MM-DD)"
+    )
     trade_value_multiplier: Decimal | None = number_field()
     underlying_instruments: list[OptionChainUnderlying] | None = model_list_field(
         OptionChainUnderlying
