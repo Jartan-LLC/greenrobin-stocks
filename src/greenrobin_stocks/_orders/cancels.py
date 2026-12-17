@@ -57,9 +57,9 @@ def noted_cancel(
         What :func:`cancel_reply` returns for the POST's answer.
 
     Raises:
-        RequestFailedError: ``post``'s. Once the POST was sent, a failure other than a 4xx
-            refusal (a 408 and a 409 included) carries the note that the cancel may have been
-            accepted.
+        RequestFailedError: ``post``'s. Once the POST was sent, every failure carries the note
+            that the cancel may have been accepted, except a 4xx refusal other than a 408 or a
+            409.
         UnexpectedResponseError: As :func:`cancel_reply` raises it, with no note.
     """
     answer = yield from noting_outcome(post, url, CANCEL_OUTCOME)

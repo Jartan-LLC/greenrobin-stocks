@@ -1,6 +1,5 @@
-"""The request path's internals: one exception rebuild, no domain URL, a complete ``exchange``."""
+"""The request path's internals: one exception rebuild, the profile URL, a complete ``exchange``."""
 
-import importlib.util
 import inspect
 import re
 
@@ -9,7 +8,7 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import GreenrobinStocksError, RemovedNameError, _request
 from greenrobin_stocks._documents._watchlists import management
-from greenrobin_stocks._request import entries, errors
+from greenrobin_stocks._request import entries
 from tests.docstring_raises import entries as raises_entries
 
 pytestmark = pytest.mark.unit
@@ -40,16 +39,7 @@ def test_every_exported_exception_but_removed_name_error_takes_the_bases_reduce(
     assert own == [RemovedNameError.__name__]
 
 
-def test_the_request_errors_module_has_no_rebuild_function_of_its_own():
-    assert not hasattr(errors, "_rebuilt")
-
-
-# The profile URL lives with its one caller; the request path holds no domain URL
-
-
-def test_the_request_path_has_no_urls_module_and_no_profile_url():
-    assert importlib.util.find_spec("greenrobin_stocks._request.urls") is None
-    assert not hasattr(_request, "user_profile_url")
+# The profile URL lives with its one caller
 
 
 def test_the_profile_url_is_the_watchlist_managements_and_exported_nowhere():

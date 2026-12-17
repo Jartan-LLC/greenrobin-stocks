@@ -1143,9 +1143,10 @@ class SyncMethods(SyncCore):
             ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
                 a digit or ``-``; nothing is sent.
             RequestFailedError: A request failed. Once the POST was sent, a failure Robinhood may
-                have acted on (a 5xx, a timeout, a dropped connection, a 408 or a 409) carries a
-                note that the cancel may have been accepted, so read the order back before
-                cancelling it again; a refusal, or a failure before the POST was sent, carries none.
+                have acted on (a 5xx, a redirect left unfollowed, a timeout, a dropped connection,
+                a 408 or a 409) carries a note that the cancel may have been accepted, so read the
+                order back before cancelling it again; any other 4xx refusal, or a failure before
+                the POST was sent, carries none.
                 A reply to the POST that isn't an order object, holds a value a field can't read,
                 or is a non-empty object with no order id, raises ``UnexpectedResponseError``, with
                 the reply as ``body``: Robinhood may have cancelled the order. The same outcome
@@ -2303,9 +2304,10 @@ class AsyncMethods(AsyncCore):
             ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
                 a digit or ``-``; nothing is sent.
             RequestFailedError: A request failed. Once the POST was sent, a failure Robinhood may
-                have acted on (a 5xx, a timeout, a dropped connection, a 408 or a 409) carries a
-                note that the cancel may have been accepted, so read the order back before
-                cancelling it again; a refusal, or a failure before the POST was sent, carries none.
+                have acted on (a 5xx, a redirect left unfollowed, a timeout, a dropped connection,
+                a 408 or a 409) carries a note that the cancel may have been accepted, so read the
+                order back before cancelling it again; any other 4xx refusal, or a failure before
+                the POST was sent, carries none.
                 A reply to the POST that isn't an order object, holds a value a field can't read,
                 or is a non-empty object with no order id, raises ``UnexpectedResponseError``, with
                 the reply as ``body``: Robinhood may have cancelled the order. The same outcome

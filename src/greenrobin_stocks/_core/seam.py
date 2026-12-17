@@ -46,8 +46,10 @@ when a caller asks for a name in ``REMOVED_NAMES``.
 
 After the checks, the package root runs ``set_public_module`` on its ``__all__``: every
 exported class reports ``greenrobin_stocks`` as its ``__module__``, so tracebacks, pickles
-and the API reference name the public path, not the private module a release may move. A
-question about where an exported class is defined, from a test or the docs build, goes
+and the API reference name the public path, not the private module a release may move. An
+exception's pickle also names the function that rebuilds it, ``_core.errors._rebuilt``, by its
+private path: that function keeps its name and module, or exceptions pickled earlier no longer
+load. A question about where an exported class is defined, from a test or the docs build, goes
 through ``defined_in``, which reads the module recorded before the relabel. A tool that reads
 a class's source through ``__module__`` reads the root's instead: Sphinx's autodoc finds no
 attribute docstring, so an exported class describes its attributes in its docstring's

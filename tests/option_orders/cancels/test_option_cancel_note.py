@@ -1,10 +1,11 @@
 """A single option cancel's failure carries the cancel note once its POST may have been taken.
 
-``cancel_option_order``'s POST runs inside ``noting_outcome``: a 5xx, a timeout, a dropped
-connection, a 408 or a 409 after sending carries the note that the cancel may have been accepted.
-A 4xx refusal, or a failure before the POST was sent, carries none. An unreadable success reply
-ends its message with the same outcome and carries no second, duplicate note. Cancel-all's own
-cancels keep the bare send, so its ``CancelAllError``'s cause carries no cancel note.
+``cancel_option_order``'s POST runs inside ``noting_outcome``: a 5xx, a 3xx redirect left
+unfollowed, a timeout, a dropped connection, a 408 or a 409 after sending carries the note that the
+cancel may have been accepted. Any other 4xx refusal, or a failure before the POST was sent,
+carries none. An unreadable success reply ends its message with the same outcome and carries no
+second, duplicate note. Cancel-all's own cancels keep the bare send, so its ``CancelAllError``'s
+cause carries no cancel note.
 """
 
 import httpx2
@@ -49,6 +50,12 @@ SENT_FAILURES = [
     ),
     pytest.param({"status": 408, "json": {"detail": "synthetic"}}, RequestRefusedError, id="408"),
     pytest.param({"status": 409, "json": {"detail": "synthetic"}}, RequestRefusedError, id="409"),
+    # A POST is never redirected off Robinhood, so this 307 is left unfollowed and refused.
+    pytest.param(
+        {"status": 307, "headers": {"Location": "https://example.com/elsewhere"}},
+        RequestRefusedError,
+        id="307-unfollowed",
+    ),
 ]
 # A refusal, and a failure before the POST was sent.
 NOT_TAKEN = [

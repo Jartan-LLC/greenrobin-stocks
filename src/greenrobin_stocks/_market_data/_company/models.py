@@ -32,9 +32,9 @@ class Fundamentals(Model):
     """A stock's fundamentals: its day's prices and volume, ratios, dividend and company facts.
 
     ``symbol`` reads the symbol asked for: Robinhood's record doesn't carry it, so ``.raw``
-    doesn't hold it. ``instrument`` is always set: the read refuses a
-    record naming no instrument it sent. Every other field is ``None`` when Robinhood leaves
-    it out, sends ``null`` or sends ``""``. Fields not listed here stay reachable through ``.raw``.
+    doesn't hold it. ``instrument`` is always set: the read refuses a record naming no
+    instrument it sent. Every other field is ``None`` when Robinhood leaves it out, sends
+    ``null`` or sends ``""``. Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         open: The day's opening price.

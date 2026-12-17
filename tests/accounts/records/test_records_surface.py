@@ -266,7 +266,7 @@ def test_each_collection_read_states_the_shared_texts(cls: type, name: str):
         (
             "build_user_profile",
             "UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's "
-            "hosts, or a dividend is of another account, or names none.",
+            "hosts, or the portfolio or a dividend is of another account, or names none.",
         ),
     ],
     ids=lambda value: value if value in METHODS else "",

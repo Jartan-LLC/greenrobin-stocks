@@ -98,10 +98,10 @@ class Sale(NamedTuple):
 
 
 class LotSale(NamedTuple):
-    """What the tax-lot sell sends: the held stock's symbol, its open lot and the price."""
+    """What the tax-lot sell sends: the held stock's symbol, its open lot's entry and the price."""
 
     symbol: str
-    lot: TaxLot
+    lot: TaxLotToSell
     price: Decimal
 
 
@@ -280,14 +280,11 @@ class StockSection:
 
     def _tax_lot_sell(self, step: Step) -> Outcome:
         symbol, lot, price = self._lot_figures(step)
-        chosen: list[TaxLotToSell] = [
-            {"open_lot_id": lot.open_lot_id or "", "quantity": lot.quantity_available or 0}
-        ]
         return self._desk.rest_order(
             step,
             None,
             lambda: self._client.order_sell_tax_lot(
-                symbol, chosen, limit_price=price, account_number=self._number
+                symbol, [lot], limit_price=price, account_number=self._number
             ),
             self._stock_orders,
         )
@@ -307,7 +304,7 @@ class StockSection:
         symbol, lot, quote, tick = self._open_lot()
         return LotSale(symbol, lot, self._far_price(_SIDES[step], quote, tick))
 
-    def _open_lot(self) -> tuple[str, TaxLot, Quote, Decimal | None]:
+    def _open_lot(self) -> tuple[str, TaxLotToSell, Quote, Decimal | None]:
         for held in fitting_positions(self._positions()):
             sellable = self._sellable(held)
             if sellable is None:

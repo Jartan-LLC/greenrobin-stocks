@@ -83,6 +83,9 @@ class NotFound:
 class UnknownSymbolError(GreenrobinStocksError):
     """Robinhood doesn't know the symbol a single-symbol lookup asked for.
 
+    Two subclasses name several symbols Robinhood doesn't know: ``UnknownQuoteSymbolsError``,
+    for a quote subscription, and ``UnknownSymbolsError``, for a watchlist addition.
+
     Example:
         >>> from greenrobin_stocks import UnknownSymbolError
         >>> try:

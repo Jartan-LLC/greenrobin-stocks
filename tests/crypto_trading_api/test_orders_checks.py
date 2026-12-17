@@ -492,6 +492,7 @@ def test_an_unknown_pair_raises_naming_the_symbol_as_given_and_sends_no_post(
         placer(method, symbol=" doge-usd ")(keyed(client))
 
     assert (raised.value.symbol, raised.value.crypto_id) == (" doge-usd ", None)
+    assert str(raised.value) == "no crypto pair has symbol ' doge-usd '"
     assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
 
 
@@ -513,6 +514,7 @@ def test_a_pair_read_refused_for_the_symbol_raises_unknown_pair_chained_and_send
         placer(method, symbol=" doge-usd ")(keyed(client))
 
     assert (raised.value.symbol, raised.value.crypto_id) == (" doge-usd ", None)
+    assert str(raised.value) == "no crypto pair has symbol ' doge-usd '"
     cause = raised.value.__cause__
     assert isinstance(cause, RequestRefusedError)
     assert (cause.status, cause.body) == (400, SYMBOL_REFUSED)

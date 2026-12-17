@@ -49,9 +49,9 @@ class SyncMethods(SyncCore):
                 the listed accounts, or matches two of them only when letter case is ignored.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; or an answer doesn't match what was asked one to one, or two of the
-                account's open positions name one instrument, or a position is of another
-                account, or names none; or, with ``with_dividends=True``, a dividend is of another
-                account, or names none.
+                account's open positions name one instrument, or a position or the portfolio is of
+                another account, or names none; or, with ``with_dividends=True``, a dividend is of
+                another account, or names none.
             RequestFailedError: A request failed.
             UnreadableFieldError: A value can't be read, a position has no instrument id, or two
                 holdings would be keyed alike; or a listed entry isn't a JSON object, or,
@@ -99,8 +99,8 @@ class SyncMethods(SyncCore):
         Raises:
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; or an answer doesn't match what was asked one to one, or two of one
-                account's open positions name one instrument, or a position read for one
-                account is of another, or names none; or, with ``with_dividends=True``, a
+                account's open positions name one instrument, or a position or a portfolio read for
+                one account is of another, or names none; or, with ``with_dividends=True``, a
                 dividend read for one account is of another, or names none.
             RequestFailedError: A request failed.
             UnreadableFieldError: A value can't be read, a listed account has no number or one
@@ -153,9 +153,9 @@ class AsyncMethods(AsyncCore):
                 the listed accounts, or matches two of them only when letter case is ignored.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; or an answer doesn't match what was asked one to one, or two of the
-                account's open positions name one instrument, or a position is of another
-                account, or names none; or, with ``with_dividends=True``, a dividend is of another
-                account, or names none.
+                account's open positions name one instrument, or a position or the portfolio is of
+                another account, or names none; or, with ``with_dividends=True``, a dividend is of
+                another account, or names none.
             RequestFailedError: A request failed.
             UnreadableFieldError: A value can't be read, a position has no instrument id, or two
                 holdings would be keyed alike; or a listed entry isn't a JSON object, or,
@@ -203,8 +203,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; or an answer doesn't match what was asked one to one, or two of one
-                account's open positions name one instrument, or a position read for one
-                account is of another, or names none; or, with ``with_dividends=True``, a
+                account's open positions name one instrument, or a position or a portfolio read for
+                one account is of another, or names none; or, with ``with_dividends=True``, a
                 dividend read for one account is of another, or names none.
             RequestFailedError: A request failed.
             UnreadableFieldError: A value can't be read, a listed account has no number or one

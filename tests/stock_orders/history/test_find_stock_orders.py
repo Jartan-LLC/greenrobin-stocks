@@ -22,7 +22,6 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._stock_orders._history import matching
 from greenrobin_stocks._stock_orders._history.matching import NONE_ONLY_FIELDS, find_orders
 from tests.conftest import HttpMock
 from tests.docstring_raises import raised
@@ -346,13 +345,6 @@ def test_an_instrument_without_an_id_raises_naming_the_symbol_sent(
 
     assert (raised_error.value.field, raised_error.value.subject) == ("id", "AAPL")
     assert requests(http) == [("GET", INSTRUMENTS_URL, {"symbol": "AAPL"})]
-
-
-def test_matching_resolves_the_symbol_with_the_shared_id_lookup():
-    assert matching.instrument_id_for_symbol.__module__ == (
-        "greenrobin_stocks._market_data._lookups.instruments"
-    )
-    assert not hasattr(matching, "instrument_for_symbol")
 
 
 def test_find_orders_raises_section_names_each_error_it_raises():

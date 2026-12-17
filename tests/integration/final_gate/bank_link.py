@@ -69,7 +69,6 @@ from tests.integration.final_gate.transfer_result import (
 ACCOUNT_MATCHES: Final = "sent, account matches"
 ACCOUNT_DIFFERS: Final = "sent, account differs"
 ACCOUNT_NOT_SHOWN: Final = "sent, account not shown"
-NO_RECORD: Final = "sent, no record"
 LINKS_NOT_READ: Final = "linked bank accounts not read"
 NO_SINGLE_LINK: Final = "no single linked bank account"
 NO_SINGLE_DEFAULT: Final = "no single default account"

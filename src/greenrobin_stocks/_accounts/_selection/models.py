@@ -343,11 +343,11 @@ class Account(Model):
 class Portfolio(Model):
     """The portfolio profile of one account: its equity, market value and margin figures.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
-    Robinhood's ``intraday_excess_maintenance``, ``is_primary_account`` and
-    ``non_usd_currency_equity`` aren't attributes: read them from ``.raw`` when the answer
-    holds them.
+    It declares the fields below; every other key is in ``.raw``. Every field but ``account``,
+    which the read checks is the URL of the account read, may be ``None`` when Robinhood leaves
+    it out, sends it null or sends an empty string. Robinhood's ``intraday_excess_maintenance``,
+    ``is_primary_account`` and ``non_usd_currency_equity`` aren't attributes: read them from
+    ``.raw`` when the answer holds them.
 
     Attributes:
         url: The portfolio's URL.

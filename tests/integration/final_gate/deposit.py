@@ -28,7 +28,6 @@ from typing import Final
 
 from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
-    NO_RECORD,
     ROUTING_NOTE,
     TransferCall,
     account_outcome,
@@ -88,7 +87,7 @@ def run_deposit(step: Step, context: TransferContext) -> StepEnd:
         ended = not_sent(record, account)
         elsewhere = refused_for_another_account(record.error, account.number)
     else:
-        words = NO_RECORD if record is None else account_outcome(record, account.number)
+        words = account_outcome(record, account.number)
         ended = StepEnd(sent(words))
         elsewhere = words == ACCOUNT_DIFFERS
     if elsewhere:

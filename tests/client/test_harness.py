@@ -492,6 +492,41 @@ class TestTheScriptedStream:
         assert first == KEEPALIVE
         assert (raised.value.code, raised.value.reason) == (1001, "going away")
 
+    def test_what_is_scripted_after_after_sent_waits_for_the_clients_message(
+        self, client: _StreamClient, harness_run: HarnessRun, opened: Connection
+    ):
+        # GIVEN an update and a close that answer the client's SETUP
+        harness_run.stream.after_sent(lambda message: message == SETUP)
+        harness_run.stream.text(FEED_DATA)
+        harness_run.stream.close(1001, "going away")
+
+        # WHEN the client waits, sends another message and waits, then sends its SETUP
+        before = client.next_message(opened)
+        client.say(opened, AUTH_STATE)
+        after_another = client.next_message(opened)
+        client.say(opened, SETUP)
+        answer = client.next_message(opened)
+        with pytest.raises(WebSocketDisconnect) as raised:
+            client.next_message(opened)
+        client.hang_up(opened)
+
+        # THEN nothing reaches it before its SETUP, then the update and the close, in order
+        assert (before, after_another) == (Quiet.SILENT, Quiet.SILENT)
+        assert answer == FEED_DATA
+        assert (raised.value.code, raised.value.reason) == (1001, "going away")
+
+    def test_after_sent_holds_nothing_once_the_client_sent_the_message(
+        self, client: _StreamClient, harness_run: HarnessRun, opened: Connection
+    ):
+        client.say(opened, SETUP)
+        harness_run.stream.after_sent(lambda message: message == SETUP)
+        harness_run.stream.text(KEEPALIVE)
+
+        got = client.next_message(opened)
+        client.hang_up(opened)
+
+        assert got == KEEPALIVE
+
     def test_a_transport_failure_raises_httpx2s_network_error(
         self, client: _StreamClient, harness_run: HarnessRun, opened: Connection
     ):

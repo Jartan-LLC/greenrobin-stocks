@@ -93,8 +93,9 @@ class SyncMethods(SyncCore):
                 POST that asks for an action or can't be used, raise it before the transfer's
                 create request is sent: the error's ``url`` names the request. A reply to the
                 second POST without a usable transfer id, or whose ``source`` or ``sink`` names
-                an account other than the one asked for (ASCII letter case ignored; a value
-                that isn't ASCII counts as another), raises it with the reply as ``body``, and
+                an account other than the one asked for (ASCII letter case ignored; a side or
+                its ``id`` null or absent names none, and any other value that isn't ASCII
+                counts as another), raises it with the reply as ``body``, and
                 its message, not a note, says the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or has an
                 ``account_number`` that isn't a string, or an account's entry holds a value its
@@ -183,8 +184,9 @@ class AsyncMethods(AsyncCore):
                 POST that asks for an action or can't be used, raise it before the transfer's
                 create request is sent: the error's ``url`` names the request. A reply to the
                 second POST without a usable transfer id, or whose ``source`` or ``sink`` names
-                an account other than the one asked for (ASCII letter case ignored; a value
-                that isn't ASCII counts as another), raises it with the reply as ``body``, and
+                an account other than the one asked for (ASCII letter case ignored; a side or
+                its ``id`` null or absent names none, and any other value that isn't ASCII
+                counts as another), raises it with the reply as ``body``, and
                 its message, not a note, says the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or has an
                 ``account_number`` that isn't a string, or an account's entry holds a value its

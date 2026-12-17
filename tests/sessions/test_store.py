@@ -447,12 +447,14 @@ def test_a_save_removes_a_temporary_file_a_killed_save_left_and_nothing_else(
     # GIVEN a file named as a save's new file, and files whose names are close to it
     path = tmp_path / "sessions" / "robinhood.session.json"
     path.parent.mkdir()
-    left = path.parent / ".robinhood.session.json.k3_x9vq0.tmp"
+    left = path.parent / ".robinhood.session.json.3fa09c1e.tmp"
     kept = {
-        ".robinhood2.session.json.k3_x9vq0.tmp",  # another session_name's
-        ".robinhood.session.json.k3_x9vq.tmp",
-        ".robinhood.session.json.k3_x9vq0.bak",
-        "robinhood.session.json.k3_x9vq0.tmp",
+        ".robinhood2.session.json.3fa09c1e.tmp",  # another session_name's
+        ".robinhood.session.json.3fa09c1.tmp",
+        ".robinhood.session.json.3fa09c1e.bak",
+        "robinhood.session.json.3fa09c1e.tmp",
+        # Eight characters, but not the lower-case hex digits a save writes
+        ".robinhood.session.json.backup_1.tmp",
         "notes.tmp",
     }
     for name in [left.name, *kept]:
@@ -464,6 +466,27 @@ def test_a_save_removes_a_temporary_file_a_killed_save_left_and_nothing_else(
     assert not left.exists()
     assert {p.name for p in path.parent.iterdir()} == kept | {path.name, lock_file(path).name}
     assert codec.decode(path.read_bytes()) == FULL
+
+
+def test_a_save_keeps_a_temporary_file_named_in_upper_case_hex(
+    logged_out_client: greenrobin_stocks.Client, tmp_path: Path
+):
+    # GIVEN a directory that tells letter case apart, holding a file named as a save's new file
+    # but in upper-case hex digits
+    path = tmp_path / "sessions" / "robinhood.session.json"
+    path.parent.mkdir()
+    probe = path.parent / "case-probe"
+    probe.touch()
+    if (path.parent / probe.name.upper()).exists():
+        pytest.skip("the directory ignores letter case, so both spellings name one file")
+    probe.unlink()
+    kept = path.parent / ".robinhood.session.json.3FA09C1E.tmp"
+    kept.write_bytes(b"synthetic")
+
+    run_routine(logged_out_client, locked_save(path, FULL))
+
+    # THEN the save leaves it in place
+    assert {p.name for p in path.parent.iterdir()} == {kept.name, path.name, lock_file(path).name}
 
 
 def test_the_new_file_a_save_writes_is_named_as_the_next_save_removes(

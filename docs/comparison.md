@@ -96,14 +96,17 @@ or below the user's value threshold without asking. Its default time in force is
 - `float` is refused for every number sent; the error says to pass a `str` or `Decimal`.
 - With no account number, every method that takes one reads or acts on the default account: the
   one Robinhood marks, or the only listed account. No default, or more than one, raises `DefaultAccountError`.
-- An option record whose id doesn't match the one asked for is refused. A buy marked `credit` or a
-  sell marked `debit` is refused.
+- An option record whose id doesn't match the one asked for is refused. A single-leg option
+  order's direction follows its side: a buy is sent as a debit, a sell as a credit.
 - A trailing stop that would trigger at once is refused.
 - Error messages don't carry the `Authorization` header.
-- A market buy is sent as a limit order at the ask, rounded up, with `preset_percent_limit` 0.05.
-  The library adds nothing above the ask itself. Stock market sells, option market orders and crypto
-  market orders carry no collar.
-- An order by dollar amount, buy or sell, sends the amount, and Robinhood sizes the order.
+- A stock market buy by quantity is sent as a limit order at the ask, rounded up, with
+  `preset_percent_limit` 0.05. The library adds nothing above the ask itself. Stock orders by
+  dollar amount, stock market sells, option market orders and crypto market orders carry no collar.
+- A stock order by dollar amount, buy or sell, is a dollar-based market order: it sends the amount
+  and no quantity or price, and Robinhood sizes the order. An app crypto order by dollar amount
+  sends a quantity worked out from the amount and rounded up to the pair's step, on sells too; one
+  on the Crypto Trading API sends the amount.
 - A spread's net price below $3.00 off the coarsest of its legs' ticks is refused before it is
   sent; at or above $3.00 it is checked for whole cents only
   ([issue 151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)).

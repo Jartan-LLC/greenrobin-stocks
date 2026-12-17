@@ -53,7 +53,7 @@ class Contract:
     symbol: str
     expiration_date: str
     strike: Decimal
-    option_type: str
+    option_type: Literal["call", "put"]
 
 
 def contract_of(instrument: OptionInstrument) -> Contract | None:
@@ -65,7 +65,7 @@ def contract_of(instrument: OptionInstrument) -> Contract | None:
     Returns:
         Its contract, the strike without the record's trailing zeros (``600`` for
         ``600.0000``), as the searches then send it; ``None`` when the record lacks its chain
-        symbol, expiration date, strike or type.
+        symbol, expiration date or strike, or its type is neither ``call`` nor ``put``.
     """
     expires: datetime.date | None = instrument.expiration_date
     symbol, strike, option_type = (
@@ -73,7 +73,7 @@ def contract_of(instrument: OptionInstrument) -> Contract | None:
         instrument.strike_price,
         instrument.type,
     )
-    if symbol is None or expires is None or strike is None or option_type is None:
+    if symbol is None or expires is None or strike is None or option_type not in ("call", "put"):
         return None
     plain = Decimal(format(strike.normalize(), "f"))
     return Contract(symbol, expires.isoformat(), plain, option_type)
@@ -94,7 +94,7 @@ def market_data_batches(client: Client, contract: Contract) -> str:
     found = client.find_options_by_expiration(
         contract.symbol,
         contract.expiration_date,
-        option_type=cast('Literal["call", "put"]', contract.option_type),
+        option_type=contract.option_type,
     )
     options = _quoted(found)
     if options is None:
@@ -121,7 +121,7 @@ def finder_by_strike(client: Client, contract: Contract) -> str:
     found = client.find_options_by_strike(
         contract.symbol,
         contract.strike,
-        option_type=cast('Literal["call", "put"]', contract.option_type),
+        option_type=contract.option_type,
     )
     options = _quoted(found)
     if options is None:

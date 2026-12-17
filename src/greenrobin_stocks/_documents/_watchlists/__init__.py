@@ -18,6 +18,7 @@ from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._documents._watchlists.edits import edit_symbols
 from greenrobin_stocks._documents._watchlists.errors import (
     AmbiguousWatchlistError as AmbiguousWatchlistError,
+    SymbolsNotInWatchlistError as SymbolsNotInWatchlistError,
     UnknownSymbolsError as UnknownSymbolsError,
     UnknownWatchlistError as UnknownWatchlistError,
     WatchlistKindError as WatchlistKindError,
@@ -46,6 +47,7 @@ __all__: list[str] = [  # noqa: RUF022
     "AmbiguousWatchlistError",
     "WatchlistKindError",
     "UnknownSymbolsError",
+    "SymbolsNotInWatchlistError",
 ]
 
 
@@ -210,8 +212,8 @@ class SyncMethods(SyncCore):
                 checked when ``input_symbols`` is empty.
             WatchlistKindError: The list is an options watchlist; nothing is posted. Not
                 checked when ``input_symbols`` is empty.
-            UnknownSymbolsError: The list holds no item under some symbols, which it
-                names; nothing is posted, not even for the symbols it holds.
+            SymbolsNotInWatchlistError: The list holds no item under some symbols, which
+                it names; nothing is posted, not even for the symbols it holds.
             IncompleteResponseError: The list has no ``id``, or an item held under a
                 symbol has no ``object_id``; nothing is posted.
             RequestFailedError: A request failed; no later item is sent, and the items
@@ -306,7 +308,7 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The matched list has no ``id``; nothing is deleted.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
-                nothing is changed.
+                nothing is deleted.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is deleted. Or the DELETE's
                 reply isn't a JSON object; the list may have been deleted.
@@ -477,8 +479,8 @@ class AsyncMethods(AsyncCore):
                 checked when ``input_symbols`` is empty.
             WatchlistKindError: The list is an options watchlist; nothing is posted. Not
                 checked when ``input_symbols`` is empty.
-            UnknownSymbolsError: The list holds no item under some symbols, which it
-                names; nothing is posted, not even for the symbols it holds.
+            SymbolsNotInWatchlistError: The list holds no item under some symbols, which
+                it names; nothing is posted, not even for the symbols it holds.
             IncompleteResponseError: The list has no ``id``, or an item held under a
                 symbol has no ``object_id``; nothing is posted.
             RequestFailedError: A request failed; no later item is sent, and the items
@@ -575,7 +577,7 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The matched list has no ``id``; nothing is deleted.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
-                nothing is changed.
+                nothing is deleted.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is deleted. Or the DELETE's
                 reply isn't a JSON object; the list may have been deleted.

@@ -10,6 +10,7 @@ import importlib
 import inspect
 import pkgutil
 from collections.abc import Callable
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -371,6 +372,21 @@ def test_the_futures_name_header_and_account_read_share_one_module():
     assert futures_routines.PRODUCT is futures_requests.PRODUCT
     assert dict(futures_requests.HEADERS) == {"Rh-Contract-Protected": "true"}
     assert [m.__name__ for m in _futures_modules() if hasattr(m, "HEADERS")] == [home]
+
+
+def test_the_futures_header_is_named_only_where_it_is_bound_and_in_the_event_contract_note():
+    package = Path(greenrobin_stocks.__file__).parent
+
+    naming = sorted(
+        path.relative_to(package).as_posix()
+        for path in package.rglob("*.py")
+        if "Rh-Contract-Protected" in path.read_text(encoding="utf-8")
+    )
+
+    assert naming == [
+        "_futures/_reads/event_contract_routines.py",
+        "_futures/_reads/futures_requests.py",
+    ]
 
 
 # No own name is a name 3.4.16 exported

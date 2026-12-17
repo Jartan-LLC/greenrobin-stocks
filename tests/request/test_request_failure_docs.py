@@ -3,9 +3,9 @@
 The may-have-acted status rule is the one ``noting_outcome`` applies: the statuses whose
 refusal gets the note are read from it here, folded into classes such as ``5xx``, and the error
 guide's "When an order may have been placed" names each class in one paragraph, the only
-paragraph of the guide's request passages that names ``408``. R-9 and the two exceptions that
-used to restate the statuses point to that section instead. ``CLIENT_DOC``,
-``RequestRefusedError`` and ``UnexpectedResponseError`` name each case the request path raises.
+paragraph of the guide's request passages that names ``408``. R-9 and the two exceptions point
+to that section and name no status. ``CLIENT_DOC``, ``RequestRefusedError`` and
+``UnexpectedResponseError`` name each case the request path raises.
 These are structure checks: names and numbers, not phrasing.
 """
 
@@ -34,8 +34,8 @@ CONVENTION = ROOT / "docs" / "api-convention.md"
 
 RULE_HEADING = "When an order may have been placed"
 RULE_ANCHOR = "error-handling.md#when-an-order-may-have-been-placed"
-# The guide's passages this rule's slot holds, by heading.
-SLOT_HEADINGS = (
+# The guide's request passages, by heading.
+REQUEST_HEADINGS = (
     "Which exception to catch",
     RULE_HEADING,
     "RequestRefusedError",
@@ -113,10 +113,10 @@ def test_the_noted_classes_are_the_rule_statuses_and_redirects() -> None:
 
 
 def test_the_guide_states_the_status_rule_in_one_paragraph() -> None:
-    # GIVEN the slot passages' paragraphs that name a 408
+    # GIVEN the request passages' paragraphs that name a 408
     naming = [
         (heading, paragraph)
-        for heading in SLOT_HEADINGS
+        for heading in REQUEST_HEADINGS
         for paragraph in _guide_paragraphs(heading)
         if _names(paragraph, "408")
     ]

@@ -3,6 +3,10 @@
 A NUL character in ``dir_path`` or ``file_name``, or a ``file_name`` whose last part is empty,
 ``.`` or ``..``, raises ``ValueError``; a FIFO or a directory at the CSV's path raises an
 ``OSError``. No reply is registered, so a request sent before the refusal would fail the case.
+
+The last section calls ``csv_name``, which names the CSV, on its own: a NUL character, a last part
+that is empty, ``.`` or ``..``, and, with Windows's separators patched in so that they run on every
+platform, a name ending in a backslash or in a backslash and ``.``.
 """
 
 import os
@@ -13,8 +17,10 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client
+from greenrobin_stocks._inputs import path_input
+from greenrobin_stocks._order_export.files import csv_name
 from tests.conftest import HttpMock
-from tests.documents.fifos import fifos
+from tests.documents.fifos import call_within, fifos
 from tests.order_export.support import files_under
 
 pytestmark = pytest.mark.unit
@@ -34,6 +40,16 @@ class TextPath:
 
     def __fspath__(self) -> str:
         return self._path
+
+
+NO_FILE_NAMES = [
+    pytest.param(".", id="dot"),
+    pytest.param("..", id="dot-dot"),
+    pytest.param("a/..", id="folder-dot-dot"),
+    pytest.param("x/.", id="folder-dot"),
+    pytest.param("./x/.", id="dot-folder-dot"),
+    pytest.param(TextPath(""), id="empty-path"),
+]
 
 
 def export(client: Client, method: str, dir_path: Any, **options: Any) -> Any:
@@ -73,17 +89,7 @@ def test_a_nul_in_dir_path_raises_before_any_request(
 
 
 @pytest.mark.parametrize("method", EXPORTS)
-@pytest.mark.parametrize(
-    "name",
-    [
-        pytest.param(".", id="dot"),
-        pytest.param("..", id="dot-dot"),
-        pytest.param("a/..", id="folder-dot-dot"),
-        pytest.param("x/.", id="folder-dot"),
-        pytest.param("./x/.", id="dot-folder-dot"),
-        pytest.param(TextPath(""), id="empty-path"),
-    ],
-)
+@pytest.mark.parametrize("name", NO_FILE_NAMES)
 def test_a_file_name_ending_in_no_file_name_raises_before_any_request(
     client: Client, http: HttpMock, tmp_path: Path, method: str, name: str | os.PathLike[str]
 ):
@@ -106,7 +112,7 @@ def test_a_fifo_at_the_csv_path_raises_before_any_request(
     os.mkfifo(target)
 
     with pytest.raises(OSError, match=r"^the file to replace isn't a regular file") as raised:
-        export(client, method, tmp_path, file_name="out")
+        call_within(target, lambda: export(client, method, tmp_path, file_name="out"))
 
     assert str(tmp_path) not in str(raised.value)
     assert http.calls == []
@@ -128,3 +134,33 @@ def test_a_directory_at_the_csv_path_raises_before_any_request(
     assert http.calls == []
     assert target.is_dir()
     assert files_under(tmp_path) == ["out.csv"]
+
+
+# csv_name on its own
+
+
+def test_a_csv_name_holding_a_nul_raises_without_echoing_it():
+    with pytest.raises(ValueError, match=r"^file_name must not hold a NUL character$") as raised:
+        csv_name("stock", "x\0y", 0.0)
+
+    assert "x\0y" not in str(raised.value)
+
+
+@pytest.mark.parametrize("name", NO_FILE_NAMES)
+def test_a_csv_name_ending_in_no_file_name_raises(name: str | os.PathLike[str]):
+    with pytest.raises(ValueError, match=r"^file_name must end in a file name: "):
+        csv_name("stock", name, 0.0)
+
+
+def test_a_csv_name_ending_in_a_windows_separator_raises(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(path_input, "_SEPARATORS", ("\\", "/"))
+
+    with pytest.raises(ValueError, match=r"^file_name must end in a file name, not a separator$"):
+        csv_name("stock", "reports\\", 0.0)
+
+
+def test_a_csv_name_ending_in_a_windows_dot_part_raises(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(path_input, "_SEPARATORS", ("\\", "/"))
+
+    with pytest.raises(ValueError, match=r"^file_name must end in a file name: "):
+        csv_name("stock", "x\\.", 0.0)

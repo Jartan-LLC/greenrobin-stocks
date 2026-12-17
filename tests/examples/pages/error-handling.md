@@ -352,6 +352,10 @@ sent to it.
 order call that raises it sent no order. `symbol` holds the symbol as sent, trimmed and
 upper-cased. Check the symbol.
 
+Two subclasses name several symbols Robinhood doesn't know:
+[`UnknownQuoteSymbolsError`](#unknownquotesymbolserror), for a quote subscription, and
+[`UnknownSymbolsError`](#unknownsymbolserror), for a watchlist addition.
+
 ### UnknownMarketError
 
 [`UnknownMarketError`](project:#greenrobin_stocks.UnknownMarketError) derives from
@@ -453,11 +457,18 @@ and nothing is posted: the library doesn't add or remove items on one.
 ### UnknownSymbolsError
 
 [`UnknownSymbolsError`](project:#greenrobin_stocks.UnknownSymbolsError) derives from
-`UnknownSymbolError`, so `except UnknownSymbolError` catches it too. Some of the symbols a
-watchlist edit asked for can't be edited, so the watchlist was not changed, not even for the other
-symbols: `post_symbols_to_watchlist` raises it for symbols Robinhood doesn't know, and
-`delete_symbols_from_watchlist` for symbols the list holds no item under. `symbols` lists every
-such symbol, and `symbol` holds the first of them. Remove them and edit again.
+`UnknownSymbolError`, so `except UnknownSymbolError` catches it too. Robinhood doesn't know some
+of the symbols `post_symbols_to_watchlist` asked to add, so the watchlist was not changed, not
+even for the symbols it knows. `symbols` lists every unknown symbol, and `symbol` holds the first
+of them. Remove them and add again.
+
+### SymbolsNotInWatchlistError
+
+[`SymbolsNotInWatchlistError`](project:#greenrobin_stocks.SymbolsNotInWatchlistError) derives
+from `GreenrobinStocksError`, not `UnknownSymbolError`: Robinhood may know the symbols. The
+watchlist holds no item under some of the symbols `delete_symbols_from_watchlist` asked to remove,
+so the watchlist was not changed, not even for the symbols it holds. `name` holds the list's name
+and `symbols` every symbol it doesn't hold. Leave them out and call again.
 
 ### UnknownContractError
 

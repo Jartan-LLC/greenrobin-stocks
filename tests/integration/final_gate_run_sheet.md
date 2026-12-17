@@ -470,7 +470,8 @@ back.<!-- end copy -->
     `, batch size not crossed` and the batching stays proven offline. A read that fails prints
     `failed, <exception type>, status <n>` and the run goes on; when Robinhood doesn't know the
     symbol, `option market data batches: symbol unknown`. Without the contract's expiration,
-    strike or type in its record, `skipped, XSP option's contract incomplete`.
+    strike, or a type of `call` or `put` in its record,
+    `skipped, XSP option's contract incomplete`.
 - option finder by strike and type — the XSP options of the contract's strike and type,
   through `find_options_by_strike`.
   - Purpose: every option the finder returns has the strike and type asked.
@@ -480,7 +481,8 @@ back.<!-- end copy -->
     Any other count off is a finding to report. A read that fails prints
     `failed, <exception type>, status <n>` and the run goes on; when Robinhood doesn't know the
     symbol, `option finder by strike and type: symbol unknown`. Without the contract's
-    expiration, strike or type in its record, `skipped, XSP option's contract incomplete`.
+    expiration, strike, or a type of `call` or `put` in its record,
+    `skipped, XSP option's contract incomplete`.
 - index chain — the XSP chain, through `get_chains("XSP")`, which reads the index's
   `indexes/` record and then each chain it lists.
   - Purpose: the library looks up an index's option chain live: `get_chains("XSP")` answers
@@ -489,7 +491,8 @@ back.<!-- end copy -->
   - Session: none.
   - Expected answer: `index chain: XSP chain, <n> expiration dates`. A read that fails prints
     `failed, <exception type>, status <n>` and the run goes on. Without the contract's
-    expiration, strike or type in its record, `skipped, XSP option's contract incomplete`.
+    expiration, strike, or a type of `call` or `put` in its record,
+    `skipped, XSP option's contract incomplete`.
 - option orders account filter — `options/orders/` read twice with a raw GET, its
   `account_numbers` blank and then naming the gate account and one other account of the login
   joined by a comma, then the gate account's option order history through
@@ -845,9 +848,8 @@ back.<!-- end copy -->
       `stopped at <step>: deposited into another account`, so no further money step is
       offered. Tell the owner.
     - `sent, account not shown`: that form isn't confirmed.
-    - `sent, no record`, or any `rejected` or `unconfirmed` line: the transfer may have been
-      made. Read the bank transfers in the app before any new transfer
-      ([After a stop](#after-a-stop)).
+    - Any `rejected` or `unconfirmed` line: the transfer may have been made. Read the bank
+      transfers in the app before any new transfer ([After a stop](#after-a-stop)).
     - `rejected, RequestRefusedError, status <n>` and its reason line: Robinhood's 4xx
       refusal, any but a 408 or 409. A refusal doesn't show which account Robinhood records
       the money against, so a `rejected` deposit doesn't count as run.
@@ -919,10 +921,10 @@ back.<!-- end copy -->
       stored session couldn't be renewed after the withdrawal was sent. The run stops at once
       with the setup command to run and `money may have moved: <step>`; read the bank
       transfers in the app before a re-run.
-    - `sent, no record`, or any `rejected` or `unconfirmed` line, worded as the deposit's are:
-      the transfer may have been made ([After a stop](#after-a-stop)). A `rejected` or
-      `unconfirmed` withdrawal doesn't count as run either. `skipped, not sent, <exception
-      type>, no status` means what it does for the deposit: nothing was sent.
+    - Any `rejected` or `unconfirmed` line, worded as the deposit's are: the transfer may have
+      been made ([After a stop](#after-a-stop)). A `rejected` or `unconfirmed` withdrawal
+      doesn't count as run either. `skipped, not sent, <exception type>, no status` means
+      what it does for the deposit: nothing was sent.
     - Skipped as the deposit is without a usable link, and with
       `skipped, cash available for withdrawal short of $1` or
       `skipped, withdrawable cash not read`.
@@ -1040,8 +1042,8 @@ back.<!-- end copy -->
   - Session: regular hours.
   - Expected answer: `XSP buy limit by contract: rested (state <word>), cancel confirmed`, read
     as the XSP buy limit's. A rejection stops the run ([After a stop](#after-a-stop)); without the
-    contract's expiration, strike or type in its record, `skipped, XSP option's contract
-    incomplete`.
+    contract's expiration, strike, or a type of `call` or `put` in its record,
+    `skipped, XSP option's contract incomplete`.
 - XSP buy limit with quantity 1.0 — the buy limit by contract once more, its quantity the
   string `"1.0"`, which the library sends as written.
   - Purpose: whether Robinhood takes a whole quantity written with a decimal point.
@@ -1392,8 +1394,8 @@ contract meets the rule, the steps that need it are skipped with the reason.
 
 `make test-integration` runs the `stream_quotes` read with the other reads. It subscribes to
 SPY's quotes and reads for 160 seconds, then subscribes to BRK.B's quotes on their own and reads
-for another 160, so it takes about 320 seconds. Run it in regular hours, when both quotes change
-many times a minute.
+until the first update, for at most 90 seconds, so it takes about 160 to 250 seconds. Run it in
+regular hours, when both quotes change many times a minute.
 
 The SPY read alone passes or fails the case. It passes with `stream_quotes: <n> items` and the
 updates' fields. When no update arrived in the 160 seconds it fails with
@@ -1404,10 +1406,11 @@ The BRK.B read checks that a share-class symbol streams: the library subscribes 
 stream spells it, `BRK/B`, and gives its updates the symbol `BRK.B`. It never fails the case,
 and prints one more line, holding no value:
 
-- `stream_quotes: share class: updates arrived`: BRK.B's updates arrived.
-- `stream_quotes: share class: no update in 160 s`: the stream stayed open but gave no BRK.B
-  update. The library drops an event under a spelling it didn't subscribe, so the stream may
-  have stopped spelling `BRK.B` as `BRK/B`.
+- `stream_quotes: share class: updates arrived`: a BRK.B update arrived.
+- `stream_quotes: share class: no update in 90 s`: the stream gave no BRK.B update, or went
+  silent: 90 seconds is shorter than the 150 after which a silent stream ends, and the SPY read
+  has already shown the stream lasts past those. The library drops an event under a spelling
+  it didn't subscribe, so the stream may have stopped spelling `BRK.B` as `BRK/B`.
 - `stream_quotes: share class: unknown to the quotes lookup`: Robinhood's quotes lookup doesn't
   know `BRK.B` (`UnknownQuoteSymbolsError`), so nothing was subscribed.
 - `stream_quotes: share class: ended: <end>` or `stream_quotes: share class: raised <type>`:
@@ -1460,7 +1463,7 @@ stops the run, as during any other read.
 apart from the order steps above. It places no order and changes nothing on the account. It
 logs in from the stored session as `make test-integration` does and runs each of the live
 suite's read cases once, the [quote stream read](#quote-stream-read) among them, so a run that
-passes takes at least 320 seconds. It doesn't run the refresh case, the quiet-stream probe or
+passes takes at least 160 seconds. It doesn't run the refresh case, the quiet-stream probe or
 the check for read methods without a case.
 
 Run it in regular hours, as the quote stream read needs: outside them, or on a market holiday,

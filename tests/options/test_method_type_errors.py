@@ -1,12 +1,12 @@
 """Every argument refusal of the option methods that run the lookups' checks names the method.
 
-Eight public methods run their argument checks through one boundary: each refusal, of a
-symbol, a day, a strike, an option type, a required filter, a profit keyword or a
-historicals argument, raises the class its rule raises alone, with the rule's own message
-led by the method, as ``name(): ``, and before any request. Each case's expected class and
-message come from calling that rule with the same value, so the test holds the lead, not
-the rules' wording. Methods outside the eight, and Python's own unknown-keyword message,
-keep their messages unled.
+The public methods in ``METHODS`` run their argument checks through one boundary: each
+refusal, of a symbol, a day, a strike, an option type, a required filter, a profit keyword or a
+historicals argument, raises the class its rule raises alone, with the rule's own message led
+by the method, as ``name(): ``, and before any request. Each case's expected class and message
+come from calling that rule with the same value, so the test holds the lead, not the rules'
+wording. Methods outside ``METHODS``, and Python's own unknown-keyword message, keep their
+messages unled.
 """
 
 import datetime

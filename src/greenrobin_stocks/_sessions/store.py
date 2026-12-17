@@ -86,9 +86,9 @@ def save_failure(saving: Routine[None]) -> Routine[str | None]:
 
 
 def _remove_left_over(path: Path) -> None:
-    # ``write_private`` puts eight random hex digits between the target's name and
+    # ``write_private`` puts eight random lower-case hex digits between the target's name and
     # ``.tmp``, so only its files match.
-    left_over = re.compile(rf"\.{re.escape(path.name)}\.[a-z0-9_]{{8}}\.tmp")
+    left_over = re.compile(rf"\.{re.escape(path.name)}\.[0-9a-f]{{8}}\.tmp")
     try:
         entries = list(path.parent.iterdir())
     except OSError:

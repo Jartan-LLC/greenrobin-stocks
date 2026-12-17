@@ -22,6 +22,7 @@ from greenrobin_stocks import (
     Client,
     GreenrobinStocksError,
     OptionWatchlistItem,
+    SymbolsNotInWatchlistError,
     UnknownSymbolsError,
     UnknownWatchlistError,
     Watchlist,
@@ -102,9 +103,9 @@ RAISES = {
         "IncompleteResponseError",
         "LoginRequiredError",
         "RequestFailedError",
+        "SymbolsNotInWatchlistError",
         "TypeError",
         "UnexpectedResponseError",
-        "UnknownSymbolsError",
         "UnknownWatchlistError",
         "UnreadableFieldError",
         "ValueError",
@@ -135,6 +136,7 @@ EXPORTS = [
     "AmbiguousWatchlistError",
     "WatchlistKindError",
     "UnknownSymbolsError",
+    "SymbolsNotInWatchlistError",
 ]
 
 # The package-private names every watchlist module imports from lists.py.
@@ -359,6 +361,66 @@ def test_the_unknown_symbols_error_comes_back_whole(
     assert type(rebuilt) is UnknownSymbolsError
     assert str(rebuilt) == message
     assert vars(rebuilt) == vars(error) == {"symbols": expected, "symbol": "ZZZZ"}
+
+
+def test_the_unknown_symbols_error_takes_no_removal_flag():
+    with pytest.raises(TypeError, match="unexpected keyword argument 'removal'"):
+        UnknownSymbolsError(["ZZZZ"], removal=True)  # pyright: ignore[reportCallIssue] -- the removed argument under test
+
+
+# The removal's error: symbols the list doesn't hold, which Robinhood may know
+
+NOT_HELD_CASES = [
+    pytest.param(
+        ["ZZZZ", "YYYY"],
+        ("ZZZZ", "YYYY"),
+        "the watchlist 'Tech' doesn't hold the symbols 'ZZZZ', 'YYYY'; it was not changed",
+        id="two",
+    ),
+    pytest.param(
+        iter(["ZZZZ"]),
+        ("ZZZZ",),
+        "the watchlist 'Tech' doesn't hold the symbol 'ZZZZ'; it was not changed",
+        id="one-from-an-iterator",
+    ),
+]
+
+
+def test_the_not_in_watchlist_error_is_no_unknown_symbol_error():
+    assert SymbolsNotInWatchlistError.__bases__ == (GreenrobinStocksError,)
+    assert not issubclass(SymbolsNotInWatchlistError, greenrobin_stocks.UnknownSymbolError)
+
+
+@pytest.mark.parametrize(("symbols", "expected", "message"), NOT_HELD_CASES)
+def test_the_not_in_watchlist_error_carries_the_name_and_every_symbol(
+    symbols: Iterable[str], expected: tuple[str, ...], message: str
+):
+    error = SymbolsNotInWatchlistError("Tech", symbols)
+
+    assert vars(error) == {"name": "Tech", "symbols": expected}
+    assert str(error) == message
+    assert error.args == (message,)
+
+
+@pytest.mark.parametrize(
+    "round_trip", [pickled, copy.copy, copy.deepcopy], ids=["pickle", "copy", "deepcopy"]
+)
+@pytest.mark.parametrize(
+    ("expected", "message"),
+    [pytest.param(*case.values[1:], id=case.id) for case in NOT_HELD_CASES],
+)
+def test_the_not_in_watchlist_error_comes_back_whole(
+    round_trip: Callable[[SymbolsNotInWatchlistError], SymbolsNotInWatchlistError],
+    expected: tuple[str, ...],
+    message: str,
+):
+    error = SymbolsNotInWatchlistError("Tech", expected)
+
+    rebuilt = round_trip(error)
+
+    assert type(rebuilt) is SymbolsNotInWatchlistError
+    assert str(rebuilt) == message
+    assert vars(rebuilt) == vars(error) == {"name": "Tech", "symbols": expected}
 
 
 def test_the_edit_reply_declares_no_field_and_keeps_the_reply():

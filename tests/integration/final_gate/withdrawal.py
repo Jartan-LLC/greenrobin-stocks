@@ -36,7 +36,6 @@ from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
     ACCOUNT_NOT_SHOWN,
-    NO_RECORD,
     ROUTING_NOTE,
     TransferCall,
     account_outcome,
@@ -126,8 +125,6 @@ def run_withdrawal(step: Step, context: TransferContext) -> StepEnd:
         if refused_for_another_account(record.error, account.number):
             return dataclasses.replace(ended, then=Stops(OTHER_ACCOUNT))
         return ended
-    if record is None:
-        return StepEnd(sent(NO_RECORD))
     try:
         return _read_back(client, record, account.number)
     except FullLoginRequiredError as exc:

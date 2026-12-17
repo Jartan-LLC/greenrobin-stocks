@@ -199,13 +199,19 @@ def test_a_model_pickles_by_the_root_path_and_comes_back_whole():
 
 def test_an_exception_pickles_by_the_root_path_and_comes_back_whole():
     error = UnknownWatchlistError("Tech")
+    recorder = Recorder(pickle.dumps(error))
 
-    rebuilt, classes = loaded(pickle.dumps(error))
+    rebuilt = recorder.load()
 
     assert type(rebuilt) is UnknownWatchlistError
     assert rebuilt.name == "Tech"
     assert str(rebuilt) == str(error)
-    assert classes == [(ROOT, "UnknownWatchlistError")]
+    # Every global the pickle names, functions included: the class by the root path, and the
+    # rebuild function by the private path the seam's docstring says it keeps.
+    assert sorted((module, name) for module, name, _ in recorder.found) == [
+        (ROOT, "UnknownWatchlistError"),
+        ("greenrobin_stocks._core.errors", "_rebuilt"),
+    ]
 
 
 # The step on a namespace of its own

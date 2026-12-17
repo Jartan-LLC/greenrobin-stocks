@@ -31,12 +31,12 @@ trigger decides whether to renew, and ``renew`` decides how. Under the session f
    later renewal sends it again. Robinhood's new pair, stamped with the time its answer
    arrived, is adopted and saved to the file, a save that succeeds making it the synced pair;
    a 429 or 503 raises ``RetryLaterError``, and a failure before the connection was made
-   raises the request path's exception (``unsent``), each with the session unchanged. Before the lock is released, so that the callers waiting for it
-   see the hold, a 429 or 503 holds ``stale`` off, whichever trigger sent the refresh, and so
-   does a connection failure of the keep-alive's refresh, for the ``retry_after`` of the
-   ``RetryLaterError``, at least ``KEEP_ALIVE_RETRY_SECONDS`` and at most
-   ``MAX_RENEWAL_HOLD_SECONDS``. Any other failure, or an answer without a new pair, marks
-   ``stale`` dead and raises ``FullLoginRequiredError``.
+   raises the request path's exception (``unsent``), each with the session unchanged. Before
+   the lock is released, so that the callers waiting for it see the hold, a 429 or 503 holds
+   ``stale`` off, whichever trigger sent the refresh, and so does a connection failure of the
+   keep-alive's refresh, for the ``retry_after`` of the ``RetryLaterError``, at least
+   ``KEEP_ALIVE_RETRY_SECONDS`` and at most ``MAX_RENEWAL_HOLD_SECONDS``. Any other failure,
+   or an answer without a new pair, marks ``stale`` dead and raises ``FullLoginRequiredError``.
 
 A pair marked dead stays the current one: the client stays logged in and its header and file
 are left as they are, so each later renewal of it raises without sending, until a login

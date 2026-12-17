@@ -1,8 +1,9 @@
 """The chart read as models: the series, its span list, its points and their amounts.
 
 The cases through the method run on ``Client`` and ``AsyncClient``, reading the default
-account, whose chart the synthetic answer is. The builder's and the epoch reader's own cases call them directly, since only there
-can a test hold the received objects whose identity ``.raw`` keeps.
+account, whose chart the synthetic answer is. The builder's and the epoch reader's own cases
+call them directly, since only there can a test hold the received objects whose identity
+``.raw`` keeps.
 """
 
 import datetime

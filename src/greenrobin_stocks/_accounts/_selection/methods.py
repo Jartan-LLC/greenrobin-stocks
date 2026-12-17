@@ -88,7 +88,8 @@ class SyncMethods(SyncCore):
                 has an ``account_number`` that isn't a string; or, without ``account_number``, the
                 default account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
-                or links off Robinhood's hosts.
+                or links off Robinhood's hosts; or the portfolio is of another account than the
+                one read, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """
@@ -171,7 +172,8 @@ class AsyncMethods(AsyncCore):
                 has an ``account_number`` that isn't a string; or, without ``account_number``, the
                 default account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
-                or links off Robinhood's hosts.
+                or links off Robinhood's hosts; or the portfolio is of another account than the
+                one read, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """

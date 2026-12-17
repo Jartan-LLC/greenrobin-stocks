@@ -58,10 +58,10 @@ from greenrobin_stocks._options._lookups.search import (
     find_contract as find_contract,
     fits as fits,
     is_active as is_active,
-    matches as matches,
     option_for_contract as option_for_contract,
     search_symbol as search_symbol,
     tradable_options as tradable_options,
+    was_asked as was_asked,
 )
 from greenrobin_stocks._options._lookups.tickers import marker_if_unknown as marker_if_unknown
 from greenrobin_stocks._options._lookups.urls import (

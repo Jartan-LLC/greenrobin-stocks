@@ -46,9 +46,10 @@ def send_futures_cancel(state: ClientState, order_id: object) -> Routine[Futures
         IncompleteResponseError: The futures account has no id; nothing is sent after the
             accounts read.
         RequestFailedError: The cancel failed; only a 401 resends it. Once the POST was sent,
-            a failure other than a 4xx refusal (a 408 and a 409 included) carries the note that
-            the cancel may have been accepted. Also as ``request`` raises it.
-        UnexpectedResponseError: As ``cancel_reply`` raises it, with no note.
+            every failure carries the note that the cancel may have been accepted, except a 4xx
+            refusal other than a 408 or a 409. Also as ``request`` raises it.
+        UnexpectedResponseError: As ``resolve_futures_account`` raises it, before any cancel
+            is sent; or as ``cancel_reply`` raises it, with no note.
         UnreadableFieldError: The futures account holds a value a field can't read; no
             cancel is sent.
     """

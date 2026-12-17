@@ -26,6 +26,8 @@ class GreenrobinStocksError(Exception):
 
 
 def _rebuilt(cls: type[_Error], args: tuple[object, ...]) -> _Error:
+    # Every exception pickle names this function by module and name: moving or renaming it
+    # stops exceptions pickled earlier from loading.
     # Skips ``__init__``: the message in ``args`` is already built, and the attributes
     # come back from the state ``__reduce__`` passes beside it.
     error = cls.__new__(cls)

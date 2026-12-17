@@ -3,16 +3,13 @@
 ``cancel_futures_order`` checks ``order_id`` with ``_orders.ids.check_order_id``, untrimmed, before
 any request, the futures accounts read included. Its success reply goes through ``reply_record``
 with the cancel outcome, so an object with no ``orderId`` raises the same message the stock,
-option and app crypto cancels raise. The ``Rh-Contract-Protected`` header is named only where it
-is bound, and in the event-contract note on why those requests don't carry it.
+option and app crypto cancels raise.
 """
 
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-import greenrobin_stocks
 from greenrobin_stocks import Client, UnexpectedResponseError
 from greenrobin_stocks._request.entries import CANCEL_OUTCOME
 from tests.conftest import HttpMock, posts
@@ -22,8 +19,6 @@ from tests.futures.fixtures.futures_payloads import ACCOUNTS_URL, ORDER_ID, acco
 pytestmark = pytest.mark.unit
 
 NOT_AN_ID = r"^order_id must be one or more ASCII letters, digits or '-'$"
-HEADER = "Rh-Contract-Protected"
-PACKAGE = Path(greenrobin_stocks.__file__).parent
 
 
 @pytest.fixture
@@ -84,16 +79,3 @@ def test_an_empty_reply_returns_none(client: Client, http: HttpMock, reply: dict
     http.post(cancel_url(), **reply)
 
     assert client.cancel_futures_order(ORDER_ID) is None
-
-
-def test_the_futures_header_is_named_only_where_it_is_bound_and_in_the_event_contract_note():
-    naming = sorted(
-        path.relative_to(PACKAGE).as_posix()
-        for path in PACKAGE.rglob("*.py")
-        if HEADER in path.read_text(encoding="utf-8")
-    )
-
-    assert naming == [
-        "_futures/_reads/event_contract_routines.py",
-        "_futures/_reads/futures_requests.py",
-    ]

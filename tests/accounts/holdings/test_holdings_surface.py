@@ -196,14 +196,15 @@ def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
 # The cases of a record of another account, and of an unreadable dividend
 CASES = {
     "build_holdings": (
-        "or a position is of another account, or names none; or, with ``with_dividends=True``, "
-        "a dividend is of another account, or names none.",
+        "or a position or the portfolio is of another account, or names none; or, with "
+        "``with_dividends=True``, a dividend is of another account, or names none.",
         "or, with ``with_dividends=True``, a paid or reinvested dividend has no amount",
         "a dividend isn't a JSON object or its ``account`` isn't text",
     ),
     "build_all_holdings": (
-        "or a position read for one account is of another, or names none; or, with "
-        "``with_dividends=True``, a dividend read for one account is of another, or names none.",
+        "or a position or a portfolio read for one account is of another, or names none; or, "
+        "with ``with_dividends=True``, a dividend read for one account is of another, or names "
+        "none.",
         "or, with ``with_dividends=True``, a paid or reinvested dividend has no amount",
         "a dividend isn't a JSON object or its ``account`` isn't text",
     ),

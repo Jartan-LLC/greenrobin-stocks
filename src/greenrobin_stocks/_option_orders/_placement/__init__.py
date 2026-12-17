@@ -88,10 +88,11 @@ and it fills at the market price. It is good for the day by default, and ``"gtc"
 for it.
 
 ``quantity`` is a positive whole number, of contracts for a single leg and of spreads for a
-spread. ``position_effect`` is ``"open"`` or ``"close"``. A single leg's direction follows
-its side: a buy is sent as a debit and a sell as a credit. ``time_in_force`` is ``"gtc"`` (good till cancelled), ``"gfd"`` (good for the day, the
-default), ``"ioc"`` or ``"opg"``. ``account_number`` names the account to place the order in;
-``None`` uses the default account, the one Robinhood marks or the only listed account.
+spread. ``position_effect`` is ``"open"`` or ``"close"``. A single leg's direction follows its
+side: a buy is sent as a debit and a sell as a credit. ``time_in_force`` is ``"gtc"`` (good till
+cancelled), ``"gfd"`` (good for the day, the default), ``"ioc"`` or ``"opg"``.
+``account_number`` names the account to place the order in; ``None`` uses the default account,
+the one Robinhood marks or the only listed account.
 
 An order that opens a position, or a spread leg that does, is refused with ``ValueError`` when
 its option's ``tradability`` isn't ``"tradable"``, and raises ``IncompleteResponseError`` when

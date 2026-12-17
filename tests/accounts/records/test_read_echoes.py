@@ -1,11 +1,11 @@
 """The single-account reads refuse an answer that names another account, or none.
 
-An order lot, the day-trade record and the portfolio history each echo the account they are
-of. Each read checks that echo against the account it was sent for, as the listing it read
-spells it, ignoring letter case as a given number is matched. An answer naming another listed
-account, or none, raises ``UnexpectedResponseError`` with ``status`` ``None`` and the record as
-``body``, after one read past the listing. Every case runs on ``Client`` and ``AsyncClient``
-through the harness.
+An order lot, the day-trade record, the portfolio history and the portfolio each echo the
+account they are of. Each read checks that echo against the account it was sent for, as the
+listing it read spells it, ignoring letter case as a given number is matched. An answer naming
+another listed account, or none, raises ``UnexpectedResponseError`` with ``status`` ``None`` and
+the record as ``body``, after one read past the listing. Every case runs on ``Client`` and
+``AsyncClient`` through the harness.
 """
 
 from typing import Any
@@ -26,13 +26,16 @@ from tests.accounts.records.lot_support import (
 from tests.accounts.records.support import (
     FIRST,
     LISTING_REQUEST,
+    PORTFOLIOS,
     SECOND,
     THIRD,
+    account_url,
     accounts,
     answer_listing,
     answer_pages,
     get,
     load,
+    portfolio,
     sent,
 )
 from tests.conftest import HttpMock
@@ -242,13 +245,84 @@ def test_a_history_naming_the_account_in_another_letter_case_reads(client: Clien
     assert history.sent(http) == [history.LISTING_REQUEST, history.history_request(LETTERED)]
 
 
+# The portfolio, read on its own and by the account summary
+
+PORTFOLIO_READS = [
+    pytest.param("load_portfolio_profile", id="load_portfolio_profile"),
+    pytest.param("build_user_profile", id="build_user_profile"),
+]
+# A portfolio's ``account`` that isn't the account read: another listed account, none, or a URL
+# that names no account.
+PORTFOLIO_NOT_THE_ACCOUNT_READ = [
+    pytest.param(account_url(THIRD), id="another-account"),
+    pytest.param(None, id="null"),
+    pytest.param(REMOVED, id="absent"),
+    pytest.param(f"{PORTFOLIOS}{SECOND}/", id="not-an-account-url"),
+]
+
+
+def portfolio_url(number: str) -> str:
+    return f"{PORTFOLIOS}{number}/"
+
+
+@pytest.mark.parametrize("method", PORTFOLIO_READS)
+@pytest.mark.parametrize("echo", PORTFOLIO_NOT_THE_ACCOUNT_READ)
+def test_a_portfolio_naming_another_account_raises_after_one_read(
+    client: Client, http: HttpMock, method: str, echo: object
+):
+    record = edited(portfolio(SECOND), account=echo)
+    answer_listing(http, accounts())
+    http.get(portfolio_url(SECOND), json=record)
+
+    with pytest.raises(UnexpectedResponseError) as raised_error:
+        getattr(client, method)(account_number=SECOND)
+
+    assert_refused(raised_error, "the portfolio", record)
+    assert sent(http) == [LISTING_REQUEST, get(portfolio_url(SECOND))]
+
+
+@pytest.mark.parametrize("method", PORTFOLIO_READS)
+def test_the_default_accounts_portfolio_naming_another_account_raises(
+    client: Client, http: HttpMock, method: str
+):
+    record = portfolio(SECOND)
+    answer_listing(http, accounts())
+    http.get(portfolio_url(FIRST), json=record)
+
+    with pytest.raises(UnexpectedResponseError) as raised_error:
+        getattr(client, method)()
+
+    assert_refused(raised_error, "the portfolio", record)
+    assert sent(http) == [LISTING_REQUEST, get(portfolio_url(FIRST))]
+
+
+def test_a_portfolio_naming_the_account_in_another_letter_case_reads(
+    client: Client, http: HttpMock
+):
+    record = portfolio(LETTERED_LOWER)
+    answer_listing(http, lettered_listing())
+    http.get(portfolio_url(LETTERED), json=record)
+
+    result = client.load_portfolio_profile(account_number=LETTERED)
+
+    assert result.raw == record
+    assert sent(http) == [LISTING_REQUEST, get(portfolio_url(LETTERED))]
+
+
 # The Raises entries
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
 @pytest.mark.parametrize(
     "name",
-    ["get_selected_tax_lots", "get_closed_tax_lots", "get_day_trades", "get_historical_portfolio"],
+    [
+        "get_selected_tax_lots",
+        "get_closed_tax_lots",
+        "get_day_trades",
+        "get_historical_portfolio",
+        "load_portfolio_profile",
+        "build_user_profile",
+    ],
 )
 def test_each_reads_raises_names_unexpected_response_error(cls: type, name: str):
     assert UnexpectedResponseError in raised(getattr(cls, name))

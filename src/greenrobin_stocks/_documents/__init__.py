@@ -7,9 +7,9 @@ fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct
 The slot is composed from sub-packages, each with its own mixins and ``__all__``:
 ``_account_documents`` (the document list and downloads) and ``_watchlists`` (watchlist reads
 and edits). This module is their only composition: the mixins derive from the sub-packages'
-mixins in that order, and ``__all__`` merges their lists in the same order. Importing fails, naming the member or class, when two sub-packages
-define the same member, a sub-package defines a member the core base has, or two
-sub-packages export the same class.
+mixins in that order, and ``__all__`` merges their lists in the same order. Importing fails,
+naming the member or class, when two sub-packages define the same member, a sub-package
+defines a member the core base has, or two sub-packages export the same class.
 ``_keys`` reads the fields the filtered reads and the watchlist name match decide on, so
 each builds only the records it keeps.
 """

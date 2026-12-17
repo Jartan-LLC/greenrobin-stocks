@@ -208,10 +208,10 @@ def _read_pair(
         refused = error
     else:
         if isinstance(pair, UnknownSymbol):
-            raise UnknownCryptoPairError(symbol=str(symbol))
+            raise UnknownCryptoPairError(symbol=str(symbol), noun="symbol")
         return pair
     # Raised once the handler has exited, so it chains the refusal alone.
-    raise UnknownCryptoPairError(symbol=str(symbol)) from refused
+    raise UnknownCryptoPairError(symbol=str(symbol), noun="symbol") from refused
 
 
 def _placed_order(answer: Answer, sent: dict[str, JSONValue]) -> CryptoApiOrder:

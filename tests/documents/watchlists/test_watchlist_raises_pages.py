@@ -18,7 +18,7 @@ CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="Asyn
 PAGING = "A page isn't a page of results, or links off Robinhood's hosts"
 
 # What each list reader's entry says was sent when the page fails: the reads send no write,
-# the edits post nothing, and rename and delete change nothing.
+# the edits post nothing, rename changes nothing and delete deletes nothing.
 PAGE_READERS: dict[str, str | None] = {
     "get_all_watchlists": None,
     "get_watchlist_by_name": None,
@@ -26,7 +26,7 @@ PAGE_READERS: dict[str, str | None] = {
     "post_symbols_to_watchlist": "nothing is posted",
     "delete_symbols_from_watchlist": "nothing is posted",
     "rename_watchlist": "nothing is changed",
-    "delete_watchlist": "nothing is changed",
+    "delete_watchlist": "nothing is deleted",
 }
 
 

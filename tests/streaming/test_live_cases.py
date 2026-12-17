@@ -42,7 +42,10 @@ UPDATES = [
     build(StockQuoteUpdate, {"symbol": "SPY", "bid_price": "1.25"}),
     build(StockQuoteUpdate, {"symbol": "SPY", "ask_price": "1.30"}),
 ]
-SHARE_CLASS_UPDATES = [build(StockQuoteUpdate, {"symbol": "BRK.B", "bid_price": "500.10"})]
+SHARE_CLASS_UPDATES = [
+    build(StockQuoteUpdate, {"symbol": "BRK.B", "bid_price": "500.10"}),
+    build(StockQuoteUpdate, {"symbol": "BRK.B", "ask_price": "500.20"}),
+]
 
 
 class FakeStream:
@@ -51,6 +54,7 @@ class FakeStream:
     def __init__(self, updates: list[StockQuoteUpdate]) -> None:
         self._updates = list(updates)
         self.closes = 0
+        self.read = 0
 
     def __enter__(self) -> "FakeStream":
         return self
@@ -60,6 +64,7 @@ class FakeStream:
 
     def __iter__(self) -> Iterator[StockQuoteUpdate]:
         while self._updates:
+            self.read += 1
             yield self._updates.pop(0)
         assert self.closes, "the iteration would wait here until the timer closes the stream"
 
@@ -141,12 +146,17 @@ def test_the_case_reads_spy_then_brk_b_each_on_its_own_subscription_closed_on_it
 
     # THEN SPY's subscription, then BRK.B's on its own
     assert stand_in.stream_quotes.call_args_list == [call("SPY"), call("BRK.B")]
-    # AND each read ran on its own 160 s timer, which closed its stream and was cancelled
+    spy, brk_b = subscriptions.streams
+    # AND SPY's read ran on a 160 s timer and BRK.B's on a 90 s one, each closing its own
+    # stream and cancelled once the read ended
     assert [(t.seconds, t.function) for t in immediate_timer] == [
-        (160, stream.close) for stream in subscriptions.streams
+        (160, spy.close),
+        (90, brk_b.close),
     ]
     assert all(t.cancelled for t in immediate_timer)
     assert all(stream.closes >= 1 for stream in subscriptions.streams)
+    # AND SPY's read took every update, BRK.B's ended at its first
+    assert (spy.read, brk_b.read) == (len(UPDATES), 1)
     # AND the value is SPY's updates, with BRK.B's outcome as a line holding no value
     assert value == registry.Noted(UPDATES, ("stream_quotes: share class: updates arrived",))
 
@@ -155,7 +165,7 @@ def test_the_case_reads_spy_then_brk_b_each_on_its_own_subscription_closed_on_it
     ("answer", "line"),
     [
         (UnknownQuoteSymbolsError(["BRK.B"]), "unknown to the quotes lookup"),
-        ([], "no update in 160 s"),
+        ([], "no update in 90 s"),
         (QuoteStreamTimeoutError(150), "ended: QuoteStreamTimeoutError"),
         (
             QuoteStreamEndedError("robinhood", code=1001),
@@ -212,6 +222,15 @@ def test_the_case_fails_when_no_spy_update_arrives_in_the_wait_and_reads_no_brk_
 def test_the_wait_outlasts_the_silent_stream_bound():
     assert (streaming.LIVE_SYMBOL, streaming.SHARE_CLASS_SYMBOL) == ("SPY", "BRK.B")
     assert streaming.LIVE_WAIT_SECONDS > protocol.SILENT_SECONDS
+
+
+def test_both_reads_end_well_within_pytests_thread_dump_timeout(pytestconfig: pytest.Config):
+    # A live run past the timeout prints every thread's traceback, which reads as a failure.
+    # The rest of it is left for the two subscriptions' openings.
+    timeout = float(pytestconfig.getini("faulthandler_timeout"))
+    waits = streaming.LIVE_WAIT_SECONDS + streaming.SHARE_CLASS_WAIT_SECONDS
+
+    assert timeout - waits >= 30
 
 
 def test_the_case_takes_no_source_and_skips_on_nothing():

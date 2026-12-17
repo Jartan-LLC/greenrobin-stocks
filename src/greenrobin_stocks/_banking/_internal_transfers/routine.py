@@ -88,8 +88,9 @@ def transfer_between_accounts(
             the validation isn't ``isSuccess`` true, pre-create's answer asks for an action or
             can't be used, or create's reply has no usable transfer id, or its ``source`` or
             ``sink`` names an account other than the one sent (an ``id`` compared with ASCII
-            letter case ignored; a side that isn't an object, or an ``id`` that isn't an ASCII
-            string, counts as another).
+            letter case ignored; a side or an ``id`` that is null or absent names none, and a
+            side that isn't an object, or any other ``id`` that isn't an ASCII string, counts as
+            another).
         RequestFailedError: A request failed. Which failures carry the note that the transfer
             may have been made is in ``transfer_funds_between_accounts``' docstring.
     """

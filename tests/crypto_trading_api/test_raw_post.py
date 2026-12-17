@@ -6,7 +6,7 @@ other 4xx answer, a send that never connected and a call interrupted after sendi
 """
 
 import json
-from collections import UserList, deque
+from collections import UserList, UserString, deque
 from collections.abc import Callable, Iterator, Mapping
 from decimal import Decimal
 from types import MappingProxyType
@@ -304,8 +304,19 @@ def test_a_container_a_json_body_holds_twice_is_sent_twice(client: Client, http:
         ([b"1"], "bytes"),
         (bytearray(b"1"), "bytearray"),
         (memoryview(b"1"), "memoryview"),
+        (UserString("BTC"), "UserString"),
+        ({"symbol": UserString("BTC")}, "UserString"),
     ],
-    ids=["bytes", "set", "bytes-in-dict", "bytes-in-list", "bytearray", "memoryview"],
+    ids=[
+        "bytes",
+        "set",
+        "bytes-in-dict",
+        "bytes-in-list",
+        "bytearray",
+        "memoryview",
+        "UserString",
+        "UserString-in-dict",
+    ],
 )
 def test_a_json_body_holding_another_kind_of_container_raises_type_error_before_sending(
     client: Client, http: HttpMock, value: object, kind: str

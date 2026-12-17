@@ -82,7 +82,7 @@ class LockFile(NamedTuple):
     path: Path
     """The path the client gave, with the lock file's name: the one opened and named in errors."""
     key: Path
-    """The lock file in its resolved directory: one per file, however a client names the file."""
+    """The lock file in its resolved directory: one per file, whatever path names the directory."""
 
 
 # The lock files this process holds the file lock on, by key. A lock file's guard spans each

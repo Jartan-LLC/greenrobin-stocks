@@ -1,4 +1,4 @@
-"""Crypto order ids (S-24): an order's ``id`` and ``currency_pair_id`` are hyphenated UUIDs.
+"""Crypto order ids: an order's ``id`` and ``currency_pair_id`` are hyphenated UUIDs.
 
 Every crypto order Robinhood has returned carries both as lower-case hyphenated UUIDs, as every
 other order id is read. A read holding any other text raises ``UnreadableFieldError``; a reply

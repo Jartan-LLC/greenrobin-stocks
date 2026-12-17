@@ -6,7 +6,6 @@ kept or left out by the account its ``account`` URL names.
 """
 
 from greenrobin_stocks._accounts import (
-    AccountsAsked,
     account_url_number,
     asked_account_number,
     checked_account_numbers,
@@ -18,7 +17,7 @@ from greenrobin_stocks._market_data import instrument_id_for_symbol, normalize_s
 from greenrobin_stocks._models.base import build, set_at_construction
 from greenrobin_stocks._options._positions.models import OptionEvent
 from greenrobin_stocks._options._positions.urls import EVENTS
-from greenrobin_stocks._request import JSONValue, paginate
+from greenrobin_stocks._request import paginate
 
 
 def option_events(
@@ -64,28 +63,15 @@ def option_events(
     items = yield from paginate(state, EVENTS, params={"equity_instrument_id": instrument_id})
     kept: list[tuple[int, OptionEvent]] = []
     for item in items:
-        event = _build_event(item, accounts)
+        event = build(OptionEvent, item)
         number = account_url_number(event.account)
         if number is None:
             raise not_an_account_url("an event", url=EVENTS, body=event.raw)
         asked = asked_account_number(number, accounts.asked, accounts.listed)
         if asked is not None:
+            set_at_construction(event, _account_number=asked)
             kept.append((accounts.asked.index(asked), event))
     # Callers get the events in the order of the accounts given; the sort is stable, so each
     # account's events keep Robinhood's order.
     kept.sort(key=lambda pair: pair[0])
     return [event for _, event in kept]
-
-
-def _build_event(item: JSONValue, accounts: AccountsAsked) -> OptionEvent:
-    """Build an event, its ``account_number`` the listed spelling its ``account`` URL matches.
-
-    Raises:
-        UnreadableFieldError: ``item`` holds a value a field can't read.
-    """
-    event = build(OptionEvent, item)
-    number = account_url_number(event.account)
-    if number is not None:
-        number = asked_account_number(number, accounts.asked, accounts.listed)
-    set_at_construction(event, _account_number=number)
-    return event
