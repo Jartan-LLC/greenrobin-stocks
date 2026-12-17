@@ -138,6 +138,11 @@ jobs:
         include:
           - python-version: "3.14"
             docs-group: true
+          # Below 3.14 coverage.py measures branches with its tracer, not sys.monitoring,
+          # which doubles the suite's time, so the floor is enforced on the highest leg
+          # only. This leg still runs every test.
+          - python-version: "3.11"
+            no-coverage: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,7 +174,8 @@ jobs:
         env:
           PYTHON_VERSION: ${{ matrix.python-version }}
 
-      - run: make test
+      # An empty COVERAGE_ARGS on the make command line drops --cov and the floor.
+      - run: make test ${{ matrix.no-coverage && 'COVERAGE_ARGS=' || '' }}
 
   # macOS minutes bill at a multiple of Linux ones, so these legs run only when a manual
   # run asks for them. They need nothing from `changes`: a manual run has no base to diff.
