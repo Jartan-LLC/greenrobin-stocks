@@ -96,7 +96,6 @@ from tests.integration.final_gate_money_paths_support import near_price
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_ORDERS,
-    FINAL_GATE_CRYPTO_QUANTITY_STEP,
     FINAL_GATE_CRYPTO_QUOTE,
     FINAL_GATE_GATE_NUMBER,
     FINAL_GATE_OPTION_ID,
@@ -929,8 +928,9 @@ class Cost:
         target: The buy's request.
         multiplier: The shares or units one of its quantity holds.
         schedules: The tick schedules a re-price may raise its net price to, for a spread.
-        priced: Whether its body sends the price its cost is figured from, as a limit buy's and
-            a stock market buy's collar do; a by-dollar buy's sends an amount instead.
+        priced: Whether its body sends the price its cost is figured from, as a limit buy's, a
+            stock market buy's collar and a crypto market buy's collared price do; a stock
+            by-dollar buy's sends an amount instead.
         shown: Whether its screen shows what it may cost; a stop-loss buy's doesn't.
         read: The price and quantity its body sends.
         funds: What its cost is checked against.
@@ -941,7 +941,7 @@ class Cost:
     schedules: tuple[tuple[Decimal, Decimal], ...] = ()
     priced: bool = True
     by_dollar: Decimal | None = None
-    """For a by-dollar buy, the most it may cost by the run sheet's rule: its $1 and one
+    """For a stock by-dollar buy, the most it may cost by the run sheet's rule: its $1 and one
     quantity step at the scenario's ask."""
     shown: bool = True
     read: Callable[[Mapping[str, Any]], tuple[Decimal, Decimal]] = price_and_quantity
@@ -957,8 +957,6 @@ FRACTIONAL_STEP = Decimal("0.000001")
 """A fractional stock quantity's step: six decimal places."""
 FRACTIONAL_ASK = Decimal("212.37")
 """The fractional stock's ask in the scenario."""
-CRYPTO_ASK = Decimal(FINAL_GATE_CRYPTO_QUOTE[1])
-"""The crypto pair's ask in the scenario."""
 COSTS: tuple[Cost, ...] = (
     *(
         Cost(by_request(name), Decimal(1))
@@ -987,12 +985,9 @@ COSTS: tuple[Cost, ...] = (
         priced=False,
         by_dollar=Decimal(1) + FRACTIONAL_STEP * FRACTIONAL_ASK,
     ),
-    Cost(
-        by_request("crypto round trip buy"),
-        Decimal(1),
-        priced=False,
-        by_dollar=Decimal(1) + Decimal(FINAL_GATE_CRYPTO_QUANTITY_STEP) * CRYPTO_ASK,
-    ),
+    # The tool and the library read the one planted quote, so the body's price and quantity
+    # are the figure the tool works out from its own read.
+    Cost(by_request("crypto round trip buy"), Decimal(1)),
     Cost(by_request("XSP debit spread"), schedules=(CENT_SCHEDULE,) * 3),
     Cost(by_request("SPX debit spread on the tick"), schedules=SPX_SCHEDULES),
     Cost(by_request("SPX debit spread off the tick"), schedules=SPX_SCHEDULES),

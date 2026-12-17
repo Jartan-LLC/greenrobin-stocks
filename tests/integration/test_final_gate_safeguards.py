@@ -40,6 +40,7 @@ from tests.integration.final_gate.safeguards import (
     fitting_lot,
     fitting_positions,
     most_by_dollar,
+    most_crypto_by_dollar,
     most_limit,
     most_market_buy,
     most_option,
@@ -369,6 +370,16 @@ def test_most_market_buy_is_the_collar_times_the_quantity() -> None:
 def test_most_by_dollar_adds_one_step_at_the_ask() -> None:
     assert most_by_dollar(D("1"), STOCK_QUANTITY_STEP, D("353.56")) == D("1.00035356")
     assert most_by_dollar(D("1"), D("0.00000001"), D("64000")) == D("1.00064")
+
+
+def test_most_crypto_by_dollar_is_the_quantity_at_the_collared_ask() -> None:
+    # $1 at 45704.24 is 0.00002188 in steps of 0.00000001; 45704.24 * 1.01 = 46161.2824,
+    # rounded down to the cent; 0.00002188 * 46161.28 = 1.0100088064.
+    assert most_crypto_by_dollar(D("1"), D("0.00000001"), D("45704.24"), D("0.01")) == D(
+        "1.0100088064"
+    )
+    # $1 at 0.083196 is 12.02 in steps of 0.01; 0.083196 * 1.01 = 0.08402796, rounded down.
+    assert most_crypto_by_dollar(D("1"), D("0.01"), D("0.083196"), D("0.000001")) == D("1.01000454")
 
 
 def account(cash: str | None, unsettled: str | None) -> Account:

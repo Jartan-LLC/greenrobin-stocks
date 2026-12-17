@@ -415,7 +415,9 @@ class Branch:
 
     The values hold for ``register_order_reads`` with the default pair and, for a market
     branch, ``order_quote()``: every price is below $1, and the market prices and the
-    by-dollar quantities change under rounding.
+    by-dollar quantities change under rounding. A market price is the quote, 0.05555555, with
+    Robinhood's collar: 0.0561111055 for a buy, rounded down, and 0.0527777725 for a sell,
+    rounded up. A market by-dollar quantity is sized from the quote, not that price.
     """
 
     call: Callable[[Client], object]
@@ -428,7 +430,7 @@ class Branch:
 
 def _branch(call: Callable[[Client], object], side: str, kind: str) -> Branch:
     market, by_dollar = kind.startswith("market"), kind.endswith("dollar")
-    price = {"buy": "0.055556", "sell": "0.055555"}[side] if market else "0.010000"
+    price = {"buy": "0.056111", "sell": "0.052778"}[side] if market else "0.010000"
     quantity = "10"
     if by_dollar:
         price, quantity = (price, "18.1") if market else ("0.05", "20")

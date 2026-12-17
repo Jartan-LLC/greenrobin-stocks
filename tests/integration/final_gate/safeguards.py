@@ -9,12 +9,13 @@ of them it keeps, which lot the tax-lot sell may use, and what kind of state an 
 A spread's prices and costs are ``spread_prices.py``'s, whether a failed request changed
 nothing is ``refusals.py``'s, and the exact arithmetic is ``exact.py``'s.
 
-A stock price and a stock market buy's collar go through the library's ``shape_price``.
-Option, crypto and product prices are floored or ceiled on their increment by
-``exact.on_step``, an option's increment being the tick the library's ``band_tick`` picks. A
-function that can refuse returns the price or the refusal's words, :data:`NO_QUOTE` or
-:data:`TOO_NEAR`. An option order's state word is read against :data:`RESTING_WORD` and
-:data:`WAITING_WORDS`.
+A stock price and a stock market buy's collar go through the library's ``shape_price``, and a
+crypto market buy's price and by-dollar quantity through the library's ``collared_price`` and
+``by_dollar_quantity``. Option, crypto limit and product prices are floored or ceiled on their
+increment by ``exact.on_step``, an option's increment being the tick the library's
+``band_tick`` picks. A function that can refuse returns the price or the refusal's words,
+:data:`NO_QUOTE` or :data:`TOO_NEAR`. An option order's state word is read against
+:data:`RESTING_WORD` and :data:`WAITING_WORDS`.
 """
 
 import datetime
@@ -38,7 +39,9 @@ from greenrobin_stocks import (
     TaxLotToSell,
     UnknownSymbol,
 )
+from greenrobin_stocks._crypto.placement import collared_price
 from greenrobin_stocks._option_orders._placement.ticks import band_tick
+from greenrobin_stocks._orders.increments import by_dollar_quantity
 from greenrobin_stocks._stock_orders._placement.increments import QUANTITY_PLACES, shape_price
 from tests.integration.final_gate.exact import exact_context, on_step, product
 
@@ -290,8 +293,7 @@ def most_by_dollar(amount: Decimal, step: Decimal, ask: Decimal) -> Decimal:
 
     Args:
         amount: The dollar amount asked.
-        step: The quantity step the buy may exceed the amount by:
-            :data:`STOCK_QUANTITY_STEP` for a stock, the pair's increment for crypto.
+        step: The quantity step the buy may exceed the amount by, :data:`STOCK_QUANTITY_STEP`.
         ask: The ask.
 
     Returns:
@@ -299,6 +301,31 @@ def most_by_dollar(amount: Decimal, step: Decimal, ask: Decimal) -> Decimal:
     """
     with localcontext(exact_context()):
         return amount + step * ask
+
+
+def most_crypto_by_dollar(
+    amount: Decimal, step: Decimal, ask: Decimal, increment: Decimal
+) -> Decimal:
+    """Give the most a crypto market buy by dollar amount can cost at a given ask.
+
+    Robinhood fills the buy at no more than the price it is sent with, the ask with Robinhood's
+    1% collar, so the price the library builds at ``ask`` times the quantity it builds there is
+    the most the buy can cost at that ask: up to about 1% over the amount and one quantity step.
+    The library reads the quote again when it places the order and builds the body from that
+    read, so the body's price times its quantity can differ from this figure by the quote's move
+    between the two reads.
+
+    Args:
+        amount: The dollar amount asked.
+        step: The pair's quantity step.
+        ask: The ask the gate read.
+        increment: The pair's price increment.
+
+    Returns:
+        The library's ``collared_price`` for ``ask`` times its ``by_dollar_quantity`` for
+        ``amount`` at ``ask``.
+    """
+    return product(collared_price("buy", ask, increment), by_dollar_quantity(amount, ask, step))
 
 
 def settled_cash(account: Account) -> Decimal | None:
