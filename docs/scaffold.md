@@ -16,7 +16,7 @@ another step in `python`, needs no `check` change.
 |---|---|---|
 | `lint` | the pre-commit hooks in `.pre-commit-config.yaml` on every file, as `make lint` does | every change |
 | `python` | pyright, the package build and checks, and pip-audit, which is advisory: its failure adds a warning annotation naming pip-audit to the `python` check without failing the job | unless `changes` skips it |
-| `test` | `make test`, the unit suite with docstring examples and the coverage floor, on the lowest and highest supported Python | unless `changes` skips it |
+| `test` | `make test`, the unit suite with docstring examples, on the lowest and highest supported Python; only the highest measures coverage and enforces the floor | unless `changes` skips it |
 | `docs` | the Sphinx build of the docs site, warnings as errors, as `make docs` does | every change |
 | `devcontainer` | the dev container build, then `.devcontainer/verify.sh` in it, which lists its checks | a change to its build inputs, and scheduled and manual runs |
 | `wider` | the unit suite on macOS and Windows, and with the lowest allowed runtime dependencies | a manual run with `wider_legs` on |

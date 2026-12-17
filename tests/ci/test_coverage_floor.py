@@ -3,8 +3,11 @@
 The floor (#68) is ``COVERAGE_FLOOR`` in the Makefile. ``make test`` and ``make test-versions``
 apply it with ``--cov-fail-under=$(COVERAGE_FLOOR)``, and CI's ``test`` job runs ``make test``
 on its legs, which must be the lowest and highest Python the classifiers in ``pyproject.toml``
-list. A floor that differs by target, a value captured before the floor was set, a literal
-value beside it or a leg that skips ``make test`` would let the suite pass below the floor.
+list. A leg the matrix gives ``no-coverage`` passes ``COVERAGE_ARGS=`` to ``make test``, which
+runs every test without coverage or the floor; the highest leg must not have it. A floor that
+differs by target, a value captured before the floor was set, a literal value beside it, a leg
+that skips ``make test`` or a highest leg without coverage would let the suite pass below the
+floor.
 The highest leg also syncs the docs group, without which the tests that build pages with Sphinx
 skip. ``make test-versions`` runs the Pythons ``PYTHON_VERSIONS`` lists, which must be the
 classifiers' too, so adding or dropping a classifier fails here until the Makefile and CI
@@ -22,6 +25,7 @@ changes extend them.
 
 import os
 import re
+import shlex
 import subprocess
 import tomllib
 from collections.abc import Iterator
@@ -43,7 +47,8 @@ FLOOR_ARG = f"--cov-fail-under=$({FLOOR})"
 TARGETS = ("test", "test-versions")
 # make test's pytest command, as the Makefile writes it.
 TEST_COMMAND = '\tpytest -m "not integration" $(COVERAGE_ARGS)\n'
-MAKE_TEST = "make test"
+NO_COVERAGE = "no-coverage"
+MAKE_TEST = f"make test ${{{{ matrix.{NO_COVERAGE} && 'COVERAGE_ARGS=' || '' }}}}"
 DOCS_SYNC = "${{ matrix.docs-group && '--group docs' || '' }}"
 
 _FLOOR_LINE = re.compile(rf"^{FLOOR} :?= (\S+)$", re.MULTILINE)
@@ -262,6 +267,26 @@ def docs_group_problems(document: object, highest: str = LEGS[-1]) -> list[str]:
     return problems
 
 
+def no_coverage_problems(document: object, highest: str = LEGS[-1]) -> list[str]:
+    """Return how ci.yml's test job gives its ``highest`` leg ``no-coverage``, dropping the floor.
+
+    An include item adds its keys to the legs it names, or to every leg when it names no
+    ``python-version``.
+    """
+    matrix = mapping(at(document, "jobs.test.strategy.matrix"), "jobs.test.strategy.matrix")
+    if NO_COVERAGE in matrix:
+        return [f"the test job's matrix makes {NO_COVERAGE} an axis"]
+    items = [
+        mapping(item, "a matrix include") for item in sequence(matrix.get("include", []), "include")
+    ]
+    if any(
+        item.get(NO_COVERAGE) and str(item.get("python-version", highest)) == highest
+        for item in items
+    ):
+        return [f"the test job's matrix gives the {highest} leg {NO_COVERAGE}"]
+    return []
+
+
 def check_needs(document: object) -> set[str]:
     """Return the jobs ci.yml's ``check`` job needs."""
     needs = at(document, "jobs.check.needs")
@@ -329,6 +354,17 @@ def test_ci_runs_make_test_on_both_legs(ci: object) -> None:
 
 def test_ci_syncs_the_docs_group_on_the_highest_leg(ci: object) -> None:
     assert docs_group_problems(ci) == []
+
+
+def test_ci_keeps_coverage_on_the_highest_leg(ci: object) -> None:
+    assert no_coverage_problems(ci) == []
+
+
+@posix_shell
+def test_an_empty_coverage_args_drops_coverage_from_make_test() -> None:
+    (command,) = make(MAKEFILE, "-n", "test", "COVERAGE_ARGS=").splitlines()
+
+    assert shlex.split(command) == ["pytest", "-m", "not integration"]
 
 
 def test_check_does_not_need_the_wider_job(ci: object) -> None:
@@ -476,6 +512,7 @@ def test_flags_ci_legs_still_on_a_dropped_lowest_python(ci: object) -> None:
 MATRIX_LEGS = "python-version: [{}]"
 RUN_MAKE_TEST = f"      - run: {MAKE_TEST}\n"
 HIGHEST_ITEM = f'          - python-version: "{LEGS[-1]}"\n            docs-group: true\n'
+LOWEST_ITEM = f'          - python-version: "{LEGS[0]}"\n            {NO_COVERAGE}: true\n'
 CONDITION = "if: matrix.python-version == '3.14'"
 
 
@@ -563,3 +600,29 @@ def test_flags_a_sync_that_ignores_the_docs_group(ci_text: str) -> None:
     assert docs_group_problems(planted) == [
         "the test job's sync doesn't take the docs group the matrix gives"
     ]
+
+
+@pytest.mark.parametrize(
+    ("item", "problem"),
+    [
+        pytest.param(
+            f'          - python-version: "{LEGS[-1]}"\n            {NO_COVERAGE}: true\n',
+            f"the test job's matrix gives the {LEGS[-1]} leg {NO_COVERAGE}",
+            id="highest-item",
+        ),
+        pytest.param(
+            f"          - {NO_COVERAGE}: true\n",
+            f"the test job's matrix gives the {LEGS[-1]} leg {NO_COVERAGE}",
+            id="every-leg-item",
+        ),
+    ],
+)
+def test_flags_the_highest_leg_dropping_coverage(ci_text: str, item: str, problem: str) -> None:
+    planted = yaml.safe_load(replaced(ci_text, LOWEST_ITEM, item))
+    assert no_coverage_problems(planted) == [problem]
+
+
+def test_flags_no_coverage_as_an_axis(ci_text: str) -> None:
+    axis = f"{legs_line(LEGS)}\n        {NO_COVERAGE}: [true]"
+    planted = yaml.safe_load(replaced(ci_text, legs_line(LEGS), axis))
+    assert no_coverage_problems(planted) == [f"the test job's matrix makes {NO_COVERAGE} an axis"]
