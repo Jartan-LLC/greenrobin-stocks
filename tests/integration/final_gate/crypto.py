@@ -49,7 +49,7 @@ from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     PriceSide,
     Quote,
-    most_by_dollar,
+    most_crypto_by_dollar,
     most_limit,
     step_price,
 )
@@ -221,12 +221,15 @@ class CryptoSection:
     def _round_trip_cost(self) -> Decimal:
         """The round trip's pricing half: the most its $1 market buy can cost at the ask read now.
 
-        Skipped without an ask.
+        That is the quantity the library builds at that ask, at the price it builds there, the ask
+        with Robinhood's 1% collar. The library reads the quote again for the order, so the body's
+        price times its quantity can differ by the quote's move between the two reads. Skipped
+        without an ask.
         """
         terms, quote = self._market()
         if quote.ask is None:
             self._desk.skip(NO_QUOTE)
-        return most_by_dollar(_ONE, terms.quantity_step, quote.ask)
+        return most_crypto_by_dollar(_ONE, terms.quantity_step, quote.ask, terms.price_increment)
 
     def _market(self) -> tuple[_Terms, Quote]:
         pair = self._desk.skip_unless_read(

@@ -573,8 +573,14 @@ back.<!-- end copy -->
 - crypto round trip — a $1 crypto buy of `--crypto-pair` by price, then a sale of the quantity
   it filled.
   - Purpose: Robinhood fills a $1 crypto buy by price and the sale of the quantity it filled.
-  - Safeguard: settled cash covers $1 plus one quantity step; the buy must fill within its
-    wait; the sale sells exactly the filled quantity. Without a crypto account nothing is sent.
+  - Safeguard: the buy's body sends a `price` of the ask plus 1% (Robinhood's collar on a
+    crypto market buy) and a `quantity` of $1 at the ask, rounded up to the pair's quantity
+    step. `most it can cost`, which settled cash must cover, is that quantity at that price
+    worked out from the ask the tool reads before the buy: up to about 1% over $1 plus one
+    quantity step. The library reads the quote again for the order, so the body's `price`
+    times its `quantity` can differ from `most it can cost` by the quote's move between the
+    two reads. The buy must fill within its wait; the sale sells exactly the filled quantity.
+    Without a crypto account nothing is sent.
   - Session: none.
   - Expected answer: `crypto round trip: filled` with a crypto account;
     `crypto round trip: parked` without one; when the crypto account read fails, skipped with the

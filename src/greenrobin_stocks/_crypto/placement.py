@@ -13,8 +13,8 @@ id, into a request failure, because Robinhood may have acted on the POST.
 """
 
 import uuid
-from decimal import Decimal
-from typing import Literal
+from decimal import Decimal, localcontext
+from typing import Final, Literal
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.arithmetic import shortest
@@ -39,7 +39,12 @@ from greenrobin_stocks._crypto.order_errors import (
 from greenrobin_stocks._crypto.orders import ORDERS_URL, order_of_reply
 from greenrobin_stocks._crypto.reads import read_account, read_order_pair, read_quote_by_id
 from greenrobin_stocks._inputs.numeric_input import plain_decimal
-from greenrobin_stocks._orders.increments import by_dollar_quantity, round_down, round_up
+from greenrobin_stocks._orders.increments import (
+    by_dollar_quantity,
+    round_down,
+    round_up,
+    sized_context,
+)
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_noting_outcome
 
@@ -58,11 +63,47 @@ def check_quantity_step(spec: OrderSpec, terms: PairTerms) -> None:
         )
 
 
-def market_price(side: Side, symbol: str, terms: PairTerms, quote_value: Decimal) -> Decimal:
-    """Return a market order's price: the quote rounded to the pair's price increment.
+BUY_COLLAR: Final = Decimal("1.01")
+"""The factor on the ask a market buy's price is: the 1% collar Robinhood documents."""
 
-    A market buy sends the ask rounded up to the price increment and a market sell the bid
-    rounded down, so the price sent never makes the order stricter than the quote.
+SELL_COLLAR: Final = Decimal("0.95")
+"""The factor on the bid a market sell's price is: the 5% collar Robinhood documents."""
+
+
+def collared_price(side: Side, quote_value: Decimal, increment: Decimal) -> Decimal:
+    """Return the price a market order sends: the quote with Robinhood's collar, on the increment.
+
+    Robinhood holds a crypto market order to the price it is sent with, and refuses one whose
+    price the market has passed, so a price at the bare quote fails on any move against it.
+    Robinhood's own app sends the collar Robinhood documents instead: the ask plus 1% for a buy,
+    the bid less 5% for a sell. The collared price is rounded toward the quote, a buy down and a
+    sell up, so it never goes past the collar. It never goes past the quote either: where the
+    increment has no price between the quote and its collar, the price is the quote rounded away
+    from it, a buy's up and a sell's down, which can be zero for a sell.
+
+    Args:
+        side: The order's side.
+        quote_value: The ask (buy) or bid (sell) as read, greater than zero.
+        increment: The pair's price increment, greater than zero.
+
+    Returns:
+        The price, a whole multiple of ``increment``.
+
+    >>> collared_price("buy", Decimal("45704.24"), Decimal("0.01"))
+    Decimal('46161.28')
+    >>> collared_price("sell", Decimal("44837.68"), Decimal("0.01"))
+    Decimal('42595.80')
+    """
+    factor = BUY_COLLAR if side == "buy" else SELL_COLLAR
+    with localcontext(sized_context(quote_value, factor)):
+        collared = quote_value * factor
+    if side == "buy":
+        return max(round_down(collared, increment), round_up(quote_value, increment))
+    return min(round_up(collared, increment), round_down(quote_value, increment))
+
+
+def market_price(side: Side, symbol: str, terms: PairTerms, quote_value: Decimal) -> Decimal:
+    """Return a market order's price: :func:`collared_price` on the pair's price increment.
 
     Args:
         side: The order's side.
@@ -71,11 +112,9 @@ def market_price(side: Side, symbol: str, terms: PairTerms, quote_value: Decimal
         quote_value: The ask (buy) or bid (sell) as read.
 
     Raises:
-        UnusableCryptoDataError: A market sell's bid rounds down to zero.
+        UnusableCryptoDataError: A market sell's price is zero: its bid rounds down to zero.
     """
-    if side == "buy":
-        return round_up(quote_value, terms.price_increment)
-    price = round_down(quote_value, terms.price_increment)
+    price = collared_price(side, quote_value, terms.price_increment)
     if not price:
         raise UnusableCryptoDataError(
             symbol=symbol,
@@ -96,8 +135,9 @@ def quantity_sent(spec: OrderSpec, terms: PairTerms, reference: Decimal) -> Deci
         spec: The checked order.
         terms: The pair's checked terms.
         reference: The price a dollar amount is divided by: the limit price for a limit
-            order, the ask as read for a market buy, and the price sent for a market sell.
-            For a market order, that is the lower of the quote and the price sent.
+            order, the ask as read for a market buy, and the bid rounded down to the price
+            increment for a market sell. A market order's collared price is never the
+            reference.
     """
     if spec.amount_in == "quantity":
         return spec.amount
@@ -178,7 +218,9 @@ def place_order(state: ClientState, spec: MarketOrderSpec | LimitOrderSpec) -> R
         order_type = "market"
         # A computed price carries the increment's places: its shortest form is the same number.
         written_price = plain_decimal(shortest(price))
-        reference = quote_value if spec.side == "buy" else price
+        reference = (
+            quote_value if spec.side == "buy" else round_down(quote_value, terms.price_increment)
+        )
     body = order_body(
         account_id=account_id,
         pair_id=terms.pair_id,

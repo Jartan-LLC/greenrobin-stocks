@@ -588,17 +588,17 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   as for stock and option orders, since the order may have been placed. An order is placed on
   the one pair quoted in USD among the pairs its `symbol` names, where 3.4.0 took the first
   pair whose asset code matched; a pair `symbol` quoted in another currency, such as
-  `"DOGE-EUR"`, raises `ValueError` before anything is sent. A market order's price is the ask
-  rounded up (buy) or the bid rounded down (sell) to the pair's price increment, and a
-  by-dollar quantity is rounded up to the pair's quantity step, on sells too, so a by-dollar
-  sell may ask for a little more than you hold. A pair or quote that can't place the order
-  raises `UnusableCryptoDataError` before any order is sent, as does a symbol whose pairs hold
-  none quoted in USD, or more than one. The `order_crypto_api_` methods raise it too, after the
-  pair read, for a trading pair whose `asset_increment` or `quote_increment` is absent, zero or
-  negative. `load_crypto_profile` returns `None` for a login with no crypto account. Crypto
-  symbols match without regard to case or surrounding spaces, and `UnknownCryptoPairError` and
-  the "has no id" `IncompleteResponseError` name the symbol trimmed and upper-cased (`"BTC"` for
-  `" btc "`), except from the `order_crypto_api_` methods, which name it as given.
+  `"DOGE-EUR"`, raises `ValueError` before anything is sent. A market order's by-dollar
+  quantity is worked out from the ask (buy) or bid (sell) and rounded up to the pair's quantity
+  step, on sells too, so a by-dollar sell may ask for a little more than you hold. A pair or
+  quote that can't place the order raises `UnusableCryptoDataError` before any order is sent,
+  as does a symbol whose pairs hold none quoted in USD, or more than one. The
+  `order_crypto_api_` methods raise it too, after the pair read, for a trading pair whose
+  `asset_increment` or `quote_increment` is absent, zero or negative. `load_crypto_profile`
+  returns `None` for a login with no crypto account. Crypto symbols match without regard to case
+  or surrounding spaces, and `UnknownCryptoPairError` and the "has no id"
+  `IncompleteResponseError` name the symbol trimmed and upper-cased (`"BTC"` for `" btc "`),
+  except from the `order_crypto_api_` methods, which name it as given.
 - Breaking: deposits and withdrawals take an amount greater than zero with at most two decimal
   places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank account's
   URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises `ValueError`. They
@@ -890,6 +890,14 @@ what to change.
   0755 (#67)
 - A crypto limit price or quantity off the pair's increments is refused before the order is
   sent. Before, crypto orders ignored those increments and rounded the caller's price (#70)
+- A crypto market order is sent at the ask plus 1% (buy) or the bid less 5% (sell), the collar
+  Robinhood documents for crypto market orders, rounded down (buy) or up (sell) to the pair's
+  price increment. Where the increment is too coarse to put a price between the quote and its
+  collar, a buy is sent at the ask rounded up and a sell at the bid rounded down, which can be
+  further from the quote than 1% or 5%. Robinhood takes the price sent as the order's limit.
+  Before, the price was the ask or bid with no collar, so Robinhood refused the order ("the ask
+  price has risen by more than 1 percent since submission", or the bid "has fallen by more than
+  5 percent") whenever the price moved against it before it filled
 - Stock prices below $1 are checked against the increments Robinhood accepts, at most 4
   decimal places. Before, a limit or stop price below $1 was rounded to the nearest 4 decimal
   places without notice, so a buy could go out above the price you gave, and one at or below

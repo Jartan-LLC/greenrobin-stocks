@@ -445,7 +445,7 @@ EVERY_HARNESS_SECTION = selecting(
 )
 PLANNED_CRYPTO = [
     "planned crypto limit buy: price 0.040867, cash need 0.50961149",
-    "planned crypto round trip: price none, cash need 1.00083196",
+    "planned crypto round trip: price none, cash need 1.01000454",
 ]
 """The crypto orders' planned lines, which the table puts after the stock round trips."""
 FIGURES = re.compile(r"planned (?P<step>.+): price (?P<price>\S+), cash need (?P<cash>\S+)")
