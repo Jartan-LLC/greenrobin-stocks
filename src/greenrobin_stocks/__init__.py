@@ -12,7 +12,6 @@ from greenrobin_stocks import (
     _crypto_trading_api,
     _documents,
     _futures,
-    _ipo,
     _market_data,
     _models,
     _option_orders,
@@ -37,7 +36,6 @@ from greenrobin_stocks._crypto import *  # noqa: F403
 from greenrobin_stocks._crypto_trading_api import *  # noqa: F403
 from greenrobin_stocks._documents import *  # noqa: F403
 from greenrobin_stocks._futures import *  # noqa: F403
-from greenrobin_stocks._ipo import *  # noqa: F403
 from greenrobin_stocks._market_data import *  # noqa: F403
 from greenrobin_stocks._models import *  # noqa: F403
 from greenrobin_stocks._option_orders import *  # noqa: F403
@@ -71,7 +69,6 @@ __all__ += _documents.__all__
 __all__ += _futures.__all__
 __all__ += _streaming.__all__
 __all__ += _crypto_trading_api.__all__
-__all__ += _ipo.__all__
 
 _check_exports(
     [

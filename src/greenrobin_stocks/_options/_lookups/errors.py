@@ -4,17 +4,19 @@ Each message holds only the values the caller asked for, and the candidates' ids
 symbols for an ambiguous match; never another value from Robinhood's answer.
 """
 
+import datetime
 from collections.abc import Iterable
 from decimal import Decimal
 
 from greenrobin_stocks._core import GreenrobinStocksError
 from greenrobin_stocks._inputs.numeric_input import plain_decimal
+from greenrobin_stocks._inputs.time_input import day_text
 
 
 def _asked(
     *,
     symbol: str | None,
-    expiration_date: str | None,
+    expiration_date: datetime.date | None,
     strike_price: Decimal | None,
     option_type: str | None,
     option_id: str | None = None,
@@ -22,7 +24,7 @@ def _asked(
     """The attributes set, as ``name='value'`` joined by a comma and a space."""
     pairs = [
         ("symbol", symbol),
-        ("expiration_date", expiration_date),
+        ("expiration_date", None if expiration_date is None else day_text(expiration_date)),
         ("strike_price", None if strike_price is None else plain_decimal(strike_price)),
         ("option_type", option_type),
         ("option_id", option_id),
@@ -68,7 +70,7 @@ class OptionNotFoundError(GreenrobinStocksError):
 
     Attributes:
         symbol: The symbol as it was sent, or ``None``.
-        expiration_date: The expiration date as sent, ``YYYY-MM-DD``, or ``None``.
+        expiration_date: The expiration date asked, a ``datetime.date``, or ``None``.
         strike_price: The strike as checked, or ``None``.
         option_type: ``"call"`` or ``"put"``, or ``None``.
         option_id: The option id, lower-cased, or ``None``.
@@ -78,7 +80,7 @@ class OptionNotFoundError(GreenrobinStocksError):
         self,
         *,
         symbol: str | None = None,
-        expiration_date: str | None = None,
+        expiration_date: datetime.date | None = None,
         strike_price: Decimal | None = None,
         option_type: str | None = None,
         option_id: str | None = None,
@@ -143,10 +145,12 @@ class AmbiguousOptionError(GreenrobinStocksError):
 
     Attributes:
         symbol: The symbol as it was sent.
-        expiration_date: The expiration date asked for, ``YYYY-MM-DD``, or ``None``.
+        expiration_date: The expiration date asked, a ``datetime.date``, or ``None``.
         strike_price: The strike asked for, or ``None``.
         option_type: The option type asked for, or ``None``.
         candidate_ids: The ids of the matching candidates, in the order found.
+        candidate_symbols: Each candidate's chain symbol, ``None`` where it has none, in
+            ``candidate_ids``' order.
     """
 
     def __init__(
@@ -154,7 +158,7 @@ class AmbiguousOptionError(GreenrobinStocksError):
         symbol: str,
         candidates: Iterable[tuple[str, str | None]],
         *,
-        expiration_date: str | None = None,
+        expiration_date: datetime.date | None = None,
         strike_price: Decimal | None = None,
         option_type: str | None = None,
     ) -> None:
@@ -174,6 +178,7 @@ class AmbiguousOptionError(GreenrobinStocksError):
         self.strike_price = strike_price
         self.option_type = option_type
         self.candidate_ids = tuple(candidate_id for candidate_id, _ in found)
+        self.candidate_symbols = tuple(chain for _, chain in found)
         asked = _asked(
             symbol=symbol,
             expiration_date=expiration_date,

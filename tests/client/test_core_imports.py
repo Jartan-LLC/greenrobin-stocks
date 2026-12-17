@@ -96,7 +96,7 @@ def test_the_composition_imports_only_core_and_the_slots():
 
 
 def test_the_slot_rule_refuses_public_modules_and_the_composition():
-    assert is_slot("greenrobin_stocks._ipo")
+    assert is_slot("greenrobin_stocks._futures")
     assert not is_slot("greenrobin_stocks.request")
     assert not is_slot("greenrobin_stocks.globals")
     assert not is_slot("greenrobin_stocks._clients")

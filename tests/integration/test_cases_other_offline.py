@@ -15,7 +15,7 @@ import pytest
 
 from greenrobin_stocks import Client
 from greenrobin_stocks._banking._bank_records import BankAccount
-from greenrobin_stocks._crypto.models import CryptoOrder, CurrencyPair
+from greenrobin_stocks._crypto.models import CryptoCurrencyPair, CryptoOrder
 from greenrobin_stocks._documents._account_documents.models import Document
 from greenrobin_stocks._documents._watchlists.models import Watchlist
 from greenrobin_stocks._models.model import build
@@ -36,7 +36,7 @@ _DOC_2 = "https://api.robinhood.com/documents/planted-2/download/"
 _DOC_3 = "https://api.robinhood.com/documents/planted-3/download/"
 
 _BANK_ACCOUNTS = [build(BankAccount, {"id": _BANK_1}), build(BankAccount, {"id": _BANK_2})]
-_PAIR_MODEL = build(CurrencyPair, {"id": _PAIR, "symbol": "BTC-USD"})
+_PAIR_MODEL = build(CryptoCurrencyPair, {"id": _PAIR, "symbol": "BTC-USD"})
 _CRYPTO_ORDERS = [build(CryptoOrder, {"id": _ORDER_1}), build(CryptoOrder, {"id": _ORDER_2})]
 # account_statement twice, trade_confirm once, one document without a type: the least
 # frequent type among those that aren't None is trade_confirm.
@@ -90,7 +90,7 @@ EXPECTED: dict[str, Expected] = {
     "get_crypto_quote": (None, lambda _: call.get_crypto_quote("BTC")),
     "get_crypto_historicals": (None, lambda _: call.get_crypto_historicals("BTC")),
     "get_crypto_info_by_id": (_PAIR_MODEL, lambda _: call.get_crypto_info_by_id(_PAIR)),
-    "get_crypto_quote_from_id": (_PAIR_MODEL, lambda _: call.get_crypto_quote_from_id(_PAIR)),
+    "get_crypto_quote_by_id": (_PAIR_MODEL, lambda _: call.get_crypto_quote_by_id(_PAIR)),
     "get_crypto_order_info": (_CRYPTO_ORDERS, lambda _: call.get_crypto_order_info(_ORDER_1)),
     "download_document": (_DOCUMENTS, lambda d: call.download_document(_DOC_1, dirpath=d)),
     "download_all_documents": (
@@ -110,7 +110,7 @@ EXPECTED: dict[str, Expected] = {
 SOURCES = {
     "get_bank_account_info": "get_linked_bank_accounts",
     "get_crypto_info_by_id": "get_crypto_info",
-    "get_crypto_quote_from_id": "get_crypto_info",
+    "get_crypto_quote_by_id": "get_crypto_info",
     "get_crypto_order_info": "get_all_crypto_orders",
     "download_document": "get_documents",
     "download_all_documents": "get_documents",

@@ -32,9 +32,7 @@ from tests.market_data.company.fixtures import (
     FUNDAMENTALS,
     INSTRUMENTS,
     MSFT_ID,
-    MSFT_URL,
     TSLA_ID,
-    TSLA_URL,
     fundamentals,
     fundamentals_request,
     quote,
@@ -44,9 +42,9 @@ from tests.market_data.lookups.fixtures import answer_quotes, quotes_request, se
 
 pytestmark = pytest.mark.unit
 
-AAPL = InstrumentRef(symbol="AAPL", id=AAPL_ID, url=AAPL_URL)
-MSFT = InstrumentRef(symbol="MSFT", id=MSFT_ID, url=MSFT_URL)
-TSLA = InstrumentRef(symbol="TSLA", id=TSLA_ID, url=TSLA_URL)
+AAPL = InstrumentRef(symbol="AAPL", id=AAPL_ID)
+MSFT = InstrumentRef(symbol="MSFT", id=MSFT_ID)
+TSLA = InstrumentRef(symbol="TSLA", id=TSLA_ID)
 
 
 def answer_fundamentals(http: HttpMock, symbols: str, **reply: Any) -> None:
@@ -95,7 +93,7 @@ def test_the_instrument_id_matches_in_either_case_and_without_a_trailing_slash(
 
 
 def test_a_ref_whose_id_is_upper_case_matches_a_lower_case_record(client: Client, http: HttpMock):
-    upper = InstrumentRef(symbol="AAPL", id=AAPL_ID.upper(), url=AAPL_URL)
+    upper = InstrumentRef(symbol="AAPL", id=AAPL_ID.upper())
     answer_fundamentals(http, "AAPL", json=results(fundamentals()))
 
     [entry] = run_routine(client, fundamentals_for_refs(client._state, [upper]))
@@ -104,7 +102,7 @@ def test_a_ref_whose_id_is_upper_case_matches_a_lower_case_record(client: Client
 
 
 def test_a_repeated_symbol_keeps_its_first_ref_and_is_sent_once(client: Client, http: HttpMock):
-    other = InstrumentRef(symbol="AAPL", id=MSFT_ID, url=MSFT_URL)
+    other = InstrumentRef(symbol="AAPL", id=MSFT_ID)
     answer_fundamentals(http, "AAPL,MSFT", json=results(fundamentals("AAPL"), fundamentals("MSFT")))
 
     entries = run_routine(client, fundamentals_for_refs(client._state, [AAPL, other, MSFT]))
@@ -117,7 +115,7 @@ def test_a_repeated_symbol_keeps_its_first_ref_and_is_sent_once(client: Client, 
 def test_refs_sharing_an_instrument_send_it_once_and_each_get_its_record(
     client: Client, http: HttpMock, shared_id: str
 ):
-    other = InstrumentRef(symbol="AAPL2", id=shared_id, url=AAPL_URL)
+    other = InstrumentRef(symbol="AAPL2", id=shared_id)
     answer_fundamentals(
         http, "AAPL,MSFT", json=results(fundamentals("MSFT"), fundamentals("AAPL", pe_ratio="1.5"))
     )
@@ -136,7 +134,7 @@ def test_refs_sharing_an_instrument_send_it_once_and_each_get_its_record(
 def test_a_null_for_a_shared_instrument_marks_each_of_its_symbols_unknown(
     client: Client, http: HttpMock
 ):
-    other = InstrumentRef(symbol="AAPL2", id=AAPL_ID, url=AAPL_URL)
+    other = InstrumentRef(symbol="AAPL2", id=AAPL_ID)
     answer_fundamentals(http, "AAPL,MSFT", json=results(None, fundamentals("MSFT")))
 
     entries = run_routine(client, fundamentals_for_refs(client._state, [AAPL, other, MSFT]))
@@ -148,7 +146,7 @@ def test_a_null_for_a_shared_instrument_marks_each_of_its_symbols_unknown(
 def synthetic_ref(n: int, *, id_of: int | None = None) -> InstrumentRef:
     """Ref ``S<n>``, on synthetic instrument ``id_of`` (its own, ``n``, by default)."""
     instrument_id = f"facade08-0000-4000-8000-{n if id_of is None else id_of:012}"
-    return InstrumentRef(symbol=f"S{n:04}", id=instrument_id, url=f"{INSTRUMENTS}{instrument_id}/")
+    return InstrumentRef(symbol=f"S{n:04}", id=instrument_id)
 
 
 def test_a_shared_instrument_counts_once_toward_the_batch(client: Client, http: HttpMock):
@@ -158,7 +156,9 @@ def test_a_shared_instrument_counts_once_toward_the_batch(client: Client, http: 
     answer_fundamentals(
         http,
         ",".join(ref.symbol for ref in unique),
-        json=results(*(fundamentals(instrument=ref.url) for ref in reversed(unique))),
+        json=results(
+            *(fundamentals(instrument=f"{INSTRUMENTS}{ref.id}/") for ref in reversed(unique))
+        ),
     )
 
     entries = run_routine(client, fundamentals_for_refs(client._state, refs))

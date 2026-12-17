@@ -11,7 +11,7 @@ import typing
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, CryptoApiPairUnusableError
+from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._crypto_trading_api import order_placement
 from greenrobin_stocks._crypto_trading_api.order_errors import IncrementField
 from greenrobin_stocks._crypto_trading_api.order_placement import (
@@ -88,13 +88,7 @@ def test_increment_field_is_the_literal_of_the_two_increment_names():
     assert typing.get_args(IncrementField) == INCREMENT_FIELDS
 
 
-@pytest.mark.parametrize(
-    "function",
-    [
-        CryptoApiPairUnusableError.__init__,
-        order_placement._check_increment,  # pyright: ignore[reportPrivateUsage]
-    ],
-    ids=["error", "check_increment"],
-)
-def test_the_unusable_pair_field_is_typed_increment_field(function: object):
-    assert typing.get_type_hints(function)["field"] == IncrementField
+def test_the_increment_checked_is_typed_increment_field():
+    check = order_placement._check_increment  # pyright: ignore[reportPrivateUsage]
+
+    assert typing.get_type_hints(check)["field"] == IncrementField

@@ -25,11 +25,8 @@ from greenrobin_stocks._stock_orders._history.vocabulary import (
     build_stock_order as build_stock_order,
     by_account_asked as by_account_asked,
     list_order_items as list_order_items,
-    list_stock_orders as list_stock_orders,
-    order_account_of_read as order_account_of_read,
     order_of_reply as order_of_reply,
     order_url as order_url,
-    read_stock_order as read_stock_order,
 )
 
 __all__: list[str] = ["StockOrder", "StockOrderExecution"]

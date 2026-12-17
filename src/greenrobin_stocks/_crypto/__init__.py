@@ -19,12 +19,12 @@ from greenrobin_stocks._crypto.methods import (
 from greenrobin_stocks._crypto.models import (
     CryptoAccount,
     CryptoCurrency,
+    CryptoCurrencyPair,
     CryptoHistoricalBar,
     CryptoOrder,
     CryptoOrderExecution,
     CryptoPosition,
     CryptoQuote,
-    CurrencyPair,
 )
 from greenrobin_stocks._crypto.order_errors import NoCryptoAccountError, UnusableCryptoDataError
 
@@ -38,12 +38,12 @@ from greenrobin_stocks._crypto.reads import (
 __all__: list[str] = [
     "CryptoAccount",
     "CryptoCurrency",
+    "CryptoCurrencyPair",
     "CryptoHistoricalBar",
     "CryptoOrder",
     "CryptoOrderExecution",
     "CryptoPosition",
     "CryptoQuote",
-    "CurrencyPair",
     "NoCryptoAccountError",
     "UnknownCryptoPairError",
     "UnusableCryptoDataError",

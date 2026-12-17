@@ -74,8 +74,8 @@ state, such as an expired one, sends one of them in another form, reading that o
 `UnreadableFieldError`.
 
 These models' answers hold further keys that no field declares and this page doesn't name; they are
-only in `.raw`, their types unchecked: `BankTransfer`, `CryptoAccount`, `CryptoPosition`,
-`CurrencyPair`, `Dividend`, `NotificationDevice`, `OptionChain`, `OptionOrder`,
+only in `.raw`, their types unchecked: `BankTransfer`, `CryptoAccount`, `CryptoCurrencyPair`,
+`CryptoPosition`, `Dividend`, `NotificationDevice`, `OptionChain`, `OptionOrder`,
 `PortfolioHistoricalSeries`, `Referral`, `ReferralReward`, `StockInstrument`, `StockOrder`,
 `UnifiedTransfer`, `UserProfile` and `Watchlist`.
 
@@ -93,7 +93,7 @@ only in `.raw`: [`AccountMarginBalance`](project:#greenrobin_stocks.AccountMargi
 [`ClosedTaxLot`](project:#greenrobin_stocks.ClosedTaxLot)'s `close_date`, `close_fee`,
 `close_lot_id`, `close_order_uuid`, `close_tran_type`, `fees`, `is_gk_sync`, `open_fee`,
 `realized_gain_loss` and `tax_gain_loss`,
-[`CurrencyPair`](project:#greenrobin_stocks.CurrencyPair)'s `quote_fee`, and
+[`CryptoCurrencyPair`](project:#greenrobin_stocks.CryptoCurrencyPair)'s `quote_fee`, and
 [`StockOrder`](project:#greenrobin_stocks.StockOrder)'s `last_trail_price_updated_at`.
 [`CryptoOrder`](project:#greenrobin_stocks.CryptoOrder)'s `entered_amount` is only in `.raw` for
 the same reason: the two records it was set on may be one order read twice.
@@ -101,8 +101,9 @@ the same reason: the two records it was set on may be one order read twice.
 These keys hold an object, or a list of objects, whose keys the live reads didn't record by name, so
 they are only in `.raw`: [`Account`](project:#greenrobin_stocks.Account)'s `instant_eligibility`,
 [`BankAccount`](project:#greenrobin_stocks.BankAccount)'s `available_payment_rails`,
-[`CryptoOrder`](project:#greenrobin_stocks.CryptoOrder)'s `book_gain_loss`,
-[`CurrencyPair`](project:#greenrobin_stocks.CurrencyPair)'s `tradability_by_account_type`,
+[`CryptoCurrencyPair`](project:#greenrobin_stocks.CryptoCurrencyPair)'s
+`tradability_by_account_type`, [`CryptoOrder`](project:#greenrobin_stocks.CryptoOrder)'s
+`book_gain_loss`,
 [`PortfolioHistoricalSeries`](project:#greenrobin_stocks.PortfolioHistoricalSeries)'s
 `default_display` and `overlays`, and [`StockOrder`](project:#greenrobin_stocks.StockOrder)'s
 `last_trail_price`.

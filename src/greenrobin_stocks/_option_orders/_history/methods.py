@@ -10,8 +10,8 @@ from collections.abc import Sequence
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._option_orders._history.models import OptionOrder
 from greenrobin_stocks._option_orders._history.vocabulary import (
-    list_option_orders,
     read_option_order,
+    read_option_orders,
 )
 
 
@@ -64,7 +64,7 @@ class SyncMethods(SyncCore):
                 or one that isn't ASCII letters and digits.
         """
         return self._run(
-            list_option_orders(self._state, account_number=account_number, start_date=start_date)
+            read_option_orders(self._state, account_number=account_number, start_date=start_date)
         )
 
     @requires_login
@@ -140,7 +140,7 @@ class AsyncMethods(AsyncCore):
                 or one that isn't ASCII letters and digits.
         """
         return await self._run(
-            list_option_orders(self._state, account_number=account_number, start_date=start_date)
+            read_option_orders(self._state, account_number=account_number, start_date=start_date)
         )
 
     @requires_login

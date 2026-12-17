@@ -348,7 +348,7 @@ def test_each_tickers_options_keep_their_own_quotes_around_an_unknown_ticker(
 def test_a_finder_results_raw_keeps_a_field_both_payloads_carry(
     client: Client, http: HttpMock, name: str
 ):
-    found = option(0, state="synthetic-option-state")
+    found = option(0)
     unquoted = option(1)
     answer_instrument(http)
     answer_search(http, page(found, unquoted), **FINDERS[name][2])
@@ -358,7 +358,7 @@ def test_a_finder_results_raw_keeps_a_field_both_payloads_carry(
     first, second = find(client, name, "AAPL")
 
     assert dict(first.raw) == {"option": found, "quote": market}
-    assert first.raw["option"]["state"] == "synthetic-option-state"
+    assert first.raw["option"]["state"] == "active"
     assert first.raw["quote"]["state"] == "synthetic-quote-state"
     assert dict(second.raw) == {"option": unquoted, "quote": None}
 
@@ -473,7 +473,11 @@ REFUSALS: list[tuple[tuple[str, tuple[Any, ...], dict[str, Any]], tuple[type[Exc
     ),
     (
         ("find_options_by_expiration", (AT_NINE_THIRTY,), {}),
-        (TypeError, r"^expiration_date must be a datetime\.date or a str .*not datetime"),
+        (
+            TypeError,
+            r"^find_options_by_expiration\(\): "
+            r"expiration_date must be a datetime\.date or a str .*not datetime",
+        ),
     ),
     (
         ("find_options_by_expiration_and_strike", ("2026-1-2", "122.5555"), {}),
@@ -481,7 +485,11 @@ REFUSALS: list[tuple[tuple[str, tuple[Any, ...], dict[str, Any]], tuple[type[Exc
     ),
     (
         ("find_options_by_expiration_and_strike", (AT_NINE_THIRTY, "122.5555"), {}),
-        (TypeError, r"^expiration_date must be a datetime\.date or a str .*not datetime"),
+        (
+            TypeError,
+            r"^find_options_by_expiration_and_strike\(\): "
+            r"expiration_date must be a datetime\.date or a str .*not datetime",
+        ),
     ),
     (
         ("find_options_by_specific_profitability", (), {"expiration_date": "2026-1-2"}),
@@ -489,7 +497,11 @@ REFUSALS: list[tuple[tuple[str, tuple[Any, ...], dict[str, Any]], tuple[type[Exc
     ),
     (
         ("find_options_by_specific_profitability", (), {"expiration_date": AT_NINE_THIRTY}),
-        (TypeError, r"^expiration_date must be a datetime\.date or a str .*not datetime"),
+        (
+            TypeError,
+            r"^find_options_by_specific_profitability\(\): "
+            r"expiration_date must be a datetime\.date or a str .*not datetime",
+        ),
     ),
 ]
 

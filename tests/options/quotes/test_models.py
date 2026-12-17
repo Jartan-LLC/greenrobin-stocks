@@ -2,12 +2,14 @@
 
 import dataclasses
 import datetime
+from collections.abc import Callable
 from decimal import Decimal
 
 import pytest
 
 from greenrobin_stocks import OptionInstrument, OptionQuote, QuotedOption, UnreadableFieldError
 from greenrobin_stocks._models.base import build
+from tests.client.exceptions_support import ROUND_TRIPS
 from tests.declared_keys import assert_kept_in_raw
 from tests.options.quotes.fixtures import OPTION_ID, OPTION_URL, committed_entry, committed_option
 
@@ -162,6 +164,48 @@ def test_raw_is_read_only():
     with pytest.raises(AttributeError):
         result.raw = {}  # type: ignore[misc]
     assert set(result.raw) == {"option", "quote"}
+
+
+def without_quote() -> QuotedOption:
+    return QuotedOption(build(OptionInstrument, committed_option()), None)
+
+
+# Models compare by identity, so a copy is checked by its parts and its ``.raw``, not by ``==``.
+
+
+@pytest.mark.parametrize("round_trip", ROUND_TRIPS)
+def test_a_result_with_a_quote_survives_a_pickle_and_copies(
+    round_trip: Callable[[QuotedOption], QuotedOption],
+):
+    result, option_payload, entry_payload = quoted()
+
+    copied = round_trip(result)
+
+    assert type(copied) is QuotedOption
+    assert copied.quote is not None
+    assert copied.option.raw == option_payload
+    assert copied.quote.raw == entry_payload
+    assert dict(copied.raw) == dict(result.raw)
+    assert copied.raw["option"] is copied.option.raw
+    assert copied.raw["quote"] is copied.quote.raw
+    with pytest.raises(TypeError):
+        copied.raw["quote"] = None  # type: ignore[index]
+
+
+@pytest.mark.parametrize("round_trip", ROUND_TRIPS)
+def test_a_result_without_a_quote_survives_a_pickle_and_copies(
+    round_trip: Callable[[QuotedOption], QuotedOption],
+):
+    result = without_quote()
+
+    copied = round_trip(result)
+
+    assert type(copied) is QuotedOption
+    assert copied.quote is None
+    assert dict(copied.raw) == {"option": committed_option(), "quote": None}
+    assert copied.raw["option"] is copied.option.raw
+    with pytest.raises(TypeError):
+        copied.raw["option"] = {}  # type: ignore[index]
 
 
 @pytest.mark.parametrize("name", ["option", "quote"])

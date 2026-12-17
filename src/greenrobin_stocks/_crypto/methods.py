@@ -16,11 +16,11 @@ from greenrobin_stocks._crypto.history import (
 )
 from greenrobin_stocks._crypto.models import (
     CryptoAccount,
+    CryptoCurrencyPair,
     CryptoHistoricalBar,
     CryptoOrder,
     CryptoPosition,
     CryptoQuote,
-    CurrencyPair,
 )
 from greenrobin_stocks._crypto.order_checks import check_order
 from greenrobin_stocks._crypto.placement import place_order
@@ -64,7 +64,7 @@ class SyncMethods(SyncCore):
         return self._run(read_account(self._state))
 
     @requires_login
-    def get_crypto_currency_pairs(self) -> list[CurrencyPair]:
+    def get_crypto_currency_pairs(self) -> list[CryptoCurrencyPair]:
         """Read every crypto currency pair, with its exact order increments.
 
         Returns:
@@ -78,7 +78,7 @@ class SyncMethods(SyncCore):
         return self._run(read_pairs(self._state))
 
     @requires_login
-    def get_crypto_info(self, symbol: str) -> CurrencyPair:
+    def get_crypto_info(self, symbol: str) -> CryptoCurrencyPair:
         """Read the currency pair of one crypto asset, matched by its asset code.
 
         Each call reads the pairs list again; nothing is remembered.
@@ -103,11 +103,11 @@ class SyncMethods(SyncCore):
         return self._run(read_pair_by_symbol(self._state, symbol))
 
     @requires_login
-    def get_crypto_info_by_id(self, crypto_id: str) -> CurrencyPair:
+    def get_crypto_info_by_id(self, crypto_id: str) -> CryptoCurrencyPair:
         """Read the currency pair with one pair id.
 
-        Each call reads the pairs list again and picks the pair with that id; the id itself is
-        never sent.
+        Each call checks the id, then reads the pairs list again and picks the pair with that
+        id; the id itself is never sent.
 
         Args:
             crypto_id: The pair's id, as ``get_crypto_id`` returns it.
@@ -122,6 +122,8 @@ class SyncMethods(SyncCore):
                 hyphenated UUID, or the pair found holds a value a field can't read.
             UnknownCryptoPairError: No pair has the id.
             TypeError: ``crypto_id`` isn't a ``str``.
+            ValueError: ``crypto_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``.
         """
         return self._run(read_pair_by_id(self._state, crypto_id))
 
@@ -180,7 +182,7 @@ class SyncMethods(SyncCore):
         return self._run(read_quote(self._state, symbol))
 
     @requires_login
-    def get_crypto_quote_from_id(self, crypto_id: str) -> CryptoQuote:
+    def get_crypto_quote_by_id(self, crypto_id: str) -> CryptoQuote:
         """Read the quote of the currency pair with one pair id.
 
         Args:
@@ -1163,7 +1165,7 @@ class AsyncMethods(AsyncCore):
         return await self._run(read_account(self._state))
 
     @requires_login
-    async def get_crypto_currency_pairs(self) -> list[CurrencyPair]:
+    async def get_crypto_currency_pairs(self) -> list[CryptoCurrencyPair]:
         """Read every crypto currency pair, with its exact order increments.
 
         Returns:
@@ -1177,7 +1179,7 @@ class AsyncMethods(AsyncCore):
         return await self._run(read_pairs(self._state))
 
     @requires_login
-    async def get_crypto_info(self, symbol: str) -> CurrencyPair:
+    async def get_crypto_info(self, symbol: str) -> CryptoCurrencyPair:
         """Read the currency pair of one crypto asset, matched by its asset code.
 
         Each call reads the pairs list again; nothing is remembered.
@@ -1202,11 +1204,11 @@ class AsyncMethods(AsyncCore):
         return await self._run(read_pair_by_symbol(self._state, symbol))
 
     @requires_login
-    async def get_crypto_info_by_id(self, crypto_id: str) -> CurrencyPair:
+    async def get_crypto_info_by_id(self, crypto_id: str) -> CryptoCurrencyPair:
         """Read the currency pair with one pair id.
 
-        Each call reads the pairs list again and picks the pair with that id; the id itself is
-        never sent.
+        Each call checks the id, then reads the pairs list again and picks the pair with that
+        id; the id itself is never sent.
 
         Args:
             crypto_id: The pair's id, as ``get_crypto_id`` returns it.
@@ -1221,6 +1223,8 @@ class AsyncMethods(AsyncCore):
                 hyphenated UUID, or the pair found holds a value a field can't read.
             UnknownCryptoPairError: No pair has the id.
             TypeError: ``crypto_id`` isn't a ``str``.
+            ValueError: ``crypto_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``.
         """
         return await self._run(read_pair_by_id(self._state, crypto_id))
 
@@ -1279,7 +1283,7 @@ class AsyncMethods(AsyncCore):
         return await self._run(read_quote(self._state, symbol))
 
     @requires_login
-    async def get_crypto_quote_from_id(self, crypto_id: str) -> CryptoQuote:
+    async def get_crypto_quote_by_id(self, crypto_id: str) -> CryptoQuote:
         """Read the quote of the currency pair with one pair id.
 
         Args:

@@ -147,34 +147,37 @@ def _btc_pair_with(field: str, value: Any, *, nested: bool = False) -> dict[str,
 UNREADABLE_OTHER_PAIRS: list[Any] = [
     pytest.param(
         _btc_pair_with("min_order_size", "not a number"),
-        r"^CurrencyPair\.min_order_size: expected a decimal number$",
+        r"^CryptoCurrencyPair\.min_order_size: expected a decimal number$",
         (),
         id="number",
     ),
     pytest.param(
         _btc_pair_with("id", "not-a-uuid"),
-        r"^CurrencyPair\.id: expected a hyphenated UUID$",
+        r"^CryptoCurrencyPair\.id: expected a hyphenated UUID$",
         ("id",),
         id="id-not-a-uuid",
     ),
     pytest.param(
-        "not a pair", r"^CurrencyPair: expected a JSON object$", ("code", "id"), id="not-an-object"
+        "not a pair",
+        r"^CryptoCurrencyPair: expected a JSON object$",
+        ("code", "id"),
+        id="not-an-object",
     ),
     pytest.param(
         _btc_pair_with("asset_currency", "BTC"),
-        r"^CurrencyPair\.asset_currency: expected a JSON object$",
+        r"^CryptoCurrencyPair\.asset_currency: expected a JSON object$",
         ("code",),
         id="asset-currency-not-an-object",
     ),
     pytest.param(
         _btc_pair_with("code", 5, nested=True),
-        r"^CurrencyPair\.asset_currency\.code: expected a string$",
+        r"^CryptoCurrencyPair\.asset_currency\.code: expected a string$",
         ("code",),
         id="code-not-text",
     ),
     pytest.param(
         _btc_pair_with("id", 5),
-        r"^CurrencyPair\.id: expected a hyphenated UUID$",
+        r"^CryptoCurrencyPair\.id: expected a hyphenated UUID$",
         ("id",),
         id="id-not-text",
     ),

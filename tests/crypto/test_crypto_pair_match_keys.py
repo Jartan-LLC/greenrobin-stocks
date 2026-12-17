@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client, CurrencyPair, UnreadableFieldError
+from greenrobin_stocks import Client, CryptoCurrencyPair, UnreadableFieldError
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.crypto.support import (
@@ -32,12 +32,12 @@ def btc_pair_whose_asset_has(field: str, value: Any) -> dict[str, Any]:
 UNREADABLE_ASSET_SIBLINGS = [
     pytest.param(
         btc_pair_whose_asset_has("id", "not-a-uuid"),
-        r"^CurrencyPair\.asset_currency\.id: expected a hyphenated UUID$",
+        r"^CryptoCurrencyPair\.asset_currency\.id: expected a hyphenated UUID$",
         id="asset-id-not-a-uuid",
     ),
     pytest.param(
         btc_pair_whose_asset_has("display_code", 5),
-        r"^CurrencyPair\.asset_currency\.display_code: expected a string$",
+        r"^CryptoCurrencyPair\.asset_currency\.display_code: expected a string$",
         id="asset-display-code-a-number",
     ),
 ]
@@ -57,7 +57,7 @@ def test_an_unreadable_asset_sibling_doesn_t_stop_a_lookup_by_code(
     message: str,
 ):
     with pytest.raises(UnreadableFieldError, match=message):
-        build(CurrencyPair, other)
+        build(CryptoCurrencyPair, other)
     http.get(PAIRS_URL, query={}, json=page(other, pair("DOGE", DOGE_PAIR_ID)))
 
     assert lookup(client) == DOGE_PAIR_ID

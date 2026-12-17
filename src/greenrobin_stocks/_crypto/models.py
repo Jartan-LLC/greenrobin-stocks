@@ -114,7 +114,7 @@ def _decimal_numbers(value: object) -> list[Decimal]:
     return [_present_item(build(_DecimalNumber, {"number": item}).number) for item in _items(value)]
 
 
-class CurrencyPair(Model):
+class CryptoCurrencyPair(Model):
     """One crypto currency pair, such as DOGE quoted in USD, with its order increments.
 
     Fields not listed here stay reachable through ``.raw``. This field came back ``null`` or
@@ -316,12 +316,12 @@ class CryptoOrder(Model):
     ``settlement_currency_id``, ``stop_price`` and ``tax_lots_overview``.
 
     Attributes:
-        id: The order's id, as text.
+        id: The order's id, a hyphenated UUID.
         ref_id: The client reference id Robinhood holds for the order, as text; for an
             order this library placed, the id it sent.
         account_id: The id of the crypto account the order is in, as text.
-        currency_pair_id: The id of the order's currency pair, as text: a
-            ``CurrencyPair``'s ``id``.
+        currency_pair_id: The id of the order's currency pair, a hyphenated UUID: a
+            ``CryptoCurrencyPair``'s ``id``.
         side: The order's side, as text: ``"buy"`` or ``"sell"``.
         type: The order's type, as text: ``"market"`` or ``"limit"``.
         state: The order's state, as text, such as ``"queued"`` or ``"filled"``.
@@ -363,10 +363,10 @@ class CryptoOrder(Model):
         monetization_model: Robinhood's ``monetization_model`` value, as text.
     """
 
-    id: str | None = text_field()
+    id: str | None = id_field()
     ref_id: str | None = text_field()
     account_id: str | None = text_field()
-    currency_pair_id: str | None = text_field()
+    currency_pair_id: str | None = id_field()
     side: str | None = text_field()
     type: str | None = text_field()
     state: str | None = text_field()

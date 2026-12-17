@@ -521,11 +521,14 @@ orders = rh.find_stock_orders(symbol="AAPL", quantity="1")
   midnight UTC that day. A naive `datetime` raises `TypeError`: give it a `tzinfo`. An empty or
   blank `start_date` raises `ValueError`: to read the whole history, as `start_date=""` did in
   3.4.0, leave it out.
-- **Historicals.** An interval, span or bounds outside the accepted values raises `ValueError` in
-  `get_stock_historicals`, `get_crypto_historicals` and `get_option_historicals`, and so do
-  extended or trading bounds without `span="day"` in `get_stock_historicals` and
-  `get_crypto_historicals`. A `span` outside the values `get_historical_portfolio` takes raises
-  `ValueError` too.
+- **Historicals.** In `get_stock_historicals`, `get_crypto_historicals` and
+  `get_option_historicals`, an `interval`, `span` or `bounds` that isn't a `str`, `None` included,
+  raises `TypeError`, and one outside the accepted values raises `ValueError`. Extended or trading
+  bounds without `span="day"` raise `ValueError` in `get_stock_historicals` and
+  `get_crypto_historicals`; `get_option_historicals` refuses only `bounds="trading"` without
+  `span="day"`, and takes `bounds="extended"` with every span. A `span` of
+  `get_historical_portfolio` that isn't a `str`, `None` included, raises `TypeError`, and one
+  outside the values it takes raises `ValueError`.
 - **URLs.** `get_instrument_by_url`, `get_name_by_url` and `get_symbol_by_url` take only an https
   instrument URL on a Robinhood host, and `download_document` only an https URL on
   `robinhood.com` or a subdomain.
@@ -535,6 +538,12 @@ orders = rh.find_stock_orders(symbol="AAPL", quantity="1")
 - **Option tradability.** A single-leg option order or spread leg that opens a position raises
   `ValueError` when its option's `tradability` isn't `"tradable"`, after the option's lookup and
   before the order is sent; 3.4.0 sent it. A closing order is sent whatever the tradability.
+- **Read choices.** A choice argument of a method that reads follows the rule **Choices** gives
+  for an order method: one that isn't a `str` raises `TypeError`, `None` included unless `None` is
+  its default, and a `str` the method doesn't take raises `ValueError`. So `price_type` of
+  `get_latest_price` raises `TypeError` for a value that is neither `None` nor a `str`, and
+  `type_profit` of `find_options_by_specific_profitability` for a value that isn't a `str`, `None`
+  included.
 
 ### Pass options by keyword
 
@@ -1146,6 +1155,9 @@ except NoCryptoAccountError:
 - `order_crypto` returns a `CryptoOrder`. A success reply with no body raises
   `UnexpectedResponseError`, and the order may have been placed: read the open orders and
   `get_all_crypto_orders` before placing it again.
+- Account, pair or quote data that can't place a crypto order raises `UnusableCryptoDataError`
+  before the order is sent, from the app's crypto orders and the `order_crypto_api_*` methods
+  alike; its `crypto_id` names the app pair, or is `None`.
 
 ### Pass transfer amounts with two decimal places and the bank account URL
 
@@ -1158,7 +1170,8 @@ except NoCryptoAccountError:
   bare id raises `ValueError`.
 
 They return a `BankTransfer`. `get_bank_transfers` takes
-`direction` by keyword, and any value but `None` or `"received"` raises `ValueError`.
+`direction` by keyword: a value that is neither `None` nor a `str` raises `TypeError`, and a `str`
+other than `"received"` raises `ValueError`.
 
 Once a transfer's request was sent, any failure of it except a 4xx refusal other than a 408 or 409
 (a timeout, a dropped connection, a 5xx, a success reply with no body or one whose body isn't JSON
@@ -1229,7 +1242,9 @@ closes = [bar.close_price for bar in bars]
 ### Name the watchlist
 
 `get_watchlist_by_name(name)` requires `name`, where 3.4.0 defaulted to `"My First List"`.
-`post_symbols_to_watchlist` and `delete_symbols_from_watchlist` take `name` by keyword.
+`post_symbols_to_watchlist` and `delete_symbols_from_watchlist` require `name` too, by keyword,
+where 3.4.0 defaulted it to `"My First List"` as well: a call without it raises `TypeError` and
+sends nothing.
 `get_all_watchlists()` returns a list of `Watchlist` models: drop the `["results"]`.
 
 Find:
@@ -1238,6 +1253,7 @@ Find:
 lists = rh.get_all_watchlists()["results"]
 items = rh.get_watchlist_by_name()
 rh.post_symbols_to_watchlist(["AAPL", "MSFT"], "My First List")
+rh.delete_symbols_from_watchlist(["TSLA"])
 ```
 
 Write:
@@ -1246,6 +1262,7 @@ Write:
 lists = rh.get_all_watchlists()
 items = rh.get_watchlist_by_name("My First List")
 rh.post_symbols_to_watchlist(["AAPL", "MSFT"], name="My First List")
+rh.delete_symbols_from_watchlist(["TSLA"], name="My First List")
 ```
 
 - `get_watchlist_by_name` returns `WatchlistItem` models. A name no list has raises
@@ -1253,10 +1270,15 @@ rh.post_symbols_to_watchlist(["AAPL", "MSFT"], name="My First List")
   sent. An options watchlist raises `WatchlistKindError`; read it with
   `get_option_watchlist_by_name`.
 - `post_symbols_to_watchlist` and `delete_symbols_from_watchlist` resolve the list and every
-  symbol before sending: an unknown symbol raises `UnknownSymbolsError` naming each one, and
-  nothing is sent. An options watchlist raises `WatchlistKindError`, and nothing is posted. They
-  send one request per symbol; a failed one raises, the edits before it stay, and the symbols
-  after it aren't sent.
+  symbol before sending. An addition reads the symbols' quotes: an unknown symbol raises
+  `UnknownSymbolsError` naming each one, and nothing is sent. A removal reads the list's own
+  items instead and removes every item the list holds under each symbol, a delisted ticker's
+  included: a symbol the list doesn't hold raises `UnknownSymbolsError` naming each one, and
+  nothing is posted. An options watchlist raises `WatchlistKindError`, and nothing is posted.
+  They send one request per symbol, a removal one per item held; a failed one raises, the edits
+  before it stay, and the ones after it aren't sent. When an earlier request was answered, the
+  error carries a note, added last, naming the symbols already added or removed, and a symbol
+  only some of whose items were removed as partly removed.
 
 ### Use the path a download or export returns
 
@@ -1310,8 +1332,9 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   [Reason](api-convention.md#name-filter-data).
 - `get_all_stocks_from_market_tag`: removed; nothing replaces it. Robinhood's midlands/tags
   endpoint it read answers 404.
+- `get_crypto_quote_from_id`: renamed to `get_crypto_quote_by_id`.
 - `get_currency_pairs`: removed; use `rh.get_crypto_currency_pairs()` instead, which reads the same
-  pairs as `CurrencyPair` models.
+  pairs as `CryptoCurrencyPair` models.
 - `get_latest_notification`: removed; nothing replaces it. Its endpoint answers 404.
   `rh.get_notifications()` reads other data: the devices registered for push notifications.
 - `get_market_options`: removed; use `rh.get_all_option_orders()` instead, which reads the same
@@ -1352,6 +1375,8 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `cancel_option_order`, argument `orderID`: renamed to `order_id`.
 - `cancel_stock_order`, argument `orderID`: renamed to `order_id`.
 - `delete_symbols_from_watchlist`, argument `inputSymbols`: renamed to `input_symbols`.
+- `delete_symbols_from_watchlist`, argument `name`: now required; pass the list's name by keyword,
+  such as `name="My First List"` for the list 3.4.0 edited by default.
 - `deposit_funds_to_robinhood_account`, argument `info`: removed; read the field as an attribute of
   the `BankTransfer` it returns.
 - `find_options_by_expiration`, argument `expirationDate`: renamed to `expiration_date`.
@@ -1442,12 +1467,13 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_chains`, argument `info`: removed; read the field as an attribute of the `OptionChain` it
   returns.
 - `get_crypto_currency_pairs`, argument `info`: removed; read the field as an attribute of the
-  `CurrencyPair` models it returns; the keys `CurrencyPair`'s docstring names as not modelled are
-  only in their `.raw`.
+  `CryptoCurrencyPair` models it returns; the keys `CryptoCurrencyPair`'s docstring names as not
+  modelled are only in their `.raw`.
 - `get_crypto_historicals`, argument `info`: removed; read the field as an attribute of the
   `CryptoHistoricalBar` models it returns.
-- `get_crypto_info`, argument `info`: removed; read the field as an attribute of the `CurrencyPair`
-  it returns; the keys `CurrencyPair`'s docstring names as not modelled are only in its `.raw`.
+- `get_crypto_info`, argument `info`: removed; read the field as an attribute of the
+  `CryptoCurrencyPair` it returns; the keys `CryptoCurrencyPair`'s docstring names as not modelled
+  are only in its `.raw`.
 - `get_crypto_positions`, argument `info`: removed; read the field as an attribute of the
   `CryptoPosition` models it returns.
 - `get_crypto_quote`, argument `info`: removed; read the field as an attribute of the `CryptoQuote`
@@ -1766,6 +1792,8 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   required: pass `trail_type="percentage"` for 3.4.0's default, a trail of `trail_amount` percent,
   or `trail_type="amount"` for a trail in dollars.
 - `post_symbols_to_watchlist`, argument `inputSymbols`: renamed to `input_symbols`.
+- `post_symbols_to_watchlist`, argument `name`: now required; pass the list's name by keyword,
+  such as `name="My First List"` for the list 3.4.0 edited by default.
 - `unlink_bank_account`, argument `id`: renamed to `bank_id`.
 - `withdrawl_funds_to_bank_account`, argument `info`: removed; read the field as an attribute of
   the `BankTransfer` it returns.

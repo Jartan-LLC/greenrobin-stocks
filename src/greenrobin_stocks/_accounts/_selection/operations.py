@@ -6,11 +6,14 @@ number is matched against it. Requests go through the request path, whose except
 the caller unchanged.
 """
 
+from dataclasses import dataclass
+
 from greenrobin_stocks._accounts._selection.models import Account, Portfolio
 from greenrobin_stocks._accounts._selection.rules import (
     API,
     AccountsAsked,
     OrderAccount,
+    account_number_of,
     check_account_number,
     default_entry,
     entry_number,
@@ -88,30 +91,49 @@ def choose_account(state: ClientState, account_number: str | None = None) -> Rou
     return build(Account, (yield from listed_account_entry(state, account_number)))
 
 
-def choose_account_with_listing(
-    state: ClientState, account_number: str | None = None
-) -> Routine[tuple[Account, tuple[str, ...]]]:
-    """Build the account as ``choose_account`` does, with the listing's numbers from the same read.
+@dataclass(frozen=True)
+class ChosenAccount:
+    """The account a single-account call acts on, from one read of the listing.
 
-    For a call that matches a record's account to this one as ``asked_account_number`` does,
-    which needs the listing's numbers.
+    Attributes:
+        account: The account, built from its listing entry.
+        number: Its number, checked by ``account_number_of``.
+        listed: ``listed_numbers`` of the same listing, for ``asked_account_number`` to match a
+            record's number against.
+    """
+
+    account: Account
+    number: str
+    listed: tuple[str, ...]
+
+
+def read_chosen_account(
+    state: ClientState, account_number: object = None
+) -> Routine[ChosenAccount]:
+    """Choose the account as ``choose_account`` does, with its checked number and the listing's.
+
+    The listing is read once. The steps fail in this order: the number's form, before any
+    request; the listing; the entry chosen; the account built; its number checked.
 
     Args:
         state: The client's state.
         account_number: The account's number, or ``None`` for the default.
 
     Returns:
-        The account, and ``listed_numbers`` of the listing.
+        The account, its number and the listing's numbers.
 
     Raises:
         TypeError: As ``choose_account`` raises it.
         ValueError: As ``choose_account`` raises it.
         DefaultAccountError: As ``choose_account`` raises it.
         UnexpectedResponseError: As ``choose_account`` raises it.
-        UnreadableFieldError: As ``choose_account`` raises it.
+        UnreadableFieldError: As ``choose_account`` raises it, or the account has no number or
+            one that isn't ASCII letters and digits.
     """
     entries, entry = yield from _listing_and_entry(state, account_number)
-    return build(Account, entry), listed_numbers(entries)
+    account = build(Account, entry)
+    listed = listed_numbers(entries)
+    return ChosenAccount(account=account, number=account_number_of(account), listed=listed)
 
 
 def resolve_account(state: ClientState, account_number: str | None = None) -> Routine[OrderAccount]:

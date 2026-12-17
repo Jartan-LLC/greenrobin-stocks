@@ -163,23 +163,39 @@ def test_a_dividend_spelling_the_number_in_another_letter_case_counts_as_the_acc
 
 
 @pytest.mark.parametrize(
-    ("owner", "fields", "expected"),
+    ("owner", "fields", "error", "expected"),
     [
-        pytest.param(A, {"amount": "abc"}, "Dividend.amount: expected a decimal number", id="own"),
         pytest.param(
-            B, {"account": None}, "Dividend.account: expected an account URL", id="unattributable"
+            A,
+            {"amount": "abc"},
+            UnreadableFieldError,
+            "Dividend.amount: expected a decimal number",
+            id="own",
+        ),
+        pytest.param(
+            B,
+            {"account": None},
+            UnexpectedResponseError,
+            "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account "
+            "isn't an account URL",
+            id="unattributable",
         ),
     ],
 )
-def test_an_own_or_unattributable_unreadable_dividend_raises(
-    client: Client, http: HttpMock, owner: str, fields: dict[str, object], expected: str
+def test_an_own_or_unattributable_unreadable_dividend_raises(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client,
+    http: HttpMock,
+    owner: str,
+    fields: dict[str, object],
+    error: type[Exception],
+    expected: str,
 ):
     record = by_state("active")[0]
     answer_listing(http, accounts())
     answer_account(http, A, [record])
     answer_dividends(http, A, [{**dividend(record, owner), **fields}])
 
-    with pytest.raises(UnreadableFieldError) as raised:
+    with pytest.raises(error) as raised:
         client.build_holdings(with_dividends=True)
 
     assert str(raised.value) == expected

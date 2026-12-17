@@ -5,9 +5,11 @@ the client: a read blocked on another thread (or a pending ``anext()``) ends wit
 the server sees close frame 1000, with the client's own httpx2 client and with a caller's,
 which stays open. A stream close held inside its session close holds the client's close until
 it releases; an upgrade the server holds holds the client's close until its connection is
-held and closed, and an opening begun meanwhile is refused before sending. Then one case
-per edge of a close: closing twice, a stream closed before or after its client, an opening
-part way through its handshake, and the failure order of the close.
+held and closed, and an opening begun meanwhile is refused before sending. After the close
+an opening, or an upgrade driven past the opening's lookup, is refused with nothing sent. Then
+one case per edge of a close: closing twice, a stream closed before or after its client, an
+opening part way through its handshake, and the failure order of the close, after which the
+client stays closed.
 """
 
 import asyncio
@@ -25,10 +27,13 @@ from greenrobin_stocks._core import (
     Connection,
     SyncConnection,
     client as core_client,
+    run_sync,
 )
 from greenrobin_stocks._request import ConnectionFailedError, RequestFailedError
+from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._streaming.errors import QuoteStreamEndedError
-from greenrobin_stocks._streaming.opening import CLIENT_CLOSED
+from greenrobin_stocks._streaming.opening import CLIENT_CLOSED, upgrade
+from greenrobin_stocks._streaming.owner import StreamOwner
 from tests.streaming import messages
 from tests.streaming.conftest import Subscriber
 from tests.streaming.loopback import (
@@ -110,9 +115,11 @@ def new_client(opened: list[Any], http_client: httpx2.Client | None = None) -> C
     return client
 
 
-def new_async_client(opened: list[Any]) -> AsyncClient:
-    """A logged-in ``AsyncClient`` on its own httpx2 client, closed after the case."""
-    client = AsyncClient()
+def new_async_client(
+    opened: list[Any], http_client: httpx2.AsyncClient | None = None
+) -> AsyncClient:
+    """A logged-in ``AsyncClient``, on ``http_client`` or its own, closed after the case."""
+    client = AsyncClient(http_client=http_client)
     logged_in(client)
     opened.append(client)
     return client
@@ -510,6 +517,107 @@ def test_an_async_opening_part_way_through_its_handshake_raises_connection_faile
     assert_closed_normally(silent_server)
 
 
+# After the close
+
+
+@pytest.fixture
+def lookups() -> Iterator[tuple[LoopbackServer, list[httpx2.Request]]]:
+    """A loopback server that answers the handshake, and every other request it was sent."""
+    server = LoopbackServer(handshake=True)
+    sent: list[httpx2.Request] = []
+
+    def recorded(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        return answer_reads(request)
+
+    restore = route(server, recorded)
+    try:
+        yield server, sent
+    finally:
+        restore()
+        server.close()
+
+
+def assert_refused_unsent(error: ConnectionFailedError) -> None:
+    """The closed client's refusal of an opening that sent nothing."""
+    assert CLIENT_CLOSED in str(error)
+    assert unsent(error)
+
+
+@pytest.mark.parametrize("own", [True, False], ids=["own", "caller's"])
+def test_after_the_close_an_opening_is_refused_with_no_lookup_sent(
+    lookups: tuple[LoopbackServer, list[httpx2.Request]], opened: list[Any], own: bool
+):
+    server, sent = lookups
+    caller = None if own else httpx2.Client()
+    if caller is not None:
+        opened.append(caller)
+    client = new_client(opened, caller)
+    client.close()
+
+    with pytest.raises(ConnectionFailedError) as raised:
+        subscribe(client)
+
+    assert_refused_unsent(raised.value)
+    assert sent == []
+    assert server.upgrades == 0
+
+
+@pytest.mark.parametrize("own", [True, False], ids=["own", "caller's"])
+def test_after_the_close_an_async_opening_is_refused_with_no_lookup_sent(
+    lookups: tuple[LoopbackServer, list[httpx2.Request]], opened: list[Any], own: bool
+):
+    server, sent = lookups
+
+    async def case() -> None:
+        caller = None if own else httpx2.AsyncClient()
+        client = new_async_client(opened, caller)
+        await client.close()
+
+        with pytest.raises(ConnectionFailedError) as raised:
+            await client.stream_quotes(messages.SYMBOLS)
+
+        assert_refused_unsent(raised.value)
+        if caller is not None:
+            assert not caller.is_closed
+            await caller.aclose()
+
+    asyncio.run(case())
+    assert sent == []
+    assert server.upgrades == 0
+
+
+@pytest.mark.parametrize("own", [True, False], ids=["own", "caller's"])
+def test_after_the_close_an_upgrade_past_the_lookup_sends_nothing(
+    lookups: tuple[LoopbackServer, list[httpx2.Request]], opened: list[Any], own: bool
+):
+    server, sent = lookups
+    caller = None if own else httpx2.Client()
+    if caller is not None:
+        opened.append(caller)
+    client = new_client(opened, caller)
+    client.close()
+
+    with pytest.raises(ConnectionFailedError) as raised:
+        run_sync(client._state, upgrade(client._state, StreamOwner(client._state)))
+
+    assert_refused_unsent(raised.value)
+    assert sent == []
+    assert server.upgrades == 0
+    assert client._state.open_streams() == ()
+
+
+def assert_stays_closed(client: Client) -> None:
+    """After a close, even one that raised or was cut short, no upgrade or opening begins."""
+    attempt = object()
+    began = client._state.begin_upgrade(attempt)
+    # Ended before the check, so a failing case doesn't leave the teardown's close waiting.
+    client._state.end_upgrade(attempt)
+    assert not began, "the closed mark was cleared"
+    with pytest.raises(ConnectionFailedError, match=CLIENT_CLOSED):
+        subscribe(client)
+
+
 # The close's failure order
 
 
@@ -549,9 +657,7 @@ def test_a_connection_close_that_raises_stops_neither_the_others_nor_the_httpx2_
     assert_closed_normally(server, 1)
     assert client._state.http.is_closed
     assert client._state.open_streams() == ()
-    attempt = object()
-    assert client._state.begin_upgrade(attempt), "the closing mark was left set"
-    client._state.end_upgrade(attempt)
+    assert_stays_closed(client)
 
 
 def test_an_interrupt_from_a_connection_close_propagates_and_a_later_close_closes_the_rest(
@@ -567,9 +673,7 @@ def test_an_interrupt_from_a_connection_close_propagates_and_a_later_close_close
     assert raised.value is interrupt
     assert not second.stopped
     assert not client._state.http.is_closed
-    attempt = object()
-    assert client._state.begin_upgrade(attempt), "the closing mark was left set"
-    client._state.end_upgrade(attempt)
+    assert_stays_closed(client)
 
     client.close()
 

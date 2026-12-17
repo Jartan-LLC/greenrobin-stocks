@@ -65,6 +65,21 @@ def item(item_id: str = ITEM_1, list_id: str = LIST_1, **overrides: Any) -> dict
     return edited(entry, **overrides)
 
 
+def instrument_item(
+    symbol: Any, object_id: Any, item_id: str = ITEM_1, **overrides: Any
+) -> dict[str, Any]:
+    """The committed first item as the first list's item for an instrument, then ``overrides``.
+
+    Args:
+        symbol: Its ``symbol``; ``REMOVED`` leaves it out.
+        object_id: The instrument's id, its ``object_id``; ``REMOVED`` leaves it out.
+        item_id: The item's id.
+        **overrides: Fields to set; ``REMOVED`` leaves one out.
+    """
+    fields = {"symbol": symbol, "object_type": "instrument", "object_id": object_id}
+    return item(item_id, LIST_1, **{**fields, **overrides})
+
+
 def option_price(amount: str) -> dict[str, Any]:
     """A synthetic price object of an options watchlist item, with the keys a live item carried."""
     return {

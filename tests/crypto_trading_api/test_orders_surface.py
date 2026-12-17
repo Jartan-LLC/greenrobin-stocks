@@ -32,7 +32,6 @@ from greenrobin_stocks import (
     CryptoApiOrderSentError,
     CryptoApiOrderTimeoutError,
     CryptoApiOrderUnexpectedResponseError,
-    CryptoApiPairUnusableError,
     GreenrobinStocksError,
     IncompleteResponseError,
     RequestRefusedError,
@@ -168,7 +167,7 @@ SENT_SUBCLASSES: dict[type[CryptoApiOrderSentError], type[Exception]] = {
     CryptoApiOrderConnectionFailedError: ConnectionFailedError,
     CryptoApiOrderUnexpectedResponseError: UnexpectedResponseError,
 }
-EXCEPTIONS = (CryptoApiPairUnusableError, CryptoApiOrderSentError, *SENT_SUBCLASSES)
+EXCEPTIONS = (CryptoApiOrderSentError, *SENT_SUBCLASSES)
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 
 
@@ -375,7 +374,7 @@ PLACEMENT_REFUSED_BEFORE_SENDING = {
     ),
     "UnknownCryptoPairError": (NO_ORDER_SENT,),
     "UnreadableFieldError": (NO_ORDER_SENT,),
-    "CryptoApiPairUnusableError": (NO_ORDER_SENT,),
+    "UnusableCryptoDataError": (NO_ORDER_SENT,),
     "CryptoApiKeysMissingError": (NOTHING_SENT,),
     "RequestFailedError": ("The pair read failed; no order is sent.",),
 }

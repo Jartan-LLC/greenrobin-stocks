@@ -29,13 +29,11 @@ class SyncMethods(SyncCore):
     def get_instruments_by_symbols(
         self, input_symbols: Symbols
     ) -> list[StockInstrument | UnknownSymbol]:
-        """Read the instrument of each symbol, with ``?symbols=`` requests of at most 2 symbols.
+        """Read the instrument of each symbol, with ``?symbols=`` requests of a few symbols each.
 
         Each symbol is trimmed and upper-cased, and sent once. The symbols go out in
-        ``instruments/?symbols=`` requests of at most 2 symbols each, one after another, and
-        none follows a request that fails. That number is raised once a live check measures
-        how many symbols Robinhood answers in full. Nothing is remembered: every call asks
-        Robinhood.
+        ``instruments/?symbols=`` requests of a few symbols each, one after another, and none
+        follows a request that fails. Nothing is remembered: every call asks Robinhood.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -220,6 +218,8 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
                 list, more than one instrument, or a result that isn't an object.
+            RequestRefusedError: Robinhood answered either request with an error status;
+                ``status`` and ``body`` hold its answer.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
@@ -321,13 +321,11 @@ class AsyncMethods(AsyncCore):
     async def get_instruments_by_symbols(
         self, input_symbols: Symbols
     ) -> list[StockInstrument | UnknownSymbol]:
-        """Read the instrument of each symbol, with ``?symbols=`` requests of at most 2 symbols.
+        """Read the instrument of each symbol, with ``?symbols=`` requests of a few symbols each.
 
         Each symbol is trimmed and upper-cased, and sent once. The symbols go out in
-        ``instruments/?symbols=`` requests of at most 2 symbols each, one after another, and
-        none follows a request that fails. That number is raised once a live check measures
-        how many symbols Robinhood answers in full. Nothing is remembered: every call asks
-        Robinhood.
+        ``instruments/?symbols=`` requests of a few symbols each, one after another, and none
+        follows a request that fails. Nothing is remembered: every call asks Robinhood.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -512,6 +510,8 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
                 list, more than one instrument, or a result that isn't an object.
+            RequestRefusedError: Robinhood answered either request with an error status;
+                ``status`` and ``body`` hold its answer.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """

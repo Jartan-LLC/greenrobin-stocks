@@ -20,11 +20,11 @@ class SyncMethods(SyncCore):
         fails, read the orders with ``get_all_futures_orders`` before cancelling again.
 
         Args:
-            order_id: The order's id, as a futures order's ``orderId`` gives it; sent as given.
+            order_id: The order's id, as a futures order's ``order_id`` gives it; sent as given.
 
         Returns:
             The order Robinhood sends back, or ``None`` when its answer is empty: no body, or
-            an empty object. Its ``orderId`` isn't compared with ``order_id``. ``None`` means
+            an empty object. Its ``order_id`` isn't compared with the argument. ``None`` means
             only that Robinhood accepted the request, not that the order is cancelled: read
             it with ``get_all_futures_orders`` and check its ``.raw["orderState"]`` to confirm.
 
@@ -65,11 +65,11 @@ class AsyncMethods(AsyncCore):
         fails, read the orders with ``get_all_futures_orders`` before cancelling again.
 
         Args:
-            order_id: The order's id, as a futures order's ``orderId`` gives it; sent as given.
+            order_id: The order's id, as a futures order's ``order_id`` gives it; sent as given.
 
         Returns:
             The order Robinhood sends back, or ``None`` when its answer is empty: no body, or
-            an empty object. Its ``orderId`` isn't compared with ``order_id``. ``None`` means
+            an empty object. Its ``order_id`` isn't compared with the argument. ``None`` means
             only that Robinhood accepted the request, not that the order is cancelled: read
             it with ``get_all_futures_orders`` and check its ``.raw["orderState"]`` to confirm.
 

@@ -107,7 +107,7 @@ class SyncMethods(SyncCore):
         """Read the positions of the login's event-contract account.
 
         It reads the event-contract account, then its positions. Every position Robinhood sends
-        is returned, none filtered out; only ``contractId`` is modelled, and every other key stays
+        is returned, none filtered out; only ``contract_id`` is modelled, and every other key stays
         in ``.raw``. Every call reads them again.
 
         Returns:
@@ -234,7 +234,7 @@ class AsyncMethods(AsyncCore):
         """Read the positions of the login's event-contract account.
 
         It reads the event-contract account, then its positions. Every position Robinhood sends
-        is returned, none filtered out; only ``contractId`` is modelled, and every other key stays
+        is returned, none filtered out; only ``contract_id`` is modelled, and every other key stays
         in ``.raw``. Every call reads them again.
 
         Returns:

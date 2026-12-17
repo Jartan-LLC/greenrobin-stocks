@@ -17,9 +17,9 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    CryptoCurrencyPair,
     CryptoOrder,
     CryptoOrderExecution,
-    CurrencyPair,
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
@@ -499,11 +499,11 @@ def test_a_non_str_order_id_is_refused_before_any_request(
 
 
 def test_an_id_of_letters_digits_and_hyphens_is_sent_as_given(client: Client, http: HttpMock):
-    http.get(f"{NUMMUS}/orders/Ab-09-z/", json=open_order("Ab-09-z"))
+    http.get(f"{NUMMUS}/orders/Ab-09-z/", json=open_order(ORDER_ID_A))
 
     order = client.get_crypto_order_info("Ab-09-z")
 
-    assert order.id == "Ab-09-z"
+    assert order.id == ORDER_ID_A
     assert [str(call.request.url) for call in http.calls] == [f"{NUMMUS}/orders/Ab-09-z/"]
 
 
@@ -538,8 +538,8 @@ def export_history(http: HttpMock) -> None:
 
 
 def completed_with_pairs(
-    orders: list[CryptoOrder], pairs: list[CurrencyPair]
-) -> list[tuple[CryptoOrder, CurrencyPair]]:
+    orders: list[CryptoOrder], pairs: list[CryptoCurrencyPair]
+) -> list[tuple[CryptoOrder, CryptoCurrencyPair]]:
     by_id = {p.id: p for p in pairs}
     return [
         (order, by_id[order.currency_pair_id])
@@ -548,7 +548,7 @@ def completed_with_pairs(
     ]
 
 
-def assert_export_rows(rows: list[tuple[CryptoOrder, CurrencyPair]]) -> None:
+def assert_export_rows(rows: list[tuple[CryptoOrder, CryptoCurrencyPair]]) -> None:
     assert [(order.id, p.symbol) for order, p in rows] == [
         (ORDER_ID_A, "BTC-USD"),
         (ORDER_ID_D, "DOGE-USD"),
@@ -580,7 +580,7 @@ def test_completed_orders_resolve_their_pairs_from_one_pairs_read(client: Client
     ]
 
 
-def export_reads(state: ClientState) -> Routine[tuple[list[CryptoOrder], list[CurrencyPair]]]:
+def export_reads(state: ClientState) -> Routine[tuple[list[CryptoOrder], list[CryptoCurrencyPair]]]:
     orders = yield from read_orders(state)
     pairs = yield from read_pairs(state)
     return orders, pairs

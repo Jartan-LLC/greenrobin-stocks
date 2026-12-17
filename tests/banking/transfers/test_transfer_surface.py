@@ -92,8 +92,8 @@ ACCOUNT_PHRASES = [
     "The call first reads the account listing",
     "After the request is sent, a success reply that can't be read, has no id, or names an "
     "account other than the one asked for (its ``account_id``, or the account segment of its "
-    "``account`` URL as sent, letter case ignored) raises it too, and the transfer may have been "
-    "made: see ``RequestFailedError``.",
+    "``account`` URL as sent, ASCII letter case ignored; a value that isn't ASCII counts as "
+    "another) raises it too, and the transfer may have been made: see ``RequestFailedError``.",
 ]
 # The page case before the POST stands first in its entry, before the reply case after it.
 LISTING_PAGE_CASE = (

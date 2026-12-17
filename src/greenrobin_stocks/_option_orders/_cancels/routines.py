@@ -64,7 +64,17 @@ def list_open_option_orders(
         order asked.
 
     Raises:
-        UnexpectedResponseError: An open order is of an account not asked for, or names none.
+        TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``.
+        ValueError: A number isn't ASCII letters and digits, or the sequence is empty; or a
+            number isn't one of the listed accounts, or matches two of them only when letter
+            case is ignored.
+        DefaultAccountError: Without a number, Robinhood lists no account, or lists several
+            and marks none or several as the default.
+        RequestFailedError: A request failed.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts, or an open order is of an account not asked for, or names none.
+        UnreadableFieldError: The listing holds an entry ``read_accounts_asked`` can't read,
+            or an open order holds a field the model can't read.
     """
     numbers = checked_account_numbers(account_number)
     accounts = yield from read_accounts_asked(state, numbers)
@@ -111,7 +121,7 @@ def cancel_one_option_order(state: ClientState, order_id: str) -> Routine[Option
         RequestFailedError: The cancel failed; only a 401 resends it. Once the POST was sent,
             a failure other than a 4xx refusal (a 408 and a 409 included) carries the note that
             the cancel may have been accepted.
-        UnexpectedResponseError: As ``cancel_reply`` raises it, with no note.
+        UnexpectedResponseError: As ``noted_cancel`` raises it, with no note.
     """
     url = _cancel_url(check_order_id(order_id))
     post = exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
@@ -168,13 +178,23 @@ def cancel_open_option_orders(
         The open orders, as read before cancelling, when every cancel succeeded.
 
     Raises:
-        UnexpectedResponseError: An open order the model can read is of an account not asked
-            for, or names none; ``body`` holds the order, and nothing is cancelled.
+        TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; nothing is sent.
+        ValueError: A number isn't ASCII letters and digits, or the sequence is empty, and nothing
+            is sent; or a number isn't one of the listed accounts, or matches two of them only when
+            letter case is ignored, and nothing is cancelled.
+        DefaultAccountError: Without a number, Robinhood lists no account, or lists several
+            and marks none or several as the default; nothing is cancelled.
+        UnreadableFieldError: The listing holds an entry ``read_accounts_asked`` can't read;
+            nothing is cancelled.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts; or an open order the model can read is of an account not asked for, or names
+            none, and ``body`` holds the order. Nothing is cancelled.
         CancelAllError: At least one cancel raised a ``RequestFailedError``, an
             ``UnexpectedResponseError`` for a reply that holds no order with an id included,
             or an open order had no id or couldn't be read; it is raised after the last
             cancel, chained to the first failure, and ``uncancelled`` counts those orders.
             With no failed cancel, its ``body`` holds their records.
+        RequestFailedError: A page's request failed; nothing is cancelled.
     """
     numbers = checked_account_numbers(account_number)
     accounts = yield from read_accounts_asked(state, numbers)

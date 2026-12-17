@@ -102,9 +102,9 @@ def test_release_all_frees_every_lock_still_held_and_leaves_its_handles_inert():
 FEED = "wss://stream.example.test/feed/"
 
 
-def records(state: ClientState) -> tuple[tuple[Connection, ...], set[object], int]:
-    """The client's records an opening could touch: open streams, upgrades, the closing mark."""
-    return state.open_streams(), set(state._upgrades), state._closing
+def records(state: ClientState) -> tuple[tuple[Connection, ...], set[object], bool]:
+    """The client's records an opening could touch: open streams, upgrades, the closed mark."""
+    return state.open_streams(), set(state._upgrades), state.closed
 
 
 def test_a_sync_open_effect_records_its_connection_among_the_open_streams_and_nowhere_else():

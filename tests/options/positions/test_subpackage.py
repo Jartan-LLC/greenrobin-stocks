@@ -17,6 +17,7 @@ EXPORTS = (
     "OptionAggregatePosition",
     "OptionAggregatePositionLeg",
     "OptionHistoricalBar",
+    "OptionEvent",
 )
 METHODS = (
     "get_all_option_positions",

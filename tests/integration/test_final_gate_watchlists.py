@@ -199,8 +199,9 @@ def test_an_empty_create_reply_is_recorded_and_the_list_is_still_deleted(
     ran = start(final_gate_setup, final_gate_scenario, http)
 
     assert ran.outcome(CREATE) == (
-        "sent, may have been made, UnreadableFieldError, no status, "
-        "Watchlist: expected a JSON object"
+        "sent, may have been made, UnexpectedResponseError, status 201, the reply can't be read "
+        "as a watchlist (it has no body); the watchlist may have been created, so read the lists "
+        "before creating it again"
     )
     assert ran.outcome(DUPLICATE) == REFUSED
     assert ran.outcome(RENAME) == "renamed, reply Watchlist, fields id, display_name"

@@ -53,7 +53,7 @@ Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `A
 | `get_crypto_order_info` | kept |  |  |  |
 | `get_crypto_positions` | kept |  |  |  |
 | `get_crypto_quote` | kept |  |  |  |
-| `get_crypto_quote_from_id` | kept |  |  |  |
+| `get_crypto_quote_from_id` | renamed | `get_crypto_quote_by_id` | `_from_id` is a style no other name uses: every other read by id ends in `_by_id`; no alias | convention N-3 |
 | `get_currency_pairs` | removed |  | the same data is read by `get_crypto_currency_pairs` | #74 |
 | `get_day_trades` | kept |  |  |  |
 | `get_dividends` | kept |  |  |  |
@@ -197,7 +197,6 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `RatingOverview`: model
 - `RatingSummary`: model
 - `Rating`: model
-- `OptionEvent`: model
 - `Earnings`: model
 - `EarningsEps`: model
 - `EarningsReport`: model
@@ -270,6 +269,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `OptionAggregatePosition`: model
 - `OptionAggregatePositionLeg`: model
 - `OptionHistoricalBar`: model
+- `OptionEvent`: model
 - `StockOrder`: model
 - `StockOrderExecution`: model
 - `OptionOrder`: model
@@ -277,12 +277,12 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `OptionOrderExecution`: model
 - `CryptoAccount`: model
 - `CryptoCurrency`: model
+- `CryptoCurrencyPair`: model
 - `CryptoHistoricalBar`: model
 - `CryptoOrder`: model
 - `CryptoOrderExecution`: model
 - `CryptoPosition`: model
 - `CryptoQuote`: model
-- `CurrencyPair`: model
 - `NoCryptoAccountError`: exception
 - `UnknownCryptoPairError`: exception
 - `UnusableCryptoDataError`: exception
@@ -326,7 +326,6 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `CryptoApiOrder`: model
 - `CryptoApiOrderConfig`: model
 - `CryptoApiOrderExecution`: model
-- `CryptoApiPairUnusableError`: exception
 - `CryptoApiOrderSentError`: exception
 - `CryptoApiOrderRefusedError`: exception
 - `CryptoApiOrderRetryLaterError`: exception
@@ -354,7 +353,7 @@ Each public method of `Client`, its constructor included.
 - `Client.cancel_stock_order(order_id: str) -> StockOrder | None`
 - `Client.close() -> None`
 - `Client.create_watchlist(name: str) -> Watchlist`
-- `Client.delete_symbols_from_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
+- `Client.delete_symbols_from_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str) -> list[WatchlistEdit | None]`
 - `Client.delete_watchlist(name: str) -> Watchlist | None`
 - `Client.deposit_funds_to_robinhood_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer`
 - `Client.download_all_documents(*, doctype: str | None = None, dirpath: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> list[pathlib.Path]`
@@ -400,15 +399,15 @@ Each public method of `Client`, its constructor included.
 - `Client.get_crypto_api_raw(path: str) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`
 - `Client.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
 - `Client.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`
-- `Client.get_crypto_currency_pairs() -> list[CurrencyPair]`
+- `Client.get_crypto_currency_pairs() -> list[CryptoCurrencyPair]`
 - `Client.get_crypto_historicals(symbol: str, *, interval: Literal['minute', '15second', '5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['hour', 'day', 'week', 'month', '3month', 'year', '5year'] = 'week', bounds: Literal['24_7', 'extended', 'regular', 'trading'] = '24_7') -> list[CryptoHistoricalBar]`
 - `Client.get_crypto_id(symbol: str) -> str`
-- `Client.get_crypto_info(symbol: str) -> CurrencyPair`
-- `Client.get_crypto_info_by_id(crypto_id: str) -> CurrencyPair`
+- `Client.get_crypto_info(symbol: str) -> CryptoCurrencyPair`
+- `Client.get_crypto_info_by_id(crypto_id: str) -> CryptoCurrencyPair`
 - `Client.get_crypto_order_info(order_id: str) -> CryptoOrder`
 - `Client.get_crypto_positions() -> list[CryptoPosition]`
 - `Client.get_crypto_quote(symbol: str) -> CryptoQuote`
-- `Client.get_crypto_quote_from_id(crypto_id: str) -> CryptoQuote`
+- `Client.get_crypto_quote_by_id(crypto_id: str) -> CryptoQuote`
 - `Client.get_day_trades(*, account_number: str | None = None) -> DayTradeHistory`
 - `Client.get_dividends(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[Dividend]`
 - `Client.get_dividends_by_instrument(instrument: str, dividend_data: collections.abc.Iterable[Dividend]) -> DividendSummary | None`
@@ -532,7 +531,7 @@ Each public method of `Client`, its constructor included.
 - `Client.order_sell_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, side: str, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.post_crypto_api_raw(path: str, *, json: collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None = None) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`
-- `Client.post_symbols_to_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
+- `Client.post_symbols_to_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str) -> list[WatchlistEdit | None]`
 - `Client.refresh_token() -> None`
 - `Client.rename_watchlist(name: str, new_name: str) -> Watchlist | None`
 - `Client.save_crypto_api_keys(*, path: str | os.PathLike[str] | None = None) -> None`
@@ -562,7 +561,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.cancel_stock_order(order_id: str) -> StockOrder | None`
 - `async AsyncClient.close() -> None`
 - `async AsyncClient.create_watchlist(name: str) -> Watchlist`
-- `async AsyncClient.delete_symbols_from_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
+- `async AsyncClient.delete_symbols_from_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str) -> list[WatchlistEdit | None]`
 - `async AsyncClient.delete_watchlist(name: str) -> Watchlist | None`
 - `async AsyncClient.deposit_funds_to_robinhood_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer`
 - `async AsyncClient.download_all_documents(*, doctype: str | None = None, dirpath: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> list[pathlib.Path]`
@@ -608,15 +607,15 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_crypto_api_raw(path: str) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`
 - `async AsyncClient.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
 - `async AsyncClient.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`
-- `async AsyncClient.get_crypto_currency_pairs() -> list[CurrencyPair]`
+- `async AsyncClient.get_crypto_currency_pairs() -> list[CryptoCurrencyPair]`
 - `async AsyncClient.get_crypto_historicals(symbol: str, *, interval: Literal['minute', '15second', '5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['hour', 'day', 'week', 'month', '3month', 'year', '5year'] = 'week', bounds: Literal['24_7', 'extended', 'regular', 'trading'] = '24_7') -> list[CryptoHistoricalBar]`
 - `async AsyncClient.get_crypto_id(symbol: str) -> str`
-- `async AsyncClient.get_crypto_info(symbol: str) -> CurrencyPair`
-- `async AsyncClient.get_crypto_info_by_id(crypto_id: str) -> CurrencyPair`
+- `async AsyncClient.get_crypto_info(symbol: str) -> CryptoCurrencyPair`
+- `async AsyncClient.get_crypto_info_by_id(crypto_id: str) -> CryptoCurrencyPair`
 - `async AsyncClient.get_crypto_order_info(order_id: str) -> CryptoOrder`
 - `async AsyncClient.get_crypto_positions() -> list[CryptoPosition]`
 - `async AsyncClient.get_crypto_quote(symbol: str) -> CryptoQuote`
-- `async AsyncClient.get_crypto_quote_from_id(crypto_id: str) -> CryptoQuote`
+- `async AsyncClient.get_crypto_quote_by_id(crypto_id: str) -> CryptoQuote`
 - `async AsyncClient.get_day_trades(*, account_number: str | None = None) -> DayTradeHistory`
 - `async AsyncClient.get_dividends(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[Dividend]`
 - `async AsyncClient.get_dividends_by_instrument(instrument: str, dividend_data: collections.abc.Iterable[Dividend]) -> DividendSummary | None`
@@ -740,7 +739,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.order_sell_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, side: str, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.post_crypto_api_raw(path: str, *, json: collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None = None) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`
-- `async AsyncClient.post_symbols_to_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
+- `async AsyncClient.post_symbols_to_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str) -> list[WatchlistEdit | None]`
 - `async AsyncClient.refresh_token() -> None`
 - `async AsyncClient.rename_watchlist(name: str, new_name: str) -> Watchlist | None`
 - `async AsyncClient.save_crypto_api_keys(*, path: str | os.PathLike[str] | None = None) -> None`

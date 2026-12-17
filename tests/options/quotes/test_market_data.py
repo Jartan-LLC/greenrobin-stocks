@@ -315,7 +315,8 @@ def test_a_ticker_without_a_tradable_chain_raises_for_the_whole_call(
         (
             ("AAPL", datetime.datetime(2026, 1, 2, 9, 30, tzinfo=datetime.UTC), "122.5555", "call"),
             TypeError,
-            r"^expiration_date must be a datetime\.date or a str .*not datetime",
+            r"^get_option_market_data\(\): "
+            r"expiration_date must be a datetime\.date or a str .*not datetime",
         ),
         (("  ", *CONTRACT), ValueError, "input_symbols"),
     ],

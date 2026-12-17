@@ -26,15 +26,17 @@ from greenrobin_stocks._accounts._holdings.assembly import (
 from greenrobin_stocks._accounts._holdings.models import Holding
 from greenrobin_stocks._accounts._records import (
     Dividend,
+    StockPosition,
     read_dividends_of,
     read_positions,
+    repeated_instrument,
 )
 from greenrobin_stocks._accounts._selection import (
     Account,
     AccountsAsked,
     account_number_of,
-    choose_account_with_listing,
     list_accounts,
+    read_chosen_account,
     read_portfolio,
 )
 from greenrobin_stocks._core import ClientState, Routine
@@ -70,23 +72,23 @@ def holdings_of_account(
             it isn't one of the listed accounts, or matches two of them only when letter
             case is ignored.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-            hosts; or an answer doesn't match what was asked one to one, or a position is of
-            another account, or names none; or, with ``with_dividends``, a dividend is of
-            another account.
+            hosts; or an answer doesn't match what was asked one to one, or two of the
+            account's open positions name one instrument, or a position is of another account,
+            or names none; or, with ``with_dividends``, a dividend is of another account, or
+            names none.
         RequestFailedError: A request failed.
         UnreadableFieldError: A value can't be read, ``choose_account``'s cases included, a
-            position has no instrument id, or two positions in one instrument would be keyed
-            alike; or, without ``account_number``, the default account has no number or one
-            that isn't ASCII letters and digits; or, with ``with_dividends``, a dividend names
-            no account or a paid or reinvested one has no amount, or a dividend isn't a JSON
-            object or its ``account`` isn't text.
+            position has no instrument id, or two holdings would be keyed alike; or, without
+            ``account_number``, the default account has no number or one that isn't ASCII
+            letters and digits; or, with ``with_dividends``, a paid or reinvested dividend has
+            no amount, or a dividend isn't a JSON object or its ``account`` isn't text.
     """
-    account, listed = yield from choose_account_with_listing(state, account_number)
-    number = account_number_of(account)
+    chosen = yield from read_chosen_account(state, account_number)
+    number, listed = chosen.number, chosen.listed
     positions = yield from _open_positions(state, number, listed=listed)
     if not positions:
         return {}
-    placed = yield from _in_account(state, number, account, positions)
+    placed = yield from _in_account(state, number, chosen.account, positions)
     assembled = yield from _assembled(state, placed, with_dividends, listed=listed)
     return keyed(assembled)
 
@@ -106,14 +108,15 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
 
     Raises:
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-            hosts; or an answer doesn't match what was asked one to one, or a position read
-            for one account is of another, or names none; or, with ``with_dividends``, a
-            dividend read for one account is of another.
+            hosts; or an answer doesn't match what was asked one to one, or two of one
+            account's open positions name one instrument, or a position read for one account
+            is of another, or names none; or, with ``with_dividends``, a dividend read for one
+            account is of another, or names none.
         RequestFailedError: A request failed.
         UnreadableFieldError: A value can't be read, a listed account has no number or one
             that isn't ASCII letters and digits, or a position has no instrument id; or, with
-            ``with_dividends``, a dividend names no account or a paid or reinvested one has no
-            amount, or a dividend isn't a JSON object or its ``account`` isn't text.
+            ``with_dividends``, a paid or reinvested dividend has no amount, or a dividend isn't
+            a JSON object or its ``account`` isn't text.
     """
     accounts = yield from list_accounts(state)
     # asked_account_number skips a listed number that isn't ASCII letters and digits;
@@ -138,23 +141,28 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
 def _open_positions(
     state: ClientState, number: str, *, listed: tuple[str, ...]
 ) -> Routine[list[OpenPosition]]:
-    """One account's open positions, each with its instrument id; refuses one without an id.
+    """One account's open positions, each with its instrument id.
 
     A position is of the account when ``asked_account_number`` matches its number to
-    ``number`` against ``listed``.
+    ``number`` against ``listed``. A position without an instrument id is refused, then
+    positions naming one instrument, its id compared lower-cased, before anything else is read.
     """
     asked = AccountsAsked(asked=(number,), listed=listed)
     positions = yield from read_positions(state, asked, open_only=True)
     checked: list[OpenPosition] = []
+    by_instrument: dict[str, list[StockPosition]] = {}
     for position in positions:
         # A position without an instrument id can't be batched; dropping it would thin the
         # holdings silently.
         if position.instrument_id is None:
             msg = "StockPosition.instrument_id: expected a hyphenated UUID"
             raise UnreadableFieldError(msg)
-        checked.append(
-            OpenPosition(position=position, instrument_id=position.instrument_id.lower())
-        )
+        instrument_id = position.instrument_id.lower()
+        by_instrument.setdefault(instrument_id, []).append(position)
+        checked.append(OpenPosition(position=position, instrument_id=instrument_id))
+    for sharing in by_instrument.values():
+        if len(sharing) > 1:
+            raise repeated_instrument(sharing)
     return checked
 
 

@@ -173,6 +173,12 @@ transfer made: look for it as
 [When an order may have been placed](#when-an-order-may-have-been-placed) says before trying
 again.
 
+From [`create_watchlist`](project:#greenrobin_stocks.Client.create_watchlist), it means the
+POST's reply has no body, isn't a JSON object or has no `id`, and the list may have been created:
+read the lists with
+[`get_all_watchlists`](project:#greenrobin_stocks.Client.get_all_watchlists) before creating it
+again.
+
 From
 [`transfer_funds_between_accounts`](project:#greenrobin_stocks.Client.transfer_funds_between_accounts),
 the error's `url` says which of its requests the answer came from. With a page of the account
@@ -220,6 +226,11 @@ and `body` are `None`.
 
 An order or other request that changes something may still have reached Robinhood: see
 [When an order may have been placed](#when-an-order-may-have-been-placed).
+
+A client you closed raises it too, for every later request and
+[`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) call, whether it uses its own
+httpx2 client or the `http_client` you passed: its message says the client was closed, and the
+request it refused wasn't sent. Build a new client to go on.
 
 ### CancelAllError
 
@@ -390,8 +401,13 @@ order. Check the symbol or id.
 
 [`UnusableCryptoDataError`](project:#greenrobin_stocks.UnusableCryptoDataError) derives from
 `GreenrobinStocksError`. Robinhood's account, pair or quote data can't place the crypto order
-asked for, such as a pair with no price increment or a quote with no price. The order was not
-sent. `field` and `reason` say what can't be used.
+asked for, such as a pair with no price increment or a quote with no price. Both crypto APIs
+raise it: the app's crypto orders, and the official Crypto Trading API's `order_crypto_api_*`
+methods when the trading pair's `asset_increment` (for a quantity) or `quote_increment` (for a
+price) is absent, zero or negative. The order was not sent. `symbol` is the symbol as you gave
+it; `field` and `reason` say what can't be used, as values from a fixed list the class
+documents; `crypto_id` is the app pair's id once that pair is read, and `None` before then and
+from the official API, whose pairs carry no id.
 
 ### UnknownWatchlistError
 
@@ -417,9 +433,11 @@ and nothing is posted: the library doesn't add or remove items on one.
 ### UnknownSymbolsError
 
 [`UnknownSymbolsError`](project:#greenrobin_stocks.UnknownSymbolsError) derives from
-`GreenrobinStocksError`. Robinhood doesn't know some of the symbols a watchlist edit asked for,
-so the watchlist was not changed, not even for the symbols it knows. `symbols` lists every
-unknown symbol. Remove them and edit again.
+`UnknownSymbolError`, so `except UnknownSymbolError` catches it too. Some of the symbols a
+watchlist edit asked for can't be edited, so the watchlist was not changed, not even for the other
+symbols: `post_symbols_to_watchlist` raises it for symbols Robinhood doesn't know, and
+`delete_symbols_from_watchlist` for symbols the list holds no item under. `symbols` lists every
+such symbol, and `symbol` holds the first of them. Remove them and edit again.
 
 ### UnknownContractError
 
@@ -514,14 +532,6 @@ Raised by a cancel in `cancel_all_crypto_api_orders`, it stops the run: the orde
 before it stay cancelled, the cancels left aren't sent, and a note on it counts the orders
 cancelled, failed and not attempted. An order counted as cancelled before the stop may still read
 open for a few seconds: read the open orders again after a moment.
-
-### CryptoApiPairUnusableError
-
-[`CryptoApiPairUnusableError`](project:#greenrobin_stocks.CryptoApiPairUnusableError) derives
-from `GreenrobinStocksError`. An official Crypto Trading API placement read the trading pair, and
-the increment the order needs, `asset_increment` for a quantity or `quote_increment` for a price,
-is absent, zero or negative. Nothing else was sent. The order can't be placed on that pair until
-Robinhood gives a usable increment.
 
 ### CryptoApiOrderSentError
 

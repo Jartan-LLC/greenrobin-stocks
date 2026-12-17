@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import pytest
 
-from greenrobin_stocks import Client, Holding, UnreadableFieldError
+from greenrobin_stocks import Client, Holding, UnexpectedResponseError
 from tests.accounts.holdings.support import (
     FUNDAMENTALS,
     QUOTES,
@@ -368,12 +368,11 @@ def test_holdings_sharing_a_ticker_take_only_their_own_instrument_s_values(
     assert symbols_asked(http, FUNDAMENTALS) == [active["symbol"]]
 
 
-def test_positions_in_one_instrument_keyed_alike_raise(client: Client, http: HttpMock):
+def test_positions_in_one_instrument_raise(client: Client, http: HttpMock):
     active = by_state("active")[0]
-    # The second takes the instrument id as its key, which leaves the third none.
     answer_one(http, [active], held=[position(active) for _ in range(3)])
 
-    with pytest.raises(UnreadableFieldError, match=r"^StockPosition\.instrument_id: "):
+    with pytest.raises(UnexpectedResponseError, match=r"positions name one instrument"):
         client.build_holdings()
 
 
@@ -395,22 +394,6 @@ def answer_two_tickers(http: HttpMock, active: Record) -> Record:
     record = edited(fundamentals_for(active), pe_ratio="8.25")
     http.get(FUNDAMENTALS, query=symbols_query([active["symbol"]]), json={"results": [record]})
     return record
-
-
-def test_one_instrument_under_two_tickers_in_one_account_is_asked_once(
-    client: Client, http: HttpMock
-):
-    active = by_state("active")[0]
-    answer_listing(http, accounts())
-    answer_positions(http, A, [position(active), position(active, symbol="OLD")])
-    answer_portfolio(http, A, portfolio(A, equity="1000.00", extended_hours_equity=None))
-    answer_two_tickers(http, active)
-
-    result = client.build_holdings()
-
-    assert list(result) == [active["symbol"], "OLD"]
-    assert [holding.pe_ratio for holding in result.values()] == [Decimal("8.25")] * 2
-    assert symbols_asked(http, FUNDAMENTALS) == [active["symbol"]]
 
 
 def test_one_instrument_under_two_tickers_across_accounts_is_asked_once(
@@ -442,8 +425,11 @@ def test_a_second_ticker_whose_quote_names_another_instrument_has_no_pe_ratio(
     # Another stock took the ticker the second position still reports.
     taker = edited(synthetic_record(1), symbol="NEW")
     answer_listing(http, accounts())
-    answer_positions(http, A, [position(active), position(active, symbol="NEW")])
-    answer_portfolio(http, A, portfolio(A, equity="1000.00", extended_hours_equity=None))
+    answer_positions(http, A, [position(active, A)])
+    answer_positions(http, B, [position(active, B, symbol="NEW")])
+    answer_positions(http, C, [])
+    answer_portfolio(http, A)
+    answer_portfolio(http, B)
     answer_instruments(http, [active])
     http.get(
         QUOTES,
@@ -453,11 +439,10 @@ def test_a_second_ticker_whose_quote_names_another_instrument_has_no_pe_ratio(
     record = edited(fundamentals_for(active), pe_ratio="8.25")
     http.get(FUNDAMENTALS, query=symbols_query([active["symbol"]]), json={"results": [record]})
 
-    result = client.build_holdings()
+    first, second = client.build_all_holdings()
 
-    assert result[active["symbol"]].pe_ratio == Decimal("8.25")
-    assert result["NEW"].price is None
-    assert result["NEW"].pe_ratio is None
+    assert first.pe_ratio == Decimal("8.25")
+    assert (second.symbol, second.price, second.pe_ratio) == ("NEW", None, None)
 
 
 # An unknown symbol in quotes or fundamentals is absorbed on that holding only

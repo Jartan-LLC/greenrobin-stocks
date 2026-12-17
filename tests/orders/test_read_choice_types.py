@@ -67,6 +67,11 @@ REQUIRED: list[tuple[str, str, Call]] = [
     ("portfolio-span", "span", portfolio),
     ("profitability-type_profit", "type_profit", profit),
 ]
+# The option methods' argument refusals lead with the method called; the others don't.
+LEADS = {
+    **{f"option-{name}": "get_option_historicals(): " for name in OPTION},
+    "profitability-type_profit": "find_options_by_specific_profitability(): ",
+}
 # Rows 5 and 6: None is the default and reads.
 OPTIONAL: list[tuple[str, str, Call]] = [
     ("bank-direction", "direction", bank),
@@ -164,7 +169,9 @@ def test_none_for_a_choice_with_a_default_raises_the_type_error_and_sends_nothin
     with pytest.raises(TypeError) as raised:
         call(client, None)
 
-    assert str(raised.value) == f"{name} must be a str, not NoneType", case_id
+    assert str(raised.value) == f"{LEADS.get(case_id, '')}{name} must be a str, not NoneType", (
+        case_id
+    )
     assert http.calls == []
 
 
@@ -222,7 +229,7 @@ def test_a_str_outside_the_list_keeps_its_value_error_text(
     with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
         call(client, "Zz")
 
-    assert str(raised.value) == message, case_id
+    assert str(raised.value) == LEADS.get(case_id, "") + message, case_id
     assert http.calls == []
 
 

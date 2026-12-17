@@ -14,7 +14,7 @@ from typing import Literal, TypeAlias, TypedDict
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._inputs.numeric_input import check_number
 from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbols
-from greenrobin_stocks._options._lookups import OptionType, check_filters
+from greenrobin_stocks._options._lookups import OptionType, check_filters, led_by
 from greenrobin_stocks._options._quotes.finders import find_quoted
 from greenrobin_stocks._options._quotes.models import OptionQuote, QuotedOption
 from greenrobin_stocks._orders.choices import match_choice
@@ -139,12 +139,12 @@ def options_by_profitability(
     if unknown:
         msg = f"{_METHOD}() got an unexpected keyword argument {unknown[0]!r}"
         raise TypeError(msg)
-    symbols = normalize_symbols(input_symbols)
-    filters = check_filters(
-        expiration_date=keywords.get("expiration_date"),
-        strike_price=keywords.get("strike_price"),
-        option_type=keywords.get("option_type"),
-        method=_METHOD,
-    )
-    rule = check_profitability(keywords)
+    with led_by(_METHOD):
+        symbols = normalize_symbols(input_symbols)
+        filters = check_filters(
+            expiration_date=keywords.get("expiration_date"),
+            strike_price=keywords.get("strike_price"),
+            option_type=keywords.get("option_type"),
+        )
+        rule = check_profitability(keywords)
     return (yield from find_quoted(state, symbols, filters, keep=rule.keeps))

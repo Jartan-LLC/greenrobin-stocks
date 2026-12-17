@@ -103,7 +103,7 @@ class SyncMethods(SyncCore):
 
         Args:
             contract_ids: Contract ids, as a contract's ``id`` gives them.
-            product_ids: Product ids, as a contract's ``productId`` gives them.
+            product_ids: Product ids, as a contract's ``product_id`` gives them.
 
         Returns:
             The contracts Robinhood answers with, in its order, from every page; ``[]`` when
@@ -263,7 +263,7 @@ class SyncMethods(SyncCore):
 
         It reads the futures account, then every page of its orders. Every call reads them again.
 
-        Only ``orderId`` is modelled; every other key stays in ``.raw``.
+        Only ``order_id`` is modelled; every other key stays in ``.raw``.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there is none, or when the login has
@@ -378,7 +378,7 @@ class AsyncMethods(AsyncCore):
 
         Args:
             contract_ids: Contract ids, as a contract's ``id`` gives them.
-            product_ids: Product ids, as a contract's ``productId`` gives them.
+            product_ids: Product ids, as a contract's ``product_id`` gives them.
 
         Returns:
             The contracts Robinhood answers with, in its order, from every page; ``[]`` when
@@ -538,7 +538,7 @@ class AsyncMethods(AsyncCore):
 
         It reads the futures account, then every page of its orders. Every call reads them again.
 
-        Only ``orderId`` is modelled; every other key stays in ``.raw``.
+        Only ``order_id`` is modelled; every other key stays in ``.raw``.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there is none, or when the login has

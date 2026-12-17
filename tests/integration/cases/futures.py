@@ -77,7 +77,7 @@ def _contract_by_id(ctx: CaseContext) -> object:
 
 def _contracts(ctx: CaseContext) -> object:
     contract = _first(ctx.source_value, FuturesContract)
-    return ctx.client.get_futures_contracts(product_ids=cast("str", contract.productId))
+    return ctx.client.get_futures_contracts(product_ids=cast("str", contract.product_id))
 
 
 def _quote_by_id(ctx: CaseContext) -> object:

@@ -114,7 +114,7 @@ def test_no_result_raises_not_found_with_no_further_request(client: Client, http
     error = raised.value
     assert (error.symbol, error.expiration_date, error.strike_price, error.option_type) == (
         "AAPL",
-        "2026-01-02",
+        datetime.date(2026, 1, 2),
         Decimal("122.5555"),
         "call",
     )
@@ -169,7 +169,7 @@ def test_two_matching_results_are_ambiguous(client: Client, http: HttpMock):
     assert error.candidate_ids == (OPTION_ID, OTHER_OPTION_ID)
     assert (error.symbol, error.expiration_date, error.option_type) == (
         "AAPL",
-        "2026-01-02",
+        datetime.date(2026, 1, 2),
         "call",
     )
     assert f"'{OPTION_ID}' ('AAPL'), '{OTHER_OPTION_ID}' ('AAPL')" in str(error)
@@ -215,26 +215,36 @@ def test_no_chain_or_an_unknown_symbol_raises_after_one_request(
     assert sent(http) == [INSTRUMENT_REQUEST]
 
 
+# The method's lead on each refusal, before the argument named.
+METHOD_LEAD = r"^get_option_instrument_data\(\): "
+
+
 @pytest.mark.parametrize(
     ("arguments", "refusal"),
     [
-        (("AAPL", "2026-01-02", 122.5, "call"), (TypeError, r"^strike_price .*not float; to pass")),
-        (("AAPL", "2026-01-02", True, "call"), (TypeError, r"^strike_price")),
-        (("AAPL", "2026-01-02", "abc", "call"), (ValueError, r"^strike_price")),
-        (("AAPL", "2026-01-02", None, "call"), (TypeError, r"^strike_price")),
-        ((" ", *CONTRACT), (ValueError, r"^symbol")),
-        ((5, *CONTRACT), (TypeError, r"^symbol")),
-        (("AAPL", "2026-02-30", "1", "call"), (ValueError, r"^expiration_date")),
-        (("AAPL", None, "1", "call"), (TypeError, r"^expiration_date")),
-        (("AAPL", "2026-1-2", "1", "call"), (ValueError, r"^expiration_date")),
+        (
+            ("AAPL", "2026-01-02", 122.5, "call"),
+            (TypeError, METHOD_LEAD + r"strike_price .*not float; to pass"),
+        ),
+        (("AAPL", "2026-01-02", True, "call"), (TypeError, METHOD_LEAD + r"strike_price")),
+        (("AAPL", "2026-01-02", "abc", "call"), (ValueError, METHOD_LEAD + r"strike_price")),
+        (("AAPL", "2026-01-02", None, "call"), (TypeError, METHOD_LEAD + r"strike_price")),
+        ((" ", *CONTRACT), (ValueError, METHOD_LEAD + r"symbol")),
+        ((5, *CONTRACT), (TypeError, METHOD_LEAD + r"symbol")),
+        (("AAPL", "2026-02-30", "1", "call"), (ValueError, METHOD_LEAD + r"expiration_date")),
+        (("AAPL", None, "1", "call"), (TypeError, METHOD_LEAD + r"expiration_date")),
+        (("AAPL", "2026-1-2", "1", "call"), (ValueError, METHOD_LEAD + r"expiration_date")),
         (
             ("AAPL", datetime.datetime(2026, 1, 2, 9, 30, tzinfo=datetime.UTC), "1", "call"),
-            (TypeError, r"^expiration_date must be a datetime\.date or a str .*not datetime"),
+            (
+                TypeError,
+                METHOD_LEAD + r"expiration_date must be a datetime\.date or a str .*not datetime",
+            ),
         ),
-        (("AAPL", "2026-01-02", "1", "both"), (ValueError, r"^option_type")),
+        (("AAPL", "2026-01-02", "1", "both"), (ValueError, METHOD_LEAD + r"option_type")),
         (
             ("AAPL", "2026-01-02", "1", None),
-            (TypeError, r"^get_option_instrument_data\(\): option_type must be a str"),
+            (TypeError, METHOD_LEAD + r"option_type must be a str"),
         ),
     ],
     ids=[

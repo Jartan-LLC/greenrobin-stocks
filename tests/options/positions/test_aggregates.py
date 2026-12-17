@@ -73,7 +73,7 @@ READS: dict[str, Callable[[Client], list[OptionAggregatePosition]]] = {
 }
 OPEN_QUERY = {
     "get_aggregate_positions": {"account_numbers": CAPTURED},
-    "get_aggregate_open_positions": {"nonzero": "True", "account_numbers": CAPTURED},
+    "get_aggregate_open_positions": {"nonzero": "true", "account_numbers": CAPTURED},
 }
 
 
@@ -124,7 +124,7 @@ def test_open_strategies_send_nonzero_true_and_return_an_empty_list(client: Clie
     http.get(AGGREGATES, json=load("get_aggregate_open_positions"))
 
     assert client.get_aggregate_open_positions() == []
-    assert queries(http)[1] == [("nonzero", "True"), ("account_numbers", CAPTURED)]
+    assert queries(http)[1] == [("nonzero", "true"), ("account_numbers", CAPTURED)]
     assert urls(http) == [ACCOUNTS, AGGREGATES]
 
 

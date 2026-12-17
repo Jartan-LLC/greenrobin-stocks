@@ -1,14 +1,15 @@
-"""A dividend whose ``account`` URL segment fails the account-number rule raises naming the field.
+"""A dividend whose ``account`` URL segment fails the account-number rule is an unusable answer.
 
 The segment is read as sent, so ``12%33`` isn't read as ``123``: like ``123;x``, it isn't ASCII
-letters and digits, and the dividend can't be told to be of any account. Every case runs on
+letters and digits, and the dividend can't be told to be of any account, so the read raises
+``UnexpectedResponseError`` with the dividend as its body. Every case runs on
 ``Client`` and ``AsyncClient`` and on both dividend reads, with the default account and a given
 number.
 """
 
 import pytest
 
-from greenrobin_stocks import Client, UnreadableFieldError
+from greenrobin_stocks import Client, UnexpectedResponseError
 from tests.accounts.records.support import (
     API,
     DIVIDENDS,
@@ -41,17 +42,17 @@ def test_a_dividend_whose_account_segment_fails_the_rule_raises(
 ):
     # GIVEN the default account's dividends, one naming its account by a segment that fails the rule
     first, second, third = dividends()
+    stray = edited(second, account=f"{API}/accounts/{segment}/")
     answer_listing(http, accounts())
-    answer_pages(
-        http,
-        DIVIDENDS,
-        [first, edited(second, account=f"{API}/accounts/{segment}/"), third],
-        account_numbers=FIRST,
-    )
+    answer_pages(http, DIVIDENDS, [first, stray, third], account_numbers=FIRST)
 
-    # WHEN the dividends are read THEN the dividend's account can't be read
-    with pytest.raises(UnreadableFieldError) as raised:
+    # WHEN the dividends are read THEN the dividend can't be told to be of an account
+    with pytest.raises(UnexpectedResponseError) as raised:
         getattr(client, read)(account_number=given)
 
-    assert str(raised.value) == "Dividend.account: expected an account URL"
+    assert str(raised.value) == (
+        "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't "
+        "an account URL"
+    )
+    assert raised.value.body == stray
     assert raised.value.__context__ is None

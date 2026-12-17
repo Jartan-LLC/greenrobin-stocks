@@ -7,13 +7,14 @@ of its one account.
 It also holds the methods of both clients that read the tax lots.
 """
 
+import datetime
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import Literal, overload
 
+from greenrobin_stocks._accounts._records.account_reads import BuiltAccount, read_each_account
 from greenrobin_stocks._accounts._records.urls import OrderLotKind, open_lots_url, order_lots_url
 from greenrobin_stocks._accounts._selection import (
-    account_of_read,
     checked_account_numbers,
     listed_account_number,
     read_accounts_asked,
@@ -24,6 +25,7 @@ from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
     build,
+    date_field,
     id_field,
     number_field,
     text_field,
@@ -37,9 +39,9 @@ class TaxLot(Model):
 
     It declares the fields below; every other key is in ``.raw``. Every field may be
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
-    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the lot
-    id, the term and the date are text, as sent. Each field is a key Robinhood's answers
-    have been seen to carry.
+    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the open
+    date is a ``datetime.date``; the lot id and the term are text, as sent. Each field is a
+    key Robinhood's answers have been seen to carry.
 
     Attributes:
         open_lot_id: The lot's id, which a sell of specific lots names.
@@ -52,7 +54,7 @@ class TaxLot(Model):
         tax_cost_basis: The lot's tax cost basis.
         book_proceeds: The lot's book proceeds.
         cost_per_share: The lot's cost per share.
-        open_date: When the lot was opened, as Robinhood wrote it.
+        open_date: The day the lot was opened.
         term: The lot's holding term.
         is_selectable: Whether the lot can be chosen when selling.
     """
@@ -67,7 +69,7 @@ class TaxLot(Model):
     tax_cost_basis: Decimal | None = number_field()
     book_proceeds: Decimal | None = number_field()
     cost_per_share: Decimal | None = number_field()
-    open_date: str | None = text_field()
+    open_date: datetime.date | None = date_field()
     term: str | None = text_field()
     is_selectable: bool | None = boolean_field()
 
@@ -77,8 +79,9 @@ class SelectedTaxLot(Model):
 
     It declares the fields below; every other key is in ``.raw``. Every field may be
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
-    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the
-    selection and lot ids, the term and the date are text, as sent. Each field is a key
+    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the lot's
+    open date is a ``datetime.date``; the selection and lot ids and the term are text, as
+    sent. Each field is a key
     Robinhood's answers have been seen to carry. ``tax_cost_basis_per_share`` came back
     ``null`` in every live read, so it stays in ``.raw``.
 
@@ -91,7 +94,7 @@ class SelectedTaxLot(Model):
         original_quantity: The shares the lot held when it was selected.
         active_quantity: The shares of the lot the order sells.
         term: The lot's holding term.
-        tax_lot_open_date: When the lot was opened, as Robinhood wrote it.
+        tax_lot_open_date: The day the lot was opened.
     """
 
     id: str | None = text_field()
@@ -102,7 +105,7 @@ class SelectedTaxLot(Model):
     original_quantity: Decimal | None = number_field()
     active_quantity: Decimal | None = number_field()
     term: str | None = text_field()
-    tax_lot_open_date: str | None = text_field()
+    tax_lot_open_date: datetime.date | None = date_field()
 
 
 class ClosedTaxLot(Model):
@@ -110,9 +113,9 @@ class ClosedTaxLot(Model):
 
     It declares the fields below; every other key is in ``.raw``. Every field may be
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
-    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the lot
-    id, the term and the date are text, as sent. Each field is a key Robinhood's answers
-    have been seen to carry. ``cost_per_share`` and ``is_wash_sale`` came back ``null`` in
+    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the open
+    date is a ``datetime.date``; the lot id and the term are text, as sent. Each field is a
+    key Robinhood's answers have been seen to carry. ``cost_per_share`` and ``is_wash_sale`` came back ``null`` in
     every live read, so they stay in ``.raw``.
 
     Attributes:
@@ -120,7 +123,7 @@ class ClosedTaxLot(Model):
         book_cost_basis: The lot's book cost basis.
         book_proceeds: The lot's book proceeds.
         instrument_id: The id of the lot's instrument.
-        open_date: When the lot was opened, as Robinhood wrote it.
+        open_date: The day the lot was opened.
         open_lot_id: The lot's id, which a sell of specific lots names.
         open_tran_type: The kind of transaction that opened the lot.
         quantity: The shares in the lot.
@@ -132,7 +135,7 @@ class ClosedTaxLot(Model):
     book_cost_basis: Decimal | None = number_field()
     book_proceeds: Decimal | None = number_field()
     instrument_id: str | None = id_field()
-    open_date: str | None = text_field()
+    open_date: datetime.date | None = date_field()
     open_lot_id: str | None = text_field()
     open_tran_type: str | None = text_field()
     quantity: Decimal | None = number_field()
@@ -181,21 +184,20 @@ def read_open_lots(
     accounts = yield from read_accounts_asked(state, numbers)
     instrument_id = yield from instrument_id_for_symbol(state, sent)
     params = {"sort_type": "date", "sort_direction": "DESC", "fetch_max_abs_values": "true"}
-    lots: list[TaxLot] = []
-    for number in accounts.asked:
-        url = open_lots_url(number, instrument_id)
-        for entry in (yield from paginate(state, url, params=params)):
-            lot = build(TaxLot, entry)
-            account_of_read(
-                lot.account_number,
-                accounts.listed,
-                (number,),
-                record="a lot",
-                url=url,
-                body=lot.raw,
-            )
-            lots.append(lot)
-    return lots
+    return (
+        yield from read_each_account(
+            state,
+            accounts,
+            TaxLot,
+            BuiltAccount(_lot_account),
+            record="a lot",
+            read=lambda number: (open_lots_url(number, instrument_id), params),
+        )
+    )
+
+
+def _lot_account(lot: TaxLot) -> str | None:
+    return lot.account_number
 
 
 @overload

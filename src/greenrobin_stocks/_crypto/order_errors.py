@@ -5,15 +5,46 @@ derive from ``GreenrobinStocksError`` alone, so a caller can handle them apart, 
 ``except GreenrobinStocksError`` catches them with every other library exception.
 """
 
+from typing import Final, Literal, TypeAlias
+
 from greenrobin_stocks._core import GreenrobinStocksError
 
 NO_CRYPTO_ACCOUNT = "this login has no crypto account: open one in Robinhood before trading crypto"
 
+# The fields an UnusableCryptoDataError names; each raise site passes one of these.
+ACCOUNT_ID: Final = "CryptoAccount.id"
+PAIR_ID: Final = "CryptoCurrencyPair.id"
+PRICE_INCREMENT: Final = "CryptoCurrencyPair.min_order_price_increment"
+QUANTITY_INCREMENT: Final = "CryptoCurrencyPair.min_order_quantity_increment"
+ASK_PRICE: Final = "CryptoQuote.ask_price"
+BID_PRICE: Final = "CryptoQuote.bid_price"
+ASSET_INCREMENT: Final = "CryptoApiTradingPair.asset_increment"
+QUOTE_INCREMENT: Final = "CryptoApiTradingPair.quote_increment"
+
 # The reasons an UnusableCryptoDataError gives for its field.
-NO_ID = "is absent"
-ABSENT_OR_NOT_POSITIVE = "is absent, zero or negative"
-ROUNDS_TO_ZERO = "rounds down to zero at the pair's price increment"
-TOO_LONG_TO_WRITE = "is too long to write"
+NO_ID: Final = "is absent"
+ABSENT_OR_NOT_POSITIVE: Final = "is absent, zero or negative"
+ROUNDS_TO_ZERO: Final = "rounds down to zero at the pair's price increment"
+TOO_LONG_TO_WRITE: Final = "is too long to write"
+
+# Literal can't name a constant, so each alias restates the values above; a test holds the two
+# equal.
+UnusableField: TypeAlias = Literal[
+    "CryptoAccount.id",
+    "CryptoCurrencyPair.id",
+    "CryptoCurrencyPair.min_order_price_increment",
+    "CryptoCurrencyPair.min_order_quantity_increment",
+    "CryptoQuote.ask_price",
+    "CryptoQuote.bid_price",
+    "CryptoApiTradingPair.asset_increment",
+    "CryptoApiTradingPair.quote_increment",
+]
+UnusableReason: TypeAlias = Literal[
+    "is absent",
+    "is absent, zero or negative",
+    "rounds down to zero at the pair's price increment",
+    "is too long to write",
+]
 
 
 class NoCryptoAccountError(GreenrobinStocksError):
@@ -32,36 +63,45 @@ class NoCryptoAccountError(GreenrobinStocksError):
 class UnusableCryptoDataError(GreenrobinStocksError):
     """Robinhood's account, pair or quote data can't place the crypto order asked for.
 
-    Raised before the order is sent, and nothing is sent after it: the crypto account has
-    no id, the pair has no id or an unusable price or quantity increment, or the quote price
-    a market order uses is unusable. The message names the symbol, the field, the reason
-    and, once known, the pair's id, and no other value Robinhood sent.
+    Raised by the app's crypto orders and the official Crypto Trading API's
+    ``order_crypto_api_*`` methods before the order is sent, and nothing is sent after it: the
+    crypto account has no id, the pair has no id or an unusable price or quantity increment, or
+    the quote price a market order uses is unusable. The message names the symbol, the field,
+    the reason and, once known, the pair's id, and no other value Robinhood sent.
 
     Attributes:
         symbol: The symbol of the order, as the caller gave it.
-        pair_id: The pair's id once the pair is read; ``None`` when ``field`` is
-            ``"CryptoAccount.id"`` or ``"CurrencyPair.id"``.
-        field: The model and field that can't be used, such as
-            ``"CurrencyPair.min_order_price_increment"`` or ``"CryptoQuote.bid_price"``.
+        crypto_id: The app pair's id once the pair is read, the ``crypto_id`` other methods
+            take; ``None`` when ``field`` is ``"CryptoAccount.id"`` or
+            ``"CryptoCurrencyPair.id"``, and from the official API, whose pairs carry no id.
+        field: The model and field that can't be used. From the app's orders:
+            ``"CryptoAccount.id"``, ``"CryptoCurrencyPair.id"``,
+            ``"CryptoCurrencyPair.min_order_price_increment"``,
+            ``"CryptoCurrencyPair.min_order_quantity_increment"``,
+            ``"CryptoQuote.ask_price"`` or ``"CryptoQuote.bid_price"``. From the official API:
+            ``"CryptoApiTradingPair.asset_increment"`` for a quantity or
+            ``"CryptoApiTradingPair.quote_increment"`` for a price.
         reason: Why: ``"is absent"`` for an id, ``"is absent, zero or negative"``,
             ``"is too long to write"`` for an increment or a quote price, or
             ``"rounds down to zero at the pair's price increment"``.
     """
 
-    def __init__(self, *, symbol: str, pair_id: str | None, field: str, reason: str) -> None:
+    def __init__(
+        self, *, symbol: str, crypto_id: str | None, field: UnusableField, reason: UnusableReason
+    ) -> None:
         """Build the exception for one field, naming it in the message.
 
         Args:
             symbol: The symbol of the order, as the caller gave it.
-            pair_id: The pair's id, or ``None`` when it isn't known.
+            crypto_id: The pair's id, or ``None`` when it isn't known.
             field: The model and field that can't be used.
             reason: Why the field can't be used.
         """
         self.symbol = symbol
-        self.pair_id = pair_id
+        self.crypto_id = crypto_id
         self.field = field
         self.reason = reason
         message = f"cannot place a crypto order for {symbol!r}: {field} {reason}"
-        if pair_id is not None:
-            message += f" (pair {pair_id})"
+        if crypto_id is not None:
+            message += f" (pair {crypto_id})"
         super().__init__(message)

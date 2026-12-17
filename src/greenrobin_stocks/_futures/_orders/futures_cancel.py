@@ -33,7 +33,7 @@ def send_futures_cancel(state: ClientState, order_id: object) -> Routine[Futures
     """Cancel the login's futures order ``order_id`` with a POST, resent only after a 401.
 
     Returns:
-        The order Robinhood sends back, its ``orderId`` not compared with ``order_id``, or
+        The order Robinhood sends back, its ``order_id`` not compared with the argument, or
         ``None`` for an answer with no body or an empty object.
 
     Raises:
@@ -65,7 +65,7 @@ def _order_of_reply(answer: Answer, *, url: str, outcome: str) -> FuturesOrder:
     return reply_record(
         answer,
         lambda value: build(FuturesOrder, value),
-        lambda order: order.orderId,
+        lambda order: order.order_id,
         url=url,
         record="an order",
         outcome=outcome,

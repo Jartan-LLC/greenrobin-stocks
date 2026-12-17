@@ -34,6 +34,8 @@ from tests.crypto.support import (
 
 pytestmark = pytest.mark.unit
 
+# The refusal holds no part of the id given.
+REFUSED_ID_MESSAGE = "crypto_id must be one or more ASCII letters, digits or '-'"
 PRICES = ("ask_price", "bid_price", "mark_price", "high_price", "low_price", "open_price")
 
 
@@ -45,10 +47,10 @@ def register_btc(http: HttpMock) -> None:
 
 
 def test_a_quote_by_id_reads_as_a_model(client: Client, http: HttpMock):
-    sent = fixture("get_crypto_quote_from_id")
-    http.get(quote_url(QUOTE_PAIR_ID), json=fixture("get_crypto_quote_from_id"))
+    sent = fixture("get_crypto_quote_by_id")
+    http.get(quote_url(QUOTE_PAIR_ID), json=fixture("get_crypto_quote_by_id"))
 
-    quote = client.get_crypto_quote_from_id(QUOTE_PAIR_ID)
+    quote = client.get_crypto_quote_by_id(QUOTE_PAIR_ID)
 
     assert isinstance(quote, CryptoQuote)
     assert quote.raw == sent
@@ -69,10 +71,10 @@ def test_a_quote_by_id_reads_as_a_model(client: Client, http: HttpMock):
 def test_a_fractional_volume_reads(client: Client, http: HttpMock):
     http.get(
         quote_url(QUOTE_PAIR_ID),
-        json={**fixture("get_crypto_quote_from_id"), "volume": "1234.5678"},
+        json={**fixture("get_crypto_quote_by_id"), "volume": "1234.5678"},
     )
 
-    assert client.get_crypto_quote_from_id(QUOTE_PAIR_ID).volume == Decimal("1234.5678")
+    assert client.get_crypto_quote_by_id(QUOTE_PAIR_ID).volume == Decimal("1234.5678")
 
 
 # A pair id holding anything but ASCII letters, digits and "-" is refused, nothing sent
@@ -84,11 +86,8 @@ def test_an_unusable_pair_id_is_refused_before_any_request(
 ):
     watch_logs(caplog)
 
-    with pytest.raises(
-        ValueError,
-        match=rf"^crypto_id must be a Robinhood pair id, not {re.escape(repr(crypto_id))}$",
-    ):
-        client.get_crypto_quote_from_id(crypto_id)
+    with pytest.raises(ValueError, match=rf"^{re.escape(REFUSED_ID_MESSAGE)}$"):
+        client.get_crypto_quote_by_id(crypto_id)
 
     assert http.calls == []
     assert_nothing_logged(caplog)
@@ -101,7 +100,7 @@ def test_a_non_str_pair_id_is_refused_before_any_request(
     watch_logs(caplog)
 
     with pytest.raises(TypeError, match=rf"^crypto_id must be a str, not {kind}$"):
-        client.get_crypto_quote_from_id(crypto_id)
+        client.get_crypto_quote_by_id(crypto_id)
 
     assert http.calls == []
     assert_nothing_logged(caplog)
@@ -112,10 +111,10 @@ def test_a_non_str_pair_id_is_refused_before_any_request(
 
 def test_a_quote_by_symbol_equals_the_quote_by_id(client: Client, http: HttpMock):
     register_btc(http)
-    http.get(quote_url(QUOTE_PAIR_ID), json=fixture("get_crypto_quote_from_id"))
+    http.get(quote_url(QUOTE_PAIR_ID), json=fixture("get_crypto_quote_by_id"))
 
     by_symbol = client.get_crypto_quote(" btc ")
-    by_id = client.get_crypto_quote_from_id(QUOTE_PAIR_ID)
+    by_id = client.get_crypto_quote_by_id(QUOTE_PAIR_ID)
 
     assert isinstance(by_symbol, CryptoQuote)
     assert by_symbol.raw == by_id.raw
@@ -141,8 +140,8 @@ def test_an_unknown_symbol_sends_no_quote_request(client: Client, http: HttpMock
 
 QUOTE_READERS: list[Any] = [
     pytest.param(
-        on_client(lambda c: c.get_crypto_quote_from_id(QUOTE_PAIR_ID)),
-        id="get_crypto_quote_from_id",
+        on_client(lambda c: c.get_crypto_quote_by_id(QUOTE_PAIR_ID)),
+        id="get_crypto_quote_by_id",
     ),
     pytest.param(on_client(lambda c: c.get_crypto_quote("BTC")), id="get_crypto_quote"),
 ]

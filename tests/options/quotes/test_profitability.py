@@ -141,7 +141,11 @@ def test_a_floor_above_the_ceiling_is_refused_before_any_request(
 ):
     bounds = {"profit_floor": floor, "profit_ceiling": ceiling}
 
-    with pytest.raises(ValueError, match=r"^profit_floor must not be above profit_ceiling"):
+    with pytest.raises(
+        ValueError,
+        match=r"^find_options_by_specific_profitability\(\): "
+        r"profit_floor must not be above profit_ceiling",
+    ):
         profitable(client, **{name: value for name, value in bounds.items() if value is not None})
 
     assert http.calls == []

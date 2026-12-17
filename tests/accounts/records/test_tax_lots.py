@@ -4,6 +4,7 @@ Every public case runs on ``Client`` and ``AsyncClient`` through the harness and
 exact requests sent, in order; ``check_order_id`` is called directly.
 """
 
+import datetime
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -252,9 +253,9 @@ def test_an_open_lot_reads_its_kinds(client: Client, http: HttpMock):
     assert lot.quantity == Decimal("1.50000000")
     assert lot.instrument_id == INSTRUMENT_ID
     assert lot.is_selectable is True
-    for name in ("open_lot_id", "account_number", "open_tran_type", "term", "open_date"):
+    for name in ("open_lot_id", "account_number", "open_tran_type", "term"):
         assert getattr(lot, name) == entry[name], name
-    assert lot.open_date == "2026-01-02"
+    assert lot.open_date == datetime.date(2026, 1, 2)
     assert lot.raw == entry
 
 
@@ -485,8 +486,9 @@ def test_a_selected_lot_reads_its_kinds(client: Client, http: HttpMock):
         assert value == Decimal(entry[name]), name
     assert lot.instrument_id == INSTRUMENT_ID
     assert lot.order_id == ORDER_ID
-    for name in ("id", "open_lot_id", "account_number", "term", "tax_lot_open_date"):
+    for name in ("id", "open_lot_id", "account_number", "term"):
         assert getattr(lot, name) == entry[name], name
+    assert lot.tax_lot_open_date == datetime.date(2025, 1, 2)
     assert lot.raw == entry
 
 
@@ -515,7 +517,7 @@ def test_a_closed_lot_keeps_its_object_in_raw(client: Client, http: HttpMock):
 
 
 # The closed lot's keys: each declared one is read with the kind the open lot gives its name.
-CLOSED_LOT_TEXT = ("account_number", "open_date", "open_lot_id", "open_tran_type", "term")
+CLOSED_LOT_TEXT = ("account_number", "open_lot_id", "open_tran_type", "term")
 CLOSED_LOT_NUMBERS = ("book_cost_basis", "book_proceeds", "quantity", "tax_cost_basis")
 
 
@@ -532,6 +534,7 @@ def test_a_closed_lot_reads_its_kinds(client: Client, http: HttpMock):
         assert str(value) == entry[name], name
     for name in CLOSED_LOT_TEXT:
         assert getattr(lot, name) == entry[name], name
+    assert lot.open_date == datetime.date(2026, 1, 2)
     assert lot.instrument_id == INSTRUMENT_ID
 
 
@@ -542,6 +545,7 @@ def test_a_closed_lot_declares_each_key_with_the_open_lots_kind():
         *CLOSED_LOT_TEXT,
         *CLOSED_LOT_NUMBERS,
         "instrument_id",
+        "open_date",
     }
     for name, kind in closed.items():
         assert name in open_, name

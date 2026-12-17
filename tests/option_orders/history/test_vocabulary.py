@@ -1,7 +1,8 @@
 """The option-order vocabulary other code calls and the cancel routines, on both drivers.
 
-The vocabulary names are imported from ``greenrobin_stocks._option_orders``, the path other
-slots use, and the order-id check from the accounts slot, where the option orders import it.
+The vocabulary names are imported from the module that defines them, since the package
+re-exports only what another package imports, and the order-id check from ``_orders``, where
+the option orders import it.
 Every routine runs through the harness's ``run_routine``, so on the ``AsyncClient`` run the
 awaiting driver runs it.
 """
@@ -14,16 +15,16 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._option_orders import (
-    OPTION_ORDERS_URL,
-    build_option_order,
-    list_option_orders,
-    read_option_order,
-)
 from greenrobin_stocks._option_orders._cancels.routines import (
     cancel_one_option_order,
     cancel_open_option_orders,
     list_open_option_orders,
+)
+from greenrobin_stocks._option_orders._history.vocabulary import (
+    OPTION_ORDERS_URL,
+    build_option_order,
+    read_option_order,
+    read_option_orders,
 )
 from greenrobin_stocks._orders.cancel_all import CancelAllProgress
 from greenrobin_stocks._orders.ids import check_order_id
@@ -62,7 +63,7 @@ def test_the_option_orders_url():
     assert OPTION_ORDERS_URL == fixtures.OPTION_ORDERS_URL
 
 
-# list_option_orders
+# read_option_orders
 
 
 @pytest.mark.parametrize(
@@ -82,7 +83,7 @@ def test_the_list_reads_the_listing_then_every_page_with_the_exact_query(
     register_listing(http)
     register_two_pages(http, query)
 
-    orders = run_routine(client, list_option_orders(client._state, **arguments))
+    orders = run_routine(client, read_option_orders(client._state, **arguments))
 
     assert all(isinstance(order, OptionOrder) for order in orders)
     assert [order.raw for order in orders] == all_orders()
@@ -97,7 +98,7 @@ def test_the_list_reads_each_account_given_with_its_filter(client: Client, http:
 
     orders = run_routine(
         client,
-        list_option_orders(client._state, account_number=(ACCOUNT_2,), start_date="2026-03-04"),
+        read_option_orders(client._state, account_number=(ACCOUNT_2,), start_date="2026-03-04"),
     )
 
     assert [order.raw for order in orders] == [first, second]
@@ -138,7 +139,7 @@ def test_a_refused_filter_raises_naming_it_and_sends_nothing(
     message: str,
 ):
     with pytest.raises(error) as raised:
-        run_routine(client, list_option_orders(client._state, **arguments))  # pyright: ignore[reportArgumentType]
+        run_routine(client, read_option_orders(client._state, **arguments))  # pyright: ignore[reportArgumentType]
 
     assert str(raised.value) == message
     assert http.calls == []
@@ -151,7 +152,7 @@ def test_the_list_raises_on_a_failed_page_with_no_list(client: Client, http: Htt
     http.get(OPTION_ORDERS_URL, query={"cursor": "synthetic-2"}, status=500, json={"detail": "x"})
 
     with pytest.raises(RequestRefusedError) as raised:
-        run_routine(client, list_option_orders(client._state))
+        run_routine(client, read_option_orders(client._state))
 
     assert raised.value.status == 500
     assert requests(http) == [LISTING_REQUEST, *page_requests(account_query())]

@@ -3,7 +3,7 @@
 import datetime
 from decimal import Decimal
 
-from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._options._lookups.by_id import option_for_id
 from greenrobin_stocks._options._lookups.chains import chain_for_symbol
 from greenrobin_stocks._options._lookups.checks import OptionType
@@ -50,7 +50,6 @@ class SyncMethods(SyncCore):
         """
         return self._run(chain_for_symbol(self._state, symbol))
 
-    @requires_login
     def find_tradable_options(
         self,
         symbol: str,
@@ -63,9 +62,10 @@ class SyncMethods(SyncCore):
 
         The symbol is trimmed and upper-cased. A filter left ``None`` is not sent. A filter
         given is also checked on each option Robinhood answers: an option of another
-        expiration date, strike or type, or lacking that field, is dropped. Strikes
-        compare as numbers, so ``"122.50"`` matches ``122.5``. Nothing is remembered:
-        every call asks Robinhood.
+        expiration date, strike or type, or lacking that field, is dropped. So is an option
+        that isn't ``active``, or that belongs to another chain than the one searched.
+        Strikes compare as numbers, so ``"122.50"`` matches ``122.5``. Nothing is
+        remembered: every call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too: an index's options come from every
         chain its record lists, in listed order, each with its ``chain_id`` and
@@ -84,7 +84,6 @@ class SyncMethods(SyncCore):
             when none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
             ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
@@ -220,7 +219,6 @@ class AsyncMethods(AsyncCore):
         """
         return await self._run(chain_for_symbol(self._state, symbol))
 
-    @requires_login
     async def find_tradable_options(
         self,
         symbol: str,
@@ -233,9 +231,10 @@ class AsyncMethods(AsyncCore):
 
         The symbol is trimmed and upper-cased. A filter left ``None`` is not sent. A filter
         given is also checked on each option Robinhood answers: an option of another
-        expiration date, strike or type, or lacking that field, is dropped. Strikes
-        compare as numbers, so ``"122.50"`` matches ``122.5``. Nothing is remembered:
-        every call asks Robinhood.
+        expiration date, strike or type, or lacking that field, is dropped. So is an option
+        that isn't ``active``, or that belongs to another chain than the one searched.
+        Strikes compare as numbers, so ``"122.50"`` matches ``122.5``. Nothing is
+        remembered: every call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too: an index's options come from every
         chain its record lists, in listed order, each with its ``chain_id`` and
@@ -254,7 +253,6 @@ class AsyncMethods(AsyncCore):
             when none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
             ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,

@@ -78,7 +78,7 @@ READS: dict[str, Callable[[Client], list[OptionPosition]]] = {
 }
 OPEN_QUERY = {
     "get_all_option_positions": {"account_numbers": CAPTURED},
-    "get_open_option_positions": {"nonzero": "True", "account_numbers": CAPTURED},
+    "get_open_option_positions": {"nonzero": "true", "account_numbers": CAPTURED},
 }
 
 
@@ -137,7 +137,7 @@ def test_open_positions_send_nonzero_true_and_return_an_empty_list(client: Clien
     http.get(POSITIONS, json=empty_page())
 
     assert client.get_open_option_positions() == []
-    assert queries(http)[1] == [("nonzero", "True"), ("account_numbers", CAPTURED)]
+    assert queries(http)[1] == [("nonzero", "true"), ("account_numbers", CAPTURED)]
     assert urls(http) == [ACCOUNTS, POSITIONS]
 
 

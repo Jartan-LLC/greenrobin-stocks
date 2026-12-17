@@ -4,6 +4,7 @@ Every client case runs on ``Client`` and ``AsyncClient`` through the harness. "T
 SPX" is a record listing chains A then B, whose pages carry ``SPX`` and ``SPXW``.
 """
 
+import datetime
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
@@ -61,7 +62,12 @@ ID_CALLS: dict[str, Callable[[Client], str]] = {
         client.get_option_instrument_data("SPX", *CONTRACT).id
     ),
     "option_for_contract": lambda client: str(
-        run_routine(client, option_for_contract(client._state, "SPX", *CONTRACT, method=None)).id
+        run_routine(
+            client,
+            option_for_contract(
+                client._state, "SPX", *CONTRACT, method="get_option_instrument_data"
+            ),
+        ).id
     ),
 }
 
@@ -121,7 +127,7 @@ def test_two_matches_are_ambiguous_naming_the_contract_and_candidates(
     error = raised.value
     assert (error.symbol, error.expiration_date, error.strike_price, error.option_type) == (
         "SPX",
-        "2026-01-02",
+        datetime.date(2026, 1, 2),
         Decimal(6000),
         "call",
     )
@@ -169,7 +175,7 @@ def test_no_match_in_any_chain_is_not_found_after_every_search(
     error = raised.value
     assert (error.symbol, error.expiration_date, error.strike_price, error.option_type) == (
         "SPX",
-        "2026-01-02",
+        datetime.date(2026, 1, 2),
         Decimal(6000),
         "call",
     )

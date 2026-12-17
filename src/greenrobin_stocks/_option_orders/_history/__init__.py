@@ -17,11 +17,8 @@ from greenrobin_stocks._option_orders._history.models import (
 )
 from greenrobin_stocks._option_orders._history.vocabulary import (
     OPTION_ORDERS_URL as OPTION_ORDERS_URL,
-    build_option_order as build_option_order,
     list_option_order_items as list_option_order_items,
-    list_option_orders as list_option_orders,
     order_of_reply as order_of_reply,
-    read_option_order as read_option_order,
 )
 
 # Ordered, not sorted, so the model reads before the models it nests.

@@ -9,7 +9,8 @@ from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
 from greenrobin_stocks._models.errors import UnreadableFieldError
 from greenrobin_stocks._models.money import Money
 
-__all__: list[str] = ["Money", "UnreadableFieldError"]
+# Ordered, not sorted: Money comes last, so no export listed before it moves.
+__all__: list[str] = ["UnreadableFieldError", "Money"]  # noqa: RUF022
 
 CLIENT_DOC = ""
 

@@ -28,8 +28,8 @@ from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._crypto import (
     CURRENCY_PAIRS_URL,
     ORDERS_URL as CRYPTO_ORDERS_URL,
+    CryptoCurrencyPair,
     CryptoOrder,
-    CurrencyPair,
     UnknownCryptoPairError,
     read_account_entries,
 )
@@ -285,11 +285,11 @@ def _pair_symbols(state: ClientState, orders: list[CryptoOrder]) -> Routine[list
         return []
     named = {order.currency_pair_id for order in orders}
     items = yield from paginate(state, CURRENCY_PAIRS_URL)
-    by_id: dict[str, CurrencyPair] = {}
+    by_id: dict[str, CryptoCurrencyPair] = {}
     for item in items:
-        pair_id = read_key(CurrencyPair, item, "id")
+        pair_id = read_key(CryptoCurrencyPair, item, "id")
         if pair_id is not None and pair_id in named and pair_id not in by_id:
-            by_id[pair_id] = build(CurrencyPair, item)
+            by_id[pair_id] = build(CryptoCurrencyPair, item)
     symbols: list[str] = []
     for order in orders:
         pair_id = order.currency_pair_id

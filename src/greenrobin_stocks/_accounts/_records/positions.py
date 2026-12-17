@@ -11,10 +11,10 @@ from collections.abc import Sequence
 from decimal import Decimal
 from typing import cast
 
+from greenrobin_stocks._accounts._records.account_reads import BuiltAccount, read_each_account
 from greenrobin_stocks._accounts._records.urls import POSITIONS
 from greenrobin_stocks._accounts._selection import (
     AccountsAsked,
-    account_of_read,
     checked_account_numbers,
     read_accounts_asked,
 )
@@ -22,14 +22,13 @@ from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, r
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
-    build,
     converted_field,
     id_field,
     number_field,
     text_field,
     timestamp_field,
 )
-from greenrobin_stocks._request import paginate
+from greenrobin_stocks._request import UnexpectedResponseError
 
 
 def _reasons(value: object) -> list[str]:
@@ -231,21 +230,33 @@ def read_positions(
         UnreadableFieldError: A position holds a value its model can't read.
     """
     query = {"nonzero": "true"} if open_only else {}
-    found: list[StockPosition] = []
-    for number in accounts.asked:
-        entries = yield from paginate(state, POSITIONS, params={**query, "account_number": number})
-        for entry in entries:
-            position = build(StockPosition, entry)
-            account_of_read(
-                position.account_number,
-                accounts.listed,
-                (number,),
-                record="a position",
-                url=POSITIONS,
-                body=position.raw,
-            )
-            found.append(position)
-    return found
+    return (
+        yield from read_each_account(
+            state,
+            accounts,
+            StockPosition,
+            BuiltAccount(_position_account),
+            record="a position",
+            read=lambda number: (POSITIONS, {**query, "account_number": number}),
+        )
+    )
+
+
+def _position_account(position: StockPosition) -> str | None:
+    return position.account_number
+
+
+def repeated_instrument(sharing: Sequence[StockPosition]) -> UnexpectedResponseError:
+    """Return the error for one account's positions naming one instrument more than once.
+
+    The message names neither the account nor the instrument.
+
+    Args:
+        sharing: The positions naming the instrument, in Robinhood's order.
+    """
+    detail = "an account's positions name one instrument more than once"
+    body = [position.raw for position in sharing]
+    return UnexpectedResponseError(method="GET", url=POSITIONS, body=body, detail=detail)
 
 
 class SyncMethods(SyncCore):

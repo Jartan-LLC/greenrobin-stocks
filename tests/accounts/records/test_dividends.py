@@ -79,6 +79,10 @@ NOT_ASKED = (
     "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend is of an account "
     "not asked for, or names none"
 )
+NO_ACCOUNT_URL = (
+    "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't an "
+    "account URL"
+)
 READS = ["get_dividends", "get_total_dividends"]
 TYPE_ERROR = (
     r"^dividend_data must be an iterable of Dividend models: pass what get_dividends\(\) "
@@ -365,25 +369,31 @@ def test_the_asked_accounts_unreadable_dividend_raises_naming_the_field(  # noqa
 @pytest.mark.parametrize("read", READS)
 @pytest.mark.parametrize("given", [None, FIRST], ids=["default", "given"])
 @pytest.mark.parametrize(
-    ("account", "expected"),
+    ("account", "error", "expected"),
     [
-        pytest.param(REMOVED, "Dividend.account: expected an account URL", id="absent"),
-        pytest.param(None, "Dividend.account: expected an account URL", id="null"),
-        pytest.param("", "Dividend.account: expected an account URL", id="empty"),
+        pytest.param(REMOVED, UnexpectedResponseError, NO_ACCOUNT_URL, id="absent"),
+        pytest.param(None, UnexpectedResponseError, NO_ACCOUNT_URL, id="null"),
+        pytest.param("", UnexpectedResponseError, NO_ACCOUNT_URL, id="empty"),
         pytest.param(
-            "https://api.robinhood.com/x/1/", "Dividend.account: expected an account URL", id="path"
+            "https://api.robinhood.com/x/1/", UnexpectedResponseError, NO_ACCOUNT_URL, id="path"
         ),
-        pytest.param(5, "Dividend.account: expected a string", id="number"),
+        pytest.param(5, UnreadableFieldError, "Dividend.account: expected a string", id="number"),
     ],
 )
 def test_an_unattributable_dividend_raises_on_every_path_whatever_its_account(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
-    client: Client, http: HttpMock, read: str, given: str | None, account: object, expected: str
+    client: Client,
+    http: HttpMock,
+    read: str,
+    given: str | None,
+    account: object,
+    error: type[Exception],
+    expected: str,
 ):
     first, second, third = dividends()
     # Its amount is unreadable too: the account is read before anything else of it.
     answer_default(http, [first, edited(third, account=account, amount="abc"), second])
 
-    with pytest.raises(UnreadableFieldError) as raised:
+    with pytest.raises(error) as raised:
         getattr(client, read)(account_number=given)
 
     assert str(raised.value) == expected

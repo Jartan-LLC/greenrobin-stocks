@@ -84,12 +84,12 @@ def test_the_optional_name_and_doctype_have_the_one_check_and_no_other():
 
 
 def test_the_symbol_edits_iterate_over_the_refs_once():
-    body = function(tree_of(edits), "edit_symbols")
+    body = function(tree_of(edits), "_instruments_to_add")
     iterables = [
         node.iter for node in ast.walk(body) if isinstance(node, ast.For | ast.comprehension)
     ]
 
-    assert [ast.unparse(node) for node in iterables].count("refs") == 1
+    assert ["refs" in names_in(node) for node in iterables].count(True) == 1
 
 
 # The items reads pass on the checked name

@@ -1,10 +1,10 @@
 """The option search, the match rule, and the lookups by contract built on them.
 
 One search serves both the tradable-option list and the one-option lookup, so the two ask
-Robinhood the same question. Neither trusts the search answer to apply the expiration date,
-strike and type sent: the list keeps only the records that fit them, and the one-option
-lookup only the records the match rule accepts, which also checks the chain id and that the
-option is ``active``. The lookup sends nothing after the search.
+Robinhood the same question. Neither trusts the search answer to apply the filters sent:
+both keep only the records that have the expiration date, strike and type asked, the chain
+id of the chain searched, and the state ``active``. The lookup sends nothing after the
+search.
 """
 
 from collections.abc import Callable
@@ -20,6 +20,7 @@ from greenrobin_stocks._options._lookups.checks import (
     OptionFilters,
     check_contract,
     check_filters,
+    led_by,
 )
 from greenrobin_stocks._options._lookups.errors import AmbiguousOptionError, OptionNotFoundError
 from greenrobin_stocks._options._lookups.models import ChainRef, FoundOption, OptionInstrument
@@ -90,6 +91,28 @@ def is_active(option: OptionInstrument) -> bool:
     return option.state == _ACTIVE
 
 
+def was_asked(option: OptionInstrument, chain: ChainRef, filters: OptionFilters) -> bool:
+    """Say whether ``option`` is what a search with ``filters`` asked on ``chain``.
+
+    It must fit the filters, its chain id (in either case) equal the chain's, and its
+    state be ``active``. A field the record lacks fails the check.
+
+    Args:
+        option: A search result.
+        chain: The chain searched.
+        filters: The filters searched with.
+
+    Returns:
+        Whether the option was asked.
+    """
+    return (
+        fits(option, filters)
+        and option.chain_id is not None
+        and option.chain_id.lower() == chain.id.lower()
+        and is_active(option)
+    )
+
+
 def matches(option: OptionInstrument, chain: ChainRef, contract: CheckedContract) -> bool:
     """Say whether ``option`` is the active contract asked on ``chain``.
 
@@ -104,12 +127,7 @@ def matches(option: OptionInstrument, chain: ChainRef, contract: CheckedContract
     Returns:
         Whether the option matches.
     """
-    return (
-        fits(option, contract)
-        and option.chain_id is not None
-        and option.chain_id.lower() == chain.id.lower()
-        and is_active(option)
-    )
+    return was_asked(option, chain, contract)
 
 
 def tradable_options(
@@ -144,13 +162,11 @@ def tradable_options(
         UnreadableFieldError: A result can't be read as an option; also as ``resolve_chains``.
         RequestFailedError: A request failed; no partial list is returned.
     """
-    sent = normalize_symbol(symbol)
-    filters = check_filters(
-        expiration_date=expiration_date,
-        strike_price=strike_price,
-        option_type=option_type,
-        method="find_tradable_options",
-    )
+    with led_by("find_tradable_options"):
+        sent = normalize_symbol(symbol)
+        filters = check_filters(
+            expiration_date=expiration_date, strike_price=strike_price, option_type=option_type
+        )
     return (yield from search_symbol(state, sent, filters))
 
 
@@ -176,7 +192,9 @@ def search_symbol(
         RequestFailedError: A request failed; no partial list is returned.
     """
     return (
-        yield from _search_chains(state, symbol, filters, lambda option, _: fits(option, filters))
+        yield from _search_chains(
+            state, symbol, filters, lambda option, ref: was_asked(option, ref, filters)
+        )
     )
 
 
@@ -208,7 +226,7 @@ def option_for_contract(  # noqa: PLR0913 -- the method's arguments, and its nam
     strike_price: object,
     option_type: object,
     *,
-    method: str | None,
+    method: str,
 ) -> Routine[FoundOption]:
     """Read the one active option of a symbol, expiration date, strike and type.
 
@@ -218,8 +236,7 @@ def option_for_contract(  # noqa: PLR0913 -- the method's arguments, and its nam
         expiration_date: A ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
         strike_price: A ``Decimal``, ``str`` or integral strike.
         option_type: ``"call"`` or ``"put"``.
-        method: The public method called, named in the option type's ``TypeError``; or
-            ``None``.
+        method: The public method called, which leads each argument refusal's message.
 
     Returns:
         The found option: the match as the search answered it, with its ``id`` and ``url``.
@@ -238,8 +255,9 @@ def option_for_contract(  # noqa: PLR0913 -- the method's arguments, and its nam
             ``resolve_chains``.
         RequestFailedError: A request failed.
     """
-    sent = normalize_symbol(symbol)
-    contract = check_contract(expiration_date, strike_price, option_type, method=method)
+    with led_by(method):
+        sent = normalize_symbol(symbol)
+        contract = check_contract(expiration_date, strike_price, option_type)
     return (yield from find_contract(state, sent, contract))
 
 
@@ -278,11 +296,10 @@ def find_contract(
         if option.url is None:
             raise IncompleteResponseError("url", subject=symbol)
         found.append(FoundOption(option, option.id, option.url))
-    date = day_text(contract.expiration_date)
     if not found:
         raise OptionNotFoundError(
             symbol=symbol,
-            expiration_date=date,
+            expiration_date=contract.expiration_date,
             strike_price=contract.strike_price,
             option_type=contract.option_type,
         )
@@ -290,7 +307,7 @@ def find_contract(
         raise AmbiguousOptionError(
             symbol,
             [(each.id, each.option.chain_symbol) for each in found],
-            expiration_date=date,
+            expiration_date=contract.expiration_date,
             strike_price=contract.strike_price,
             option_type=contract.option_type,
         )

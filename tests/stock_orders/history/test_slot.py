@@ -28,13 +28,15 @@ SIBLING_SUBPACKAGES = [
     pytest.param(_tax_lots, id="_tax_lots"),
 ]
 SLOT_DIR = Path(_stock_orders.__file__).parent
+# The vocabulary another package imports from _history; tests import the rest from the
+# defining module.
 VOCABULARY = (
     "ORDERS_URL",
     "build_stock_order",
+    "by_account_asked",
     "order_of_reply",
-    "list_stock_orders",
     "list_order_items",
-    "read_stock_order",
+    "order_url",
 )
 EXPORTS = ["StockOrder", "StockOrderExecution"]
 
@@ -164,3 +166,8 @@ def test_history_imports_no_sibling_sub_package():
             for name in imported(path)
             if any(name.startswith(f"greenrobin_stocks._stock_orders.{s}") for s in siblings)
         ], path
+
+
+@pytest.mark.parametrize("name", ["list_stock_orders", "order_account_of_read", "read_stock_order"])
+def test_history_doesnt_re_export_a_name_no_other_package_imports(name: str):
+    assert not hasattr(_history, name)

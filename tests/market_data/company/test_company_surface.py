@@ -38,7 +38,6 @@ EXPORTS = [
     "RatingOverview",
     "RatingSummary",
     "Rating",
-    "OptionEvent",
     "Earnings",
     "EarningsEps",
     "EarningsReport",

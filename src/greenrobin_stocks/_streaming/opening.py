@@ -17,8 +17,10 @@ step hands it over as it receives it, and every later failure closes it before i
 
 Each upgrade attempt counts as in flight on the client's state from just before it is sent
 until its connection is held or the attempt ends without one, so the client's close can
-wait for it; an attempt the closing client refuses raises ``ConnectionFailedError`` before
-sending. A handshake whose connection the client's close stops raises it too.
+wait for it; an attempt the client refuses once its close has begun, closing or closed,
+raises ``ConnectionFailedError`` with ``CLIENT_CLOSED`` before sending. A handshake whose
+connection the client's close stops raises it too, and an opening begun after the close is
+refused at its first request, the lookup.
 """
 
 import uuid
@@ -43,6 +45,7 @@ from greenrobin_stocks._market_data import (
 )
 from greenrobin_stocks._models.base import UnreadableFieldError
 from greenrobin_stocks._request import (
+    CLIENT_CLOSED,
     ConnectionFailedError,
     IncompleteResponseError,
     RequestRefusedError,
@@ -63,7 +66,6 @@ from greenrobin_stocks._streaming.protocol import Kind
 EMPTY_SET: Final = "stream_quotes needs at least one symbol; the set is empty"
 NOT_SWITCHED: Final = "the server didn't switch to a WebSocket"
 NO_HANDSHAKE: Final = "the stream didn't open within the read bound"
-CLIENT_CLOSED: Final = "the client was closed during the stream's opening"
 _TOKEN_PATH: Final = ("data", "data", "token")
 _TOKEN_FIELD: Final = ".".join(_TOKEN_PATH)
 
@@ -150,8 +152,8 @@ def upgrade(state: ClientState, owner: StreamOwner) -> Routine[tuple[Connection,
         UnexpectedResponseError: A success status other than 101, or an answer httpx2
             couldn't decode.
         RequestTimeoutError: httpx2 timed out.
-        ConnectionFailedError: Any other transport failure, or the client is closing, in
-            which case nothing is sent.
+        ConnectionFailedError: Any other transport failure, or the client is closing or
+            closed, in which case nothing is sent.
     """
     url = protocol.STREAM_URL
 

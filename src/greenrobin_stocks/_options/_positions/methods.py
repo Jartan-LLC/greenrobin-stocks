@@ -9,12 +9,13 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
-from greenrobin_stocks._market_data import Interval, OptionEvent
+from greenrobin_stocks._market_data import Interval
 from greenrobin_stocks._options._lookups import OptionType
 from greenrobin_stocks._options._positions.events import option_events
 from greenrobin_stocks._options._positions.history import Bounds, Span, option_history
 from greenrobin_stocks._options._positions.models import (
     OptionAggregatePosition,
+    OptionEvent,
     OptionHistoricalBar,
     OptionPosition,
 )

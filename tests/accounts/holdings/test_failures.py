@@ -18,7 +18,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._accounts._holdings import figures
+from greenrobin_stocks._accounts._records import figures
 from tests.accounts.holdings.support import (
     ACCOUNTS,
     DIVIDENDS,

@@ -79,9 +79,9 @@ def test_a_missing_price_survives_pickle():
 
 def test_not_found_and_instrument_ref_are_frozen_with_their_fields():
     assert [f.name for f in dataclasses.fields(NotFound)] == ["value"]
-    assert [f.name for f in dataclasses.fields(InstrumentRef)] == ["symbol", "id", "url"]
-    ref = InstrumentRef(symbol="AAPL", id=AAPL_ID, url=AAPL_URL)
-    assert ref == InstrumentRef("AAPL", AAPL_ID, AAPL_URL)
+    assert [f.name for f in dataclasses.fields(InstrumentRef)] == ["symbol", "id"]
+    ref = InstrumentRef(symbol="AAPL", id=AAPL_ID)
+    assert ref == InstrumentRef("AAPL", AAPL_ID)
     with pytest.raises(dataclasses.FrozenInstanceError):
         NotFound(AAPL_ID).value = "x"  # pyright: ignore[reportAttributeAccessIssue] -- proving it frozen
     with pytest.raises(dataclasses.FrozenInstanceError):

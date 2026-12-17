@@ -190,16 +190,14 @@ def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
 CASES = {
     "build_holdings": (
         "or a position is of another account, or names none; or, with ``with_dividends=True``, "
-        "a dividend is of another account.",
-        "or, with ``with_dividends=True``, a dividend names no account or a paid or reinvested "
-        "one has no amount",
+        "a dividend is of another account, or names none.",
+        "or, with ``with_dividends=True``, a paid or reinvested dividend has no amount",
         "a dividend isn't a JSON object or its ``account`` isn't text",
     ),
     "build_all_holdings": (
         "or a position read for one account is of another, or names none; or, with "
-        "``with_dividends=True``, a dividend read for one account is of another.",
-        "or, with ``with_dividends=True``, a dividend names no account or a paid or reinvested "
-        "one has no amount",
+        "``with_dividends=True``, a dividend read for one account is of another, or names none.",
+        "or, with ``with_dividends=True``, a paid or reinvested dividend has no amount",
         "a dividend isn't a JSON object or its ``account`` isn't text",
     ),
 }

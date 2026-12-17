@@ -51,12 +51,12 @@ def test_the_orders_read_as_models(client: Client, http: HttpMock):
 
     assert isinstance(found, EventContractOrder)
     assert found.raw == sent
-    assert found.orderId == ORDER_ID
-    assert found.positionEffectAtPlacementTime == "OPENING"
-    assert found.orderLegs is not None
-    (leg,) = found.orderLegs
+    assert found.order_id == ORDER_ID
+    assert found.position_effect_at_placement_time == "OPENING"
+    assert found.order_legs is not None
+    (leg,) = found.order_legs
     assert isinstance(leg, EventContractOrderLeg)
-    assert (leg.contractId, leg.orderSide) == (CONTRACT_ID, "BUY")
+    assert (leg.contract_id, leg.order_side) == (CONTRACT_ID, "BUY")
     assert sent_requests(http) == [("GET", ACCOUNTS_URL), ("GET", orders_url())]
     assert sent_query(http) == QUERY
 
@@ -67,7 +67,7 @@ def test_an_orders_id_key_stays_in_raw_as_sent(client: Client, http: HttpMock):
 
     (found,) = client.get_all_event_contract_orders()
 
-    assert found.orderId is None
+    assert found.order_id is None
     assert_kept_in_raw(EventContractOrder, found, {"id": ORDER_ID})
 
 
@@ -114,5 +114,5 @@ def test_a_cursor_next_raises_rather_than_dropping_pages(client: Client, http: H
 def test_an_unreadable_leg_raises_naming_it(client: Client, http: HttpMock):
     http.get(orders_url(), json=page(order(orderLegs=[None])))
 
-    with pytest.raises(UnreadableFieldError, match=r"EventContractOrder\.orderLegs\[0\]"):
+    with pytest.raises(UnreadableFieldError, match=r"EventContractOrder\.order_legs\[0\]"):
         client.get_all_event_contract_orders()

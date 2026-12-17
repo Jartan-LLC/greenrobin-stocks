@@ -200,6 +200,9 @@ class StockQuote(Model):
 class PricebookPrice(Model):
     """The price of one pricebook level.
 
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
+
     Attributes:
         amount: The price.
         currency_code: The price's currency, such as ``"USD"``.
@@ -211,6 +214,9 @@ class PricebookPrice(Model):
 
 class PricebookLevel(Model):
     """One level of a pricebook: the shares offered or bid at one price.
+
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         side: ``"ask"`` or ``"bid"``.
@@ -227,6 +233,8 @@ class Pricebook(Model):
     """A stock's pricebook (Level II market data): the asks and bids at each price.
 
     Robinhood may refuse it to some accounts, which raises ``RequestRefusedError``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         asks: The ask levels, in Robinhood's order.

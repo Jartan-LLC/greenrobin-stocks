@@ -30,7 +30,11 @@ from greenrobin_stocks._crypto.order_checks import (
     pair_terms,
     quote_price,
 )
-from greenrobin_stocks._crypto.order_errors import ROUNDS_TO_ZERO, UnusableCryptoDataError
+from greenrobin_stocks._crypto.order_errors import (
+    BID_PRICE,
+    ROUNDS_TO_ZERO,
+    UnusableCryptoDataError,
+)
 from greenrobin_stocks._crypto.orders import ORDERS_URL, order_of_reply
 from greenrobin_stocks._crypto.reads import read_account, read_pair_by_symbol, read_quote_by_id
 from greenrobin_stocks._inputs.numeric_input import plain_decimal
@@ -74,8 +78,8 @@ def market_price(side: Side, symbol: str, terms: PairTerms, quote_value: Decimal
     if not price:
         raise UnusableCryptoDataError(
             symbol=symbol,
-            pair_id=terms.pair_id,
-            field="CryptoQuote.bid_price",
+            crypto_id=terms.pair_id,
+            field=BID_PRICE,
             reason=ROUNDS_TO_ZERO,
         )
     return price

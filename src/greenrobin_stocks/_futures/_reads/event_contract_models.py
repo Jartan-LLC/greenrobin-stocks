@@ -1,8 +1,9 @@
-# ruff: noqa: N815 -- a model's fields are named as their payload keys, camelCase on Ceres
 """The event-contract models: a quote; the account, its positions and its orders.
 
-Each follows the shape of Robinhood's answer to its read. No contract model exists: no known
-Robinhood endpoint looks up or lists event contracts.
+Each follows the shape of Robinhood's answer to its read. Every field is snake_case: a field
+whose key is camelCase, as Ceres's keys are, reads it through its class's ``keys``, and its
+Attributes entry names the key. No contract model exists: no known Robinhood endpoint looks
+up or lists event contracts.
 """
 
 import datetime
@@ -46,7 +47,14 @@ class EventContractQuote(Model):
     updated_at: datetime.datetime | None = timestamp_field()
 
 
-class EventContractAccount(Model):
+class EventContractAccount(
+    Model,
+    keys={
+        "account_type": "accountType",
+        "rhs_account_number": "rhsAccountNumber",
+        "rhf_account_number": "rhfAccountNumber",
+    },
+):
     """The login's event-contract account: its entry of Robinhood's Ceres accounts list.
 
     Robinhood's answers show no balance field on the list, so none is declared; every key
@@ -56,45 +64,54 @@ class EventContractAccount(Model):
     Attributes:
         id: The account's id, a hyphenated UUID: the one its positions and orders are read
             under.
-        accountType: The kind of account, as text: ``"SWAP"``.
-        rhsAccountNumber: The number of the Robinhood brokerage account it is tied to, as
-            text.
-        rhfAccountNumber: The account's own derivatives account number, as text, where
-            Robinhood sends one.
+        account_type: The kind of account, as text: ``"SWAP"``; Robinhood's ``accountType``.
+        rhs_account_number: The number of the Robinhood brokerage account it is tied to, as
+            text; Robinhood's ``rhsAccountNumber``.
+        rhf_account_number: The account's own derivatives account number, as text, where
+            Robinhood sends one; Robinhood's ``rhfAccountNumber``.
     """
 
     id: str | None = id_field()
-    accountType: str | None = text_field()
-    rhsAccountNumber: str | None = text_field()
-    rhfAccountNumber: str | None = text_field()
+    account_type: str | None = text_field()
+    rhs_account_number: str | None = text_field()
+    rhf_account_number: str | None = text_field()
 
 
-class EventContractPosition(Model):
+class EventContractPosition(Model, keys={"contract_id": "contractId"}):
     """One position of the event-contract account.
 
-    Only ``contractId`` is modelled; every other key stays in ``.raw``.
+    Only ``contract_id`` is modelled; every other key stays in ``.raw``.
 
     Attributes:
-        contractId: The id of the contract held, a hyphenated UUID, as the quote reads
-            take it.
+        contract_id: The id of the contract held, a hyphenated UUID, as the quote reads
+            take it; Robinhood's ``contractId``.
     """
 
-    contractId: str | None = id_field()
+    contract_id: str | None = id_field()
 
 
-class EventContractOrderLeg(Model):
+class EventContractOrderLeg(Model, keys={"contract_id": "contractId", "order_side": "orderSide"}):
     """One leg of an event-contract order: a contract bought or sold.
 
     Attributes:
-        contractId: The id of the leg's contract, a hyphenated UUID.
-        orderSide: The leg's side, as text: ``"BUY"`` or ``"SELL"``.
+        contract_id: The id of the leg's contract, a hyphenated UUID; Robinhood's
+            ``contractId``.
+        order_side: The leg's side, as text: ``"BUY"`` or ``"SELL"``; Robinhood's
+            ``orderSide``.
     """
 
-    contractId: str | None = id_field()
-    orderSide: str | None = text_field()
+    contract_id: str | None = id_field()
+    order_side: str | None = text_field()
 
 
-class EventContractOrder(Model):
+class EventContractOrder(
+    Model,
+    keys={
+        "order_id": "orderId",
+        "order_legs": "orderLegs",
+        "position_effect_at_placement_time": "positionEffectAtPlacementTime",
+    },
+):
     """One event-contract order, as ``get_all_event_contract_orders`` reads it.
 
     Only the order's id, legs and position effect are modelled, not its state, price or
@@ -103,12 +120,13 @@ class EventContractOrder(Model):
     read it from ``.raw`` when the answer holds it.
 
     Attributes:
-        orderId: The order's id, a hyphenated UUID.
-        orderLegs: The order's legs.
-        positionEffectAtPlacementTime: Whether the order opened or closed a position when
-            placed, as text: ``"OPENING"`` or ``"CLOSING"``.
+        order_id: The order's id, a hyphenated UUID; Robinhood's ``orderId``.
+        order_legs: The order's legs; Robinhood's ``orderLegs``.
+        position_effect_at_placement_time: Whether the order opened or closed a position when
+            placed, as text: ``"OPENING"`` or ``"CLOSING"``; Robinhood's
+            ``positionEffectAtPlacementTime``.
     """
 
-    orderId: str | None = id_field()
-    orderLegs: list[EventContractOrderLeg] | None = model_list_field(EventContractOrderLeg)
-    positionEffectAtPlacementTime: str | None = text_field()
+    order_id: str | None = id_field()
+    order_legs: list[EventContractOrderLeg] | None = model_list_field(EventContractOrderLeg)
+    position_effect_at_placement_time: str | None = text_field()

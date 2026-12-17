@@ -60,6 +60,7 @@ from greenrobin_stocks._market_data._shared import (
     InstrumentRef as InstrumentRef,
     NotFound as NotFound,
     Symbols as Symbols,
+    id_list as id_list,
     normalize_symbol as normalize_symbol,
     normalize_symbols as normalize_symbols,
 )

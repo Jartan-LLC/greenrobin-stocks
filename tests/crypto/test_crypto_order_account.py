@@ -28,6 +28,7 @@ from tests.crypto.support import (
     BRANCHES,
     DOGE_PAIR_ID,
     FEE_LISTS,
+    ORDER_ID,
     ORDERS_URL,
     PAGE_FAILURES,
     PAIRS_URL,
@@ -139,7 +140,7 @@ def test_an_account_without_id_is_unusable_data(client: Client, http: HttpMock, 
         client.order_buy_crypto_limit("DOGE", "10", "0.010000")
 
     error = caught.value
-    assert (error.symbol, error.pair_id, error.field) == ("DOGE", None, "CryptoAccount.id")
+    assert (error.symbol, error.crypto_id, error.field) == ("DOGE", None, "CryptoAccount.id")
     assert error.args == ("cannot place a crypto order for 'DOGE': CryptoAccount.id is absent",)
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
@@ -241,7 +242,7 @@ def test_the_reply_reads_as_a_crypto_order(client: Client, http: HttpMock):
 
 def test_a_reply_with_absent_fields_reads_them_as_none(client: Client, http: HttpMock):
     register_order_reads(http)
-    http.post(ORDERS_URL, json={"id": "synthetic-id", "price": None, "state": ""})
+    http.post(ORDERS_URL, json={"id": ORDER_ID, "price": None, "state": ""})
 
     order = client.order_buy_crypto_limit("DOGE", "10", "0.010000")
 

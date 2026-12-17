@@ -16,7 +16,7 @@ from greenrobin_stocks._market_data import (
     normalize_symbol,
 )
 from greenrobin_stocks._models.base import build, set_at_construction
-from greenrobin_stocks._options._lookups import check_contract, find_contract
+from greenrobin_stocks._options._lookups import check_contract, find_contract, led_by
 from greenrobin_stocks._options._positions.models import (
     OptionHistoricalBar,
     OptionHistoricalSeries,
@@ -109,11 +109,10 @@ def option_history(  # noqa: PLR0913 -- the contract, then the three historicals
         UnreadableFieldError: As the lookup or ``history_bars``.
         RequestFailedError: A request failed.
     """
-    check_historicals_arguments(interval, span, bounds, HISTORICALS_RULE)
-    asked = normalize_symbol(symbol)
-    contract = check_contract(
-        expiration_date, strike_price, option_type, method="get_option_historicals"
-    )
+    with led_by("get_option_historicals"):
+        check_historicals_arguments(interval, span, bounds, HISTORICALS_RULE)
+        asked = normalize_symbol(symbol)
+        contract = check_contract(expiration_date, strike_price, option_type)
     found = yield from find_contract(state, asked, contract)
     answer = yield from request(
         state,

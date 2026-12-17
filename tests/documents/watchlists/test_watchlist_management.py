@@ -8,6 +8,7 @@ not sent, not by a missing registration.
 import ast
 import inspect
 import logging
+import typing
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     RequestTimeoutError,
     RetryLaterError,
+    UnexpectedResponseError,
     UnknownWatchlistError,
     UnreadableFieldError,
     Watchlist,
@@ -492,15 +494,79 @@ def test_a_failed_write_raises_and_is_sent_once(  # noqa: PLR0913, PLR0917 -- py
 # A reply that can't be read as a list raises after the one write
 
 
-def test_a_create_reply_with_no_body_raises_after_the_post(client: Client, http: HttpMock):
+CREATED = "the watchlist may have been created, so read the lists before creating it again"
+
+
+@pytest.mark.parametrize(
+    ("reply", "body"),
+    [
+        pytest.param({"status": 204}, None, id="no-body"),
+        pytest.param({"status": 201, "json": [1]}, [1], id="not-an-object"),
+        pytest.param({"status": 201, "json": {}}, {}, id="empty-object"),
+        pytest.param(
+            {"status": 201, "json": {"display_name": "Energy"}},
+            {"display_name": "Energy"},
+            id="no-id",
+        ),
+    ],
+)
+def test_a_create_reply_that_is_not_a_list_raises_after_the_post(
+    client: Client, http: HttpMock, reply: dict[str, Any], body: Any
+):
     owner(http)
-    http.post(MANAGED_URL, status=204)
+    http.post(MANAGED_URL, **reply)
     every_write(http)
 
-    with pytest.raises(UnreadableFieldError, match=r"^Watchlist: expected a JSON object$"):
+    with pytest.raises(UnexpectedResponseError) as excinfo:
         client.create_watchlist("Energy")
 
+    error = excinfo.value
+    assert isinstance(error, RequestFailedError)
+    assert error.method == "POST"
+    assert error.status == reply["status"]
+    assert error.body == body
+    assert str(error).endswith(f"; {CREATED}")
     assert writes(http) == [WRITES["create_watchlist"]]
+
+
+def test_a_create_reply_that_is_not_an_object_is_chained_from_the_read(
+    client: Client, http: HttpMock
+):
+    owner(http)
+    http.post(MANAGED_URL, status=201, json=[1])
+    every_write(http)
+
+    with pytest.raises(UnexpectedResponseError) as excinfo:
+        client.create_watchlist("Energy")
+
+    assert type(excinfo.value.__cause__) is UnreadableFieldError
+
+
+def test_the_outcome_is_the_created_one():
+    assert management.CREATED_OUTCOME == CREATED
+
+
+def test_a_failed_create_post_carries_no_note(client: Client, http: HttpMock):
+    owner(http)
+    http.post(MANAGED_URL, status=500, body="synthetic")
+    every_write(http)
+
+    with pytest.raises(RequestRefusedError) as excinfo:
+        client.create_watchlist("Energy")
+
+    assert getattr(excinfo.value, "__notes__", []) == []
+    assert writes(http) == [WRITES["create_watchlist"]]
+
+
+@pytest.mark.parametrize(
+    "create",
+    [
+        pytest.param(Client.create_watchlist, id="Client"),
+        pytest.param(AsyncClient.create_watchlist, id="AsyncClient"),
+    ],
+)
+def test_the_create_still_returns_a_watchlist(create: object):
+    assert typing.get_type_hints(create)["return"] is Watchlist
 
 
 @pytest.mark.parametrize("method", RESOLVING)
@@ -574,6 +640,7 @@ RAISES = {
         "LoginRequiredError",
         "RequestFailedError",
         "TypeError",
+        "UnexpectedResponseError",
         "UnreadableFieldError",
         "ValueError",
     },
@@ -693,6 +760,7 @@ def test_the_management_methods_log_nothing_of_their_own(
 ALLOWED_IMPORTS = {
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
+    "greenrobin_stocks._request.entries",
     "greenrobin_stocks._models.base",
     "greenrobin_stocks._market_data",
     "greenrobin_stocks._documents._paths",

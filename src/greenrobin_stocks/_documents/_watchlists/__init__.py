@@ -48,8 +48,6 @@ __all__: list[str] = [  # noqa: RUF022
     "UnknownSymbolsError",
 ]
 
-_DEFAULT_LIST = "My First List"
-
 
 class SyncMethods(SyncCore):
     """The watchlist methods on ``Client``."""
@@ -128,7 +126,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def post_symbols_to_watchlist(
-        self, input_symbols: str | Iterable[str], *, name: str = _DEFAULT_LIST
+        self, input_symbols: str | Iterable[str], *, name: str
     ) -> list[WatchlistEdit | None]:
         """Add the symbols to the watchlist named ``name``: one POST per symbol.
 
@@ -138,7 +136,8 @@ class SyncMethods(SyncCore):
 
         Args:
             input_symbols: One symbol, or an iterable of symbols.
-            name: The list's name, matched exactly against its ``display_name``.
+            name: The list's name, matched exactly against its ``display_name``. Required:
+                the edits have no default list.
 
         Returns:
             Robinhood's reply to each POST, in order, or ``None`` for a reply with no
@@ -161,26 +160,33 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The list has no ``id``, or a symbol's quote no
                 instrument; nothing is posted.
             RequestFailedError: A request failed; no later symbol is sent, and the symbols
-                already added stay added.
+                already added stay added. After an answered POST, the error carries a note,
+                added last, naming those symbols.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is posted. Or a POST's
-                reply isn't a JSON object; that symbol was sent, and no later one is.
+                reply isn't a JSON object; that symbol was sent, and no later one is. After
+                an answered POST, the error carries the same note.
         """
         return self._run(edit_symbols(self._state, input_symbols, name=name, operation="create"))
 
     @requires_login
     def delete_symbols_from_watchlist(
-        self, input_symbols: str | Iterable[str], *, name: str = _DEFAULT_LIST
+        self, input_symbols: str | Iterable[str], *, name: str
     ) -> list[WatchlistEdit | None]:
-        """Remove the symbols from the watchlist named ``name``: one POST per symbol.
+        """Remove the symbols from the watchlist named ``name``: one POST per item it holds.
 
-        Nothing is posted until the list and every symbol are known; then one POST is sent
-        per distinct symbol, in the order first asked. Symbols are trimmed and upper-cased,
-        as ``get_quotes`` takes them.
+        Nothing is posted until the list and the items it holds under every symbol are known.
+        The list's items are read once, every page; an item is held under a symbol when it is
+        an instrument whose ``symbol`` is that symbol, so a symbol with no quote today, such as
+        a delisted ticker's, is removed all the same. Then one POST is sent per held item:
+        symbols in the order first asked, each symbol's items in the list's order, and an
+        instrument the list holds twice once. Symbols are trimmed and upper-cased, as
+        ``get_quotes`` takes them.
 
         Args:
             input_symbols: One symbol, or an iterable of symbols.
-            name: The list's name, matched exactly against its ``display_name``.
+            name: The list's name, matched exactly against its ``display_name``. Required:
+                the edits have no default list.
 
         Returns:
             Robinhood's reply to each POST, in order, or ``None`` for a reply with no
@@ -198,15 +204,19 @@ class SyncMethods(SyncCore):
                 checked when ``input_symbols`` is empty.
             WatchlistKindError: The list is an options watchlist; nothing is posted. Not
                 checked when ``input_symbols`` is empty.
-            UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
-                nothing is posted, not even for the symbols it knows.
-            IncompleteResponseError: The list has no ``id``, or a symbol's quote no
-                instrument; nothing is posted.
-            RequestFailedError: A request failed; no later symbol is sent, and the symbols
-                already removed stay removed.
-            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
-                list holds a value a field can't read; nothing is posted. Or a POST's
-                reply isn't a JSON object; that symbol was sent, and no later one is.
+            UnknownSymbolsError: The list holds no item under some symbols, which it
+                names; nothing is posted, not even for the symbols it holds.
+            IncompleteResponseError: The list has no ``id``, or an item held under a
+                symbol has no ``object_id``; nothing is posted.
+            RequestFailedError: A request failed; no later item is sent, and the items
+                already removed stay removed. After an answered POST, the error carries a
+                note, added last, naming the symbols already removed, and a symbol only
+                some of whose items were removed as partly removed.
+            UnreadableFieldError: A list's ``display_name`` isn't text, the matched list
+                holds a value a field can't read, or an item's ``symbol``, ``object_type``
+                or ``object_id`` isn't text; nothing is posted. Or a POST's reply isn't a
+                JSON object; that item was sent, and no later one is. After an answered
+                POST, the error carries the same note.
         """
         return self._run(edit_symbols(self._state, input_symbols, name=name, operation="delete"))
 
@@ -230,8 +240,10 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The user's profile, read for the list's owner, has no
                 ``id``; nothing is posted.
             RequestFailedError: A request failed.
-            UnreadableFieldError: The profile or the POST's reply can't be read. After the
-                POST, the list may exist even though the call raised.
+            UnexpectedResponseError: The POST's reply has no body, isn't a JSON object, or has
+                no ``id``. The list may have been created: ``body`` holds the reply, and the
+                message says to read the lists before creating it again.
+            UnreadableFieldError: The profile can't be read; nothing is posted.
         """
         return self._run(create_list(self._state, name))
 
@@ -367,7 +379,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def post_symbols_to_watchlist(
-        self, input_symbols: str | Iterable[str], *, name: str = _DEFAULT_LIST
+        self, input_symbols: str | Iterable[str], *, name: str
     ) -> list[WatchlistEdit | None]:
         """Add the symbols to the watchlist named ``name``: one POST per symbol.
 
@@ -377,7 +389,8 @@ class AsyncMethods(AsyncCore):
 
         Args:
             input_symbols: One symbol, or an iterable of symbols.
-            name: The list's name, matched exactly against its ``display_name``.
+            name: The list's name, matched exactly against its ``display_name``. Required:
+                the edits have no default list.
 
         Returns:
             Robinhood's reply to each POST, in order, or ``None`` for a reply with no
@@ -400,10 +413,12 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The list has no ``id``, or a symbol's quote no
                 instrument; nothing is posted.
             RequestFailedError: A request failed; no later symbol is sent, and the symbols
-                already added stay added.
+                already added stay added. After an answered POST, the error carries a note,
+                added last, naming those symbols.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is posted. Or a POST's
-                reply isn't a JSON object; that symbol was sent, and no later one is.
+                reply isn't a JSON object; that symbol was sent, and no later one is. After
+                an answered POST, the error carries the same note.
         """
         return await self._run(
             edit_symbols(self._state, input_symbols, name=name, operation="create")
@@ -411,17 +426,22 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def delete_symbols_from_watchlist(
-        self, input_symbols: str | Iterable[str], *, name: str = _DEFAULT_LIST
+        self, input_symbols: str | Iterable[str], *, name: str
     ) -> list[WatchlistEdit | None]:
-        """Remove the symbols from the watchlist named ``name``: one POST per symbol.
+        """Remove the symbols from the watchlist named ``name``: one POST per item it holds.
 
-        Nothing is posted until the list and every symbol are known; then one POST is sent
-        per distinct symbol, in the order first asked. Symbols are trimmed and upper-cased,
-        as ``get_quotes`` takes them.
+        Nothing is posted until the list and the items it holds under every symbol are known.
+        The list's items are read once, every page; an item is held under a symbol when it is
+        an instrument whose ``symbol`` is that symbol, so a symbol with no quote today, such as
+        a delisted ticker's, is removed all the same. Then one POST is sent per held item:
+        symbols in the order first asked, each symbol's items in the list's order, and an
+        instrument the list holds twice once. Symbols are trimmed and upper-cased, as
+        ``get_quotes`` takes them.
 
         Args:
             input_symbols: One symbol, or an iterable of symbols.
-            name: The list's name, matched exactly against its ``display_name``.
+            name: The list's name, matched exactly against its ``display_name``. Required:
+                the edits have no default list.
 
         Returns:
             Robinhood's reply to each POST, in order, or ``None`` for a reply with no
@@ -439,15 +459,19 @@ class AsyncMethods(AsyncCore):
                 checked when ``input_symbols`` is empty.
             WatchlistKindError: The list is an options watchlist; nothing is posted. Not
                 checked when ``input_symbols`` is empty.
-            UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
-                nothing is posted, not even for the symbols it knows.
-            IncompleteResponseError: The list has no ``id``, or a symbol's quote no
-                instrument; nothing is posted.
-            RequestFailedError: A request failed; no later symbol is sent, and the symbols
-                already removed stay removed.
-            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
-                list holds a value a field can't read; nothing is posted. Or a POST's
-                reply isn't a JSON object; that symbol was sent, and no later one is.
+            UnknownSymbolsError: The list holds no item under some symbols, which it
+                names; nothing is posted, not even for the symbols it holds.
+            IncompleteResponseError: The list has no ``id``, or an item held under a
+                symbol has no ``object_id``; nothing is posted.
+            RequestFailedError: A request failed; no later item is sent, and the items
+                already removed stay removed. After an answered POST, the error carries a
+                note, added last, naming the symbols already removed, and a symbol only
+                some of whose items were removed as partly removed.
+            UnreadableFieldError: A list's ``display_name`` isn't text, the matched list
+                holds a value a field can't read, or an item's ``symbol``, ``object_type``
+                or ``object_id`` isn't text; nothing is posted. Or a POST's reply isn't a
+                JSON object; that item was sent, and no later one is. After an answered
+                POST, the error carries the same note.
         """
         return await self._run(
             edit_symbols(self._state, input_symbols, name=name, operation="delete")
@@ -473,8 +497,10 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The user's profile, read for the list's owner, has no
                 ``id``; nothing is posted.
             RequestFailedError: A request failed.
-            UnreadableFieldError: The profile or the POST's reply can't be read. After the
-                POST, the list may exist even though the call raised.
+            UnexpectedResponseError: The POST's reply has no body, isn't a JSON object, or has
+                no ``id``. The list may have been created: ``body`` holds the reply, and the
+                message says to read the lists before creating it again.
+            UnreadableFieldError: The profile can't be read; nothing is posted.
         """
         return await self._run(create_list(self._state, name))
 

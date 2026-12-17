@@ -41,7 +41,7 @@ INSTRUMENTS_BATCH = 75
 # The most symbols one ``instruments/?symbols=`` request carries: the largest list seen
 # answered in full (``?symbols=AAPL,MSFT``, 2026-11-23 and 2026-12-01: exactly the two asked,
 # no ``next``). A larger list is unproven, and one cut short by an unknown cap would read as
-# unknown symbols. Raised once a live check measures the cap.
+# unknown symbols.
 INSTRUMENT_SYMBOLS_BATCH = 2
 
 
@@ -165,9 +165,11 @@ def instruments_for_ids(
     Raises:
         TypeError: An id isn't a ``str``; nothing is sent.
         ValueError: An id isn't in instrument-id form; nothing is sent.
-        UnexpectedResponseError: A batch's records don't match its ids one to one; its
-            ``body`` is every page's records of that batch and its ``status`` ``None``.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts; or a batch's records don't match its ids one to one, when its ``body`` is
+            every page's records of that batch and its ``status`` ``None``.
         RequestFailedError: Any request failure, for the whole call.
+        UnreadableFieldError: Robinhood answered with a value a field can't read.
     """
     given = [
         check_instrument_id(value, argument=f"ids[{index}]") for index, value in enumerate(ids)

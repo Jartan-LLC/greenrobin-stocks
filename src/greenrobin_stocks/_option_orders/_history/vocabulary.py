@@ -72,7 +72,7 @@ def order_of_reply(answer: Answer, *, url: str, outcome: str) -> OptionOrder:
     )
 
 
-def list_option_orders(
+def read_option_orders(
     state: ClientState,
     *,
     account_number: str | Sequence[str] | None = None,
@@ -151,9 +151,6 @@ def list_option_order_items(
 def check_order_accounts(
     orders: Iterable[tuple[str, OptionOrder]],
     accounts: AccountsAsked,
-    *,
-    record: str = "an order",
-    outcome: str = "",
 ) -> None:
     """Refuse an order that is of another account than the one its read was for, or names none.
 
@@ -165,8 +162,6 @@ def check_order_accounts(
     Args:
         orders: The orders built, each with the account its read was for.
         accounts: The accounts asked and the listing's numbers, from the call's listing read.
-        record: The order as the error names it.
-        outcome: Text ending the error's detail.
 
     Raises:
         UnexpectedResponseError: An order is of another account than its read was for, or
@@ -177,10 +172,9 @@ def check_order_accounts(
             order.account_number,
             accounts.listed,
             (number,),
-            record=record,
+            record="an order",
             url=OPTION_ORDERS_URL,
             body=order.raw,
-            outcome=outcome,
         )
 
 
@@ -201,7 +195,8 @@ def read_option_order(state: ClientState, order_id: str) -> Routine[OptionOrder]
         RequestFailedError: A request failed.
         RequestRefusedError: No order has that id (a 404).
         UnexpectedResponseError: Robinhood answered with an object that has no order id.
-        UnreadableFieldError: The order holds a field the model can't read.
+        UnreadableFieldError: The order holds a field the model can't read, or the success
+            answer isn't a JSON object, such as an empty body.
     """
     checked = check_order_id(order_id)
     url = f"{OPTION_ORDERS_URL}{checked}/"
