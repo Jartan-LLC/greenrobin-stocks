@@ -1291,8 +1291,8 @@ rh.delete_symbols_from_watchlist(["TSLA"], name="My First List")
   symbol before sending. An addition reads the symbols' quotes: an unknown symbol raises
   `UnknownSymbolsError` naming each one, and nothing is sent. A removal reads the list's own
   items instead and removes every item the list holds under each symbol, a delisted ticker's
-  included: a symbol the list doesn't hold raises `UnknownSymbolsError` naming each one, and
-  nothing is posted. An options watchlist raises `WatchlistKindError`, and nothing is posted.
+  included: a symbol the list doesn't hold raises `SymbolsNotInWatchlistError` naming each one,
+  and nothing is posted. An options watchlist raises `WatchlistKindError`, and nothing is posted.
   They send one request per symbol, a removal one per item held; a failed one raises, the edits
   before it stay, and the ones after it aren't sent. When an earlier request was answered, the
   error carries a note, added last, naming the symbols already added or removed, and a symbol

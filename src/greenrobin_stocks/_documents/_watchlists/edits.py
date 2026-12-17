@@ -10,7 +10,11 @@ from typing import Literal
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._documents._keys import read_keys
-from greenrobin_stocks._documents._watchlists.errors import UnknownSymbolsError, WatchlistKindError
+from greenrobin_stocks._documents._watchlists.errors import (
+    SymbolsNotInWatchlistError,
+    UnknownSymbolsError,
+    WatchlistKindError,
+)
 from greenrobin_stocks._documents._watchlists.lists import (
     ITEMS_URL,
     is_option_watchlist,
@@ -48,8 +52,10 @@ def edit_symbols(
         ValueError: A symbol is empty after trimming or holds a comma, or ``name`` is
             empty; nothing is sent.
         WatchlistKindError: The list is an options watchlist; nothing is posted.
-        UnknownSymbolsError: Robinhood doesn't know some symbols (an addition), or the list
-            holds none of some symbols (a removal); nothing is posted.
+        UnknownSymbolsError: Robinhood doesn't know some symbols (an addition); nothing is
+            posted.
+        SymbolsNotInWatchlistError: The list holds none of some symbols (a removal); nothing
+            is posted.
         IncompleteResponseError: A held item has no ``object_id``; nothing is posted.
     """
     symbols = normalize_symbols(input_symbols)
@@ -62,7 +68,7 @@ def edit_symbols(
     if operation == "create":
         targets = yield from _instruments_to_add(state, symbols)
     else:
-        targets = yield from _items_to_remove(state, list_id, symbols)
+        targets = yield from _items_to_remove(state, list_id, list_name, symbols)
     edits: list[WatchlistEdit | None] = []
     answered: list[str] = []
     for symbol, object_id in targets:
@@ -132,7 +138,7 @@ def _instruments_to_add(
 
 
 def _items_to_remove(
-    state: ClientState, list_id: str, symbols: Sequence[str]
+    state: ClientState, list_id: str, list_name: str, symbols: Sequence[str]
 ) -> Routine[list[tuple[str, str]]]:
     """Each symbol with the ``object_id`` of each item the list holds under it.
 
@@ -143,7 +149,8 @@ def _items_to_remove(
     skipped, so an instrument listed twice is removed with one POST.
 
     Raises:
-        UnknownSymbolsError: The list holds no item under some symbols.
+        SymbolsNotInWatchlistError: The list, named ``list_name``, holds no item under some
+            symbols.
         IncompleteResponseError: A held item has no ``object_id``.
     """
     items = yield from paginate(state, ITEMS_URL, params={"list_id": list_id})
@@ -155,7 +162,7 @@ def _items_to_remove(
             held.setdefault(symbol, []).append(keys["object_id"])
     unheld = [symbol for symbol in symbols if symbol not in held]
     if unheld:
-        raise UnknownSymbolsError(unheld, removal=True)
+        raise SymbolsNotInWatchlistError(list_name, unheld)
     targets: list[tuple[str, str]] = []
     taken: set[str] = set()
     for symbol in symbols:

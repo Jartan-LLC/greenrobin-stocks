@@ -1,7 +1,7 @@
 """The watchlists' exceptions.
 
-They are raised for a name that matches no list or several, for a list of the other kind, and
-for unknown symbols.
+They are raised for a name that matches no list or several, for a list of the other kind, for
+symbols Robinhood doesn't know, and for symbols a list doesn't hold.
 """
 
 from collections.abc import Iterable
@@ -121,16 +121,19 @@ class WatchlistKindError(GreenrobinStocksError):
         super().__init__(f"the watchlist {name!r} {kind} an options watchlist{ending}")
 
 
-class UnknownSymbolsError(UnknownSymbolError):
-    """Some of the symbols a watchlist edit was asked for can't be added or removed.
+def _the_symbols(symbols: tuple[str, ...]) -> str:
+    """``symbols`` as an error message names them: "the symbol 'A'" or "the symbols 'A', 'B'"."""
+    noun = "symbol" if len(symbols) == 1 else "symbols"
+    return f"the {noun} {', '.join(repr(symbol) for symbol in symbols)}"
 
-    ``post_symbols_to_watchlist`` raises it for the symbols Robinhood doesn't know, after the
-    lists and the symbols' quotes are read. ``delete_symbols_from_watchlist`` raises it for the
-    symbols the list holds no item under, after the lists and the list's items are read; its
-    message says "the watchlist doesn't hold" them. Either way nothing is added or removed: the
-    watchlist was not changed, not even for the other symbols. It derives from
-    ``UnknownSymbolError``, so a caller catching ``UnknownSymbolError`` catches it too, and its
-    ``symbol`` is the first of the symbols.
+
+class UnknownSymbolsError(UnknownSymbolError):
+    """Robinhood doesn't know some of the symbols a watchlist addition asked for.
+
+    ``post_symbols_to_watchlist`` raises it after the lists and the symbols' quotes are read.
+    Nothing is added: the watchlist was not changed, not even for the symbols Robinhood knows.
+    It derives from ``UnknownSymbolError``, so a caller catching ``UnknownSymbolError`` catches
+    it too, and its ``symbol`` is the first of the symbols.
 
     Example:
         >>> from greenrobin_stocks import UnknownSymbolsError
@@ -143,24 +146,57 @@ class UnknownSymbolsError(UnknownSymbolError):
         Robinhood doesn't know the symbol 'ZZZZ'; the watchlist was not changed
 
     Attributes:
-        symbols: Every symbol unknown, or not held, as normalized, in the order first asked.
+        symbols: Every unknown symbol, as normalized, in the order first asked.
         symbol: The first of them.
     """
 
-    def __init__(self, symbols: Iterable[str], *, removal: bool = False) -> None:
-        """Build the exception for the unknown, or not held, ``symbols``.
+    def __init__(self, symbols: Iterable[str]) -> None:
+        """Build the exception for the unknown ``symbols``.
 
         Args:
-            symbols: Every such symbol, at least one, in the order first asked.
-            removal: Whether a removal raised it, for symbols the list doesn't hold.
+            symbols: Every unknown symbol, at least one, in the order first asked.
         """
         self.symbols = tuple(symbols)
         self.symbol = self.symbols[0]
-        noun = "symbol" if len(self.symbols) == 1 else "symbols"
-        named = ", ".join(repr(symbol) for symbol in self.symbols)
-        if removal:
-            message = f"the watchlist doesn't hold the {noun} {named}; it was not changed"
-        else:
-            message = f"Robinhood doesn't know the {noun} {named}; the watchlist was not changed"
         # UnknownSymbolError's own message names one symbol; this one names them all.
-        GreenrobinStocksError.__init__(self, message)
+        GreenrobinStocksError.__init__(
+            self,
+            f"Robinhood doesn't know {_the_symbols(self.symbols)}; the watchlist was not changed",
+        )
+
+
+class SymbolsNotInWatchlistError(GreenrobinStocksError):
+    """The watchlist holds no item under some of the symbols a removal asked for.
+
+    ``delete_symbols_from_watchlist`` raises it after the lists and the list's items are read.
+    Nothing is removed: the watchlist was not changed, not even for the symbols it holds.
+    Robinhood may know these symbols, so it isn't an ``UnknownSymbolError``, and
+    ``except UnknownSymbolError`` doesn't catch it.
+
+    Example:
+        >>> from greenrobin_stocks import SymbolsNotInWatchlistError
+        >>> try:
+        ...     rh.delete_symbols_from_watchlist(["TSLA"], name="Tech")
+        ... except SymbolsNotInWatchlistError as error:
+        ...     print((error.name, error.symbols))
+        ...     print(error)
+        ('Tech', ('TSLA',))
+        the watchlist 'Tech' doesn't hold the symbol 'TSLA'; it was not changed
+
+    Attributes:
+        name: The list's name, as asked.
+        symbols: Every symbol the list doesn't hold, as normalized, in the order first asked.
+    """
+
+    def __init__(self, name: str, symbols: Iterable[str]) -> None:
+        """Build the exception for the list named ``name`` and the ``symbols`` it doesn't hold.
+
+        Args:
+            name: The list's name, as asked.
+            symbols: Every such symbol, at least one, in the order first asked.
+        """
+        self.name = name
+        self.symbols = tuple(symbols)
+        super().__init__(
+            f"the watchlist {name!r} doesn't hold {_the_symbols(self.symbols)}; it was not changed"
+        )

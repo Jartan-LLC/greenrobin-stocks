@@ -82,7 +82,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `UnknownMarketError`; `DefaultAccountError` and `MultipleProductAccountsError`;
   `NoTradableChainError`, `OptionNotFoundError`, `AmbiguousOptionError` and `InactiveOptionError`;
   `NoCryptoAccountError`, `UnknownCryptoPairError` and `UnusableCryptoDataError`;
-  `UnknownWatchlistError`, `AmbiguousWatchlistError` and `WatchlistKindError`;
+  `UnknownWatchlistError`, `AmbiguousWatchlistError`, `WatchlistKindError` and
+  `SymbolsNotInWatchlistError`;
   `UnknownContractError` and `NoContractAccountError`; and `RemovedNameError`.
 - Methods with no 3.4.0 export, on both clients:
   - `build_all_holdings(*, with_dividends=False)`: the holdings of every listed account, each
@@ -650,7 +651,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `get_watchlist_by_name` and both symbol edits raise `WatchlistKindError` after reading the
   lists, before the items are read or any symbol is posted. Before anything is posted,
   `post_symbols_to_watchlist` raises `UnknownSymbolsError` naming each symbol Robinhood doesn't
-  know, and `delete_symbols_from_watchlist` naming each symbol the list doesn't hold.
+  know, and `delete_symbols_from_watchlist` raises `SymbolsNotInWatchlistError`, not an
+  `UnknownSymbolError`, naming each symbol the list doesn't hold.
   `delete_symbols_from_watchlist` finds the symbols among the list's own items, so a delisted
   ticker's can be removed, and removes every item the list holds under each symbol. They send
   one request per symbol added or item removed: a failed one raises, the edits before it stay,

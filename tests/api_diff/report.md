@@ -297,6 +297,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `AmbiguousWatchlistError`: exception
 - `WatchlistKindError`: exception
 - `UnknownSymbolsError`: exception
+- `SymbolsNotInWatchlistError`: exception
 - `UnknownContract`: type
 - `UnknownContractError`: exception
 - `FuturesContract`: model

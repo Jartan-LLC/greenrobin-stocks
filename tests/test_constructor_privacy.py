@@ -91,6 +91,7 @@ CAUGHT_ON_RH = (
     "AmbiguousWatchlistError",
     "WatchlistKindError",
     "UnknownSymbolsError",
+    "SymbolsNotInWatchlistError",
     "UnknownContractError",
     "UnknownSymbolError",
     "UnknownMarketError",

@@ -25,9 +25,12 @@ from greenrobin_stocks import Client
 from tests.accounts.records.support import answer_listing, marked
 from tests.conftest import HttpMock
 from tests.documents.watchlists.support import (
+    AAPL_ID,
     LIST_1,
     LIST_2,
+    instrument_item,
     option_watchlist,
+    register_items,
     register_lists,
     register_quotes,
     watchlist,
@@ -79,6 +82,11 @@ def _an_unknown_symbol_for_a_list(
 ) -> None:
     register_lists(http, [watchlist(LIST_1, "Tech")])
     register_quotes(http, ["ZZZZ"], [None])
+
+
+def _a_list_not_holding_tsla(http: HttpMock, _clock: FakeClock, _stream: ScriptedStream) -> None:
+    register_lists(http, [watchlist(LIST_1, "Tech")])
+    register_items(http, LIST_1, [instrument_item("AAPL", AAPL_ID)])
 
 
 def _no_contract_by_symbol(http: HttpMock, _clock: FakeClock, _stream: ScriptedStream) -> None:
@@ -133,6 +141,7 @@ SCRIPTS: dict[str, Script] = {
     "AmbiguousWatchlistError": _two_lists_named_tech,
     "WatchlistKindError": _an_options_list_and_a_stocks_list,
     "UnknownSymbolsError": _an_unknown_symbol_for_a_list,
+    "SymbolsNotInWatchlistError": _a_list_not_holding_tsla,
     "UnknownContractError": _no_contract_by_symbol,
     "UnknownSymbolError": _no_instrument,
     "IncompleteResponseError": _a_nameless_instrument,

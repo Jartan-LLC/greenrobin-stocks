@@ -22,6 +22,7 @@ from greenrobin_stocks import (
     RequestFailedError,
     RequestRefusedError,
     RequestTimeoutError,
+    SymbolsNotInWatchlistError,
     UnknownSymbolError,
     UnknownSymbolsError,
     UnknownWatchlistError,
@@ -340,18 +341,18 @@ def test_a_held_symbol_whose_quote_is_null_is_removed_by_its_object_id(
         pytest.param(
             ["AAPL", "ZZZZ", "YYYY"],
             ("ZZZZ", "YYYY"),
-            "the watchlist doesn't hold the symbols 'ZZZZ', 'YYYY'; it was not changed",
+            "the watchlist 'L' doesn't hold the symbols 'ZZZZ', 'YYYY'; it was not changed",
             id="two",
         ),
         pytest.param(
             ["ZZZZ", "AAPL"],
             ("ZZZZ",),
-            "the watchlist doesn't hold the symbol 'ZZZZ'; it was not changed",
+            "the watchlist 'L' doesn't hold the symbol 'ZZZZ'; it was not changed",
             id="one",
         ),
     ],
 )
-def test_a_symbol_the_list_does_not_hold_raises_the_removal_case_and_posts_nothing(
+def test_a_symbol_the_list_does_not_hold_raises_symbols_not_in_watchlist_and_posts_nothing(
     client: Client, http: HttpMock, asked: list[str], unheld: tuple[str, ...], message: str
 ):
     lists_named_l(http)
@@ -359,13 +360,16 @@ def test_a_symbol_the_list_does_not_hold_raises_the_removal_case_and_posts_nothi
     register_items(http, LIST_1, [instrument_item("AAPL", AAPL_ID)])
     edit_replies(http)
 
-    with pytest.raises(UnknownSymbolError) as excinfo:
+    with pytest.raises(SymbolsNotInWatchlistError) as excinfo:
         client.delete_symbols_from_watchlist(asked, name="L")
 
     error = excinfo.value
-    assert type(error) is UnknownSymbolsError
-    assert (error.symbols, error.symbol) == (unheld, unheld[0])
+    assert type(error) is SymbolsNotInWatchlistError
+    assert vars(error) == {"name": "L", "symbols": unheld}
     assert str(error) == message
+    assert greenrobin_stocks.SymbolsNotInWatchlistError is SymbolsNotInWatchlistError
+    # ``except UnknownSymbolError`` around a removal doesn't catch it.
+    assert not isinstance(error, UnknownSymbolError)
     assert requests_sent(http) == [LISTS_GET, ITEMS_GET]
     assert posts(http) == []
 
