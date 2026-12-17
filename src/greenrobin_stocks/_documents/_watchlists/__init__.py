@@ -31,7 +31,6 @@ from greenrobin_stocks._documents._watchlists.management import (
 )
 from greenrobin_stocks._documents._watchlists.models import (
     OptionWatchlistItem as OptionWatchlistItem,
-    OptionWatchlistPrice as OptionWatchlistPrice,
     Watchlist as Watchlist,
     WatchlistEdit as WatchlistEdit,
     WatchlistItem as WatchlistItem,
@@ -42,7 +41,6 @@ __all__: list[str] = [  # noqa: RUF022
     "Watchlist",
     "WatchlistItem",
     "OptionWatchlistItem",
-    "OptionWatchlistPrice",
     "WatchlistEdit",
     "UnknownWatchlistError",
     "AmbiguousWatchlistError",

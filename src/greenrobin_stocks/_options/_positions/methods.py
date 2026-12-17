@@ -7,15 +7,12 @@ event reads need a logged-in client; the price history doesn't.
 import datetime
 from collections.abc import Sequence
 from decimal import Decimal
-from typing import Unpack
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
-from greenrobin_stocks._market_data import OptionEvent
+from greenrobin_stocks._market_data import Interval, OptionEvent
+from greenrobin_stocks._options._lookups import OptionType
 from greenrobin_stocks._options._positions.events import option_events
-from greenrobin_stocks._options._positions.history import (
-    OptionHistoricalsKeywords,
-    option_history,
-)
+from greenrobin_stocks._options._positions.history import Bounds, Span, option_history
 from greenrobin_stocks._options._positions.models import (
     OptionAggregatePosition,
     OptionHistoricalBar,
@@ -270,13 +267,16 @@ class SyncMethods(SyncCore):
         """
         return self._run(option_events(self._state, symbol, account_number))
 
-    def get_option_historicals(
+    def get_option_historicals(  # noqa: PLR0913 -- the contract, then the three historicals options
         self,
         symbol: str,
         expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
-        option_type: str,
-        **options: Unpack[OptionHistoricalsKeywords],
+        option_type: OptionType,
+        *,
+        interval: Interval = "hour",
+        span: Span = "week",
+        bounds: Bounds = "regular",
     ) -> list[OptionHistoricalBar]:
         """Read one option's price history as bars.
 
@@ -294,26 +294,25 @@ class SyncMethods(SyncCore):
                 ``YYYY-MM-DD``.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: ``"call"`` or ``"put"``, in any case.
-            **options: Only these keywords, each optional and compared exactly; any other
-                raises ``TypeError``:
-
-                - ``interval``: the width of each bar, default ``"hour"``; one of
-                  ``"5minute"``, ``"10minute"``, ``"hour"``, ``"day"`` and ``"week"``.
-                - ``span``: how far back the bars go, default ``"week"``; one of
-                  ``"day"``, ``"week"``, ``"year"`` and ``"5year"``.
-                - ``bounds``: the trading hours covered, default ``"regular"``; one of
-                  ``"extended"``, ``"regular"`` and ``"trading"``.
+            interval: The width of each bar, default ``"hour"``; one of ``"5minute"``,
+                ``"10minute"``, ``"hour"``, ``"day"`` and ``"week"``, compared exactly.
+            span: How far back the bars go, default ``"week"``; one of ``"day"``,
+                ``"week"``, ``"year"`` and ``"5year"``, compared exactly.
+            bounds: The trading hours covered, default ``"regular"``; one of
+                ``"extended"``, ``"regular"`` and ``"trading"``, compared exactly;
+                ``"trading"`` needs ``span="day"``.
 
         Returns:
             One bar per data point, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, or an argument
-                of the wrong type, a ``datetime`` expiration date or a ``float`` or ``bool``
-                strike included.
-            ValueError: An ``interval``, ``span`` or ``bounds`` outside its list, a blank
-                symbol, a malformed date, a strike that isn't a finite number, or a type other
-                than call or put.
+            TypeError: An argument of the wrong type, an ``interval``, ``span`` or ``bounds``
+                that isn't a ``str``, a ``datetime`` expiration date or a ``float`` or
+                ``bool`` strike included; or a keyword the method doesn't take.
+            ValueError: An ``interval``, ``span`` or ``bounds`` outside its list,
+                ``bounds="trading"`` with a ``span`` other than ``"day"``, a blank symbol, a
+                malformed date, a strike that isn't a finite number, or a type other than call
+                or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches the contract.
@@ -328,7 +327,14 @@ class SyncMethods(SyncCore):
         """
         return self._run(
             option_history(
-                self._state, symbol, expiration_date, strike_price, option_type, **options
+                self._state,
+                symbol,
+                expiration_date,
+                strike_price,
+                option_type,
+                interval=interval,
+                span=span,
+                bounds=bounds,
             )
         )
 
@@ -578,13 +584,16 @@ class AsyncMethods(AsyncCore):
         """
         return await self._run(option_events(self._state, symbol, account_number))
 
-    async def get_option_historicals(
+    async def get_option_historicals(  # noqa: PLR0913 -- the contract, then the three historicals options
         self,
         symbol: str,
         expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
-        option_type: str,
-        **options: Unpack[OptionHistoricalsKeywords],
+        option_type: OptionType,
+        *,
+        interval: Interval = "hour",
+        span: Span = "week",
+        bounds: Bounds = "regular",
     ) -> list[OptionHistoricalBar]:
         """Read one option's price history as bars.
 
@@ -602,26 +611,25 @@ class AsyncMethods(AsyncCore):
                 ``YYYY-MM-DD``.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: ``"call"`` or ``"put"``, in any case.
-            **options: Only these keywords, each optional and compared exactly; any other
-                raises ``TypeError``:
-
-                - ``interval``: the width of each bar, default ``"hour"``; one of
-                  ``"5minute"``, ``"10minute"``, ``"hour"``, ``"day"`` and ``"week"``.
-                - ``span``: how far back the bars go, default ``"week"``; one of
-                  ``"day"``, ``"week"``, ``"year"`` and ``"5year"``.
-                - ``bounds``: the trading hours covered, default ``"regular"``; one of
-                  ``"extended"``, ``"regular"`` and ``"trading"``.
+            interval: The width of each bar, default ``"hour"``; one of ``"5minute"``,
+                ``"10minute"``, ``"hour"``, ``"day"`` and ``"week"``, compared exactly.
+            span: How far back the bars go, default ``"week"``; one of ``"day"``,
+                ``"week"``, ``"year"`` and ``"5year"``, compared exactly.
+            bounds: The trading hours covered, default ``"regular"``; one of
+                ``"extended"``, ``"regular"`` and ``"trading"``, compared exactly;
+                ``"trading"`` needs ``span="day"``.
 
         Returns:
             One bar per data point, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, or an argument
-                of the wrong type, a ``datetime`` expiration date or a ``float`` or ``bool``
-                strike included.
-            ValueError: An ``interval``, ``span`` or ``bounds`` outside its list, a blank
-                symbol, a malformed date, a strike that isn't a finite number, or a type other
-                than call or put.
+            TypeError: An argument of the wrong type, an ``interval``, ``span`` or ``bounds``
+                that isn't a ``str``, a ``datetime`` expiration date or a ``float`` or
+                ``bool`` strike included; or a keyword the method doesn't take.
+            ValueError: An ``interval``, ``span`` or ``bounds`` outside its list,
+                ``bounds="trading"`` with a ``span`` other than ``"day"``, a blank symbol, a
+                malformed date, a strike that isn't a finite number, or a type other than call
+                or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches the contract.
@@ -636,6 +644,13 @@ class AsyncMethods(AsyncCore):
         """
         return await self._run(
             option_history(
-                self._state, symbol, expiration_date, strike_price, option_type, **options
+                self._state,
+                symbol,
+                expiration_date,
+                strike_price,
+                option_type,
+                interval=interval,
+                span=span,
+                bounds=bounds,
             )
         )

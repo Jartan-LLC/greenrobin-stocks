@@ -15,11 +15,13 @@ class UnknownQuoteSymbolsError(UnknownSymbolError):
 
     Example:
         >>> from greenrobin_stocks import UnknownQuoteSymbolsError
-        >>> error = UnknownQuoteSymbolsError(["ZZZZ", "YYYY"])
-        >>> error.symbols, error.symbol
+        >>> try:
+        ...     rh.stream_quotes(["ZZZZ", "YYYY"])
+        ... except UnknownQuoteSymbolsError as error:
+        ...     print((error.symbols, error.symbol))
+        ...     print(error)
         (('ZZZZ', 'YYYY'), 'ZZZZ')
-        >>> str(error)
-        "Robinhood doesn't know these symbols, so nothing was subscribed: ZZZZ, YYYY"
+        Robinhood doesn't know these symbols, so nothing was subscribed: ZZZZ, YYYY
 
     Attributes:
         symbols: Every unknown symbol, trimmed and upper-cased, in the order first asked.
@@ -81,11 +83,15 @@ class QuoteStreamEndedError(QuoteStreamError):
 
     Example:
         >>> from greenrobin_stocks import QuoteStreamEndedError
-        >>> error = QuoteStreamEndedError("robinhood", code=1011, reason="synthetic")
-        >>> str(error)
-        'the quote stream ended: Robinhood ended it, close code 1011'
-        >>> error.how, error.code, error.reason
-        ('robinhood', 1011, 'synthetic')
+        >>> try:
+        ...     with rh.stream_quotes(["AAPL"]) as quotes:
+        ...         for update in quotes:
+        ...             print(update.symbol)
+        ... except QuoteStreamEndedError as error:
+        ...     print(error.how, error.code, error.reason)
+        ...     print(error)
+        robinhood 1011 synthetic
+        the quote stream ended: Robinhood ended it, close code 1011
 
     Attributes:
         how: How the stream ended: ``"robinhood"`` (Robinhood closed the connection or the
@@ -134,8 +140,15 @@ class QuoteStreamTimeoutError(QuoteStreamError):
 
     Example:
         >>> from greenrobin_stocks import QuoteStreamTimeoutError
-        >>> str(QuoteStreamTimeoutError(150))
-        'the quote stream showed no sign of life for 150 seconds'
+        >>> try:
+        ...     with rh.stream_quotes(["AAPL"]) as quotes:
+        ...         for update in quotes:
+        ...             print(update.symbol)
+        ... except QuoteStreamTimeoutError as error:
+        ...     print(error.seconds)
+        ...     print(error)
+        150
+        the quote stream showed no sign of life for 150 seconds
 
     Attributes:
         seconds: How long the stream was silent before this was raised.

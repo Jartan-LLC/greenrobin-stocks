@@ -17,7 +17,6 @@ EXPORTS = (
     "OptionAggregatePosition",
     "OptionAggregatePositionLeg",
     "OptionHistoricalBar",
-    "OptionHistoricalsKeywords",
 )
 METHODS = (
     "get_all_option_positions",
@@ -32,7 +31,6 @@ PRIVATE_HELPERS = (
     "account_positions",
     "option_events",
     "option_history",
-    "check_history_options",
     "history_bars",
 )
 

@@ -24,6 +24,7 @@ from typing import Generic, Literal, TypeVar
 from greenrobin_stocks._accounts import account_of_read
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError
+from greenrobin_stocks._orders.ids import is_order_id
 from greenrobin_stocks._request import (
     CancelAllError,
     JSONValue,
@@ -72,28 +73,29 @@ class OpenOrders(Generic[_O]):
             area has no accounts.
         listed: Every number of the account listing read; ``()`` without accounts.
         unnamed: How many open orders can't be named.
-        unnamed_records: Their records, each once, where the area keeps them; else ``None``.
+        unnamed_records: Their records, each once, in the order read.
     """
 
     by_id: Mapping[str, _O]
     owners: tuple[OrderOwner, ...] = ()
     listed: tuple[str, ...] = ()
     unnamed: int = 0
-    unnamed_records: tuple[JSONValue, ...] | None = None
+    unnamed_records: tuple[JSONValue, ...] = ()
 
 
-def sort_open_orders(  # noqa: PLR0913 -- each area passes its own builder, naming and accounts
+def sort_open_orders(
     items: Iterable[tuple[tuple[str, ...], JSONValue]],
     *,
     build: Callable[[JSONValue], _O],
     order_id: Callable[[_O], str | None],
     account: Callable[[_O], str | None] | None = None,
     listed: Sequence[str] = (),
-    keep_records: bool = False,
 ) -> OpenOrders[_O]:
     """Sort the open orders listed into those cancel-all can name and those it can't.
 
-    Paging over a history that changes during the read may list an order twice: a named order
+    An order is named only by an id :func:`~greenrobin_stocks._orders.ids.is_order_id` accepts,
+    so every id the run sends is one path segment, whatever the area's model reads; an order
+    the builder refuses, with no id or with an id that rule refuses is unnamed. Paging over a history that changes during the read may list an order twice: a named order
     is kept once, since a second cancel would be refused and report a cancelled order as
     failed, and an unnamed record is kept once, judged by its JSON with sorted keys, so it is
     counted once. Membership is a key lookup, not a list scan.
@@ -101,10 +103,9 @@ def sort_open_orders(  # noqa: PLR0913 -- each area passes its own builder, nami
     Args:
         items: The open orders only, each with the accounts its request named.
         build: Builds an order; ``UnreadableFieldError`` leaves the item unnamed.
-        order_id: The id an order is cancelled by, or ``None`` when it has none it can use.
+        order_id: The id an order is read with, ``None`` when it has none.
         account: The account an order names, when the area checks accounts.
         listed: Every number of the account listing read.
-        keep_records: Keep the unnamed records, for the failure's ``body``.
 
     Returns:
         The sorted open orders.
@@ -122,7 +123,7 @@ def sort_open_orders(  # noqa: PLR0913 -- each area passes its own builder, nami
             if account is not None:
                 owners.append(OrderOwner(account(order), sent, item))
             name = order_id(order)
-        if order is not None and name is not None:
+        if order is not None and name is not None and is_order_id(name):
             by_id.setdefault(name, order)
         else:
             records.setdefault(json.dumps(item, sort_keys=True, separators=(",", ":")), item)
@@ -131,7 +132,7 @@ def sort_open_orders(  # noqa: PLR0913 -- each area passes its own builder, nami
         owners=tuple(owners),
         listed=tuple(listed),
         unnamed=len(records),
-        unnamed_records=tuple(records.values()) if keep_records else None,
+        unnamed_records=tuple(records.values()),
     )
 
 
@@ -306,7 +307,8 @@ def run(
             ``body`` holds the order and nothing is sent.
         CancelAllError: After the last cancel, a cancel had raised a ``RequestFailedError``, or
             an open order couldn't be named; chained to the first failed cancel, or with none,
-            to an ``UnexpectedResponseError`` for the open-order read.
+            to an ``UnexpectedResponseError`` for the open-order read whose ``body`` holds the
+            records of the open orders not named.
         Exception: A stop kind, or any other exception a cancel raised, with the stop note.
     """
     for owner in open_orders.owners:
@@ -338,11 +340,10 @@ def run(
     progress.finish()
     failure = progress.first_failure
     if failure is None and open_orders.unnamed:
-        records = open_orders.unnamed_records
         failure = UnexpectedResponseError(
             method="GET",
             url=names.orders_url,
-            body=None if records is None else list(records),
+            body=list(open_orders.unnamed_records),
             detail="open orders that can't be cancelled",
         )
     if failure is not None:

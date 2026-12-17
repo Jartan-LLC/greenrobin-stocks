@@ -1,8 +1,9 @@
 """The model base: how an area declares a response model, and how a payload becomes one.
 
 An area declares a model as a subclass of ``Model`` with one annotated class attribute per
-field, named as its payload key, whose value is the specifier of the field's kind. ``build``
-reads a payload into the model, converting every declared field at once. Each specifier is
+field, whose value is the specifier of the field's kind. A field is read from the payload key
+of its own name, unless the class statement's ``keys`` names another for it. ``build`` reads a
+payload into the model, converting every declared field at once. Each specifier is
 declared to return its value type or ``None``, so a type checker checks the annotation
 against it.
 
@@ -68,10 +69,10 @@ class _NestedKind:
     many: bool
 
 
-# Each model class's declared fields and their kinds, in declaration order. A plain dict
-# keeps a class created at run time alive; area models are defined at module level, and a
-# WeakKeyDictionary would slow the lookup in every build.
-_KINDS: dict[type["Model"], tuple[tuple[str, FieldKind | _NestedKind], ...]] = {}
+# Each model class's declared fields, their payload keys and their kinds, in declaration
+# order. A plain dict keeps a class created at run time alive; area models are defined at
+# module level, and a WeakKeyDictionary would slow the lookup in every build.
+_KINDS: dict[type["Model"], tuple[tuple[str, str, FieldKind | _NestedKind], ...]] = {}
 
 
 def kind_field(kind: FieldKind) -> None:
@@ -130,12 +131,14 @@ def model_list_field(model: type[_M]) -> list[_M] | None:
 class Model:
     """The base of the response models: declared fields read by attribute, and ``.raw``.
 
-    Declare a model's fields as annotated class attributes, each named as its payload key
-    and set to its kind's specifier; ``build`` reads a payload into it. A field missing
+    Declare a model's fields as annotated class attributes, each set to its kind's
+    specifier; ``build`` reads a payload into it. A field is read from the payload key of
+    its own name; where Robinhood's key differs, the class statement names it, as in
+    ``class Order(Model, keys={"order_id": "orderId"})``. A field missing
     from the payload, sent as ``null`` or sent as ``""`` reads ``None``. A payload key the
     model doesn't declare never fails it, and stays reachable through ``.raw``. A model may
-    subclass another and inherits its fields, which come first. Declared fields are
-    read-only; a model prints without its values and equals only itself.
+    subclass another and inherits its fields, which come first, with their keys. Declared
+    fields are read-only; a model prints without its values and equals only itself.
 
     Example:
         >>> from greenrobin_stocks._models.base import Model, build, text_field
@@ -153,15 +156,28 @@ class Model:
 
     _payload: Mapping[str, Any] = MappingProxyType({})
 
-    def __init_subclass__(cls, **kwargs: Any) -> None:
+    def __init_subclass__(cls, *, keys: Mapping[str, str] | None = None, **kwargs: Any) -> None:
         """Make the subclass a frozen dataclass and check its declaration.
+
+        Args:
+            keys: The payload key of each field read from a key other than its own name,
+                by field name. A field the subclass inherits keeps its base's key unless
+                named here.
+            **kwargs: Passed on to the next class in the method resolution order.
 
         Raises:
             TypeError: A field is named ``raw`` or ``_payload``, has no annotation, isn't
-                set to a specifier, or has a specifier argument its kind refuses; the
-                message starts with ``<Class>.<field>:``.
+                set to a specifier, or has a specifier argument its kind refuses; ``keys``
+                names a field the class doesn't declare, gives a key that isn't a non-empty
+                ``str``, or makes two fields read one key, counting a field it doesn't name
+                as reading its own name. The message starts with ``<Class>.<field>:``, or
+                with ``<Class>:`` when ``keys`` isn't a mapping.
         """
         super().__init_subclass__(**kwargs)
+        # A caller that doesn't run a type checker can pass anything.
+        if keys is not None and not isinstance(cast("object", keys), Mapping):
+            msg = f"{cls.__name__}: keys must map field names to payload keys"
+            raise TypeError(msg)
         # Before the dataclass, whose own error for this doesn't name the class.
         annotated = _annotated_names(cls)
         for name, value in vars(cls).items():
@@ -171,7 +187,12 @@ class Model:
         dataclasses.dataclass(cls, init=False, repr=False, eq=False, frozen=True)
         # The dataclass is applied at run time, which a type checker doesn't see.
         fields = dataclasses.fields(cast("Any", cls))
-        _KINDS[cls] = tuple((field.name, _declared_kind(cls, field)) for field in fields)
+        kinds = tuple((field.name, _declared_kind(cls, field)) for field in fields)
+        names = [name for name, _ in kinds]
+        payload_keys = _payload_keys(cls, names, cast("Mapping[object, object]", keys or {}))
+        _KINDS[cls] = tuple(
+            (name, key, kind) for (name, kind), key in zip(kinds, payload_keys, strict=True)
+        )
 
     @property
     def raw(self) -> Mapping[str, Any]:
@@ -212,6 +233,30 @@ def _declared_kind(cls: type[Model], field: dataclasses.Field[Any]) -> FieldKind
     return kind
 
 
+def _payload_keys(cls: type[Model], names: list[str], keys: Mapping[object, object]) -> list[str]:
+    """Each declared field's payload key, in ``names``' order, checked."""
+    inherited: dict[str, str] = {}
+    for base in reversed(cls.__mro__[1:]):
+        inherited.update((name, key) for name, key, _ in _KINDS.get(cast("type[Model]", base), ()))
+    own: dict[str, str] = {}
+    for name, key in keys.items():
+        if name not in names:
+            msg = f"{cls.__name__}.{name}: not a field the class declares"
+            raise TypeError(msg)
+        if not isinstance(key, str) or not key:
+            msg = f"{cls.__name__}.{name}: the payload key must be a non-empty str"
+            raise TypeError(msg)
+        own[cast("str", name)] = key
+    payload_keys = [own.get(name, inherited.get(name, name)) for name in names]
+    read: set[str] = set()
+    for name, key in zip(names, payload_keys, strict=True):
+        if key in read:
+            msg = f"{cls.__name__}.{name}: reads the key {key!r}, which another field reads"
+            raise TypeError(msg)
+        read.add(key)
+    return payload_keys
+
+
 def _is_model_class(value: object) -> bool:
     return isinstance(value, type) and issubclass(value, Model)
 
@@ -219,9 +264,8 @@ def _is_model_class(value: object) -> bool:
 def declared_fields(model: type[Model]) -> tuple[str, ...]:
     """Name the fields ``model`` declares, in declaration order, inherited fields first.
 
-    Each name is the payload key the field is read from. No payload is needed, so with a
-    model's ``.raw`` a caller can find the received keys the model doesn't declare, and
-    the declared keys it didn't receive, without reading a value.
+    Each name is the field's attribute name; ``declared_keys`` gives the payload key each is
+    read from.
 
     Args:
         model: The model class.
@@ -237,7 +281,31 @@ def declared_fields(model: type[Model]) -> tuple[str, ...]:
         >>> declared_fields(Quote)
         ('symbol', 'venue')
     """
-    return tuple(name for name, _ in _KINDS.get(model, ()))
+    return tuple(name for name, _, _ in _KINDS.get(model, ()))
+
+
+def declared_keys(model: type[Model]) -> tuple[str, ...]:
+    """Name the payload key each field of ``model`` is read from, in ``declared_fields``' order.
+
+    A field the class statement's ``keys`` doesn't name is read from its own name. No
+    payload is needed, so with a model's ``.raw`` a caller can find the received keys the
+    model doesn't declare, and the declared keys it didn't receive, without reading a value.
+
+    Args:
+        model: The model class.
+
+    Returns:
+        The declared payload keys.
+
+    Example:
+        >>> from greenrobin_stocks._models.base import Model, id_field, text_field
+        >>> class Order(Model, keys={"order_id": "orderId"}):
+        ...     order_id: str | None = id_field()
+        ...     state: str | None = text_field()
+        >>> declared_keys(Order)
+        ('orderId', 'state')
+    """
+    return tuple(key for _, key, _ in _KINDS.get(model, ()))
 
 
 def build(model: type[_M], payload: object) -> _M:
@@ -276,9 +344,10 @@ def build(model: type[_M], payload: object) -> _M:
 def read_field(model: type[Model], payload: object, *names: str) -> object:
     """Read one field of ``payload`` as ``build(model, payload)`` would, and nothing else.
 
-    The field is named by its path of declared names: each name before the last is a
-    ``model_field`` whose model declares the next name. The payload's other fields are
-    never read, so a value they hold that can't be read doesn't stop the read.
+    The field is named by its path of declared field names, never payload keys: each name
+    before the last is a ``model_field`` whose model declares the next name, and each step
+    is read from that field's payload key. The payload's other fields are never read, so a
+    value they hold that can't be read doesn't stop the read.
 
     Args:
         model: The model class.
@@ -318,19 +387,22 @@ def read_field(model: type[Model], payload: object, *names: str) -> object:
     """
     # The path is resolved before the payload is read: a bad path is the caller's defect.
     where = model.__name__
-    kinds = dict(_KINDS.get(model, ()))
+    fields = _keyed_kinds(model)
     kind: FieldKind | _NestedKind | None = None
+    keys: list[str] = []
     for name in names:
         if kind is not None:
             if not isinstance(kind, _NestedKind) or kind.many:
                 msg = f"{where}: not a model_field, so the path can't go on to {name!r}"
                 raise TypeError(msg)
-            kinds = dict(_KINDS[kind.model])
+            fields = _keyed_kinds(kind.model)
         where = f"{where}.{name}"
-        kind = kinds.get(name)
-        if kind is None:
+        found = fields.get(name)
+        if found is None:
             msg = f"{where}: not a field its model declares"
             raise TypeError(msg)
+        key, kind = found
+        keys.append(key)
     if kind is None:
         msg = f"{where}: name the field to read"
         raise TypeError(msg)
@@ -338,15 +410,19 @@ def read_field(model: type[Model], payload: object, *names: str) -> object:
     # read by _read, so its kind, absent rule and message are build's.
     value = payload
     path = model.__name__
-    for name in names:
+    for name, key in zip(names, keys, strict=True):
         if not isinstance(value, Mapping):
             msg = f"{path}: expected {_OBJECT}"
             raise UnreadableFieldError(msg)
-        value = cast("Mapping[str, Any]", value).get(name)
+        value = cast("Mapping[str, Any]", value).get(key)
         path = f"{path}.{name}"
         if value is None or (isinstance(value, str) and not value):
             return None
     return _read(kind, value, path)
+
+
+def _keyed_kinds(model: type[Model]) -> dict[str, tuple[str, FieldKind | _NestedKind]]:
+    return {name: (key, kind) for name, key, kind in _KINDS.get(model, ())}
 
 
 def set_at_construction(instance: object, /, **values: object) -> None:
@@ -430,8 +506,8 @@ def _build(model: type[_M], payload: object, path: str) -> _M:
     payload = cast("Mapping[str, Any]", payload)
     instance = object.__new__(model)
     object.__setattr__(instance, "_payload", payload)
-    for name, kind in _KINDS.get(model, ()):
-        value = _read(kind, payload.get(name), f"{path}.{name}")
+    for name, key, kind in _KINDS.get(model, ()):
+        value = _read(kind, payload.get(key), f"{path}.{name}")
         object.__setattr__(instance, name, value)
     return instance
 

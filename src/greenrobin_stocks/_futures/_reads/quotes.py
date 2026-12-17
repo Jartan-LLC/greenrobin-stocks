@@ -135,14 +135,18 @@ def read_quote_by_id(
         product: The product, for the error.
 
     Raises:
-        UnknownContractError: Robinhood answers 404, chained as the ``__cause__``, or with no
-            quote for the id.
+        UnknownContractError: Robinhood answers 404, saying no contract has the id, with the
+            404 chained as the ``__cause__``; or with no quote for the id, saying no quote
+            was found, with no cause.
+        UnexpectedResponseError: As ``read_quotes`` raises it: the answer has no ``data``
+            list, an item holds no quote, a quote names an id not asked, or two quotes name
+            one id.
         TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
         ValueError: As ``checked_contract_id`` raises it; nothing is sent.
     """
     sent = checked_contract_id(contract_id)
-    error = UnknownContractError(product=product, contract_id=sent)
-    (entry,) = yield from unknown_on_not_found(read_quotes(state, [sent]), error)
+    not_found = UnknownContractError(product=product, contract_id=sent)
+    (entry,) = yield from unknown_on_not_found(read_quotes(state, [sent]), not_found)
     if isinstance(entry, UnknownContract):
-        raise error
+        raise UnknownContractError(product=product, contract_id=sent, quote_missing=True)
     return entry

@@ -2,8 +2,10 @@
 
 Requests leave only through the accounts slot's ``read_accounts_asked``, history's
 ``list_order_items`` and the request path's ``exchange``. Every caller input is checked before
-the routine's first request. Both cancels send through :func:`send_cancel`, which reads a
-success reply with history's ``order_of_reply``: one that holds no order with an id raises
+the routine's first request. The single cancel sends through ``_orders``' ``noted_cancel``, so
+a failure Robinhood may have acted on carries the cancel note; cancel-all's cancels go through
+:func:`send_cancel`, bare, since the run counts their failures. Both read a success reply with
+history's ``order_of_reply``: one that holds no order with an id raises
 ``UnexpectedResponseError``, since the cancel may have been accepted. Cancel-all reads the
 whole history, names its open orders with :func:`_sort_open_orders` and hands them to
 ``_orders.cancel_all``'s run, which checks their accounts, sends each cancel and notes how many
@@ -27,10 +29,11 @@ from greenrobin_stocks._orders.cancel_all import (
     run,
     sort_open_orders,
 )
-from greenrobin_stocks._orders.ids import check_order_id, is_order_id
+from greenrobin_stocks._orders.cancels import cancel_reply, noted_cancel
+from greenrobin_stocks._orders.ids import check_order_id
+from greenrobin_stocks._orders.window import open_window_start
 from greenrobin_stocks._request import JSONValue
-from greenrobin_stocks._request.entries import CANCEL_OUTCOME, exchange
-from greenrobin_stocks._stock_orders._cancels.window import window_start
+from greenrobin_stocks._request.entries import exchange
 from greenrobin_stocks._stock_orders._history import (
     ORDERS_URL,
     StockOrder,
@@ -76,7 +79,7 @@ def open_orders(state: ClientState, account_number: object) -> Routine[list[Stoc
             holds an entry ``read_accounts_asked`` can't read.
     """
     numbers = checked_account_numbers(account_number)
-    start = window_start(state.clock.now())
+    start = open_window_start(state.clock.now())
     accounts = yield from read_accounts_asked(state, numbers)
     items = yield from list_order_items(state, accounts.asked, start_date=start)
     return by_account_asked(
@@ -111,15 +114,18 @@ def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None
         TypeError: ``order_id`` isn't a ``str``; nothing is sent.
         ValueError: ``order_id`` is empty or holds a character other than an ASCII
             letter, a digit or ``-``; nothing is sent.
-        RequestFailedError: The cancel failed; only a 401 resends it. A success reply that holds
-            no order with an id raises ``UnexpectedResponseError``.
+        RequestFailedError: The cancel failed; only a 401 resends it. Once the POST was sent,
+            a failure other than a 4xx refusal (a 408 and a 409 included) carries the note that
+            the cancel may have been accepted.
+        UnexpectedResponseError: As ``cancel_reply`` raises it, with no note.
     """
-    checked = check_order_id(order_id)
-    return (yield from send_cancel(state, checked))
+    url = _cancel_url(check_order_id(order_id))
+    post = exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
+    return (yield from noted_cancel(post, url, order_of_reply))
 
 
 def send_cancel(state: ClientState, order_id: str) -> Routine[StockOrder | None]:
-    """Send the cancel of a checked order id with one body-less POST and read its reply.
+    """Send cancel-all's cancel of a checked order id with one body-less POST, and read its reply.
 
     Args:
         state: The client's state.
@@ -137,9 +143,7 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[StockOrder | None]
     """
     url = _cancel_url(order_id)
     answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
-    if answer.value is None or answer.value == {}:
-        return None
-    return order_of_reply(answer, url=url, outcome=CANCEL_OUTCOME)
+    return cancel_reply(answer, url, order_of_reply)
 
 
 def cancel_all(
@@ -199,26 +203,15 @@ def _sort_open_orders(
         The open orders by usable id, in the order read, each once; the account of every open
         order the model reads, one with no usable id included, for the account check; and the
         records of the open orders the model can't read, with no id, or with an id
-        ``check_order_id`` refuses, each once.
+        ``sort_open_orders`` refuses, each once.
     """
     return sort_open_orders(
         ((sent, item) for sent, item in items if is_open(item)),
         build=build_stock_order,
-        order_id=_usable_id,
+        order_id=lambda order: order.id,
         account=lambda order: account_url_number(order.account),
         listed=accounts.listed,
-        keep_records=True,
     )
-
-
-def _usable_id(order: StockOrder) -> str | None:
-    """Return the id an open order is cancelled by, or ``None`` when it has none it can use.
-
-    An id is usable when ``check_order_id`` accepts it, as ``cancel_order`` checks one.
-    """
-    if order.id is None or not is_order_id(order.id):
-        return None
-    return order.id
 
 
 def _cancel_url(order_id: str) -> str:

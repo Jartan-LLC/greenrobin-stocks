@@ -7,7 +7,7 @@ and exceptions. No sample method is ever called.
 """
 
 import json
-from typing import Self
+from typing import Literal, Self
 
 import httpx2
 
@@ -39,12 +39,12 @@ def compose(sync_methods: type[SyncCore], async_methods: type[AsyncCore]) -> Pai
 
 
 class A2BreakSyncMethods(SyncCore):
-    def get_history(self, symbol: str, span: str = "day") -> list[str]:
+    def get_history(self, symbol: str, span: Literal["day", "week"] = "day") -> list[str]:
         raise NotImplementedError
 
 
 class A2BreakAsyncMethods(AsyncCore):
-    async def get_history(self, symbol: str, span: str = "day") -> list[str]:
+    async def get_history(self, symbol: str, span: Literal["day", "week"] = "day") -> list[str]:
         raise NotImplementedError
 
 

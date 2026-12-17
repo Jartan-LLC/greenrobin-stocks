@@ -237,7 +237,9 @@ def test_an_order_id_that_would_change_the_path_is_refused_before_sending(
 def test_an_order_id_that_isnt_a_string_is_refused_before_sending(
     client: Client, http: HttpMock, order_id: object
 ):
-    with pytest.raises(TypeError, match=r"^order_id must be a string$"):
+    with pytest.raises(
+        TypeError, match=rf"^order_id must be a str, not {type(order_id).__name__}$"
+    ):
         client.cancel_stock_order(order_id)  # pyright: ignore[reportArgumentType] -- refused input
 
     assert http.calls == []

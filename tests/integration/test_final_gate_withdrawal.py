@@ -28,7 +28,6 @@ from tests.integration.final_gate.bank_link import (
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     LINKS_NOT_READ,
-    NO_RECORD,
     NO_SINGLE_LINK,
     ROUTING_NOTE,
     account_outcome,
@@ -428,14 +427,18 @@ def test_withdrawable_needs_both_cash_figures_to_cover_a_dollar() -> None:
     assert not withdrawable(account(unsettled_funds=None))
 
 
-def test_a_withdrawal_answered_with_an_empty_body_reads_no_record(
+def test_a_withdrawal_answered_with_an_empty_body_is_unconfirmed(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply="")
 
-    assert ran.outcome(NAME) == f"{NO_RECORD}; {CHECK_HISTORY}"
+    assert ran.outcome(NAME) == (
+        "unconfirmed, UnexpectedResponseError, status 201, the reply can't be read as a "
+        "BankTransfer (it has no body); the transfer may have been made: read the bank "
+        f"transfers before trying again; {CHECK_HISTORY}"
+    )
     assert len(withdrawals(http)) == 1
 
 

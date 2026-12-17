@@ -732,14 +732,21 @@ ONE_UNCANCELLED = (
 )
 
 
-def assert_the_others_cancelled_and_one_counted(http: HttpMock, error: CancelAllError) -> None:
+def assert_the_others_cancelled_and_one_counted(
+    http: HttpMock, error: CancelAllError, record: object
+) -> None:
     assert (error.cancelled_ids, error.failed_ids, error.uncancelled) == (
         (ORDER_ID_A, ORDER_ID_C),
         (),
         1,
     )
     assert str(error) == ONE_UNCANCELLED
-    assert (error.method, error.url, error.status, error.body) == ("GET", ORDERS_URL, None, None)
+    assert (error.method, error.url, error.status, error.body) == (
+        "GET",
+        ORDERS_URL,
+        None,
+        [record],
+    )
     assert type(error.__cause__) is UnexpectedResponseError
     for order_id in (ORDER_ID_A, ORDER_ID_B, ORDER_ID_C):
         assert order_id not in str(error)
@@ -760,7 +767,7 @@ def test_cancel_all_cancels_the_others_and_counts_an_open_order_with_an_unusable
     with pytest.raises(CancelAllError) as caught:
         client.cancel_all_crypto_orders()
 
-    assert_the_others_cancelled_and_one_counted(http, caught.value)
+    assert_the_others_cancelled_and_one_counted(http, caught.value, bad)
     assert_not_logged_instead(caplog)
 
 
@@ -777,7 +784,7 @@ def test_cancel_all_cancels_the_others_and_counts_an_open_order_it_can_t_read(
     with pytest.raises(CancelAllError) as caught:
         client.cancel_all_crypto_orders()
 
-    assert_the_others_cancelled_and_one_counted(http, caught.value)
+    assert_the_others_cancelled_and_one_counted(http, caught.value, unreadable)
     assert_not_logged_instead(caplog)
 
 

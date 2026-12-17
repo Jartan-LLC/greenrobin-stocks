@@ -34,7 +34,7 @@ class SyncMethods(SyncCore):
             ValueError: ``span`` is outside its list, or ``account_number`` isn't ASCII
                 letters and digits only, isn't one of the login's accounts, or matches two of
                 them only when letter case is ignored.
-            TypeError: ``account_number`` isn't a ``str``.
+            TypeError: ``span`` or ``account_number`` isn't a ``str``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             RequestFailedError: A request failed.
@@ -80,7 +80,7 @@ class AsyncMethods(AsyncCore):
             ValueError: ``span`` is outside its list, or ``account_number`` isn't ASCII
                 letters and digits only, isn't one of the login's accounts, or matches two of
                 them only when letter case is ignored.
-            TypeError: ``account_number`` isn't a ``str``.
+            TypeError: ``span`` or ``account_number`` isn't a ``str``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             RequestFailedError: A request failed.

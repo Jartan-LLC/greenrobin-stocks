@@ -33,7 +33,12 @@ import math
 from decimal import Decimal, localcontext
 from typing import Final, Literal
 
-from greenrobin_stocks._orders.increments import is_multiple, places, sized_context
+from greenrobin_stocks._orders.increments import (
+    by_dollar_quantity,
+    is_multiple,
+    places,
+    sized_context,
+)
 
 Rounding = Literal["up", "down", "half_up"]
 """The direction a computed price moves to reach its increment: up, down, or the nearest,
@@ -142,11 +147,11 @@ def dollar_quantity(amount: Decimal, price: Decimal) -> Decimal:
         The smallest multiple of the quantity step, one unit in the last of
         :data:`QUANTITY_PLACES` places, whose value at ``price`` is ``amount`` or more,
         written with exactly that many places. It is never under the amount, and over it by
-        less than one step times ``price``; both bounds are checked by exact multiplication
-        before it is returned.
+        less than one step times ``price``: ``_orders.increments.by_dollar_quantity`` sizes
+        it and checks both bounds by exact multiplication.
 
     Raises:
-        ValueError: ``price`` isn't greater than zero.
+        ValueError: ``price`` isn't greater than zero, or ``amount`` is negative.
         ArithmeticError: A bound check failed, a library defect.
 
     >>> str(dollar_quantity(Decimal("10"), Decimal("2.50")))
@@ -156,12 +161,7 @@ def dollar_quantity(amount: Decimal, price: Decimal) -> Decimal:
         if not price > 0:
             msg = f"price must be greater than zero, not {price}"
             raise ValueError(msg)
-        quotient, remainder = divmod(amount, _QUANTITY_STEP * price)
-        quantity = (quotient + (1 if remainder else 0)) * _QUANTITY_STEP
-        if not quantity * price >= amount > (quantity - _QUANTITY_STEP) * price:
-            msg = "by-dollar quantity bound failed"
-            raise ArithmeticError(msg)
-        return quantity.quantize(_QUANTITY_STEP)
+        return by_dollar_quantity(amount, price, _QUANTITY_STEP).quantize(_QUANTITY_STEP)
 
 
 def trailing_stop(last: Decimal, trail: Decimal, *, percentage: bool, sell: bool) -> Decimal:

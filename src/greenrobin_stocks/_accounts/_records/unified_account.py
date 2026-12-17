@@ -23,24 +23,8 @@ from greenrobin_stocks._models.base import (
     timestamp_field,
 )
 from greenrobin_stocks._models.model import read_field
+from greenrobin_stocks._models.money import Money
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, request
-
-
-class UnifiedAccountMoney(Model):
-    """One money figure of a unified account record: an amount and its currency.
-
-    It declares the fields below; every other key is in ``.raw``. Every field may be ``None``
-    when Robinhood leaves it out, sends it null or sends an empty string.
-
-    Attributes:
-        amount: The amount.
-        currency_code: The currency's code, such as ``"USD"``.
-        currency_id: The id of the currency.
-    """
-
-    amount: Decimal | None = number_field()
-    currency_code: str | None = text_field()
-    currency_id: str | None = text_field()
 
 
 class UnifiedAccountCrypto(Model):
@@ -55,8 +39,8 @@ class UnifiedAccountCrypto(Model):
         opened_at: When the crypto account was opened.
     """
 
-    equity: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    market_value: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
+    equity: Money | None = model_field(Money)
+    market_value: Money | None = model_field(Money)
     opened_at: datetime.datetime | None = timestamp_field()
 
 
@@ -79,12 +63,12 @@ class UnifiedAccountEquities(Model):
     """
 
     active_subscription_id: str | None = text_field()
-    equity: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    margin_maintenance: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    market_value: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
+    equity: Money | None = model_field(Money)
+    margin_maintenance: Money | None = model_field(Money)
+    market_value: Money | None = model_field(Money)
     opened_at: datetime.datetime | None = timestamp_field()
     rhs_account_number: str | None = text_field()
-    total_margin: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
+    total_margin: Money | None = model_field(Money)
 
 
 class UnifiedAccountMarginHealth(Model):
@@ -155,49 +139,47 @@ class UnifiedAccount(Model):
         withdrawable_cash: The cash that can be withdrawn.
     """
 
-    account_buying_power: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
+    account_buying_power: Money | None = model_field(Money)
     account_number: str | None = text_field()
     agentic_allowed: bool | None = boolean_field()
     agentic_audience: str | None = text_field()
     brokerage_account_type: str | None = text_field()
-    cash_available_from_instant_deposits: UnifiedAccountMoney | None = model_field(
-        UnifiedAccountMoney
-    )
-    cash_held_for_currency_orders: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    cash_held_for_dividends: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    cash_held_for_equity_orders: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    cash_held_for_options_collateral: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    cash_held_for_orders: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    cash_held_for_restrictions: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
+    cash_available_from_instant_deposits: Money | None = model_field(Money)
+    cash_held_for_currency_orders: Money | None = model_field(Money)
+    cash_held_for_dividends: Money | None = model_field(Money)
+    cash_held_for_equity_orders: Money | None = model_field(Money)
+    cash_held_for_options_collateral: Money | None = model_field(Money)
+    cash_held_for_orders: Money | None = model_field(Money)
+    cash_held_for_restrictions: Money | None = model_field(Money)
     created_at: datetime.datetime | None = timestamp_field()
     crypto: UnifiedAccountCrypto | None = model_field(UnifiedAccountCrypto)
-    crypto_buying_power: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
+    crypto_buying_power: Money | None = model_field(Money)
     equities: UnifiedAccountEquities | None = model_field(UnifiedAccountEquities)
-    extended_hours_portfolio_equity: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
+    extended_hours_portfolio_equity: Money | None = model_field(Money)
     has_futures_account: bool | None = boolean_field()
-    instant_allocated: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
+    instant_allocated: Money | None = model_field(Money)
     is_original: bool | None = boolean_field()
-    levered_amount: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
+    levered_amount: Money | None = model_field(Money)
     management_type: str | None = text_field()
     margin_health: UnifiedAccountMarginHealth | None = model_field(UnifiedAccountMarginHealth)
     near_margin_call: bool | None = boolean_field()
     nickname: str | None = text_field()
-    options_buying_power: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    portfolio_equity: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    portfolio_previous_close: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    previous_close: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    regular_hours_portfolio_equity: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
+    options_buying_power: Money | None = model_field(Money)
+    portfolio_equity: Money | None = model_field(Money)
+    portfolio_previous_close: Money | None = model_field(Money)
+    previous_close: Money | None = model_field(Money)
+    regular_hours_portfolio_equity: Money | None = model_field(Money)
     rhs_account_number: str | None = text_field()
     sbloc_enabled: bool | None = boolean_field()
-    total_absolute_market_value: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    total_equity: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    total_extended_hours_equity: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    total_extended_hours_market_value: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    total_market_value: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    total_regular_hours_equity: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    total_regular_hours_market_value: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    uninvested_cash: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
-    withdrawable_cash: UnifiedAccountMoney | None = model_field(UnifiedAccountMoney)
+    total_absolute_market_value: Money | None = model_field(Money)
+    total_equity: Money | None = model_field(Money)
+    total_extended_hours_equity: Money | None = model_field(Money)
+    total_extended_hours_market_value: Money | None = model_field(Money)
+    total_market_value: Money | None = model_field(Money)
+    total_regular_hours_equity: Money | None = model_field(Money)
+    total_regular_hours_market_value: Money | None = model_field(Money)
+    uninvested_cash: Money | None = model_field(Money)
+    withdrawable_cash: Money | None = model_field(Money)
 
 
 UNIFIED_ACCOUNTS_URL: Final[str] = "https://bonfire.robinhood.com/accounts/unified/"

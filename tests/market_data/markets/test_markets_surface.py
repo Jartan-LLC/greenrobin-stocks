@@ -2,6 +2,7 @@
 
 import datetime
 import inspect
+from typing import Literal
 
 import pytest
 
@@ -29,7 +30,7 @@ SIGNATURES: dict[str, tuple[dict[str, object], object]] = {
     "get_market_next_open_hours": ({"market": str}, MarketHours),
     "get_market_hours": ({"market": str, "date": DAY}, MarketHours),
     "get_market_next_open_hours_after_date": ({"market": str, "date": DAY}, MarketHours),
-    "get_top_movers_sp500": ({"direction": str}, list[Mover]),
+    "get_top_movers_sp500": ({"direction": Literal["up", "down"]}, list[Mover]),
 }
 EXPORTS = [
     Market,

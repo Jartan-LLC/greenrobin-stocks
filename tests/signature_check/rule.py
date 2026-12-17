@@ -1,8 +1,11 @@
 """Tell a breaking signature change from an allowed one, and give the check's verdict.
 
 Surfaces compare by name: exports by export name, client methods by client and method name,
-constructors by export name. Model fields, other class attributes and the other methods of
-exported classes aren't read. A change breaks when an existing caller could fail on it.
+and the constructors of ``UnknownSymbol``, ``NoPrice`` and ``UnknownContract``
+(``CALLER_BUILT``), which callers build for test doubles, by export name. Model fields, other
+class attributes, the other methods of exported classes and the other exported classes'
+constructors, which are private, aren't read. A change breaks when an existing caller could
+fail on it.
 Allowed: a new export, model class or client method; a new parameter with a default that is
 keyword-only, or positional placed after every positional parameter the release has that is
 still positional; a default added to a required parameter; a keyword-only parameter made
@@ -19,7 +22,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from tests.signature_check.records import (
-    CONSTRUCTED_KINDS,
+    CALLER_BUILT,
     ClientMethod,
     Export,
     Param,
@@ -132,17 +135,13 @@ def _callable_changes(
 
 
 def _constructor_changes(release: Surface, current: Surface) -> Iterator[str]:
-    # A constructor is compared only where both sides export the class with a constructed
-    # kind; a kind change is already named, and a model class's constructor is never compared.
-    kinds = [{e.name: e.kind for e in surface.exports} for surface in (release, current)]
-    compared = {
-        name
-        for name, kind in kinds[0].items()
-        if kind in CONSTRUCTED_KINDS and kinds[1].get(name) in CONSTRUCTED_KINDS
-    }
+    # A constructor is compared only where both sides export the caller-built class, whatever
+    # its kind: a kind change is already named apart.
+    names = [[e.name for e in surface.exports] for surface in (release, current)]
+    compared = [name for name in names[0] if name in CALLER_BUILT and name in names[1]]
     released = {c.owner: c for c in release.constructors if c.owner in compared}
     present = {c.owner: c for c in current.constructors if c.owner in compared}
-    for name in sorted(compared, key=list(kinds[0]).index):
+    for name in compared:
         if name in released and name in present:
             yield from _Comparison(released[name], present[name]).changes()
         elif name in released:

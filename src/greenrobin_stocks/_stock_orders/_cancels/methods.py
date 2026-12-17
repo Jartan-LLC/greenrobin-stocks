@@ -26,7 +26,7 @@ class SyncMethods(SyncCore):
         """Read the stock orders still open: those Robinhood still lets you cancel.
 
         An order is open when it has a ``cancel`` URL. Only the orders updated in about the last
-        365 days, counted in US Eastern Time, are read, so an older order that is still open is not
+        365 days, counted in US Eastern Time, are read. An older order that is still open is not
         returned. As of November 2026, Robinhood's glossary
         (https://robinhood.com/us/en/support/articles/360001215323/) gives stop-loss, stop-limit and
         trailing-stop orders no expiry, so an older order that is still open can be a
@@ -81,11 +81,13 @@ class SyncMethods(SyncCore):
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
-            RequestFailedError: A request failed. A success reply that can't be read as an order,
-                or is a non-empty object with no order id, raises ``UnexpectedResponseError`` with
-                the reply as ``body``. In that case, or after a timeout, a dropped connection or a
-                5xx once the POST was sent, the cancel may have been accepted, so re-read the order
-                rather than cancel it again.
+            RequestFailedError: A request failed. Once the POST was sent, a failure Robinhood may
+                have acted on (a 5xx, a timeout, a dropped connection, a 408 or a 409) carries a
+                note that the cancel may have been accepted, so read the order back before
+                cancelling it again; a refusal, or a failure before the POST was sent, carries none.
+                A success reply that can't be read as an order, or is a non-empty object with no
+                order id, raises ``UnexpectedResponseError`` with the reply as ``body`` and the same
+                outcome ending its message, with no note.
         """
         return self._run(cancel_order(self._state, order_id))
 
@@ -170,7 +172,7 @@ class AsyncMethods(AsyncCore):
         """Read the stock orders still open: those Robinhood still lets you cancel.
 
         An order is open when it has a ``cancel`` URL. Only the orders updated in about the last
-        365 days, counted in US Eastern Time, are read, so an older order that is still open is not
+        365 days, counted in US Eastern Time, are read. An older order that is still open is not
         returned. As of November 2026, Robinhood's glossary
         (https://robinhood.com/us/en/support/articles/360001215323/) gives stop-loss, stop-limit and
         trailing-stop orders no expiry, so an older order that is still open can be a
@@ -225,11 +227,13 @@ class AsyncMethods(AsyncCore):
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
-            RequestFailedError: A request failed. A success reply that can't be read as an order,
-                or is a non-empty object with no order id, raises ``UnexpectedResponseError`` with
-                the reply as ``body``. In that case, or after a timeout, a dropped connection or a
-                5xx once the POST was sent, the cancel may have been accepted, so re-read the order
-                rather than cancel it again.
+            RequestFailedError: A request failed. Once the POST was sent, a failure Robinhood may
+                have acted on (a 5xx, a timeout, a dropped connection, a 408 or a 409) carries a
+                note that the cancel may have been accepted, so read the order back before
+                cancelling it again; a refusal, or a failure before the POST was sent, carries none.
+                A success reply that can't be read as an order, or is a non-empty object with no
+                order id, raises ``UnexpectedResponseError`` with the reply as ``body`` and the same
+                outcome ending its message, with no note.
         """
         return await self._run(cancel_order(self._state, order_id))
 

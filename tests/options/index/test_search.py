@@ -81,8 +81,12 @@ def test_the_filters_go_on_every_chains_search(client: Client, http: HttpMock):
     answer_search(http, CHAIN_A, "SPX", **filters)
     answer_search(http, CHAIN_B, "SPXW", **filters)
 
+    # "Put" is off the annotation on purpose: the run time case-folds the option type.
     client.find_tradable_options(
-        "SPX", expiration_date="2026-01-02", strike_price="6000", option_type="Put"
+        "SPX",
+        expiration_date="2026-01-02",
+        strike_price="6000",
+        option_type="Put",  # pyright: ignore[reportArgumentType]
     )
 
     assert sent(http)[3:] == [

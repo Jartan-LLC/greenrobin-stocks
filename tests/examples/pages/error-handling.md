@@ -81,6 +81,16 @@ an approval does to the transfer that asked for it is unknown.
 An order refused with a 4xx status other than 408 or 409, a 429 included, was not placed;
 [`RequestRefusedError`](#requestrefusederror) says what to do.
 
+A single cancel, from [`cancel_stock_order`](project:#greenrobin_stocks.Client.cancel_stock_order),
+[`cancel_option_order`](project:#greenrobin_stocks.Client.cancel_option_order),
+[`cancel_crypto_order`](project:#greenrobin_stocks.Client.cancel_crypto_order) or
+[`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), may have been
+accepted after the same failures. Its exception then carries the note "The cancel may have been
+accepted, so read the order back before cancelling it again.", and an `UnexpectedResponseError` for
+a success reply it can't read ends its message with the same words, with no note. Read the order
+back before cancelling it again. The cancels a cancel-all sends carry no note: its
+[`CancelAllError`](#cancelallerror) counts each cancel that failed.
+
 For an official Crypto Trading API order, see [`CryptoApiOrderSentError`](#cryptoapiordersenterror)
 instead.
 
@@ -157,6 +167,12 @@ such as one that isn't JSON or a page without its `results` list; the reference 
 cases. `status` and `body` hold that answer when there is one. It points to a change on
 Robinhood's side: report it with the method and URL from the message.
 
+A success reply with no body to an order's POST, the app's crypto orders included, or to a
+deposit's or a withdrawal's POST raises it too, and the order may have been placed or the
+transfer made: look for it as
+[When an order may have been placed](#when-an-order-may-have-been-placed) says before trying
+again.
+
 From
 [`transfer_funds_between_accounts`](project:#greenrobin_stocks.Client.transfer_funds_between_accounts),
 the error's `url` says which of its requests the answer came from. With a page of the account
@@ -218,6 +234,8 @@ failed.
   `__cause__`, and `method`, `url`, `status` and `body` are that cancel's.
 - `uncancelled` counts the open orders whose id or record it couldn't read, which weren't
   cancelled; `0` when it tried them all. Cancel those orders in the Robinhood app.
+- When no cancel failed, `method` and `url` are the open-order read's, `status` is `None`, and
+  `body` is the list of the records of the open orders it couldn't cancel, to find them by.
 
 A cancel that timed out, lost its connection or got a 5xx or an answer the call can't read after
 it was sent may still have gone through. Call the cancel-all again with the same
@@ -611,8 +629,9 @@ again. Each method's `Raises:` section lists its cases, as
 
 ### RemovedNameError
 
-`RemovedNameError` derives from
-`GreenrobinStocksError` and `ImportError`. A package-level name that 3.4.16 exported, such as
+[`RemovedNameError`](project:#greenrobin_stocks.RemovedNameError) derives from
+`GreenrobinStocksError` and `ImportError`, so `except greenrobin_stocks.RemovedNameError` and
+`except ImportError` both catch it. A package-level name that 3.4.16 exported, such as
 `greenrobin_stocks.login`, was used; 4.0.0 has it on `Client` instead. Build a client
 (`rh = greenrobin_stocks.Client()`) and call the method on it;
 [Renamed and removed names](project:migrating.md#renamed-and-removed-names) lists each name's

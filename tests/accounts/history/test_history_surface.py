@@ -13,7 +13,6 @@ import greenrobin_stocks
 from greenrobin_stocks import (
     AsyncClient,
     Client,
-    PortfolioHistoricalAmount,
     PortfolioHistoricalPoint,
     PortfolioHistoricalSeries,
     PortfolioHistoricalSpan,
@@ -37,14 +36,12 @@ pytestmark = pytest.mark.unit
 EXPORTS = [
     "PortfolioHistoricalSeries",
     "PortfolioHistoricalPoint",
-    "PortfolioHistoricalAmount",
     "PortfolioHistoricalSpanSet",
     "PortfolioHistoricalSpan",
 ]
 MODELS = [
     PortfolioHistoricalSeries,
     PortfolioHistoricalPoint,
-    PortfolioHistoricalAmount,
     PortfolioHistoricalSpanSet,
     PortfolioHistoricalSpan,
 ]
@@ -73,8 +70,10 @@ ALLOWED_IMPORTS = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.base",
+    "greenrobin_stocks._models.money",
     "greenrobin_stocks._accounts._selection",
     "greenrobin_stocks._accounts._history",
+    "greenrobin_stocks._orders.choices",
 )
 
 

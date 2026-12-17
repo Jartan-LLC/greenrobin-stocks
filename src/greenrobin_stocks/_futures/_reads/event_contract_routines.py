@@ -31,7 +31,12 @@ QUOTES_URL = "https://api.robinhood.com/marketdata/event/contract/quotes/v1/"
 def _read_quotes(
     state: ClientState, ids: list[str]
 ) -> Routine[list[EventContractQuote | UnknownContract]]:
-    """Read the quotes of ``ids`` in one request, matched to them by id."""
+    """Read the quotes of ``ids`` in one request, matched to them by id.
+
+    Raises:
+        UnexpectedResponseError: The answer has no ``data`` list, an item holds no quote, a
+            quote names no id or an id not asked, or two quotes name one id.
+    """
     answer = yield from request(state, "GET", QUOTES_URL, params={"ids": ",".join(ids)})
     payloads = quote_payloads(answer, url=QUOTES_URL, item_without_data_is_quote=True)
     quotes = [build(EventContractQuote, payload) for payload in payloads]
@@ -50,9 +55,10 @@ def read_event_contract_quote_by_id(
     """Read the quote of the event contract with ``contract_id``, trimmed and lower-cased.
 
     Raises:
-        UnknownContractError: Robinhood answers 404, or with no quote for the id.
-        UnexpectedResponseError: The answer has no ``data`` list, holds a quote for another
-            id, or two quotes.
+        UnknownContractError: As ``read_quote_by_id`` raises it: Robinhood answers 404,
+            chained, or with no quote for the id, with no cause.
+        UnexpectedResponseError: The answer has no ``data`` list, an item holds no quote, a
+            quote names no id or an id not asked, or two quotes name one id.
         TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
         ValueError: As ``checked_identifier`` raises it; nothing is sent.
     """
@@ -68,8 +74,8 @@ def read_event_contract_quotes_by_id(
     them all. ``[]`` asked sends nothing.
 
     Raises:
-        UnexpectedResponseError: The answer has no ``data`` list, holds a quote for an id
-            not asked, or two for one id.
+        UnexpectedResponseError: The answer has no ``data`` list, an item holds no quote, a
+            quote names no id or an id not asked, or two quotes name one id.
         TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing is sent.
         ValueError: As ``checked_identifier`` raises it; nothing is sent.
     """
@@ -90,6 +96,7 @@ def resolve_event_contract_account(state: ClientState) -> Routine[EventContractA
         UnexpectedResponseError: A page or an entry can't be read; also as ``paginate``
             raises it.
         MultipleProductAccountsError: The list holds more than one ``SWAP`` entry.
+        UnreadableFieldError: The ``SWAP`` entry holds a value a field can't read.
     """
     entries = yield from paginate(state, ACCOUNTS_URL)
     entry = product_account(entries, product=PRODUCT)

@@ -11,8 +11,8 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    Money,
     OptionWatchlistItem,
-    OptionWatchlistPrice,
     UnknownWatchlistError,
     UnreadableFieldError,
     WatchlistKindError,
@@ -77,7 +77,7 @@ def test_an_options_watchlist_reads_its_items_as_models(client: Client, http: Ht
     assert only.weight == Decimal("1.5")
     for field, amount in (("open_price", "0.45"), ("open_price_without_tvm", "0.40")):
         price = getattr(only, field)
-        assert type(price) is OptionWatchlistPrice, field
+        assert type(price) is Money, field
         assert type(price.amount) is Decimal, field
         assert price.amount == Decimal(amount), field
         assert (price.currency_code, price.currency_id) == (

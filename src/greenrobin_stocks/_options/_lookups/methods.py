@@ -6,6 +6,7 @@ from decimal import Decimal
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._options._lookups.by_id import option_for_id
 from greenrobin_stocks._options._lookups.chains import chain_for_symbol
+from greenrobin_stocks._options._lookups.checks import OptionType
 from greenrobin_stocks._options._lookups.models import OptionChain, OptionInstrument
 from greenrobin_stocks._options._lookups.search import (
     option_for_contract,
@@ -56,7 +57,7 @@ class SyncMethods(SyncCore):
         *,
         expiration_date: str | datetime.date | None = None,
         strike_price: Decimal | str | int | None = None,
-        option_type: str | None = None,
+        option_type: OptionType | None = None,
     ) -> list[OptionInstrument]:
         """List a ticker's active options, from every page, narrowed by the filters given.
 
@@ -111,7 +112,7 @@ class SyncMethods(SyncCore):
         symbol: str,
         expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
-        option_type: str,
+        option_type: OptionType,
     ) -> OptionInstrument:
         """Read the one active option of a ticker, expiration date, strike and type.
 
@@ -226,7 +227,7 @@ class AsyncMethods(AsyncCore):
         *,
         expiration_date: str | datetime.date | None = None,
         strike_price: Decimal | str | int | None = None,
-        option_type: str | None = None,
+        option_type: OptionType | None = None,
     ) -> list[OptionInstrument]:
         """List a ticker's active options, from every page, narrowed by the filters given.
 
@@ -281,7 +282,7 @@ class AsyncMethods(AsyncCore):
         symbol: str,
         expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
-        option_type: str,
+        option_type: OptionType,
     ) -> OptionInstrument:
         """Read the one active option of a ticker, expiration date, strike and type.
 

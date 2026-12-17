@@ -41,9 +41,12 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the answer holds a quote for an id not
-                asked, or two quotes for one id.
-            UnknownContractError: Robinhood answers 404, or with no quote for the id.
+            UnexpectedResponseError: The answer has no ``data`` list, an item holds no
+                quote, a quote names no id or an id not asked, or two quotes name one id.
+            UnknownContractError: Robinhood answers 404, saying no event contract has the id,
+                with the 404 chained as the ``__cause__``; or answers with no quote for the
+                id, saying no quote was found, with no ``__cause__``. Robinhood's answer
+                doesn't tell an id no contract has from a contract with no quote.
             TypeError: ``contract_id`` isn't a ``str``.
             ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
                 as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
@@ -70,8 +73,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the answer holds a quote for an id not
-                asked, or two quotes for one id.
+            UnexpectedResponseError: The answer has no ``data`` list, an item holds no
+                quote, a quote names no id or an id not asked, or two quotes name one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``.
             ValueError: An id is empty once trimmed, or can't be sent as given, such as
                 ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
@@ -165,9 +168,12 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the answer holds a quote for an id not
-                asked, or two quotes for one id.
-            UnknownContractError: Robinhood answers 404, or with no quote for the id.
+            UnexpectedResponseError: The answer has no ``data`` list, an item holds no
+                quote, a quote names no id or an id not asked, or two quotes name one id.
+            UnknownContractError: Robinhood answers 404, saying no event contract has the id,
+                with the 404 chained as the ``__cause__``; or answers with no quote for the
+                id, saying no quote was found, with no ``__cause__``. Robinhood's answer
+                doesn't tell an id no contract has from a contract with no quote.
             TypeError: ``contract_id`` isn't a ``str``.
             ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
                 as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
@@ -194,8 +200,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the answer holds a quote for an id not
-                asked, or two quotes for one id.
+            UnexpectedResponseError: The answer has no ``data`` list, an item holds no
+                quote, a quote names no id or an id not asked, or two quotes name one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``.
             ValueError: An id is empty once trimmed, or can't be sent as given, such as
                 ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.

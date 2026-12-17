@@ -191,12 +191,12 @@ def listed_numbers(entries: Sequence[JSONValue]) -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class OrderAccount:
-    """An account an order can name: its record, with its number and URL checked present.
+    """An account an order can name: its record, with its number checked and its URL naming it.
 
     Attributes:
         account: The account's record.
         number: Its number, held to the account-number rule.
-        url: Its URL, which an order body names it by.
+        url: Its URL as listed, which an order body names it by.
     """
 
     account: Account
@@ -207,13 +207,22 @@ class OrderAccount:
 def order_account(account: Account) -> OrderAccount:
     """Check that an order can name the account, by its number and its URL.
 
+    The URL must name the account's own number, exactly or in another letter case, as the
+    listing match allows: the order is placed on the account its URL names, while every check
+    and message uses the number.
+
     Raises:
         UnreadableFieldError: The account has no number, or one that isn't ASCII letters
-            and digits, or has no URL.
+            and digits, has no URL, or has a URL that doesn't name its number.
     """
     number = account_number_of(account)
     if account.url is None:
         msg = "Account.url: expected a string"
+        raise UnreadableFieldError(msg)
+    named = account_url_number(account.url)
+    # Both pass the account-number rule, so lower() folds ASCII letter case only.
+    if named is None or named.lower() != number.lower():
+        msg = "Account.url: expected the URL of the account's own number"
         raise UnreadableFieldError(msg)
     return OrderAccount(account=account, number=number, url=account.url)
 

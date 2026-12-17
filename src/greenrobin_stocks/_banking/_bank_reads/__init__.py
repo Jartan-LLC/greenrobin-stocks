@@ -80,7 +80,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            ValueError: ``direction`` is neither ``None`` nor ``"received"``.
+            TypeError: ``direction`` is neither ``None`` nor a ``str``.
+            ValueError: ``direction`` is a ``str`` other than ``"received"``.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
@@ -161,7 +162,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            ValueError: ``direction`` is neither ``None`` nor ``"received"``.
+            TypeError: ``direction`` is neither ``None`` nor a ``str``.
+            ValueError: ``direction`` is a ``str`` other than ``"received"``.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """

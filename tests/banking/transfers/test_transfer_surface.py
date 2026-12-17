@@ -41,12 +41,12 @@ SIGNATURES: dict[str, tuple[list[str], list[str], object]] = {
     "deposit_funds_to_robinhood_account": (
         ["ach_relationship", "amount"],
         ["account_number"],
-        BankTransfer | None,
+        BankTransfer,
     ),
     "withdraw_funds_to_bank_account": (
         ["ach_relationship", "amount"],
         ["account_number"],
-        BankTransfer | None,
+        BankTransfer,
     ),
     "unlink_bank_account": (["bank_id"], [], BankAccount | None),
 }
@@ -66,13 +66,13 @@ TRANSFER_PHRASES = [
     "a dropped connection",
     "a 5xx",
     "an unreadable reply",
-    "a ``None`` result",
+    "an unreadable reply or an empty one",
     "every failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the "
     "transfer may have been made",
     "a 5xx, a read or write timeout and a dropped connection among them",
-    "A success reply that isn't a JSON object, holds a value a field can't read or has no "
-    "``id`` raises ``UnexpectedResponseError`` with the reply as ``body``; its message says "
-    "the transfer may have been made.",
+    "A success reply that has no body, isn't a JSON object, holds a value a field can't read or "
+    "has no ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``; its message "
+    "says the transfer may have been made.",
     "an ``AsyncClient`` call cancelled once its request was sent",
     "the ``CancelledError`` carries no note",
 ]

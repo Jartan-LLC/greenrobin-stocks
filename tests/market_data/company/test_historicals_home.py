@@ -89,7 +89,7 @@ class _EqualToHour:
 
 
 def test_the_crypto_rule_refuses_a_non_str_equal_to_a_listed_value():
-    with pytest.raises(ValueError, match=r"^interval must be one of minute, .*; got <"):
+    with pytest.raises(TypeError, match=r"^interval must be a str, not _EqualToHour$"):
         arguments.check_historicals_arguments(
             _EqualToHour(), "day", "regular", crypto_reads.HISTORICALS_RULE
         )

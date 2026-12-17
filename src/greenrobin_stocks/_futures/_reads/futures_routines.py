@@ -2,7 +2,7 @@
 
 Each read is a routine over a client's ``ClientState``, so the futures methods and the
 futures order routines compose them with ``yield from``. Every futures request goes through
-``futures_requests``' entry points, which attach ``Rh-Contract-Protected: true``. The
+``futures_requests``' entry points, which attach the futures header. The
 argument checks run at the top of each routine, before its first request. No routine logs,
 remembers an answer or adds a retry of its own.
 """
@@ -118,13 +118,14 @@ def read_futures_contract_by_id(
 def read_futures_contracts(
     state: ClientState, *, contract_ids: object = None, product_ids: object = None
 ) -> Routine[list[FuturesContract]]:
-    """Read the contracts by ``contract_ids`` or by ``product_ids``, in one request.
+    """Read the contracts by ``contract_ids`` or by ``product_ids``, one request per page.
 
     The criterion that isn't ``None`` goes as Robinhood's comma-separated ``contractIds`` or
     ``productIds``. Every page is read. A criterion holding no id gives ``[]``, and nothing
     is sent.
 
     Raises:
+        UnexpectedResponseError: As ``paginate`` raises it.
         TypeError: Neither or both criteria are given, or the one given isn't a ``str`` or
             an iterable of ``str``; nothing is sent.
         ValueError: As ``checked_identifier`` raises it; nothing is sent.
@@ -146,7 +147,12 @@ def read_futures_contracts(
 def _read_quotes(
     state: ClientState, ids: list[str]
 ) -> Routine[list[FuturesQuote | UnknownContract]]:
-    """Read the quotes of ``ids`` in one request, matched to them by id."""
+    """Read the quotes of ``ids`` in one request, matched to them by id.
+
+    Raises:
+        UnexpectedResponseError: The answer has no ``data`` list, an item holds no quote, a
+            quote names no id or an id not asked, or two quotes name one id.
+    """
     params = {"ids": ",".join(ids)}
     answer = yield from futures_get(state, QUOTES_URL, params=params)
     quotes = [build(FuturesQuote, p) for p in quote_payloads(answer, url=QUOTES_URL)]
@@ -163,9 +169,10 @@ def read_futures_quote_by_id(state: ClientState, contract_id: object) -> Routine
     """Read the quote of the contract with ``contract_id``, trimmed and lower-cased.
 
     Raises:
-        UnknownContractError: Robinhood answers 404, or with no quote for the id.
-        UnexpectedResponseError: The answer has no ``data`` list, holds a quote for another
-            id, or two quotes.
+        UnknownContractError: As ``read_quote_by_id`` raises it: Robinhood answers 404,
+            chained, or with no quote for the id, with no cause.
+        UnexpectedResponseError: The answer has no ``data`` list, an item holds no quote, a
+            quote names no id or an id not asked, or two quotes name one id.
         TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
         ValueError: As ``checked_identifier`` raises it; nothing is sent.
     """
@@ -176,8 +183,9 @@ def read_futures_quote_by_symbol(state: ClientState, symbol: object) -> Routine[
     """Look the contract ``symbol`` names up, then read its quote by its id.
 
     Raises:
-        UnknownContractError: With ``symbol`` set, trimmed and upper-cased, both when no
-            contract has the symbol and when the contract found has no quote; a 404 is
+        UnknownContractError: With ``symbol`` set, trimmed and upper-cased. When no contract
+            has the symbol, ``contract_id`` is ``None``; when the contract found has no
+            quote, ``contract_id`` is its id and the message says it has no quote. A 404 is
             chained as the ``__cause__``.
         IncompleteResponseError: The contract found has no id.
         UnexpectedResponseError: As ``read_futures_contract`` and
@@ -191,7 +199,9 @@ def read_futures_quote_by_symbol(state: ClientState, symbol: object) -> Routine[
         # ``_contract`` has raised for a contract with no id, so ``contract.id`` is set.
         return (yield from read_futures_quote_by_id(state, contract.id))
     except UnknownContractError as missing:
-        raise UnknownContractError(product=PRODUCT, symbol=sent) from missing.__cause__
+        raise UnknownContractError(
+            product=PRODUCT, symbol=sent, contract_id=missing.contract_id, quote_missing=True
+        ) from missing.__cause__
 
 
 def read_futures_quotes_by_id(
@@ -203,8 +213,8 @@ def read_futures_quotes_by_id(
     them all. ``[]`` asked sends nothing.
 
     Raises:
-        UnexpectedResponseError: The answer has no ``data`` list, holds a quote for an id
-            not asked, or two for one id.
+        UnexpectedResponseError: The answer has no ``data`` list, an item holds no quote, a
+            quote names no id or an id not asked, or two quotes name one id.
         TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing is sent.
         ValueError: As ``checked_identifier`` raises it; nothing is sent.
     """

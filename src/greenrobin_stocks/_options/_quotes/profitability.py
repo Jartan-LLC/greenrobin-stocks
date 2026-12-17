@@ -14,9 +14,10 @@ from typing import Literal, TypeAlias, TypedDict
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._inputs.numeric_input import check_number
 from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbols
-from greenrobin_stocks._options._lookups import check_filters
+from greenrobin_stocks._options._lookups import OptionType, check_filters
 from greenrobin_stocks._options._quotes.finders import find_quoted
 from greenrobin_stocks._options._quotes.models import OptionQuote, QuotedOption
+from greenrobin_stocks._orders.choices import match_choice
 
 TypeProfit: TypeAlias = Literal["chance_of_profit_short", "chance_of_profit_long"]
 
@@ -41,7 +42,7 @@ class ProfitabilityKeywords(TypedDict, total=False):
 
     expiration_date: str | datetime.date | None
     strike_price: Decimal | str | int | None
-    option_type: str | None
+    option_type: OptionType | None
     type_profit: TypeProfit
     profit_floor: Decimal | str | int
     profit_ceiling: Decimal | str | int
@@ -94,14 +95,14 @@ def check_profitability(keywords: Mapping[str, object]) -> ProfitRule:
         The rule the results are kept by.
 
     Raises:
-        ValueError: ``type_profit`` is neither of its two values, a bound is a string that
-            isn't a finite number, or the floor is above the ceiling.
-        TypeError: A bound of a type the numeric-input rule refuses, ``float``, ``bool``
-            and ``None`` included.
+        ValueError: ``type_profit`` is a ``str`` other than its two values, a bound is a
+            string that isn't a finite number, or the floor is above the ceiling.
+        TypeError: ``type_profit`` isn't a ``str``, ``None`` included; or a bound of a type
+            the numeric-input rule refuses, ``float``, ``bool`` and ``None`` included.
     """
     given = {**_PROFIT_DEFAULTS, **keywords}
-    field = given["type_profit"]
-    if not isinstance(field, str) or field not in _CHANCES:
+    field = match_choice(given["type_profit"], "type_profit", tuple(_CHANCES))
+    if field is None:
         msg = "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long'"
         raise ValueError(msg)
     floor = check_number(given["profit_floor"], "profit_floor")

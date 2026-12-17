@@ -74,6 +74,7 @@ def resolve_futures_account(state: ClientState) -> Routine[FuturesAccount | None
         UnexpectedResponseError: A page or an entry can't be read; also as ``paginate``
             raises it.
         MultipleProductAccountsError: The list holds more than one ``FUTURES`` entry.
+        UnreadableFieldError: The ``FUTURES`` entry holds a value a field can't read.
     """
     entries = yield from futures_pages(state, ACCOUNTS_URL)
     entry = product_account(entries, product=PRODUCT)

@@ -45,7 +45,7 @@ REFUSED_BEFORE_SENDING = {
     "NoContractAccountError": "no cancel is sent.",
     "MultipleProductAccountsError": "no cancel is sent.",
     "TypeError": "nothing is sent.",
-    "ValueError": "Nothing is sent.",
+    "ValueError": "nothing is sent.",
     "UnreadableFieldError": "no cancel is sent.",
     "IncompleteResponseError": "no cancel is sent.",
 }

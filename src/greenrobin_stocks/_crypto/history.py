@@ -6,7 +6,9 @@ Each read or cancel is a routine over a client's ``ClientState``, composed with
 returns. A history field reads ``None`` whether Robinhood left it out or sent ``null``.
 
 An order is open when its ``cancel_url`` is set, whatever its ``state``; the URL is only
-read, never requested. The package docstring states what no routine does. Every cancel reads its
+read, never requested. The package docstring states what no routine does. The single cancel
+sends through ``_orders``' ``noted_cancel``, so a failure Robinhood may have acted on carries the
+cancel note; cancel-all's cancels go through :func:`send_cancel`, bare. Every cancel reads its
 reply with ``order_of_reply``: one it can't read, or a non-empty object with no order id, is a
 request failure, since Robinhood may have cancelled the order. :func:`cancel_open_orders` reads
 and names the open orders and hands them to ``_orders.cancel_all``'s run, which says how
@@ -31,10 +33,11 @@ from greenrobin_stocks._orders.cancel_all import (
     run,
     sort_open_orders,
 )
-from greenrobin_stocks._orders.ids import check_order_id, is_order_id
+from greenrobin_stocks._orders.cancels import cancel_reply, noted_cancel
+from greenrobin_stocks._orders.ids import check_order_id
 from greenrobin_stocks._orders.reads import order_of_read
 from greenrobin_stocks._request import JSONValue, paginate
-from greenrobin_stocks._request.entries import CANCEL_OUTCOME, exchange
+from greenrobin_stocks._request.entries import exchange
 
 _CANCEL_ALL = CancelAllNames(
     method="cancel_all_crypto_orders",
@@ -88,7 +91,7 @@ def read_order(state: ClientState, order_id: object) -> Routine[CryptoOrder]:
 
 
 def send_cancel(state: ClientState, order_id: str) -> Routine[CryptoOrder | None]:
-    """Cancel the order ``order_id``, already checked, with one body-less POST.
+    """Send cancel-all's cancel of the order ``order_id``, already checked, with one body-less POST.
 
     Returns:
         The order Robinhood sends back; ``None`` for an empty answer: no body, or ``{}``.
@@ -100,14 +103,24 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[CryptoOrder | None
     """
     url = order_cancel_url(order_id)
     answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
-    if answer.value is None or answer.value == {}:
-        return None
-    return order_of_reply(answer, url=url, outcome=CANCEL_OUTCOME)
+    return cancel_reply(answer, url, order_of_reply)
 
 
 def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | None]:
-    """Cancel one order by its id, checked before the request, as ``send_cancel`` does."""
-    return (yield from send_cancel(state, check_order_id(order_id)))
+    """Cancel one order by its id, checked before the request, with one body-less POST.
+
+    Returns:
+        The order Robinhood sends back; ``None`` for an empty answer: no body, or ``{}``.
+
+    Raises:
+        RequestFailedError: The cancel failed; only a 401 resends it. Once the POST was sent,
+            a failure other than a 4xx refusal (a 408 and a 409 included) carries the note that
+            the cancel may have been accepted.
+        UnexpectedResponseError: As ``cancel_reply`` raises it, with no note.
+    """
+    url = order_cancel_url(check_order_id(order_id))
+    post = exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
+    return (yield from noted_cancel(post, url, order_of_reply))
 
 
 def cancel_open_orders(
@@ -133,7 +146,7 @@ def cancel_open_orders(
         CancelAllError: At least one cancel raised a ``RequestFailedError``, or at least one
             open order was counted; it is raised after the last cancel, chained to the first
             failed cancel or, when none failed, to an ``UnexpectedResponseError`` for the
-            open-order read.
+            open-order read whose ``body`` holds the records of the orders counted.
         MultipleProductAccountsError: The crypto account listing holds more than one account;
             no cancel is sent.
     """
@@ -142,11 +155,6 @@ def cancel_open_orders(
     open_orders = sort_open_orders(
         (((), item) for item in items if _may_be_open(item)),
         build=lambda item: build(CryptoOrder, item),
-        order_id=_order_id,
+        order_id=lambda order: order.id,
     )
     return (yield from run(state, open_orders, send_cancel, _CANCEL_ALL, progress))
-
-
-def _order_id(order: CryptoOrder) -> str | None:
-    """Return the id cancel-all cancels ``order`` by, or ``None`` when it can't name an order."""
-    return order.id if order.id is not None and is_order_id(order.id) else None

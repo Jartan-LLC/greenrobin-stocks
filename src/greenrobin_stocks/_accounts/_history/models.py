@@ -21,6 +21,7 @@ from greenrobin_stocks._models.base import (
     set_at_construction,
     text_field,
 )
+from greenrobin_stocks._models.money import Money
 from greenrobin_stocks._request import JSONValue
 
 _EPOCH = datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
@@ -54,23 +55,6 @@ def read_epoch_seconds(value: object) -> datetime.datetime:
     return _EPOCH + datetime.timedelta(seconds=float(value))
 
 
-class PortfolioHistoricalAmount(Model):
-    """An amount on a point of the portfolio history.
-
-    Every field may be ``None`` when Robinhood leaves it out, sends it null or sends it
-    empty, and every other key Robinhood sends is in ``.raw``, the money object as received.
-
-    Attributes:
-        amount: The amount.
-        currency_code: The currency, such as ``"USD"``.
-        currency_id: The id Robinhood gives the currency, as sent.
-    """
-
-    amount: Decimal | None = number_field()
-    currency_code: str | None = text_field()
-    currency_id: str | None = text_field()
-
-
 class PortfolioHistoricalPoint(Model):
     """One point of the portfolio history: the account's equity at one time.
 
@@ -93,13 +77,9 @@ class PortfolioHistoricalPoint(Model):
     timestamp: datetime.datetime | None = converted_field(read_epoch_seconds)
     x: Decimal | None = number_field()
     y: Decimal | None = number_field()
-    dollar_value: PortfolioHistoricalAmount | None = model_field(PortfolioHistoricalAmount)
-    dollar_value_for_return: PortfolioHistoricalAmount | None = model_field(
-        PortfolioHistoricalAmount
-    )
-    dollar_value_for_rate_of_return: PortfolioHistoricalAmount | None = model_field(
-        PortfolioHistoricalAmount
-    )
+    dollar_value: Money | None = model_field(Money)
+    dollar_value_for_return: Money | None = model_field(Money)
+    dollar_value_for_rate_of_return: Money | None = model_field(Money)
 
 
 class PortfolioHistoricalSpan(Model):

@@ -34,7 +34,13 @@ from tests.slots_support import SLOTS as SLOT_ORDER
 pytestmark = pytest.mark.unit
 
 SLOT_NAMES = ("SyncMethods", "AsyncMethods", "__all__", "construct", "CLIENT_DOC")
-ROOT_EXPORTS = ["Client", "AsyncClient", "GreenrobinStocksError", "LoginRequiredError"]
+ROOT_EXPORTS = [
+    "Client",
+    "AsyncClient",
+    "GreenrobinStocksError",
+    "LoginRequiredError",
+    "RemovedNameError",
+]
 SAMPLE_EXPORTS = ["SampleKind", "SampleNotFoundError", "SampleQuote"]
 PACKAGE = Path(greenrobin_stocks.__file__).parent
 
@@ -239,7 +245,7 @@ HERE = __name__
         pytest.param(
             [InitAgain],
             "__init__",
-            (f"{HERE}.InitAgain", "greenrobin_stocks._clients.Client"),
+            (f"{HERE}.InitAgain", "greenrobin_stocks.Client"),
             id="the-client",
         ),
         pytest.param(
@@ -262,7 +268,7 @@ def test_a_clashing_contribution_fails_naming_the_name_and_both_owners(
     message = str(raised.value)
     assert f"{name!r}" in message
     assert all(owner in message for owner in owners), message
-    assert "greenrobin_stocks._clients.Client" in message
+    assert "greenrobin_stocks.Client" in message
     assert client.__mro__ == mro
     assert dict(vars(client)) == namespace
 

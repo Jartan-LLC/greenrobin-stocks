@@ -19,7 +19,6 @@ from greenrobin_stocks._stock_orders._history.methods import (
 from greenrobin_stocks._stock_orders._history.models import (
     StockOrder as StockOrder,
     StockOrderExecution as StockOrderExecution,
-    StockOrderNotional as StockOrderNotional,
 )
 from greenrobin_stocks._stock_orders._history.vocabulary import (
     ORDERS_URL as ORDERS_URL,
@@ -33,6 +32,6 @@ from greenrobin_stocks._stock_orders._history.vocabulary import (
     read_stock_order as read_stock_order,
 )
 
-__all__: list[str] = ["StockOrder", "StockOrderExecution", "StockOrderNotional"]
+__all__: list[str] = ["StockOrder", "StockOrderExecution"]
 
 CLIENT_DOC = ""

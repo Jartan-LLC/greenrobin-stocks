@@ -10,6 +10,7 @@ import importlib
 import inspect
 import re
 from decimal import Decimal
+from typing import Literal
 
 import pytest
 
@@ -42,6 +43,7 @@ from greenrobin_stocks import (
     _crypto_trading_api,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
+from greenrobin_stocks._core.seam import defined_in
 from greenrobin_stocks._crypto_trading_api import order_cancels, order_placement, order_reads
 from greenrobin_stocks._models.base import Model
 from tests.conftest import HttpMock
@@ -133,7 +135,20 @@ CALLS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, object]],
     "get_all_crypto_api_orders": (
         [
             *((name, KEYWORD, None, str | datetime.date | None) for name in TIME_BOUNDS),
-            *((name, KEYWORD, None, str | None) for name in STR_FILTERS),
+            ("symbol", KEYWORD, None, str | None),
+            ("side", KEYWORD, None, Literal["buy", "sell"] | None),
+            (
+                "order_type",
+                KEYWORD,
+                None,
+                Literal["limit", "market", "stop_limit", "stop_loss"] | None,
+            ),
+            (
+                "state",
+                KEYWORD,
+                None,
+                Literal["open", "canceled", "partially_filled", "filled", "failed"] | None,
+            ),
         ],
         list[CryptoApiOrder],
     ),
@@ -285,7 +300,9 @@ def test_no_module_level_name_of_the_orders_is_a_removed_name(module: str):
     defined = {
         name
         for name, value in namespace.items()
-        if getattr(value, "__module__", full) == full and not name.startswith("__")
+        if (defined_in(value) if isinstance(value, type) else getattr(value, "__module__", full))
+        == full
+        and not name.startswith("__")
     }
 
     assert defined

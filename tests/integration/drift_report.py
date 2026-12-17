@@ -1,13 +1,14 @@
 """The drift check's report: each read's drift line, the closing count line and the exit.
 
 ``compare`` walks a read's answer for models and compares each model's ``.raw`` keys with the
-fields its class declares, by field path: received keys it doesn't declare, and declared
-fields no model of that class at that path received. It reads keys and declared field names
-only: a field's value is never converted, formatted or compared, and an attribute is read
-only to test whether it is a model, a list or a tuple to walk. A mapping is walked, by its
-values, only as the answer itself or inside a list or a tuple. Keys of a mapping are never
-read, nor anything inside a key the model doesn't declare. An answer holding no
-model is reported by the live suite's ``result_line``.
+payload keys its class declares, by payload path: received keys it doesn't declare, and
+declared keys no model of that class at that path received. A nested model's path step is
+the payload key its field is read from, as in Robinhood's answer. It reads keys and declared
+field names only: a field's value is never converted, formatted or compared, and an
+attribute is read only to test whether it is a model, a list or a tuple to walk. A mapping
+is walked, by its values, only as the answer itself or inside a list or a tuple. Keys of a
+mapping are never read, nor anything inside a key the model doesn't declare. An answer
+holding no model is reported by the live suite's ``result_line``.
 
 A drift line never fails a read: the outcome and the exit come from pytest's own status and
 whether a read ran. Nothing here imports pytest or does I/O; ``drift_plugin`` wires it to a
@@ -20,6 +21,7 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Final, cast
 
 from greenrobin_stocks._models.base import Model, declared_fields
+from greenrobin_stocks._models.model import declared_keys
 from tests.integration.report import counted, result_line
 
 NO_READ_EXIT: Final = 5
@@ -30,11 +32,11 @@ FAILED: Final = "failed"
 
 @dataclasses.dataclass(frozen=True)
 class Comparison:
-    """One answer's field drift, as sorted field paths, each listed once.
+    """One answer's field drift, as sorted payload paths, each listed once.
 
     Attributes:
         not_declared: Received keys their model's class doesn't declare.
-        not_received: Declared fields no model of that class at that path received.
+        not_received: Declared keys no model of that class at that path received.
     """
 
     not_declared: tuple[str, ...]
@@ -56,10 +58,11 @@ def _walk(value: object, path: str, seen: _Seen) -> None:
     # Model first: a model is a dataclass too.
     if isinstance(value, Model):
         seen.setdefault((path, type(value)), []).append(value)
-        for name in declared_fields(type(value)):
+        cls = type(value)
+        for name, key in zip(declared_fields(cls), declared_keys(cls), strict=True):
             attribute = getattr(value, name)
             if _walkable(attribute):
-                _walk(attribute, _child(path, name), seen)
+                _walk(attribute, _child(path, key), seen)
     elif isinstance(value, list | tuple):
         for item in cast("Sequence[object]", value):
             _walk(item, path, seen)
@@ -74,7 +77,7 @@ def _walk(value: object, path: str, seen: _Seen) -> None:
 
 
 def compare(value: object) -> Comparison | None:
-    """Compare the models in a read's answer with the fields their classes declare.
+    """Compare the models in a read's answer with the payload keys their classes declare.
 
     A key holding ``null`` or ``""`` is received. A key the model doesn't declare is listed
     by its path, whatever it holds, and nothing inside it is read; a declared nested field
@@ -84,7 +87,7 @@ def compare(value: object) -> Comparison | None:
         value: What the read returned.
 
     Returns:
-        The drift by field path, or ``None`` when the answer holds no model.
+        The drift by payload path, or ``None`` when the answer holds no model.
     """
     seen: _Seen = {}
     _walk(value, "", seen)
@@ -93,10 +96,10 @@ def compare(value: object) -> Comparison | None:
     not_declared: set[str] = set()
     not_received: set[str] = set()
     for (path, cls), models in seen.items():
-        declared = declared_fields(cls)
+        declared = declared_keys(cls)
         received = {key for model in models for key in model.raw}
         not_declared.update(_child(path, key) for key in received if key not in declared)
-        not_received.update(_child(path, name) for name in declared if name not in received)
+        not_received.update(_child(path, key) for key in declared if key not in received)
     return Comparison(tuple(sorted(not_declared)), tuple(sorted(not_received)))
 
 

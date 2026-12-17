@@ -1,15 +1,20 @@
-"""An option's price history: its keywords, the path to its one request, and its bars.
+"""An option's price history: its rule, the path to its one request, and its bars.
 
-The method's keywords are typed by ``OptionHistoricalsKeywords`` and checked here, before
-the option is looked up: an unknown one raises ``TypeError`` as Python would, and a value
-outside its list raises ``ValueError``.
+The method's ``interval``, ``span`` and ``bounds`` are checked by the historicals check the
+stock and app crypto historicals share, under the option rule below, before the option is
+looked up.
 """
 
-from collections.abc import Mapping
-from typing import Final, Literal, TypeAlias, TypedDict, Unpack, get_args
+from typing import Final, Literal, TypeAlias, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import INTERVALS, Interval, normalize_symbol
+from greenrobin_stocks._market_data import (
+    INTERVALS,
+    HistoricalsRule,
+    Interval,
+    check_historicals_arguments,
+    normalize_symbol,
+)
 from greenrobin_stocks._models.base import build, set_at_construction
 from greenrobin_stocks._options._lookups import check_contract, find_contract
 from greenrobin_stocks._options._positions.models import (
@@ -22,70 +27,21 @@ from greenrobin_stocks._request import IncompleteResponseError, request
 Span: TypeAlias = Literal["day", "week", "year", "5year"]
 Bounds: TypeAlias = Literal["extended", "regular", "trading"]
 
-
-class OptionHistoricalsKeywords(TypedDict, total=False):
-    """The keywords ``get_option_historicals`` takes, each optional.
-
-    Each value is compared exactly, so ``"Hour"`` is refused like any other value outside
-    its list.
-
-    Attributes:
-        interval: The width of each bar, default ``"hour"``; one of ``"5minute"``,
-            ``"10minute"``, ``"hour"``, ``"day"`` and ``"week"``.
-        span: How far back the bars go, default ``"week"``; one of ``"day"``, ``"week"``,
-            ``"year"`` and ``"5year"``.
-        bounds: The trading hours covered, default ``"regular"``; one of ``"extended"``,
-            ``"regular"`` and ``"trading"``.
-    """
-
-    interval: Interval
-    span: Span
-    bounds: Bounds
-
-
 # The accepted values, in the order the ValueError lists them.
 SPANS: Final[tuple[str, ...]] = get_args(Span)
 BOUNDS: Final[tuple[str, ...]] = get_args(Bounds)
-_ACCEPTED = {"interval": INTERVALS, "span": SPANS, "bounds": BOUNDS}
-_DEFAULTS = {"interval": "hour", "span": "week", "bounds": "regular"}
 
-
-def check_history_options(keywords: Mapping[str, object]) -> tuple[str, str, str]:
-    """Read the historicals keywords, each default applying only when it is omitted.
-
-    Args:
-        keywords: The method's keywords.
-
-    Returns:
-        ``interval``, ``span`` and ``bounds``, each as given or its default.
-
-    Raises:
-        TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, the first in
-            the call's order.
-        ValueError: A value outside its list, ``interval`` checked first, then ``span``,
-            then ``bounds``; the message names the argument, the value and the values
-            accepted.
-    """
-    for key in keywords:
-        if key not in _ACCEPTED:
-            msg = f"get_option_historicals() got an unexpected keyword argument {key!r}"
-            raise TypeError(msg)
-    return (
-        _checked(keywords, "interval"),
-        _checked(keywords, "span"),
-        _checked(keywords, "bounds"),
-    )
-
-
-def _checked(keywords: Mapping[str, object], name: str) -> str:
-    """The value of keyword ``name``, or its default, refused when outside its list."""
-    value = keywords.get(name, _DEFAULTS[name])
-    accepted = _ACCEPTED[name]
-    if not isinstance(value, str) or value not in accepted:
-        listed = ", ".join(repr(item) for item in accepted)
-        msg = f"{name} must be one of {listed}, not {value!r}"
-        raise ValueError(msg)
-    return value
+# The option historicals' rule, in the stock rule's wording. Read live, Robinhood answers
+# "extended" for every span but refuses "trading" beyond a day.
+HISTORICALS_RULE: Final = HistoricalsRule(
+    intervals=INTERVALS,
+    spans=SPANS,
+    bounds=BOUNDS,
+    refusal="{name} must be one of {listed}, not {value!r}",
+    quoted=True,
+    day_only="bounds={bounds!r} needs span='day', not span={span!r}",
+    day_only_bounds=("trading",),
+)
 
 
 def history_bars(answer: object, symbol: str) -> list[OptionHistoricalBar]:
@@ -113,15 +69,18 @@ def history_bars(answer: object, symbol: str) -> list[OptionHistoricalBar]:
     return bars
 
 
-def option_history(
+def option_history(  # noqa: PLR0913 -- the contract, then the three historicals options
     state: ClientState,
     symbol: str,
     expiration_date: object,
     strike_price: object,
     option_type: str,
-    **keywords: Unpack[OptionHistoricalsKeywords],
+    *,
+    interval: Interval,
+    span: Span,
+    bounds: Bounds,
 ) -> Routine[list[OptionHistoricalBar]]:
-    """Read one option's price history: the keywords, the lookup, then one request.
+    """Read one option's price history: the check, the lookup, then one request.
 
     Args:
         state: The client's state.
@@ -130,14 +89,17 @@ def option_history(
             ``YYYY-MM-DD``.
         strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
         option_type: ``"call"`` or ``"put"``.
-        **keywords: ``interval``, ``span`` and ``bounds``, as ``OptionHistoricalsKeywords``.
+        interval: The caller's ``interval``.
+        span: The caller's ``span``.
+        bounds: The caller's ``bounds``.
 
     Returns:
         The bars, each carrying the symbol asked.
 
     Raises:
-        TypeError: As ``check_history_options`` or the lookup; nothing is sent.
-        ValueError: As ``check_history_options`` or the lookup; nothing is sent.
+        TypeError: As ``check_historicals_arguments`` or the lookup; nothing is sent.
+        ValueError: As ``check_historicals_arguments`` under the option rule, or as the
+            lookup; nothing is sent.
         UnknownSymbolError: As the lookup; no history is requested.
         NoTradableChainError: As the lookup; no history is requested.
         OptionNotFoundError: As the lookup; no history is requested.
@@ -147,7 +109,7 @@ def option_history(
         UnreadableFieldError: As the lookup or ``history_bars``.
         RequestFailedError: A request failed.
     """
-    interval, span, bounds = check_history_options(keywords)
+    check_historicals_arguments(interval, span, bounds, HISTORICALS_RULE)
     asked = normalize_symbol(symbol)
     contract = check_contract(
         expiration_date, strike_price, option_type, method="get_option_historicals"

@@ -174,7 +174,8 @@ def test_locked_takes_the_named_lock_of_its_file(cls: ClientClass, tmp_path: Pat
     routine = locking.locked(settings.session_file)
 
     next(routine)  # the directory step; skipped, not performed
-    effect = routine.send(None)
+    # Its answer is the file in its resolved directory, which tmp_path already is.
+    effect = routine.send(settings.session_file)
     routine.close()
 
     assert isinstance(effect, LockEffect)

@@ -247,17 +247,3 @@ def test_a_reply_with_absent_fields_reads_them_as_none(client: Client, http: Htt
 
     assert order is not None
     assert (order.price, order.state, order.quantity, order.created_at) == (None,) * 4
-
-
-# A reply with no body returns None
-
-
-@pytest.mark.parametrize(
-    "reply", [{"status": 204}, {"status": 200, "body": ""}], ids=["204", "empty-200"]
-)
-def test_a_reply_with_no_body_returns_none(client: Client, http: HttpMock, reply: dict[str, Any]):
-    register_order_reads(http, quote=order_quote())
-    http.post(ORDERS_URL, **reply)
-
-    assert client.order_buy_crypto_by_quantity("DOGE", "10") is None
-    assert sent_requests(http)[-1] == ("POST", ORDERS_URL)

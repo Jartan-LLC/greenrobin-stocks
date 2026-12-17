@@ -1,4 +1,8 @@
-"""The open-order window: how far back the open-order read looks, from the client's clock."""
+"""The open-order window: how far back the open-order reads look, from the client's clock.
+
+The stock and option open-order reads both send :func:`open_window_start`'s bound. Their
+docstrings say which orders the window leaves out, and why cancel-all reads without it.
+"""
 
 import datetime
 import math
@@ -13,21 +17,23 @@ WINDOW_DAYS: Final = 365
 
 
 def open_window_start(now: float) -> str:
-    """Return the ``updated_at[gte]`` bound the open-order read sends.
+    """Return the ``updated_at[gte]`` bound the open-order reads send.
 
     The extra 12 hours keep the window between ``WINDOW_DAYS`` and ``WINDOW_DAYS`` + 1
     calendar days in US Eastern Time across a daylight-saving change, with no time-zone
-    database.
+    database: Eastern Time is four or five hours behind UTC, so a change moves the Eastern day
+    by an hour at most.
 
     Example:
         >>> open_window_start(1_700_000_000.0)
         '2022-11-14T10:13:20Z'
 
     Args:
-        now: The client clock's now, in seconds since the epoch.
+        now: The client clock's now, in seconds since the epoch; its fraction is dropped.
 
     Returns:
-        The bound, as ``YYYY-MM-DDTHH:MM:SSZ``.
+        The bound in UTC, as ``YYYY-MM-DDTHH:MM:SSZ``, the form Robinhood writes an order's
+        ``updated_at`` in.
     """
     start = math.floor(now) - WINDOW_DAYS * 86_400 - 43_200
     return datetime.datetime.fromtimestamp(start, tz=datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

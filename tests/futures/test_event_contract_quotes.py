@@ -90,7 +90,9 @@ def test_a_price_sent_as_a_decimal_string_reads_exactly(client: Client, http: Ht
 def test_a_quote_with_no_quote_for_the_id_raises(client: Client, http: HttpMock, answer: Any):
     http.get(QUOTES_URL, json=answer)
 
-    with pytest.raises(UnknownContractError, match=r"^no event contract has the id ") as raised:
+    with pytest.raises(
+        UnknownContractError, match=r"^no event contract quote was found for the id "
+    ) as raised:
         client.get_event_contract_quote_by_id(CONTRACT_ID)
 
     assert (raised.value.product, raised.value.contract_id) == ("event contracts", CONTRACT_ID)

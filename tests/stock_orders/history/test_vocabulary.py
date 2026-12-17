@@ -170,12 +170,16 @@ def test_an_order_id_that_could_change_the_path_raises_without_the_value(order_i
     assert str(raised.value) == "order_id must be one or more ASCII letters, digits or '-'"
 
 
-@pytest.mark.parametrize("order_id", [None, 123, b"abc"], ids=["None", "int", "bytes"])
-def test_an_order_id_that_isnt_a_string_raises_without_its_type(order_id: object):
+@pytest.mark.parametrize(
+    ("order_id", "type_name"),
+    [(None, "NoneType"), (123, "int"), (b"abc", "bytes")],
+    ids=["None", "int", "bytes"],
+)
+def test_an_order_id_that_isnt_a_string_raises_naming_its_type(order_id: object, type_name: str):
     with pytest.raises(TypeError) as raised:
         check_order_id(order_id)
 
-    assert str(raised.value) == "order_id must be a string"
+    assert str(raised.value) == f"order_id must be a str, not {type_name}"
 
 
 # build_stock_order

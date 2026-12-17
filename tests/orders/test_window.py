@@ -1,4 +1,5 @@
-"""The open-order window: its bound, and the figures the option-order docstrings state for it.
+"""The open-order window: its one constant, its bound, and the figures the option-order docstrings
+state for it.
 
 Each case is ``(now, bound, earliest, latest)``: ``earliest`` and ``latest`` are 366 and
 365 calendar days before ``now`` in US Eastern Time, measured with a time-zone database
@@ -6,22 +7,61 @@ once and written here, so the test needs none. The instants straddle both daylig
 changes of 2023 and a leap day; the last is the harness clock's default.
 
 A docstring states the window as "the last <days> days", optionally followed by "and <hours>
-hours"; each such figure is checked against ``WINDOW_DAYS`` and the margin the bound adds.
+hours"; each such figure is checked against ``WINDOW_DAYS`` and the margin the bound adds. The
+stock and option open-order reads state it in one identical sentence.
 """
 
 import datetime
 import inspect
 import re
+import sys
+from pathlib import Path
 
 import pytest
 
+import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._option_orders import CLIENT_DOC, AsyncMethods, SyncMethods
-from greenrobin_stocks._option_orders._history.window import WINDOW_DAYS, open_window_start
-from tests.option_orders.history.window_support import WINDOW_CASES
+from greenrobin_stocks._orders import window
+from greenrobin_stocks._orders.window import WINDOW_DAYS, open_window_start
+from tests.client.imports_support import imported
+from tests.orders.window_support import WINDOW_CASES
 
 pytestmark = pytest.mark.unit
+
+PACKAGE = Path(greenrobin_stocks.__file__).parent
+# A module-level constant set to an expression that holds 365, as a window length is written.
+WINDOW_CONSTANT = re.compile(r"^[A-Z_]+: Final = .*365", re.MULTILINE)
+
+
+def window_constants(package: Path) -> list[str]:
+    """Return ``path:NAME`` for each window-length constant in the modules under ``package``."""
+    return [
+        f"{path.relative_to(package).as_posix()}:{match.group().split(':')[0]}"
+        for path in sorted(package.rglob("*.py"))
+        for match in WINDOW_CONSTANT.finditer(path.read_text(encoding="utf-8"))
+    ]
+
+
+def test_one_window_constant_is_defined_in_the_package_in_the_window_module():
+    assert window_constants(PACKAGE) == ["_orders/window.py:WINDOW_DAYS"]
+    assert WINDOW_DAYS == 365
+
+
+def test_a_second_window_constant_is_reported(tmp_path: Path):
+    (tmp_path / "copy.py").write_text("LOOKBACK_SECONDS: Final = 365 * 86_400\n", encoding="utf-8")
+    (tmp_path / "other.py").write_text("PAGE_SIZE: Final = 100\n", encoding="utf-8")
+
+    assert window_constants(tmp_path) == ["copy.py:LOOKBACK_SECONDS"]
+
+
+def test_the_window_module_imports_only_the_standard_library():
+    assert window.__file__ is not None
+    modules = set(imported(Path(window.__file__)))
+
+    assert modules
+    assert {name for name in modules if name.split(".")[0] not in sys.stdlib_module_names} == set()
 
 
 @pytest.mark.parametrize(("now", "bound", "earliest", "latest"), WINDOW_CASES)
@@ -94,6 +134,37 @@ def test_the_open_orders_docstring_states_the_window(client: type[Client | Async
     doc = inspect.getdoc(client.get_all_open_option_orders) or ""
 
     assert window_figures(doc)
+
+
+# A sentence holding a window figure; the open-order docstrings' window sentences hold no other
+# period.
+WINDOW_SENTENCE = re.compile(r"[^.]*\blast \d+ days\b[^.]*\.")
+
+
+def window_sentences(doc: str) -> list[str]:
+    """Return each sentence of ``doc`` that states a window figure, its spacing collapsed."""
+    return [match.strip() for match in WINDOW_SENTENCE.findall(" ".join(doc.split()))]
+
+
+OPEN_ORDER_READS = [
+    getattr(client, name)
+    for client in (Client, AsyncClient)
+    for name in ("get_all_open_stock_orders", "get_all_open_option_orders")
+]
+
+
+def test_both_open_order_reads_state_the_window_in_one_sentence():
+    sentences = [window_sentences(inspect.getdoc(method) or "") for method in OPEN_ORDER_READS]
+
+    assert all(len(found) == 1 for found in sentences), sentences
+    assert len({found[0] for found in sentences}) == 1, sentences
+    assert window_figures(sentences[0][0]) == [(WINDOW_DAYS, None)]
+
+
+def test_a_window_sentence_is_found_across_lines_and_between_others():
+    doc = "An order is open.\n    Only the orders in the last\n    365 days are read. It's old."
+
+    assert window_sentences(doc) == ["Only the orders in the last 365 days are read."]
 
 
 def test_a_day_figure_the_constant_doesnt_set_is_reported():

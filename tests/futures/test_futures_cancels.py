@@ -8,6 +8,7 @@ raises after exactly one cancel POST. Nothing is logged in place of raising, and
 request is answered by the suite mock.
 """
 
+import re
 from typing import Any
 
 import httpx2
@@ -29,6 +30,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._request import install_session_hook
+from greenrobin_stocks._request.entries import CANCEL_OUTCOME
 from tests.conftest import HttpMock, posts
 from tests.futures.fixtures.futures_cancels import (
     REDACTED_CANCEL_URL,
@@ -108,18 +110,17 @@ def test_a_cancel_answered_with_an_order_returns_it(client: Client, http: HttpMo
 
 # Each case: the answer's status and body, then the error's expected cause and reason.
 NOT_AN_ORDER: list[Any] = [
-    pytest.param(
-        200, [], (UnreadableFieldError, r"its reply can't be read: FuturesOrder: "), id="list"
-    ),
+    pytest.param(200, [], (UnreadableFieldError, r"FuturesOrder: "), id="list"),
     pytest.param(
         200,
         {"orderId": "synthetic/id"},
-        (UnreadableFieldError, r"its reply can't be read: FuturesOrder\.orderId: "),
+        (UnreadableFieldError, r"FuturesOrder\.orderId: "),
         id="unreadable-id",
     ),
-    pytest.param(200, {"status": "ok"}, (None, r"its reply holds no orderId$"), id="no-order-id"),
-    pytest.param(202, {"orderId": ""}, (None, r"its reply holds no orderId$"), id="empty-order-id"),
+    pytest.param(200, {"status": "ok"}, (None, r"it has no id"), id="no-order-id"),
+    pytest.param(202, {"orderId": ""}, (None, r"it has no id"), id="empty-order-id"),
 ]
+CANCEL_OUTCOME_END = re.escape(f"; {CANCEL_OUTCOME}") + "$"
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -135,7 +136,8 @@ def test_a_cancel_answered_with_no_order_raises_after_one_post(
     http.post(cancel_url(), status=status, json=answer)
 
     with pytest.raises(
-        UnexpectedResponseError, match=rf"the cancel may have been accepted, but {reason}"
+        UnexpectedResponseError,
+        match=rf"the reply can't be read as an order \({reason}.*\){CANCEL_OUTCOME_END}",
     ) as caught:
         client.cancel_futures_order(ORDER_ID)
 
@@ -192,16 +194,6 @@ def test_two_futures_accounts_raise_with_no_cancel_sent(client: Client, http: Ht
 
 
 # The URL is built from the caller's id, never from a reply
-
-
-@pytest.mark.usefixtures("futures_account")
-def test_the_cancel_url_is_built_from_the_trimmed_order_id(client: Client, http: HttpMock):
-    other = "f0f0f0f0-0000-4000-8000-0000000000d9"
-    http.post(cancel_url(other), json=cancelled_order(other))
-
-    client.cancel_futures_order(f"  {other}\t")
-
-    assert [url for _, url, _ in posts(http)] == [cancel_url(other)]
 
 
 # A refused or failed cancel raises, after exactly one POST
@@ -301,26 +293,28 @@ def test_a_cancel_answered_401_twice_raises_after_two_posts(client: Client, http
 
 # An order id that can't name one order is refused before any request
 
+NOT_AN_ID = r"^order_id must be one or more ASCII letters, digits or '-'$"
+
 
 @pytest.mark.parametrize(
     ("order_id", "error", "message"),
     [
         (None, TypeError, r"^order_id must be a str, not NoneType$"),
         (7, TypeError, r"^order_id must be a str, not int$"),
-        ("", ValueError, r"^order_id is empty after trimming$"),
-        ("  \t ", ValueError, r"^order_id is empty after trimming$"),
-        ("a/b", ValueError, r"^order_id must not hold any of / \? # , % \\$"),
-        ("a?b", ValueError, r"^order_id must not hold any of / \? # , % \\$"),
-        ("a#b", ValueError, r"^order_id must not hold any of / \? # , % \\$"),
-        ("a,b", ValueError, r"^order_id must not hold any of / \? # , % \\$"),
-        (".", ValueError, r"^order_id must not be \. or \.\.$"),
-        (" .. ", ValueError, r"^order_id must not be \. or \.\.$"),
-        ("%2e%2e", ValueError, r"^order_id must not hold any of / \? # , % \\$"),
-        ("a\\b", ValueError, r"^order_id must not hold any of / \? # , % \\$"),
-        ("a\nb", ValueError, r"^order_id must not hold whitespace or a control character$"),
-        ("a\tb", ValueError, r"^order_id must not hold whitespace or a control character$"),
-        ("a b", ValueError, r"^order_id must not hold whitespace or a control character$"),
-        ("a\0b", ValueError, r"^order_id must not hold whitespace or a control character$"),
+        ("", ValueError, NOT_AN_ID),
+        ("  \t ", ValueError, NOT_AN_ID),
+        ("a/b", ValueError, NOT_AN_ID),
+        ("a?b", ValueError, NOT_AN_ID),
+        ("a#b", ValueError, NOT_AN_ID),
+        ("a,b", ValueError, NOT_AN_ID),
+        (".", ValueError, NOT_AN_ID),
+        (" .. ", ValueError, NOT_AN_ID),
+        ("%2e%2e", ValueError, NOT_AN_ID),
+        ("a\\b", ValueError, NOT_AN_ID),
+        ("a\nb", ValueError, NOT_AN_ID),
+        ("a\tb", ValueError, NOT_AN_ID),
+        ("a b", ValueError, NOT_AN_ID),
+        ("a\0b", ValueError, NOT_AN_ID),
     ],
     ids=[
         "none",

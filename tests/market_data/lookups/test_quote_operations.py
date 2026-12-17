@@ -442,7 +442,7 @@ def test_select_price_raises_naming_the_missing_field(
     assert (raised.value.field, raised.value.subject) == (field, "AAPL")
 
 
-@pytest.mark.parametrize("price_type", ["last_price", "", 5])
+@pytest.mark.parametrize("price_type", ["last_price", ""])
 def test_select_price_refuses_a_bad_price_type(price_type: object):
     record = build(StockQuote, quote())
 

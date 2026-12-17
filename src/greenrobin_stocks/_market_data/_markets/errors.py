@@ -10,10 +10,12 @@ class UnknownMarketError(GreenrobinStocksError):
 
     Example:
         >>> from greenrobin_stocks import UnknownMarketError
-        >>> error = UnknownMarketError("XNYZ")
-        >>> error.market
-        'XNYZ'
-        >>> print(error)
+        >>> try:
+        ...     rh.get_market_today_hours("XNYZ")
+        ... except UnknownMarketError as error:
+        ...     print(error.market)
+        ...     print(error)
+        XNYZ
         Robinhood lists no market with the MIC 'XNYZ': get_markets lists the valid ones
 
     Attributes:

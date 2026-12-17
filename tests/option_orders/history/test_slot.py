@@ -13,9 +13,11 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, _option_orders
+from greenrobin_stocks._core import AsyncCore, SyncCore, check_exports, check_members
 from greenrobin_stocks._option_orders import (
     OPTION_ORDERS_URL,
     OptionOrder,
+    _cancels,
     _history,
     _placement,
     _spreads,
@@ -27,7 +29,7 @@ from tests.option_orders.spreads.support import METHOD_NAMES as SPREAD_METHODS
 
 pytestmark = pytest.mark.unit
 
-SUBPACKAGES = (_history, _placement, _spreads)
+SUBPACKAGES = (_history, _cancels, _placement, _spreads)
 SLOT_DIR = Path(_option_orders.__file__).parent
 
 EXPORTS = ("OptionOrder", "OptionOrderLeg", "OptionOrderExecution")
@@ -73,7 +75,7 @@ def test_each_method_is_on_both_clients_a_coroutine_on_async_client(name: str):
     assert inspect.iscoroutinefunction(getattr(AsyncClient, name))
 
 
-# The slot's composition: history, placement, spreads, in that order
+# The slot's composition: history, cancels, placement, spreads, in that order
 
 
 def test_the_mixins_derive_from_the_sub_packages_in_order():
@@ -89,14 +91,22 @@ def test_the_exports_and_client_doc_merge_the_sub_packages_in_order():
     )
 
 
-@pytest.mark.parametrize("sub", ["_history", "_placement", "_spreads"])
+def test_the_shipped_slot_passes_its_own_checks():
+    check_members(_option_orders.SyncMethods, SyncCore, [s.SyncMethods for s in SUBPACKAGES])
+    check_members(_option_orders.AsyncMethods, AsyncCore, [s.AsyncMethods for s in SUBPACKAGES])
+    check_exports((sub.__name__, vars(sub), sub.__all__) for sub in SUBPACKAGES)
+
+
+@pytest.mark.parametrize("sub", ["_history", "_cancels", "_placement", "_spreads"])
 def test_no_sub_package_imports_the_slot_root(sub: str):
     for path in (SLOT_DIR / sub).rglob("*.py"):
         assert "greenrobin_stocks._option_orders" not in list(imported(path)), path
 
 
 def test_history_imports_no_sibling_sub_package():
-    siblings = [f"greenrobin_stocks._option_orders.{sub}" for sub in ("_placement", "_spreads")]
+    siblings = [
+        f"greenrobin_stocks._option_orders.{sub}" for sub in ("_cancels", "_placement", "_spreads")
+    ]
     for path in (SLOT_DIR / "_history").rglob("*.py"):
         assert not [
             name for name in imported(path) if any(within(name, sibling) for sibling in siblings)

@@ -12,11 +12,11 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    Money,
     RequestRefusedError,
     RequestTimeoutError,
     StockOrder,
     StockOrderExecution,
-    StockOrderNotional,
     UnreadableFieldError,
 )
 from tests.conftest import HttpMock
@@ -116,7 +116,7 @@ def test_the_orders_fills_and_notionals_read_as_nested_models(client: Client, ht
     assert isinstance(execution.timestamp, datetime.datetime)
     assert execution.timestamp.tzinfo is not None
     notional = order.executed_notional
-    assert isinstance(notional, StockOrderNotional)
+    assert isinstance(notional, Money)
     assert notional.amount == Decimal("14.03")
     assert notional.currency_code == payload["executed_notional"]["currency_code"]
     assert notional.currency_id == payload["executed_notional"]["currency_id"]
@@ -124,7 +124,7 @@ def test_the_orders_fills_and_notionals_read_as_nested_models(client: Client, ht
     if payload["total_notional"] is None:
         assert order.total_notional is None
     else:
-        assert isinstance(order.total_notional, StockOrderNotional)
+        assert isinstance(order.total_notional, Money)
         assert order.total_notional.amount == Decimal(payload["total_notional"]["amount"])
 
 

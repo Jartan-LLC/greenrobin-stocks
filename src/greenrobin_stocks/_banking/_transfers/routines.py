@@ -2,8 +2,9 @@
 
 Every check of an argument runs before the routine's first effect, so a refused argument
 sends nothing. Neither routine logs or remembers anything. Each sends its POST through
-``post_noting_outcome``, whose docstring says which failures get a note, and reads the success
-reply with ``record_of_reply``, whose docstring gives the reply rule. ``check_transfer_account``
+``post_noting_outcome``, whose docstring says which failures get a note. A transfer reads its
+success reply with ``_bank_record``, which raises for one with no body; an unlink reads its reply
+with ``record_of_reply``, which returns ``None`` for one. ``check_transfer_account``
 reads the account listing before every transfer, and a transfer's reply naming another account
 than the one sent raises (``_bank_records.names_another_account``).
 """
@@ -173,7 +174,7 @@ def transfer(
     direction: Direction,
     *,
     account_number: object = None,
-) -> Routine[BankTransfer | None]:
+) -> Routine[BankTransfer]:
     """Send one deposit or withdrawal and return the record Robinhood sends back.
 
     Args:
@@ -186,7 +187,7 @@ def transfer(
             ``account_id`` once the listing shows it isn't an IRA.
 
     Returns:
-        The transfer, or ``None`` when Robinhood sends no record.
+        The transfer.
 
     Raises:
         TypeError: ``ach_relationship``, ``amount`` or ``account_number`` is of a type its
@@ -200,11 +201,11 @@ def transfer(
             note ``post_noting_outcome`` adds. A failed listing read raises the request
             path's own, with no note.
         UnexpectedResponseError: A page of the account listing isn't a page of results, or
-            links off Robinhood's hosts; or the success reply isn't a JSON object, holds a
-            value a field can't read, has no id, or names an account other than the one sent
-            (its ``account_id``, or the account segment of its ``account`` URL as sent, letter
-            case ignored; a value that isn't a string counts as another), and its detail says
-            the transfer may have been made.
+            links off Robinhood's hosts; or the success reply has no body, isn't a JSON object,
+            holds a value a field can't read, has no id, or names an account other than the one
+            sent (its ``account_id``, or the account segment of its ``account`` URL as sent,
+            letter case ignored; a value that isn't a string counts as another), and its detail
+            says the transfer may have been made.
     """
     relationship = check_relationship_url(ach_relationship)
     value = check_amount(amount)
@@ -219,8 +220,8 @@ def transfer(
     answer = yield from post_noting_outcome(
         state, TRANSFERS_URL, data=form, outcome=TRANSFER_OUTCOME
     )
-    record = record_of_reply(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)
-    if record is not None and _names_another_bank_account(record.raw, form["account_id"]):
+    record = _bank_record(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)
+    if _names_another_bank_account(record.raw, form["account_id"]):
         raise unreadable_reply(
             answer,
             url=TRANSFERS_URL,
@@ -273,7 +274,7 @@ def unlink(state: ClientState, bank_id: object) -> Routine[BankAccount | None]:
 def record_of_reply(
     model: type[_Record], answer: Answer, *, url: str, outcome: str
 ) -> _Record | None:
-    """Read the success reply to a transfer's or an unlink's POST as a record with an id.
+    """Read the success reply to an unlink's POST as a record with an id.
 
     A reply with a body is read with ``reply_record``, whose docstring gives the rule.
 
@@ -293,6 +294,11 @@ def record_of_reply(
     """
     if answer.value is None:
         return None
+    return _bank_record(model, answer, url=url, outcome=outcome)
+
+
+def _bank_record(model: type[_Record], answer: Answer, *, url: str, outcome: str) -> _Record:
+    """Read a POST's success reply as a ``model`` with an id; one with no body raises."""
     return reply_record(
         answer,
         lambda value: build(model, value),

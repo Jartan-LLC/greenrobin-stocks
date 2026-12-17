@@ -30,7 +30,7 @@ import, are in no ``__all__``.
 
 from collections.abc import Iterable, Iterator, Sequence
 from decimal import Decimal
-from typing import TypeVar
+from typing import Literal, TypeAlias, TypeVar, get_args
 from urllib.parse import urlencode
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
@@ -67,7 +67,8 @@ BEST_BID_ASK_PATH = "/api/v1/crypto/marketdata/best_bid_ask/"
 ESTIMATED_PRICE_PATH = "/api/v1/crypto/marketdata/estimated_price/"
 
 # The single sides of the book an estimated price is asked for; v1's "both" isn't one.
-ESTIMATE_SIDES = ("bid", "ask")
+EstimateSide: TypeAlias = Literal["bid", "ask"]
+ESTIMATE_SIDES: tuple[str, ...] = get_args(EstimateSide)
 
 
 def _symbols_query(symbols: Iterable[str]) -> str:
@@ -396,7 +397,7 @@ class SyncMethods(SyncCore):
         return self._run(_best_bid_ask(self._state, input_symbols))
 
     def get_crypto_api_estimated_price(
-        self, symbol: str, quantity: Decimal | str | int, side: str
+        self, symbol: str, quantity: Decimal | str | int, side: EstimateSide
     ) -> CryptoApiEstimatedPrice:
         """Read the estimated price of a quantity of one pair on one side of the book.
 
@@ -573,7 +574,7 @@ class AsyncMethods(AsyncCore):
         return await self._run(_best_bid_ask(self._state, input_symbols))
 
     async def get_crypto_api_estimated_price(
-        self, symbol: str, quantity: Decimal | str | int, side: str
+        self, symbol: str, quantity: Decimal | str | int, side: EstimateSide
     ) -> CryptoApiEstimatedPrice:
         """Read the estimated price of a quantity of one pair on one side of the book.
 

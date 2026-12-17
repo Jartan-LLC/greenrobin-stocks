@@ -64,7 +64,8 @@ def stock_historicals(
         ``UnknownSymbol``. ``[]`` with no request for no symbols.
 
     Raises:
-        TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
+        TypeError: ``input_symbols`` or an item of it, or an option, isn't a ``str``; nothing
+            is sent.
         ValueError: A symbol is empty after trimming or holds a comma, or an option is
             refused; nothing is sent.
         UnexpectedResponseError: An answer doesn't match its request's symbols one to one.

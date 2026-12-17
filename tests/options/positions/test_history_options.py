@@ -1,4 +1,9 @@
-"""The historicals keywords: the accepted intervals, spans and bounds, any other value refused."""
+"""The historicals arguments: the accepted intervals, spans and bounds, any other value refused.
+
+The option rule is the shared historicals check's: a value that isn't a ``str`` raises
+``TypeError``, a ``str`` outside its list ``ValueError``, and ``bounds="trading"`` needs
+``span="day"``.
+"""
 
 import re
 from typing import Any
@@ -6,15 +11,8 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, RequestRefusedError
-from greenrobin_stocks._market_data import INTERVALS
-from greenrobin_stocks._options._positions.history import (
-    _ACCEPTED,
-    _DEFAULTS,
-    BOUNDS,
-    SPANS,
-    OptionHistoricalsKeywords,
-    check_history_options,
-)
+from greenrobin_stocks._market_data import INTERVALS, check_historicals_arguments
+from greenrobin_stocks._options._positions.history import BOUNDS, HISTORICALS_RULE, SPANS
 from tests.conftest import HttpMock
 from tests.options.positions.fixtures import (
     CONTRACT,
@@ -31,7 +29,9 @@ ACCEPTED = {
     "span": ("day", "week", "year", "5year"),
     "bounds": ("extended", "regular", "trading"),
 }
-REFUSED: list[object] = ["month", "3month", "minute", "Hour", "", None, 5, ["hour"]]
+REFUSED = ["month", "3month", "minute", "Hour", ""]
+NOT_STR: list[tuple[object, str]] = [(None, "NoneType"), (5, "int"), (["hour"], "list")]
+DEFAULTS = {"interval": "hour", "span": "week", "bounds": "regular"}
 
 
 def accepted_text(name: str) -> str:
@@ -50,15 +50,23 @@ def test_the_lists_are_3_4_16s_in_order():
     ) == (INTERVALS, SPANS, BOUNDS)
 
 
-def test_the_typed_keywords_are_the_ones_checked_and_defaulted_in_order():
-    keys = list(OptionHistoricalsKeywords.__annotations__)
-    assert keys == list(_ACCEPTED) == list(_DEFAULTS) == ["interval", "span", "bounds"]
-    assert all(_DEFAULTS[key] in _ACCEPTED[key] for key in keys)
+def test_the_rule_checks_the_lists_and_each_default_is_in_its_list():
+    assert (HISTORICALS_RULE.intervals, HISTORICALS_RULE.spans, HISTORICALS_RULE.bounds) == (
+        ACCEPTED["interval"],
+        ACCEPTED["span"],
+        ACCEPTED["bounds"],
+    )
+    assert all(DEFAULTS[name] in ACCEPTED[name] for name in ACCEPTED)
 
 
 @pytest.mark.parametrize(
     ("name", "value"),
-    [(name, value) for name, values in ACCEPTED.items() for value in values],
+    [
+        (name, value)
+        for name, values in ACCEPTED.items()
+        for value in values
+        if (name, value) != ("bounds", "trading")
+    ],
 )
 def test_each_listed_value_is_sent_with_the_other_defaults(
     name: str, value: str, client: Client, http: HttpMock
@@ -85,13 +93,26 @@ def test_a_value_outside_the_list_raises_naming_it_before_any_request(
     assert http.calls == []
 
 
+@pytest.mark.parametrize(("value", "type_name"), NOT_STR, ids=repr)
+@pytest.mark.parametrize("name", ACCEPTED)
+def test_a_value_that_isnt_a_str_raises_type_error_naming_it_before_any_request(
+    name: str, value: object, type_name: str, client: Client, http: HttpMock
+):
+    with pytest.raises(TypeError) as raised:
+        historicals(client, **{name: value})
+
+    assert str(raised.value) == f"{name} must be a str, not {type_name}"
+    assert http.calls == []
+
+
 @pytest.mark.parametrize("key", ["info", "interval2"])
 def test_an_unknown_keyword_raises_type_error_naming_it(key: str, client: Client, http: HttpMock):
     with pytest.raises(TypeError) as raised:
         historicals(client, **{key: "x"})
 
-    assert str(raised.value) == (
-        f"get_option_historicals() got an unexpected keyword argument {key!r}"
+    assert re.search(
+        rf"get_option_historicals\(\) got an unexpected keyword argument {key!r}",
+        str(raised.value),
     )
     assert http.calls == []
 
@@ -115,7 +136,7 @@ def test_bounds_is_reported_after_span(client: Client, http: HttpMock):
         historicals(client, bounds="x", span="month")
 
 
-def test_no_span_and_bounds_combination_is_refused(client: Client, http: HttpMock):
+def test_extended_bounds_are_sent_with_a_span_beyond_a_day(client: Client, http: HttpMock):
     answer_history(http)
 
     historicals(client, bounds="extended", span="week")
@@ -125,6 +146,25 @@ def test_no_span_and_bounds_combination_is_refused(client: Client, http: HttpMoc
         HISTORY_URL,
         {"interval": "hour", "span": "week", "bounds": "extended"},
     )
+
+
+def test_trading_bounds_are_sent_with_a_day(client: Client, http: HttpMock):
+    answer_history(http)
+
+    historicals(client, bounds="trading", span="day")
+
+    assert sent(http)[-1] == (
+        "GET",
+        HISTORY_URL,
+        {"interval": "hour", "span": "day", "bounds": "trading"},
+    )
+
+
+def test_trading_bounds_with_the_default_span_are_refused(client: Client, http: HttpMock):
+    with pytest.raises(ValueError, match=r"^bounds='trading' needs span='day', not span='week'$"):
+        historicals(client, bounds="trading")
+
+    assert http.calls == []
 
 
 def test_a_combination_robinhood_refuses_raises_the_request_paths_error(
@@ -141,23 +181,9 @@ def test_a_combination_robinhood_refuses_raises_the_request_paths_error(
 # The check itself, with no client
 
 
-class Text(str):
-    """A ``str`` subclass, accepted and returned as given."""
-
-    __slots__ = ()
-
-
-def test_the_check_applies_the_defaults_to_omitted_keys_only():
-    assert check_history_options({}) == ("hour", "week", "regular")
-    assert check_history_options({"span": "year"}) == ("hour", "year", "regular")
-    with pytest.raises(ValueError, match=r"^interval must be one of"):
-        check_history_options({"interval": None})
-
-
-def test_the_check_returns_the_values_as_given():
-    interval = Text("day")
-
-    checked = check_history_options({"interval": interval, "span": "5year", "bounds": "trading"})
-
-    assert checked == ("day", "5year", "trading")
-    assert checked[0] is interval
+def test_the_rule_answers_trading_for_a_day_only_and_extended_for_every_span():
+    for span in ACCEPTED["span"]:
+        check_historicals_arguments("day", span, "extended", HISTORICALS_RULE)
+    check_historicals_arguments("day", "day", "trading", HISTORICALS_RULE)
+    with pytest.raises(ValueError, match=r"^bounds='trading' needs span='day', not span='5year'$"):
+        check_historicals_arguments("day", "5year", "trading", HISTORICALS_RULE)

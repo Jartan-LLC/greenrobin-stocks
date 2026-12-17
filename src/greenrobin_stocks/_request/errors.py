@@ -153,8 +153,13 @@ class IncompleteResponseError(GreenrobinStocksError):
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError
-        >>> str(IncompleteResponseError("name", subject="AAPL"))
-        "Robinhood's answer for 'AAPL' has no name"
+        >>> try:
+        ...     rh.get_name_by_symbol("AAPL")
+        ... except IncompleteResponseError as error:
+        ...     print((error.field, error.subject))
+        ...     print(error)
+        ('name', 'AAPL')
+        Robinhood's answer for 'AAPL' has no name
 
     Attributes:
         field: The missing field, such as ``"name"`` or ``"id"``.
@@ -265,8 +270,8 @@ class CancelAllError(RequestFailedError):
     and ``method``, ``url``, ``status`` and ``body`` are its: the cancel's own, or the session
     refresh's when a renewal before the cancel or after its 401 failed without ending the
     session, such as a refresh answered 429 or 503. When no cancel failed, they are the
-    open-order read's, with no status, and ``body`` may hold the records of the open orders
-    not cancelled. The message gives how many cancels failed and the kind of the first
+    open-order read's, with no status, and ``body`` holds the records of the open orders not
+    cancelled. The message gives how many cancels failed and the kind of the first
     failure, and how many open orders weren't cancelled, never an order id.
 
     Attributes:

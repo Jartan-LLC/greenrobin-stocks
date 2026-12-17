@@ -3,7 +3,7 @@
 A valid transfer without ``account_number`` reads the account listing, then sends one
 form-encoded POST to ``ach/transfers/`` holding the four fields 3.4.16 sent and the default
 account's number as ``account_id``, the amount as the numeric-input rule's plain string, and
-returns the record Robinhood sends back as a ``BankTransfer``, or ``None`` when it sends none.
+returns the record Robinhood sends back as a ``BankTransfer``.
 Every request is answered by the suite mock, which fails any unmocked one.
 """
 
@@ -112,22 +112,6 @@ def test_a_reply_with_only_id_and_state_leaves_the_rest_absent(
         None,
         None,
     )
-
-
-@pytest.mark.parametrize(
-    "reply",
-    [{"status": 204}, {"status": 200, "body": b""}, {"status": 200, "json": None}],
-    ids=["204", "empty-200", "json-null"],
-)
-@pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_a_transfer_answered_with_no_record_returns_none(
-    client: Client, http: HttpMock, name: str, reply: dict[str, object]
-):
-    http.post(TRANSFERS_URL, **reply)
-
-    assert transfer(client, name, RELATIONSHIP_URL, "100") is None
-
-    the_post(http)
 
 
 @pytest.mark.parametrize(("amount", "expected"), ACCEPTED, ids=[e for _, e in ACCEPTED])

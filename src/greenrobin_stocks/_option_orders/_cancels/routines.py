@@ -1,8 +1,8 @@
 """The open option orders, the cancel and the cancel-all routines.
 
 Robinhood's ``cancel_url`` is only read, never requested: every cancel is a POST to
-``OPTION_ORDERS_URL`` plus the order's checked id. The single cancel's POST runs inside
-``noting_outcome``, so a failure Robinhood may have acted on carries the cancel note;
+``OPTION_ORDERS_URL`` plus the order's checked id. The single cancel sends through
+``_orders``' ``noted_cancel``, so a failure Robinhood may have acted on carries the cancel note;
 cancel-all's cancels are sent bare, since its failures are counted, not noted. Cancel-all
 reads the whole history, names its open orders with :func:`_named_open_orders` and hands them
 to ``_orders.cancel_all``'s run, which checks their accounts, sends each cancel and notes the
@@ -26,7 +26,6 @@ from greenrobin_stocks._option_orders._history.vocabulary import (
     list_option_order_items,
     order_of_reply,
 )
-from greenrobin_stocks._option_orders._history.window import open_window_start
 from greenrobin_stocks._orders.cancel_all import (
     CancelAllNames,
     CancelAllProgress,
@@ -34,14 +33,11 @@ from greenrobin_stocks._orders.cancel_all import (
     run,
     sort_open_orders,
 )
+from greenrobin_stocks._orders.cancels import cancel_reply, noted_cancel
 from greenrobin_stocks._orders.ids import check_order_id
+from greenrobin_stocks._orders.window import open_window_start
 from greenrobin_stocks._request import JSONValue
-from greenrobin_stocks._request.entries import (
-    CANCEL_OUTCOME,
-    Answer,
-    exchange,
-    noting_outcome,
-)
+from greenrobin_stocks._request.entries import exchange
 
 _CANCEL_ALL = CancelAllNames(
     method="cancel_all_option_orders",
@@ -104,9 +100,6 @@ def _shown_closed(item: JSONValue) -> bool:
 def cancel_one_option_order(state: ClientState, order_id: str) -> Routine[OptionOrder | None]:
     """Check an option order's id, then cancel it with one body-less POST and read its reply.
 
-    The POST runs inside ``noting_outcome``; its reply is read outside it, so an unreadable
-    reply, whose message already ends with the outcome, gets no second, duplicate note.
-
     Args:
         state: The client's state.
         order_id: The order's id, checked before the POST.
@@ -118,20 +111,15 @@ def cancel_one_option_order(state: ClientState, order_id: str) -> Routine[Option
         RequestFailedError: The cancel failed; only a 401 resends it. Once the POST was sent,
             a failure other than a 4xx refusal (a 408 and a 409 included) carries the note that
             the cancel may have been accepted.
-        UnexpectedResponseError: As :func:`send_cancel` raises it.
+        UnexpectedResponseError: As ``cancel_reply`` raises it, with no note.
     """
-    checked = check_order_id(order_id)
-    url = _cancel_url(checked)
-    answer = yield from noting_outcome(
-        exchange(state, "POST", url, params=None, json=None, data=None, hooked=True),
-        url,
-        CANCEL_OUTCOME,
-    )
-    return _cancel_reply(answer, url)
+    url = _cancel_url(check_order_id(order_id))
+    post = exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
+    return (yield from noted_cancel(post, url, order_of_reply))
 
 
 def send_cancel(state: ClientState, order_id: str) -> Routine[OptionOrder | None]:
-    """Send the cancel of a checked order id with one body-less POST and read its reply.
+    """Send cancel-all's cancel of a checked order id with one body-less POST, and read its reply.
 
     Args:
         state: The client's state.
@@ -149,14 +137,7 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[OptionOrder | None
     """
     url = _cancel_url(order_id)
     answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
-    return _cancel_reply(answer, url)
-
-
-def _cancel_reply(answer: Answer, url: str) -> OptionOrder | None:
-    """Read a cancel's success reply: ``None`` for no body or ``{}``, else the order it holds."""
-    if answer.value is None or answer.value == {}:
-        return None
-    return order_of_reply(answer, url=url, outcome=CANCEL_OUTCOME)
+    return cancel_reply(answer, url, order_of_reply)
 
 
 def cancel_open_option_orders(
@@ -170,12 +151,12 @@ def cancel_open_option_orders(
     ``Client.cancel_all_option_orders`` states the rules a caller sees. ``account_number`` is
     checked before the listing read, and every page of each asked account's whole history is
     read before the first POST; only the items :func:`build_open_orders` would keep are built,
-    and an order listed twice is cancelled once. The model reads only a UUID as an id, so
-    every POST names an order: a record with another id is unreadable and counted. An
-    ``Exception`` from a cancel, other than a ``RequestFailedError``, stops the run and
-    propagates with a note counting each outcome; a ``KeyboardInterrupt`` or a task
-    cancellation gets the same note from the method's guard around this routine, which reads
-    ``progress``.
+    and an order listed twice is cancelled once. A record the model can't read, one whose id
+    isn't a UUID included, is counted, as is an order with no id, and the run's
+    ``sort_open_orders`` names no order by an id ``is_order_id`` refuses. An ``Exception`` from
+    a cancel, other than a ``RequestFailedError``, stops the run and propagates with a note
+    counting each outcome; a ``KeyboardInterrupt`` or a task cancellation gets the same note
+    from the method's guard around this routine, which reads ``progress``.
 
     Args:
         state: The client's state.
@@ -193,6 +174,7 @@ def cancel_open_option_orders(
             ``UnexpectedResponseError`` for a reply that holds no order with an id included,
             or an open order had no id or couldn't be read; it is raised after the last
             cancel, chained to the first failure, and ``uncancelled`` counts those orders.
+            With no failed cancel, its ``body`` holds their records.
     """
     numbers = checked_account_numbers(account_number)
     accounts = yield from read_accounts_asked(state, numbers)
@@ -206,10 +188,10 @@ def _named_open_orders(
 ) -> OpenOrders[OptionOrder]:
     """Sort the open orders listed into those cancel-all can name, by id, and those it can't.
 
-    An open item the model can't read, or an open order with no id, is counted. Every open
-    order built is recorded with the account its read was for, which the run checks first:
-    were Robinhood to ignore an account's filter, the run would cancel another account's
-    orders.
+    An open item the model can't read, or an open order with no id, is counted and its record
+    kept. Every open order built is recorded with the account its read was for, which the run
+    checks first: were Robinhood to ignore an account's filter, the run would cancel another
+    account's orders.
     """
     return sort_open_orders(
         (((number,), item) for number, item in items if not _shown_closed(item)),

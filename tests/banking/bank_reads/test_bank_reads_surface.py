@@ -68,7 +68,7 @@ READ_RAISES: set[type[BaseException]] = {
 RAISES: dict[str, set[type[BaseException]]] = {
     "get_linked_bank_accounts": READ_RAISES,
     "get_bank_account_info": {*READ_RAISES, TypeError, ValueError, RequestRefusedError},
-    "get_bank_transfers": {*READ_RAISES, ValueError},
+    "get_bank_transfers": {*READ_RAISES, TypeError, ValueError},
     "get_unified_transfers": READ_RAISES,
 }
 FIRST_FIELDS = ["id", "url", "account", "state", "unlinked_at"]
@@ -94,6 +94,7 @@ ALLOWED_IMPORTS = (
     "greenrobin_stocks._banking._bank_records",
     "greenrobin_stocks._banking._paged_read",
     "greenrobin_stocks._banking._bank_reads",
+    "greenrobin_stocks._orders.choices",
 )
 SPHINX = pytest.mark.skipif(
     importlib.util.find_spec("sphinx") is None,

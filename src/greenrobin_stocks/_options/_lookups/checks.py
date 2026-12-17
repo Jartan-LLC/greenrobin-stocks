@@ -9,11 +9,14 @@ method being called: the option type's ``TypeError`` and a required value's lead
 import datetime
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Literal, TypeAlias, get_args
 
 from greenrobin_stocks._inputs.numeric_input import check_number
 from greenrobin_stocks._inputs.time_input import check_day
 
-_OPTION_TYPES = ("call", "put")
+OptionType: TypeAlias = Literal["call", "put"]
+
+_OPTION_TYPES: tuple[str, ...] = get_args(OptionType)
 
 
 @dataclass(frozen=True)

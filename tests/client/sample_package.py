@@ -6,13 +6,19 @@ the package root's.
 """
 
 import greenrobin_stocks
-from greenrobin_stocks import GreenrobinStocksError, LoginRequiredError
+from greenrobin_stocks import GreenrobinStocksError, LoginRequiredError, RemovedNameError
 from greenrobin_stocks._clients import SLOTS
 from greenrobin_stocks._core import AsyncCore, SyncCore, check_exports, check_members
 from tests.client import sample_area
 from tests.client.sample_area import *  # noqa: F403
 
-__all__: list[str] = ["Client", "AsyncClient", "GreenrobinStocksError", "LoginRequiredError"]  # noqa: RUF022
+__all__: list[str] = [  # noqa: RUF022
+    "Client",
+    "AsyncClient",
+    "GreenrobinStocksError",
+    "LoginRequiredError",
+    "RemovedNameError",
+]
 OWN_EXPORTS = tuple(__all__)
 __all__ += sample_area.__all__
 

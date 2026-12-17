@@ -1,7 +1,12 @@
-"""The choice check every order area shares: one exception for the type, one for the value.
+"""The choice check every area shares: one exception for the type, one for the value.
+
+``check_choice`` is the order areas' whole check. ``match_choice`` is its type rule and
+matching alone, for a read that words its own refusal of a value outside its list.
 
 >>> check_choice("buy", "side", ("buy", "sell"))
 'buy'
+>>> match_choice("BUY", "side", ("buy", "sell")) is None
+True
 """
 
 from collections.abc import Sequence
@@ -34,6 +39,34 @@ def check_choice(value: object, name: str, accepted: Sequence[_C]) -> _C:
     ...
     ValueError: side must be one of 'buy', 'sell', not 'BUY'
     """
+    member = match_choice(value, name, accepted)
+    if member is not None:
+        return member
+    listed = ", ".join(repr(option) for option in accepted)
+    msg = f"{name} must be one of {listed}, not {value!r}"
+    raise ValueError(msg)
+
+
+def match_choice(value: object, name: str, accepted: Sequence[_C]) -> _C | None:
+    """Find the accepted value a choice is, by ``check_choice``'s type rule and matching.
+
+    Args:
+        value: The caller's value.
+        name: The argument's name, or the caller's label for it, shown in the message.
+        accepted: The accepted values.
+
+    Returns:
+        The member of ``accepted`` equal to ``value``, not ``value`` itself; ``None`` when
+        ``value`` is a ``str`` equal to none of them.
+
+    Raises:
+        TypeError: ``value`` isn't a ``str``; the message names the type, not the value.
+
+    >>> match_choice(5, "price_type", ("ask_price", "bid_price"))
+    Traceback (most recent call last):
+    ...
+    TypeError: price_type must be a str, not int
+    """
     if not isinstance(value, str):
         msg = f"{name} must be a str, not {type(value).__name__}"
         raise TypeError(msg)
@@ -41,6 +74,4 @@ def check_choice(value: object, name: str, accepted: Sequence[_C]) -> _C:
         # The base comparison, so a subclass's own equality can't pass a choice.
         if str.__eq__(value, member):
             return member
-    listed = ", ".join(repr(member) for member in accepted)
-    msg = f"{name} must be one of {listed}, not {value!r}"
-    raise ValueError(msg)
+    return None

@@ -142,7 +142,11 @@ _FIRST_SECONDS = 1764000000
 
 def _point(seconds: int) -> dict[str, Any]:
     """A synthetic chart point at ``seconds``, every point field holding a value."""
-    money = {"amount": _PLANTED_AMOUNT, "currency_code": "USD", "currency_id": "synthetic"}
+    money = {
+        "amount": _PLANTED_AMOUNT,
+        "currency_code": "USD",
+        "currency_id": "0a1b2c3d-0000-4000-8000-0000000000ac",
+    }
     return {
         "timestamp": seconds,
         "x": 0.5,

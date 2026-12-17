@@ -23,6 +23,7 @@ from greenrobin_stocks import (
     _crypto_trading_api,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
+from greenrobin_stocks._core.seam import defined_in
 from tests.convention import assert_follows_convention
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY, held
 from tests.harness import HarnessRun
@@ -177,7 +178,9 @@ def test_no_module_level_name_under_the_slot_is_a_removed_name(module: str):
     defined = {
         name
         for name, value in namespace.items()
-        if getattr(value, "__module__", module) == module and not name.startswith("__")
+        if (defined_in(value) if isinstance(value, type) else getattr(value, "__module__", module))
+        == module
+        and not name.startswith("__")
     }
 
     assert defined.isdisjoint(REMOVED_NAMES)

@@ -280,7 +280,7 @@ def converted_field(convert: Callable[[Any], _T]) -> _T | None:
         >>> build(Split, {"ratio": "three quarters"})
         Traceback (most recent call last):
         ...
-        greenrobin_stocks._models.errors.UnreadableFieldError: Split.ratio: expected a value read_ratio accepts
+        greenrobin_stocks.UnreadableFieldError: Split.ratio: expected a value read_ratio accepts
     """
     name = getattr(convert, "__qualname__", None) or type(convert).__qualname__
     return kind_field(FieldKind(f"a value {name} accepts", convert))

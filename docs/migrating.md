@@ -634,6 +634,11 @@ orders, option events and dividends, pass every account to be sure of reading th
 `LoginRequiredError` without one (not a `RequestFailedError`, so `except RequestFailedError` doesn't
 catch it). The CHANGELOG's `get_events` entry gives the rest.
 
+A stock or option order, spreads and tax-lot sells included, names its account by the URL
+Robinhood's account listing gives it. When that URL doesn't name the account's number, the order
+raises `UnreadableFieldError` naming `Account.url` after reading the listing, and no order is
+sent.
+
 ### Read holdings and account profiles as models of one account
 
 `build_holdings` returns a dictionary of `Holding` models keyed by symbol, for one account (the
@@ -670,15 +675,14 @@ buying_power = rh.load_account_profile().buying_power
 - The investment profile's net-worth and income ranges are text, as Robinhood sends them.
 - `rh.load_phoenix_account()` reads Robinhood's bonfire host instead of phoenix.robinhood.com,
   which no longer answers, and returns one account's `UnifiedAccount` (the default account's, or
-  `account_number=`'s) instead of the answer's dictionaries; amounts are `UnifiedAccountMoney`
-  models whose `amount` is a `Decimal`.
+  `account_number=`'s) instead of the answer's dictionaries; amounts are `Money` models whose
+  `amount` is a `Decimal`.
 
 ### Read the portfolio history from its points
 
 `get_historical_portfolio` reads Robinhood's portfolio performance chart. It takes `span` and
 `account_number` only, and its series holds `points`, each a `PortfolioHistoricalPoint`, instead
-of `equity_historicals`. Each amount on a point is a `PortfolioHistoricalAmount`: read its
-`.amount`.
+of `equity_historicals`. Each amount on a point is a `Money`: read its `.amount`.
 
 Find:
 
@@ -782,9 +786,9 @@ except (
   `str(error)`. One raised before the POST was sent, such as for a refused connection, carries
   none, nor does a `RequestRefusedError` with no status, whose order was refused. An
   `UnexpectedResponseError` from an order says so in its message.
-- A crypto order-placement method returns `None` when Robinhood accepted the order with an empty
-  reply: the order is placed, so read its id from the open orders, or from the order history once
-  filled, and don't place it again.
+- A crypto order-placement method, like every other order method, raises
+  `UnexpectedResponseError` for a success reply with no body: the order may have been placed, so
+  read the open orders and the recent order history before placing it again.
 - A redirect that keeps the method (a 307 or 308, or a 301 to a PATCH or DELETE) and would
   send an order's or transfer's POST, PATCH or DELETE, with its body, to a URL other than an
   `https` Robinhood host raises `RequestRefusedError` with the redirect's status, and nothing is
@@ -794,6 +798,12 @@ except (
   than the one asked for raises `UnexpectedResponseError`, and the transfer may have been made:
   read the bank transfers, or `get_unified_transfers()` for an internal transfer, before sending
   it again.
+- A single cancel (`cancel_stock_order`, `cancel_option_order` or `cancel_crypto_order`) that
+  fails once its POST was sent, other than by a 4xx refusal (a 408 and a 409 included), carries
+  the note "The cancel may have been accepted, so read the order back before cancelling it
+  again." in `__notes__`. Read the order back, with `get_stock_order_info`,
+  `get_option_order_info` or `get_crypto_order_info`, before cancelling it again. The cancels a
+  cancel-all sends carry no note: its `CancelAllError` counts each one that failed.
 
 ### Pass gtc to keep an order open after the close
 
@@ -1133,6 +1143,9 @@ except NoCryptoAccountError:
 - A market order's price is the ask rounded up (buy) or the bid rounded down (sell) to the pair's
   price increment. A by-dollar quantity is rounded up to the pair's quantity step, on sells too,
   so a by-dollar sell may ask for a little more than you hold.
+- `order_crypto` returns a `CryptoOrder`. A success reply with no body raises
+  `UnexpectedResponseError`, and the order may have been placed: read the open orders and
+  `get_all_crypto_orders` before placing it again.
 
 ### Pass transfer amounts with two decimal places and the bank account URL
 
@@ -1144,15 +1157,17 @@ except NoCryptoAccountError:
   `https://api.robinhood.com/ach/relationships/<id>/`, which is the `url` of a `BankAccount`; a
   bare id raises `ValueError`.
 
-They return a `BankTransfer`, or `None` when Robinhood sends no record. `get_bank_transfers` takes
+They return a `BankTransfer`. `get_bank_transfers` takes
 `direction` by keyword, and any value but `None` or `"received"` raises `ValueError`.
 
 Once a transfer's request was sent, any failure of it except a 4xx refusal other than a 408 or 409
-(a timeout, a dropped connection, a 5xx or a success reply whose body isn't JSON included) means it
-may have been made: read the bank transfers before trying again. `unlink_bank_account` works the
-same way: after such a failure, read the linked bank accounts before trying again. Such an exception
-carries a note saying so, in `__notes__` and printed with the traceback but not in `str(error)`; for
-a JSON reply the call can't use, the `UnexpectedResponseError`'s message says so instead.
+(a timeout, a dropped connection, a 5xx, a success reply with no body or one whose body isn't JSON
+included) means it may have been made: read the bank transfers before trying again.
+`unlink_bank_account` works the same way: after such a failure, read the linked bank accounts before
+trying again; a success reply with no body is not a failure there, and it returns `None`. Such an
+exception carries a note saying so, in `__notes__` and printed with the traceback but not in
+`str(error)`; for a reply with no body or a JSON reply the call can't use, the
+`UnexpectedResponseError`'s message says so instead.
 
 With no `account_number`, a transfer names the default account. Once the listing is read, and
 before the transfer is sent, it raises `ValueError` when that account is an IRA or Robinhood

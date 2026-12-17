@@ -13,7 +13,7 @@ from tests.api_diff.surface import read_surface
 from tests.signature_check.baseline import ReadFailure, launch_child
 from tests.signature_check.child import main
 from tests.signature_check.conftest import SOURCE_BODY, method, param, sig, write_source
-from tests.signature_check.records import Export
+from tests.signature_check.records import CALLER_BUILT, Export
 
 pytestmark = pytest.mark.unit
 
@@ -25,6 +25,11 @@ __version__ = "4.0.0"
 
 class _State:
     pass
+
+
+class UnknownContract:
+    def __init__(self, state: _State) -> None:
+        self.state = state
 
 
 class Stream:
@@ -40,7 +45,7 @@ class AsyncClient:
     pass
 
 
-__all__ = ["Client", "AsyncClient", "Stream"]
+__all__ = ["Client", "AsyncClient", "UnknownContract", "Stream"]
 """
 
 
@@ -63,7 +68,7 @@ def test_a_written_source_reads_with_its_exports_methods_and_constructors(
         Export("AsyncClient", "client"),
         Export("Thing", "model"),
         Export("Oops", "exception"),
-        Export("Window", "type"),
+        Export("NoPrice", "type"),
         Export("Plain", "type"),
     )
     get_thing = (
@@ -78,14 +83,7 @@ def test_a_written_source_reads_with_its_exports_methods_and_constructors(
         method("AsyncClient", "get_thing", *get_thing, returns="Thing", coroutine=True),
     )
     assert read.constructors == (
-        sig(
-            "Oops",
-            "__init__",
-            param("message", annotation="str"),
-            param("code", "keyword-only", "0", "int"),
-            returns="None",
-        ),
-        sig("Window", "__init__", param("size", default="3", annotation="int"), returns="None"),
+        sig("NoPrice", "__init__", param("size", default="3", annotation="int"), returns="None"),
     )
     assert read.problems == ()
 
@@ -99,7 +97,7 @@ def test_a_constructor_annotation_naming_an_unexported_class_still_reads(
 
     assert read.constructors == (
         sig(
-            "Stream",
+            "UnknownContract",
             "__init__",
             param("state", annotation="<no stable text>"),
             returns="None",
@@ -107,8 +105,20 @@ def test_a_constructor_annotation_naming_an_unexported_class_still_reads(
     )
     assert len(read.problems) == 1
     assert read.problems[0].startswith(
-        "Stream.__init__: parameter state: annotation has no stable text: class "
+        "UnknownContract.__init__: parameter state: annotation has no stable text: class "
     )
+
+
+def test_a_constructor_of_a_class_callers_dont_build_is_not_read(tmp_path: Path) -> None:
+    # Stream's constructor takes a private type, as QuoteStream's does: it is neither read nor
+    # reported, though the same constructor on a caller-built class is.
+    source = write_source(tmp_path, UNEXPORTED_ANNOTATION)
+
+    read = launch_child(source)
+
+    assert Export("Stream", "type") in read.exports
+    assert "Stream" not in {c.owner for c in read.constructors}
+    assert not [p for p in read.problems if p.startswith("Stream.")]
 
 
 def test_a_problem_in_another_method_of_an_exported_class_is_not_kept(tmp_path: Path) -> None:
@@ -193,6 +203,15 @@ def test_the_installed_surface_is_the_one_the_diff_report_reader_reads() -> None
         )
         for m in expected.methods
     ]
+
+
+def test_the_installed_read_has_constructors_of_exactly_the_caller_built_types() -> None:
+    read = launch_child(None)
+
+    assert sorted(c.owner for c in read.constructors) == sorted(CALLER_BUILT)
+    # Nor does it keep a problem of another exported class's constructor, such as a stream's.
+    owners = {p.split(".__init__: ", 1)[0] for p in read.problems if ".__init__: " in p}
+    assert owners <= {*CALLER_BUILT, "Client", "AsyncClient"}
 
 
 def test_the_child_refuses_more_than_one_source(capsys: pytest.CaptureFixture[str]) -> None:

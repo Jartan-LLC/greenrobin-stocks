@@ -6,6 +6,8 @@ and every read of one option takes its contract from the first option found. Eve
 method of the area only reads, so ``NEVER_CALL`` is empty.
 """
 
+from typing import Literal, cast
+
 from greenrobin_stocks import OptionChain, OptionInstrument
 from tests.integration.cases import first, given
 from tests.integration.registry import CaseContext, NeverCall, ReadCase
@@ -31,45 +33,50 @@ def _expiration(option: OptionInstrument) -> str:
     return given(None if date is None else date.isoformat())
 
 
+def _option_type(option: OptionInstrument) -> Literal["call", "put"] | None:
+    """The option's type as the reads' annotation names it; the model types it ``str``."""
+    return cast('Literal["call", "put"] | None', option.type)
+
+
 def _instrument_data(ctx: CaseContext) -> object:
     o = first(ctx.source_value, OptionInstrument)
     return ctx.client.get_option_instrument_data(
-        given(o.chain_symbol), _expiration(o), given(o.strike_price), given(o.type)
+        given(o.chain_symbol), _expiration(o), given(o.strike_price), given(_option_type(o))
     )
 
 
 def _market_data(ctx: CaseContext) -> object:
     o = first(ctx.source_value, OptionInstrument)
     return ctx.client.get_option_market_data(
-        given(o.chain_symbol), _expiration(o), given(o.strike_price), given(o.type)
+        given(o.chain_symbol), _expiration(o), given(o.strike_price), given(_option_type(o))
     )
 
 
 def _historicals(ctx: CaseContext) -> object:
     o = first(ctx.source_value, OptionInstrument)
     return ctx.client.get_option_historicals(
-        given(o.chain_symbol), _expiration(o), given(o.strike_price), given(o.type)
+        given(o.chain_symbol), _expiration(o), given(o.strike_price), given(_option_type(o))
     )
 
 
 def _by_expiration(ctx: CaseContext) -> object:
     o = first(ctx.source_value, OptionInstrument)
     return ctx.client.find_options_by_expiration(
-        given(o.chain_symbol), _expiration(o), option_type=o.type
+        given(o.chain_symbol), _expiration(o), option_type=_option_type(o)
     )
 
 
 def _by_strike(ctx: CaseContext) -> object:
     o = first(ctx.source_value, OptionInstrument)
     return ctx.client.find_options_by_strike(
-        given(o.chain_symbol), given(o.strike_price), option_type=o.type
+        given(o.chain_symbol), given(o.strike_price), option_type=_option_type(o)
     )
 
 
 def _by_expiration_and_strike(ctx: CaseContext) -> object:
     o = first(ctx.source_value, OptionInstrument)
     return ctx.client.find_options_by_expiration_and_strike(
-        given(o.chain_symbol), _expiration(o), given(o.strike_price), option_type=o.type
+        given(o.chain_symbol), _expiration(o), given(o.strike_price), option_type=_option_type(o)
     )
 
 
@@ -79,7 +86,7 @@ def _by_profitability(ctx: CaseContext) -> object:
         given(o.chain_symbol),
         expiration_date=_expiration(o),
         strike_price=o.strike_price,
-        option_type=o.type,
+        option_type=_option_type(o),
     )
 
 

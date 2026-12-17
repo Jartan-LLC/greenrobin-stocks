@@ -26,12 +26,13 @@ from greenrobin_stocks._accounts import *  # noqa: F403 -- see the __all__ merge
 from greenrobin_stocks._banking import *  # noqa: F403
 from greenrobin_stocks._clients import AsyncClient, Client
 from greenrobin_stocks._core import (
-    REMOVED_NAMES,
+    REMOVED_NAMES as _REMOVED_NAMES,
     GreenrobinStocksError,
     LoginRequiredError,
     RemovedNameError,
-    check_exports,
+    check_exports as _check_exports,
 )
+from greenrobin_stocks._core.seam import set_public_module as _set_public_module
 from greenrobin_stocks._crypto import *  # noqa: F403
 from greenrobin_stocks._crypto_trading_api import *  # noqa: F403
 from greenrobin_stocks._documents import *  # noqa: F403
@@ -47,7 +48,13 @@ from greenrobin_stocks._stock_orders import *  # noqa: F403
 from greenrobin_stocks._streaming import *  # noqa: F403
 
 # Ordered, not sorted: the clients, the exceptions, then each slot's exports in slot order.
-__all__: list[str] = ["Client", "AsyncClient", "GreenrobinStocksError", "LoginRequiredError"]  # noqa: RUF022
+__all__: list[str] = [  # noqa: RUF022
+    "Client",
+    "AsyncClient",
+    "GreenrobinStocksError",
+    "LoginRequiredError",
+    "RemovedNameError",
+]
 _own = tuple(__all__)
 # Each slot's exports, in the form greenrobin_stocks._core.seam describes.
 __all__ += _request.__all__
@@ -66,19 +73,23 @@ __all__ += _streaming.__all__
 __all__ += _crypto_trading_api.__all__
 __all__ += _ipo.__all__
 
-check_exports(
+_check_exports(
     [
         ("greenrobin_stocks", globals(), _own),
         *((slot.__name__, vars(slot), slot.__all__) for slot in _clients.SLOTS),
     ]
 )
 del _own
+_set_public_module("greenrobin_stocks", globals(), __all__)
 
 # Hidden from type checkers, so a caller's checker still reports a removed name as unknown.
 if not TYPE_CHECKING:
 
     def __getattr__(name: str) -> object:
-        if name in REMOVED_NAMES:
+        if name in _REMOVED_NAMES:
             raise RemovedNameError(name)
         msg = f"module {__name__!r} has no attribute {name!r}"
         raise AttributeError(msg)
+
+
+del TYPE_CHECKING

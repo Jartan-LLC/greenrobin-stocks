@@ -14,6 +14,7 @@ from greenrobin_stocks._models.base import (
     text_field,
     timestamp_field,
 )
+from greenrobin_stocks._models.money import Money
 
 
 class CardTransaction(Model):
@@ -45,22 +46,6 @@ class StockLoanPayment(Model):
     """
 
 
-class InterestPaymentAmount(Model):
-    """The amount of one interest payment.
-
-    Attributes:
-        amount: The amount.
-        currency_code: The currency's code.
-        currency_id: The currency's id, a UUID.
-
-    Every other field Robinhood sends is in ``raw``.
-    """
-
-    amount: Decimal | None = number_field()
-    currency_code: str | None = text_field()
-    currency_id: str | None = id_field()
-
-
 class InterestPayment(Model):
     """One interest payment on uninvested cash.
 
@@ -88,7 +73,7 @@ class InterestPayment(Model):
     pay_date: datetime.datetime | None = timestamp_field()
     pay_period_start: datetime.datetime | None = timestamp_field()
     pay_period_end: datetime.datetime | None = timestamp_field()
-    amount: InterestPaymentAmount | None = model_field(InterestPaymentAmount)
+    amount: Money | None = model_field(Money)
 
 
 class MarginInterestCharge(Model):

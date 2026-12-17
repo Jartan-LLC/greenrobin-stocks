@@ -37,6 +37,7 @@ from greenrobin_stocks import (
     _streaming,
 )
 from greenrobin_stocks._core import MAX_MESSAGE_BYTES, REMOVED_NAMES, ClientState
+from greenrobin_stocks._core.seam import defined_in
 from greenrobin_stocks._market_data import Symbols
 from greenrobin_stocks._models.base import Model, declared_fields
 from greenrobin_stocks._streaming.protocol import KEEPALIVE_TIMEOUT, SILENT_SECONDS
@@ -208,7 +209,9 @@ def test_no_module_level_name_under_the_slot_is_a_removed_name(module: str):
     defined = {
         name
         for name, value in namespace.items()
-        if getattr(value, "__module__", module) == module and not name.startswith("__")
+        if (defined_in(value) if isinstance(value, type) else getattr(value, "__module__", module))
+        == module
+        and not name.startswith("__")
     }
 
     assert defined.isdisjoint(REMOVED_NAMES)

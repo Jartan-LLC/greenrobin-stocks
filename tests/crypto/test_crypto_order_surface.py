@@ -125,7 +125,7 @@ def test_each_order_method_has_its_signature(cls: type, name: str):
 
     assert [(p.name, p.kind, p.default) for p in parameters] == SIGNATURES[name]
     assert {p.name for p in parameters}.isdisjoint({"account_number", "jsonify", "info"})
-    assert "CryptoOrder | None" in str(signature.return_annotation)
+    assert signature.return_annotation is CryptoOrder
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -163,9 +163,7 @@ def test_each_docstring_warns_against_placing_the_order_twice(cls: type, name: s
 
     assert MAY_HAVE_BEEN_PLACED["docstring"] in doc
     returns = doc.split(" Returns: ", maxsplit=1)[1].split(" Raises: ", maxsplit=1)[0]
-    assert "``None`` when Robinhood accepted the order" in returns
-    assert "the order is placed" in returns
-    assert "Don't place it again." in returns
+    assert "None" not in returns
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

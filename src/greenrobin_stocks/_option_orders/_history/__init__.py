@@ -1,4 +1,4 @@
-"""Option order history, open orders and cancels, and the option-order vocabulary.
+"""Option order history and the option-order vocabulary.
 
 The vocabulary is what every option-order sub-package shares to address, read and build
 orders. Only the classes in ``__all__`` are exported from the package.

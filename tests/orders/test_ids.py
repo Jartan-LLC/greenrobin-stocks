@@ -10,10 +10,13 @@ from greenrobin_stocks._orders.ids import check_order_id, is_order_id
 
 pytestmark = pytest.mark.unit
 
-TYPE_MESSAGE = "order_id must be a string"
 VALUE_MESSAGE = "order_id must be one or more ASCII letters, digits or '-'"
 
-NOT_STR = [None, 7, b"a"]
+NOT_STR = [
+    pytest.param(None, "order_id must be a str, not NoneType", id="None"),
+    pytest.param(7, "order_id must be a str, not int", id="int"),
+    pytest.param(b"a", "order_id must be a str, not bytes", id="bytes"),
+]
 REFUSED = ["", "a/b", "%2e%2e", "a b", "a\n", "é"]
 ACCEPTED = ["0f6b4a5e-1c2d-4e3f-8a9b-0c1d2e3f4a5b", "a", "-", "ABC-123"]
 
@@ -21,13 +24,21 @@ ACCEPTED = ["0f6b4a5e-1c2d-4e3f-8a9b-0c1d2e3f4a5b", "a", "-", "ABC-123"]
 # check_order_id
 
 
-@pytest.mark.parametrize("value", NOT_STR)
-def test_a_non_str_raises_the_one_type_error_without_the_value(value: object):
+def test_an_int_raises_a_type_error_naming_its_type():
+    with pytest.raises(TypeError) as raised:
+        check_order_id(5)
+
+    assert str(raised.value) == "order_id must be a str, not int"
+
+
+# The exact message holds the argument's name and the value's type name only, which is the
+# proof that the value stays out of it: a repr check can't hold for None ("NoneType").
+@pytest.mark.parametrize(("value", "message"), NOT_STR)
+def test_a_non_str_raises_a_type_error_naming_its_type_not_its_value(value: object, message: str):
     with pytest.raises(TypeError) as raised:
         check_order_id(value)
 
-    assert str(raised.value) == TYPE_MESSAGE
-    assert repr(value) not in str(raised.value)
+    assert str(raised.value) == message
 
 
 @pytest.mark.parametrize("value", REFUSED)

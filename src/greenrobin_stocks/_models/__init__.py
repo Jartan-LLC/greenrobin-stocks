@@ -1,4 +1,4 @@
-"""The models package: the model base and field conversion.
+"""The models package: the model base, field conversion and the shared money model.
 
 It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It fills
 the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
@@ -7,8 +7,9 @@ by the contract ``greenrobin_stocks._core.seam`` states.
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
 from greenrobin_stocks._models.errors import UnreadableFieldError
+from greenrobin_stocks._models.money import Money
 
-__all__: list[str] = ["UnreadableFieldError"]
+__all__: list[str] = ["Money", "UnreadableFieldError"]
 
 CLIENT_DOC = ""
 

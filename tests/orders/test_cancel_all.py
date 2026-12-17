@@ -101,16 +101,13 @@ def _item(order_id: str | None, account: str | None = ACCOUNT) -> dict[str, Any]
     return {"id": order_id, "account": account}
 
 
-def _sorted(
-    items: Iterable[JSONValue], *, accounts: bool = True, keep_records: bool = True
-) -> OpenOrders[_Order]:
+def _sorted(items: Iterable[JSONValue], *, accounts: bool = True) -> OpenOrders[_Order]:
     return sort_open_orders(
         (((ACCOUNT,), item) for item in items),
         build=_build,
         order_id=_order_id,
         account=(lambda order: order.account) if accounts else None,
         listed=(ACCOUNT, OTHER) if accounts else (),
-        keep_records=keep_records,
     )
 
 
@@ -304,17 +301,17 @@ def test_unnamed_records_end_the_run_with_their_records_in_the_failure() -> None
     assert str(cause).endswith("open orders that can't be cancelled")
 
 
-def test_without_kept_records_an_unnamed_order_listed_twice_counts_once_and_has_no_body() -> None:
+def test_without_accounts_an_unnamed_order_listed_twice_counts_once_and_is_the_body_once() -> None:
     no_id = _item(None)
     area = _Area()
 
     with pytest.raises(CancelAllError) as raised:
-        _run(_sorted([no_id, dict(no_id)], accounts=False, keep_records=False), area, CRYPTO_NAMES)
+        _run(_sorted([no_id, dict(no_id)], accounts=False), area, CRYPTO_NAMES)
 
     assert raised.value.uncancelled == 1
     cause = raised.value.__cause__
     assert isinstance(cause, UnexpectedResponseError)
-    assert cause.body is None
+    assert cause.body == [no_id]
 
 
 def test_a_failed_cancel_is_the_cause_even_with_unnamed_orders() -> None:
@@ -341,12 +338,12 @@ def test_the_sort_keeps_two_equal_unnamed_records_once() -> None:
     assert list(open_orders.by_id) == ["a1"]
 
 
-def test_the_sort_counts_two_equal_unnamed_records_once_without_kept_records() -> None:
+def test_the_sort_keeps_two_equal_unnamed_records_once_without_accounts() -> None:
     no_id = _item(None)
 
-    open_orders = _sorted([no_id, dict(no_id), _item("a1")], keep_records=False)
+    open_orders = _sorted([no_id, dict(no_id), _item("a1")], accounts=False)
 
-    assert (open_orders.unnamed, open_orders.unnamed_records) == (1, None)
+    assert (open_orders.unnamed, open_orders.unnamed_records) == (1, (no_id,))
 
 
 def test_the_sort_tells_records_apart_by_their_json() -> None:

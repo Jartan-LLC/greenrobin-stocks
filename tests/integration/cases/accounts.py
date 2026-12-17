@@ -14,7 +14,7 @@ from typing import cast
 from greenrobin_stocks import (
     Dividend,
     Holding,
-    PortfolioHistoricalAmount,
+    Money,
     PortfolioHistoricalPoint,
     PortfolioHistoricalSeries,
     StockOrder,
@@ -50,7 +50,7 @@ class NoChosenLotSell(Exception):  # noqa: N818 -- the skip line names it as the
 
 def _held(point: PortfolioHistoricalPoint, name: str) -> bool:
     value = getattr(point, name)
-    if isinstance(value, PortfolioHistoricalAmount):
+    if isinstance(value, Money):
         return value.amount is not None
     return value is not None
 

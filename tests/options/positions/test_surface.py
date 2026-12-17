@@ -6,7 +6,7 @@ import re
 from collections.abc import Sequence
 from decimal import Decimal
 from inspect import Parameter
-from typing import Any, Literal, Unpack
+from typing import Any, Literal
 
 import pytest
 
@@ -17,10 +17,11 @@ from greenrobin_stocks import (
     OptionAggregatePositionLeg,
     OptionEvent,
     OptionHistoricalBar,
-    OptionHistoricalsKeywords,
     OptionPosition,
 )
+from greenrobin_stocks._market_data import Interval
 from greenrobin_stocks._options import _positions
+from greenrobin_stocks._options._positions.history import Bounds, Span
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import entries, raised
@@ -45,8 +46,10 @@ METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
             ("symbol", POSITIONAL, REQUIRED, str),
             ("expiration_date", POSITIONAL, REQUIRED, str | datetime.date),
             ("strike_price", POSITIONAL, REQUIRED, Decimal | str | int),
-            ("option_type", POSITIONAL, REQUIRED, str),
-            ("options", Parameter.VAR_KEYWORD, REQUIRED, Unpack[OptionHistoricalsKeywords]),
+            ("option_type", POSITIONAL, REQUIRED, Literal["call", "put"]),
+            ("interval", Parameter.KEYWORD_ONLY, "hour", Interval),
+            ("span", Parameter.KEYWORD_ONLY, "week", Span),
+            ("bounds", Parameter.KEYWORD_ONLY, "regular", Bounds),
         ],
         list[OptionHistoricalBar],
     ),
@@ -120,16 +123,6 @@ def test_historicals_refuse_info_and_a_positional_interval(client: Client, http:
     assert http.calls == []
 
 
-def test_the_keyword_class_has_three_optional_keys_typed_by_their_lists():
-    assert OptionHistoricalsKeywords.__optional_keys__ == {"interval", "span", "bounds"}
-    assert OptionHistoricalsKeywords.__required_keys__ == frozenset()
-    assert OptionHistoricalsKeywords.__annotations__ == {
-        "interval": Literal["5minute", "10minute", "hour", "day", "week"],
-        "span": Literal["day", "week", "year", "5year"],
-        "bounds": Literal["extended", "regular", "trading"],
-    }
-
-
 @pytest.mark.parametrize(
     "obj",
     [
@@ -137,7 +130,6 @@ def test_the_keyword_class_has_three_optional_keys_typed_by_their_lists():
         OptionAggregatePosition,
         OptionAggregatePositionLeg,
         OptionHistoricalBar,
-        OptionHistoricalsKeywords,
         *(getattr(mixin, name) for name in METHODS for mixin in (Client, AsyncClient)),
     ],
     ids=str,
@@ -146,11 +138,9 @@ def test_each_method_and_class_is_documented(obj: object):
     assert inspect.getdoc(obj)
 
 
-@pytest.mark.parametrize(
-    "obj", [Client.get_option_historicals, OptionHistoricalsKeywords], ids=["method", "class"]
-)
-def test_the_historicals_documentation_names_each_value_and_default(obj: object):
-    doc = inspect.getdoc(obj)
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+def test_the_historicals_documentation_names_each_value_and_default(cls: type[Any]):
+    doc = inspect.getdoc(cls.get_option_historicals)
     assert doc is not None
     for value in (
         "5minute",
@@ -166,8 +156,7 @@ def test_the_historicals_documentation_names_each_value_and_default(obj: object)
     ):
         assert f"``{value!r}``".replace("'", '"') in doc, value
     for name, default in (("interval", "hour"), ("span", "week"), ("bounds", "regular")):
-        # A key's own line, ``- ``name``:`` in the method's list, ``name:`` in Attributes.
-        line = rf"^\s*(- ``)?{name}(``)?: .*, default ``\"{default}\"``;"
+        line = rf"^\s*{name}: .*, default ``\"{default}\"``;"
         assert re.search(line, doc, re.MULTILINE), name
 
 

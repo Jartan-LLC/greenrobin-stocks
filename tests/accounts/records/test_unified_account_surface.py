@@ -14,6 +14,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._accounts._records import unified_account
 from greenrobin_stocks._core import REMOVED_NAMES, RemovedNameError
+from greenrobin_stocks._core.seam import defined_in
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import entries, raised
@@ -25,7 +26,6 @@ EXPORTS = [
     "UnifiedAccountEquities",
     "UnifiedAccountCrypto",
     "UnifiedAccountMarginHealth",
-    "UnifiedAccountMoney",
 ]
 RAISES = {
     "TypeError",
@@ -48,7 +48,8 @@ def test_the_models_are_exported_adjacent_in_order_from_both_namespaces():
     for name in EXPORTS:
         model = getattr(greenrobin_stocks, name)
         assert model is getattr(_records, name), name
-        assert model.__module__ == unified_account.__name__, name
+        assert defined_in(model) == unified_account.__name__, name
+        assert model.__module__ == greenrobin_stocks.__name__, name
 
 
 @pytest.mark.parametrize(("cls", "mixin"), [(Client, "SyncMethods"), (AsyncClient, "AsyncMethods")])

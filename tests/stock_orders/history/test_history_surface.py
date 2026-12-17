@@ -44,7 +44,7 @@ CALLS = [
     pytest.param("get_stock_order_info", ("synthetic-id",), id="get_stock_order_info"),
     pytest.param("find_stock_orders", (), id="find_stock_orders"),
 ]
-EXPORTS = ["StockOrder", "StockOrderExecution", "StockOrderNotional"]
+EXPORTS = ["StockOrder", "StockOrderExecution"]
 LIMITATIONS = Path(__file__).resolve().parents[2] / "examples" / "pages" / "limitations.md"
 
 
@@ -124,7 +124,7 @@ def test_the_models_are_exported_from_the_package_in_order():
 
 @pytest.mark.parametrize(
     "model",
-    [models.StockOrder, models.StockOrderExecution, models.StockOrderNotional],
+    [models.StockOrder, models.StockOrderExecution],
     ids=EXPORTS,
 )
 def test_each_models_docstring_lists_its_fields_and_raw(model: type[Model]):

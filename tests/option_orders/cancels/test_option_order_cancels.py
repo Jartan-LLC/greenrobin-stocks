@@ -20,7 +20,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._option_orders._history import cancels
+from greenrobin_stocks._option_orders._cancels import routines
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION
@@ -192,7 +192,9 @@ def test_a_refused_order_id_raises_and_sends_nothing(client: Client, http: HttpM
 def test_an_order_id_that_isnt_a_string_sends_nothing(
     client: Client, http: HttpMock, order_id: object
 ):
-    with pytest.raises(TypeError, match=r"^order_id must be a string$"):
+    with pytest.raises(
+        TypeError, match=rf"^order_id must be a str, not {type(order_id).__name__}$"
+    ):
         client.cancel_option_order(order_id)  # pyright: ignore[reportArgumentType]
 
     assert http.calls == []
@@ -493,14 +495,14 @@ def test_a_keyboard_interrupt_raised_inside_the_routine_stops_the_run_with_the_c
     ids = [order["id"] for order in orders]
     register_open_orders(http, *orders)
     http.post(f"{OPTION_ORDERS_URL}{ids[0]}/cancel/", json={})
-    real_send_cancel = cancels.send_cancel
+    real_send_cancel = routines.send_cancel
 
     def interrupted(state: ClientState, order_id: str) -> Routine[OptionOrder | None]:
         if order_id == ids[1]:
             raise KeyboardInterrupt
         return (yield from real_send_cancel(state, order_id))
 
-    monkeypatch.setattr(cancels, "send_cancel", interrupted)
+    monkeypatch.setattr(routines, "send_cancel", interrupted)
 
     with pytest.raises(KeyboardInterrupt) as raised:
         client.cancel_all_option_orders()
@@ -574,14 +576,16 @@ ONE_UNCANCELLED = (
 )
 
 
-def assert_counted_after_the_cancels(error: CancelAllError, cancelled: list[str]) -> None:
-    """``error`` reports one open order left uncancelled and no failed cancel."""
+def assert_counted_after_the_cancels(
+    error: CancelAllError, cancelled: list[str], record: object
+) -> None:
+    """``error`` reports one open order left uncancelled, ``record``, and no failed cancel."""
     assert (error.cancelled_ids, error.failed_ids, error.uncancelled) == (tuple(cancelled), (), 1)
     assert (error.method, error.url, error.status, error.body) == (
         "GET",
         OPTION_ORDERS_URL,
         None,
-        None,
+        [record],
     )
     assert str(error) == f"Cancel-all failed: GET {OPTION_ORDERS_URL}: {ONE_UNCANCELLED}"
     assert type(error.__cause__) is UnexpectedResponseError
@@ -592,15 +596,15 @@ def assert_counted_after_the_cancels(error: CancelAllError, cancelled: list[str]
 def test_an_open_order_with_no_id_is_counted_after_the_others_are_cancelled(
     client: Client, http: HttpMock
 ):
-    first, third = open_order(0), open_order(4)
-    register_open_orders(http, first, open_order_without_id(2), third)
+    first, without, third = open_order(0), open_order_without_id(2), open_order(4)
+    register_open_orders(http, first, without, third)
     for order in (first, third):
         http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
 
     with pytest.raises(CancelAllError) as raised:
         client.cancel_all_option_orders()
 
-    assert_counted_after_the_cancels(raised.value, [first["id"], third["id"]])
+    assert_counted_after_the_cancels(raised.value, [first["id"], third["id"]], without)
     assert requests(http) == [
         LISTING_REQUEST,
         WHOLE_READ,
@@ -653,21 +657,17 @@ UNREADABLE_OPEN = [*UNREADABLE, "not-an-object", "cancel-url", "id"]
 def test_an_unreadable_open_order_on_a_later_page_is_counted_after_the_others_are_cancelled(
     client: Client, http: HttpMock, kind: str
 ):
-    first, last = open_order(0), open_order(2)
+    first, unreadable, last = open_order(0), unreadable_open_item(kind), open_order(2)
     register_listing(http)
     http.get(OPTION_ORDERS_URL, query=account_query(), json=page(first, link=PAGE_2_URL))
-    http.get(
-        OPTION_ORDERS_URL,
-        query={"cursor": "synthetic-2"},
-        json=page(unreadable_open_item(kind), last),
-    )
+    http.get(OPTION_ORDERS_URL, query={"cursor": "synthetic-2"}, json=page(unreadable, last))
     for order in (first, last):
         http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
 
     with pytest.raises(CancelAllError) as raised:
         client.cancel_all_option_orders()
 
-    assert_counted_after_the_cancels(raised.value, [first["id"], last["id"]])
+    assert_counted_after_the_cancels(raised.value, [first["id"], last["id"]], unreadable)
     assert requests(http) == [
         LISTING_REQUEST,
         WHOLE_READ,

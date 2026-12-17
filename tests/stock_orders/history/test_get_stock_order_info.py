@@ -7,10 +7,10 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    Money,
     RequestRefusedError,
     StockOrder,
     StockOrderExecution,
-    StockOrderNotional,
 )
 from tests.conftest import HttpMock
 from tests.stock_orders.history.fixtures import ONE_ORDER_URL, one_order, requests
@@ -53,7 +53,7 @@ def test_one_order_is_read_with_one_get_of_its_url(client: Client, http: HttpMoc
     assert [e.price for e in order.executions] == [
         Decimal(e["price"]) for e in payload["executions"]
     ]
-    assert isinstance(order.executed_notional, StockOrderNotional)
+    assert isinstance(order.executed_notional, Money)
     assert requests(http) == [("GET", ONE_ORDER_URL, {})]
 
 
@@ -84,7 +84,9 @@ def test_an_order_id_that_would_change_the_path_is_refused_before_sending(
 def test_an_order_id_that_isnt_a_string_is_refused_before_sending(
     client: Client, http: HttpMock, order_id: object
 ):
-    with pytest.raises(TypeError, match=r"^order_id must be a string$"):
+    with pytest.raises(
+        TypeError, match=rf"^order_id must be a str, not {type(order_id).__name__}$"
+    ):
         client.get_stock_order_info(order_id)  # pyright: ignore[reportArgumentType] -- refused input
 
     assert http.calls == []

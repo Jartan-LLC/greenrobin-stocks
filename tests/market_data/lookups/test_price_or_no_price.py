@@ -49,7 +49,7 @@ def test_the_pick_names_the_field_select_price_raises_for(
     assert quotes.price_or_no_price(record, **options) == NoPrice("AAPL", field)
 
 
-@pytest.mark.parametrize("price_type", ["last_price", "", 5])
+@pytest.mark.parametrize("price_type", ["last_price", ""])
 def test_the_pick_refuses_a_bad_price_type_as_select_price_does(price_type: object):
     record = build(StockQuote, quote())
 

@@ -58,7 +58,6 @@ from greenrobin_stocks._accounts._records.unified_account import (
     UnifiedAccountCrypto as UnifiedAccountCrypto,
     UnifiedAccountEquities as UnifiedAccountEquities,
     UnifiedAccountMarginHealth as UnifiedAccountMarginHealth,
-    UnifiedAccountMoney as UnifiedAccountMoney,
 )
 from greenrobin_stocks._accounts._records.user_profiles import (
     BasicProfile as BasicProfile,
@@ -91,7 +90,6 @@ __all__: list[str] = [  # noqa: RUF022
     "UnifiedAccountEquities",
     "UnifiedAccountCrypto",
     "UnifiedAccountMarginHealth",
-    "UnifiedAccountMoney",
 ]
 
 CLIENT_DOC = ""

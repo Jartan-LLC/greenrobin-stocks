@@ -42,7 +42,6 @@ from tests.integration.final_gate.bank_link import (
     ANSWERED,
     LINKS_NOT_READ,
     NO_DEFAULT_NUMBER,
-    NO_RECORD,
     NO_SINGLE_DEFAULT,
     NO_SINGLE_LINK,
     NOT_DEFAULT_ANSWERED,
@@ -350,7 +349,14 @@ def test_an_approved_deposit_sends_one_post_to_the_gate_account_as_its_screen_sh
             f"{ACCOUNT_NOT_SHOWN}; {CHECK_HISTORY}",
             id="null",
         ),
-        pytest.param("", f"{NO_RECORD}; {CHECK_HISTORY}", id="empty-body"),
+        # An empty reply raises: the deposit may have been made
+        pytest.param(
+            "",
+            "unconfirmed, UnexpectedResponseError, status 201, the reply can't be read as a "
+            "BankTransfer (it has no body); the transfer may have been made: read the bank "
+            f"transfers before trying again; {CHECK_HISTORY}",
+            id="empty-body",
+        ),
     ],
 )
 def test_the_deposit_record_gives_its_outcome(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters

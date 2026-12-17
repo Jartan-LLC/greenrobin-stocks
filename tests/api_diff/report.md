@@ -166,6 +166,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `AsyncClient`: client
 - `GreenrobinStocksError`: exception
 - `LoginRequiredError`: exception
+- `RemovedNameError`: exception
 - `CancelAllError`: exception
 - `ConnectionFailedError`: exception
 - `RequestFailedError`: exception
@@ -174,6 +175,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `RetryLaterError`: exception
 - `UnexpectedResponseError`: exception
 - `UnreadableFieldError`: exception
+- `Money`: model
 - `FullLoginRequiredError`: exception
 - `LoginKind`: type
 - `LoginState`: type
@@ -234,11 +236,9 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `UnifiedAccountEquities`: model
 - `UnifiedAccountCrypto`: model
 - `UnifiedAccountMarginHealth`: model
-- `UnifiedAccountMoney`: model
 - `Holding`: model
 - `PortfolioHistoricalSeries`: model
 - `PortfolioHistoricalPoint`: model
-- `PortfolioHistoricalAmount`: model
 - `PortfolioHistoricalSpanSet`: model
 - `PortfolioHistoricalSpan`: model
 - `BankAccount`: model
@@ -247,7 +247,6 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `UnifiedTransfer`: model
 - `CardTransaction`: model
 - `StockLoanPayment`: model
-- `InterestPaymentAmount`: model
 - `InterestPayment`: model
 - `MarginInterestCharge`: model
 - `SubscriptionFeeRefund`: model
@@ -271,10 +270,8 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `OptionAggregatePosition`: model
 - `OptionAggregatePositionLeg`: model
 - `OptionHistoricalBar`: model
-- `OptionHistoricalsKeywords`: type
 - `StockOrder`: model
 - `StockOrderExecution`: model
-- `StockOrderNotional`: model
 - `OptionOrder`: model
 - `OptionOrderLeg`: model
 - `OptionOrderExecution`: model
@@ -293,7 +290,6 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `Watchlist`: model
 - `WatchlistItem`: model
 - `OptionWatchlistItem`: model
-- `OptionWatchlistPrice`: model
 - `WatchlistEdit`: model
 - `UnknownWatchlistError`: exception
 - `AmbiguousWatchlistError`: exception
@@ -360,23 +356,23 @@ Each public method of `Client`, its constructor included.
 - `Client.create_watchlist(name: str) -> Watchlist`
 - `Client.delete_symbols_from_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
 - `Client.delete_watchlist(name: str) -> Watchlist | None`
-- `Client.deposit_funds_to_robinhood_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer | None`
+- `Client.deposit_funds_to_robinhood_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer`
 - `Client.download_all_documents(*, doctype: str | None = None, dirpath: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> list[pathlib.Path]`
 - `Client.download_document(url: str, *, name: str | None = None, dirpath: str | os.PathLike[str] | None = None) -> pathlib.Path`
 - `Client.export_completed_crypto_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None) -> pathlib.Path`
 - `Client.export_completed_option_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
 - `Client.export_completed_stock_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
 - `Client.find_instrument_data(query: str) -> list[StockInstrument]`
-- `Client.find_options_by_expiration(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
-- `Client.find_options_by_expiration_and_strike(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
+- `Client.find_options_by_expiration(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, *, option_type: Literal['call', 'put'] | None = None) -> list[QuotedOption | UnknownSymbol]`
+- `Client.find_options_by_expiration_and_strike(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, *, option_type: Literal['call', 'put'] | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `Client.find_options_by_specific_profitability(input_symbols: str | collections.abc.Iterable[str], **options: Unpack[ProfitabilityKeywords]) -> list[QuotedOption | UnknownSymbol]`
-- `Client.find_options_by_strike(input_symbols: str | collections.abc.Iterable[str], strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
+- `Client.find_options_by_strike(input_symbols: str | collections.abc.Iterable[str], strike_price: decimal.Decimal | str | int, *, option_type: Literal['call', 'put'] | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `Client.find_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, **filters: object) -> list[StockOrder]`
-- `Client.find_tradable_options(symbol: str, *, expiration_date: str | datetime.date | None = None, strike_price: decimal.Decimal | str | int | None = None, option_type: str | None = None) -> list[OptionInstrument]`
+- `Client.find_tradable_options(symbol: str, *, expiration_date: str | datetime.date | None = None, strike_price: decimal.Decimal | str | int | None = None, option_type: Literal['call', 'put'] | None = None) -> list[OptionInstrument]`
 - `Client.get_aggregate_open_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
 - `Client.get_aggregate_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
 - `Client.get_all_accounts() -> list[Account]`
-- `Client.get_all_crypto_api_orders(*, created_at_start: str | datetime.date | None = None, created_at_end: str | datetime.date | None = None, updated_at_start: str | datetime.date | None = None, updated_at_end: str | datetime.date | None = None, symbol: str | None = None, side: str | None = None, order_type: str | None = None, state: str | None = None) -> list[CryptoApiOrder]`
+- `Client.get_all_crypto_api_orders(*, created_at_start: str | datetime.date | None = None, created_at_end: str | datetime.date | None = None, updated_at_start: str | datetime.date | None = None, updated_at_end: str | datetime.date | None = None, symbol: str | None = None, side: Literal['buy', 'sell'] | None = None, order_type: Literal['limit', 'market', 'stop_limit', 'stop_loss'] | None = None, state: Literal['open', 'canceled', 'partially_filled', 'filled', 'failed'] | None = None) -> list[CryptoApiOrder]`
 - `Client.get_all_crypto_orders() -> list[CryptoOrder]`
 - `Client.get_all_event_contract_orders() -> list[EventContractOrder]`
 - `Client.get_all_event_contract_positions() -> list[EventContractPosition]`
@@ -398,14 +394,14 @@ Each public method of `Client`, its constructor included.
 - `Client.get_closed_tax_lots(order_id: str, *, account_number: str | None = None) -> list[ClosedTaxLot]`
 - `Client.get_crypto_api_account() -> CryptoApiAccount`
 - `Client.get_crypto_api_best_bid_ask(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiBidAsk | UnknownSymbol]`
-- `Client.get_crypto_api_estimated_price(symbol: str, quantity: decimal.Decimal | str | int, side: str) -> CryptoApiEstimatedPrice`
+- `Client.get_crypto_api_estimated_price(symbol: str, quantity: decimal.Decimal | str | int, side: Literal['bid', 'ask']) -> CryptoApiEstimatedPrice`
 - `Client.get_crypto_api_holdings() -> list[CryptoApiHolding]`
 - `Client.get_crypto_api_order_info(order_id: str) -> CryptoApiOrder`
 - `Client.get_crypto_api_raw(path: str) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`
 - `Client.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
 - `Client.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`
 - `Client.get_crypto_currency_pairs() -> list[CurrencyPair]`
-- `Client.get_crypto_historicals(symbol: str, *, interval: str = 'hour', span: str = 'week', bounds: str = '24_7') -> list[CryptoHistoricalBar]`
+- `Client.get_crypto_historicals(symbol: str, *, interval: Literal['minute', '15second', '5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['hour', 'day', 'week', 'month', '3month', 'year', '5year'] = 'week', bounds: Literal['24_7', 'extended', 'regular', 'trading'] = '24_7') -> list[CryptoHistoricalBar]`
 - `Client.get_crypto_id(symbol: str) -> str`
 - `Client.get_crypto_info(symbol: str) -> CurrencyPair`
 - `Client.get_crypto_info_by_id(crypto_id: str) -> CurrencyPair`
@@ -450,10 +446,10 @@ Each public method of `Client`, its constructor included.
 - `Client.get_open_crypto_positions() -> list[CryptoPosition]`
 - `Client.get_open_option_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionPosition]`
 - `Client.get_open_stock_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockPosition]`
-- `Client.get_option_historicals(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str, **options: Unpack[OptionHistoricalsKeywords]) -> list[OptionHistoricalBar]`
-- `Client.get_option_instrument_data(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str) -> OptionInstrument`
+- `Client.get_option_historicals(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: Literal['call', 'put'], *, interval: Literal['5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['day', 'week', 'year', '5year'] = 'week', bounds: Literal['extended', 'regular', 'trading'] = 'regular') -> list[OptionHistoricalBar]`
+- `Client.get_option_instrument_data(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: Literal['call', 'put']) -> OptionInstrument`
 - `Client.get_option_instrument_data_by_id(option_id: str) -> OptionInstrument`
-- `Client.get_option_market_data(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str) -> list[OptionQuote | UnknownSymbol]`
+- `Client.get_option_market_data(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: Literal['call', 'put']) -> list[OptionQuote | UnknownSymbol]`
 - `Client.get_option_market_data_by_id(option_id: str) -> OptionQuote`
 - `Client.get_option_order_info(order_id: str) -> OptionOrder`
 - `Client.get_option_watchlist_by_name(name: str) -> list[OptionWatchlistItem]`
@@ -472,7 +468,7 @@ Each public method of `Client`, its constructor included.
 - `Client.get_subscription_fees() -> list[SubscriptionFee]`
 - `Client.get_symbol_by_url(url: str) -> str`
 - `Client.get_tax_lots(symbol: str, *, account_number: str | collections.abc.Sequence[str] | None = None) -> list[TaxLot]`
-- `Client.get_top_movers_sp500(direction: str) -> list[Mover]`
+- `Client.get_top_movers_sp500(direction: Literal['up', 'down']) -> list[Mover]`
 - `Client.get_total_dividends(*, account_number: str | collections.abc.Sequence[str] | None = None) -> decimal.Decimal`
 - `Client.get_unified_transfers() -> list[UnifiedTransfer]`
 - `Client.get_watchlist_by_name(name: str) -> list[WatchlistItem]`
@@ -491,10 +487,10 @@ Each public method of `Client`, its constructor included.
 - `Client.login_with_tokens(*, access_token: str | None = None, refresh_token: str | None = None, device_token: str | None = None, token_type: str = 'Bearer') -> None`
 - `Client.logout() -> None`
 - `Client.order(symbol: str, quantity: decimal.Decimal | str | int, side: str, *, limit_price: decimal.Decimal | str | int | None = None, stop_price: decimal.Decimal | str | int | None = None, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
-- `Client.order_buy_crypto_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `Client.order_buy_crypto_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `Client.order_buy_crypto_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `Client.order_buy_crypto_limit_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
+- `Client.order_buy_crypto_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `Client.order_buy_crypto_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `Client.order_buy_crypto_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `Client.order_buy_crypto_limit_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
 - `Client.order_buy_fractional_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_buy_fractional_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_buy_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
@@ -508,7 +504,7 @@ Each public method of `Client`, its constructor included.
 - `Client.order_buy_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_buy_stop_loss(symbol: str, quantity: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_buy_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
-- `Client.order_crypto(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, *, amount_in: str = 'quantity', limit_price: decimal.Decimal | str | int | None = None, time_in_force: str = 'gtc') -> CryptoOrder | None`
+- `Client.order_crypto(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, *, amount_in: str = 'quantity', limit_price: decimal.Decimal | str | int | None = None, time_in_force: str = 'gtc') -> CryptoOrder`
 - `Client.order_crypto_api_limit(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, limit_price: decimal.Decimal | str | int, *, amount_in: str = 'quantity', client_order_id: str | None = None) -> CryptoApiOrder`
 - `Client.order_crypto_api_market(symbol: str, quantity: decimal.Decimal | str | int, side: str, *, client_order_id: str | None = None) -> CryptoApiOrder`
 - `Client.order_crypto_api_stop_limit(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, amount_in: str = 'quantity', time_in_force: str = 'gtc', client_order_id: str | None = None) -> CryptoApiOrder`
@@ -516,10 +512,10 @@ Each public method of `Client`, its constructor included.
 - `Client.order_option_credit_spread(symbol: str, quantity: decimal.Decimal | str | int, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `Client.order_option_debit_spread(symbol: str, quantity: decimal.Decimal | str | int, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `Client.order_option_spread(symbol: str, quantity: decimal.Decimal | str | int, direction: str, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `Client.order_sell_crypto_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `Client.order_sell_crypto_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `Client.order_sell_crypto_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `Client.order_sell_crypto_limit_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
+- `Client.order_sell_crypto_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `Client.order_sell_crypto_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `Client.order_sell_crypto_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `Client.order_sell_crypto_limit_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
 - `Client.order_sell_fractional_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_sell_fractional_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_sell_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
@@ -545,7 +541,7 @@ Each public method of `Client`, its constructor included.
 - `Client.stream_quotes(input_symbols: str | collections.abc.Iterable[str]) -> QuoteStream`
 - `Client.transfer_funds_between_accounts(amount: decimal.Decimal | str | int, *, from_account_number: str, to_account_number: str) -> InternalTransfer`
 - `Client.unlink_bank_account(bank_id: str) -> BankAccount | None`
-- `Client.withdraw_funds_to_bank_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer | None`
+- `Client.withdraw_funds_to_bank_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer`
 
 ## AsyncClient
 
@@ -568,23 +564,23 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.create_watchlist(name: str) -> Watchlist`
 - `async AsyncClient.delete_symbols_from_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
 - `async AsyncClient.delete_watchlist(name: str) -> Watchlist | None`
-- `async AsyncClient.deposit_funds_to_robinhood_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer | None`
+- `async AsyncClient.deposit_funds_to_robinhood_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer`
 - `async AsyncClient.download_all_documents(*, doctype: str | None = None, dirpath: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> list[pathlib.Path]`
 - `async AsyncClient.download_document(url: str, *, name: str | None = None, dirpath: str | os.PathLike[str] | None = None) -> pathlib.Path`
 - `async AsyncClient.export_completed_crypto_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None) -> pathlib.Path`
 - `async AsyncClient.export_completed_option_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
 - `async AsyncClient.export_completed_stock_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
 - `async AsyncClient.find_instrument_data(query: str) -> list[StockInstrument]`
-- `async AsyncClient.find_options_by_expiration(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
-- `async AsyncClient.find_options_by_expiration_and_strike(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
+- `async AsyncClient.find_options_by_expiration(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, *, option_type: Literal['call', 'put'] | None = None) -> list[QuotedOption | UnknownSymbol]`
+- `async AsyncClient.find_options_by_expiration_and_strike(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, *, option_type: Literal['call', 'put'] | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `async AsyncClient.find_options_by_specific_profitability(input_symbols: str | collections.abc.Iterable[str], **options: Unpack[ProfitabilityKeywords]) -> list[QuotedOption | UnknownSymbol]`
-- `async AsyncClient.find_options_by_strike(input_symbols: str | collections.abc.Iterable[str], strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
+- `async AsyncClient.find_options_by_strike(input_symbols: str | collections.abc.Iterable[str], strike_price: decimal.Decimal | str | int, *, option_type: Literal['call', 'put'] | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `async AsyncClient.find_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, **filters: object) -> list[StockOrder]`
-- `async AsyncClient.find_tradable_options(symbol: str, *, expiration_date: str | datetime.date | None = None, strike_price: decimal.Decimal | str | int | None = None, option_type: str | None = None) -> list[OptionInstrument]`
+- `async AsyncClient.find_tradable_options(symbol: str, *, expiration_date: str | datetime.date | None = None, strike_price: decimal.Decimal | str | int | None = None, option_type: Literal['call', 'put'] | None = None) -> list[OptionInstrument]`
 - `async AsyncClient.get_aggregate_open_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
 - `async AsyncClient.get_aggregate_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
 - `async AsyncClient.get_all_accounts() -> list[Account]`
-- `async AsyncClient.get_all_crypto_api_orders(*, created_at_start: str | datetime.date | None = None, created_at_end: str | datetime.date | None = None, updated_at_start: str | datetime.date | None = None, updated_at_end: str | datetime.date | None = None, symbol: str | None = None, side: str | None = None, order_type: str | None = None, state: str | None = None) -> list[CryptoApiOrder]`
+- `async AsyncClient.get_all_crypto_api_orders(*, created_at_start: str | datetime.date | None = None, created_at_end: str | datetime.date | None = None, updated_at_start: str | datetime.date | None = None, updated_at_end: str | datetime.date | None = None, symbol: str | None = None, side: Literal['buy', 'sell'] | None = None, order_type: Literal['limit', 'market', 'stop_limit', 'stop_loss'] | None = None, state: Literal['open', 'canceled', 'partially_filled', 'filled', 'failed'] | None = None) -> list[CryptoApiOrder]`
 - `async AsyncClient.get_all_crypto_orders() -> list[CryptoOrder]`
 - `async AsyncClient.get_all_event_contract_orders() -> list[EventContractOrder]`
 - `async AsyncClient.get_all_event_contract_positions() -> list[EventContractPosition]`
@@ -606,14 +602,14 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_closed_tax_lots(order_id: str, *, account_number: str | None = None) -> list[ClosedTaxLot]`
 - `async AsyncClient.get_crypto_api_account() -> CryptoApiAccount`
 - `async AsyncClient.get_crypto_api_best_bid_ask(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiBidAsk | UnknownSymbol]`
-- `async AsyncClient.get_crypto_api_estimated_price(symbol: str, quantity: decimal.Decimal | str | int, side: str) -> CryptoApiEstimatedPrice`
+- `async AsyncClient.get_crypto_api_estimated_price(symbol: str, quantity: decimal.Decimal | str | int, side: Literal['bid', 'ask']) -> CryptoApiEstimatedPrice`
 - `async AsyncClient.get_crypto_api_holdings() -> list[CryptoApiHolding]`
 - `async AsyncClient.get_crypto_api_order_info(order_id: str) -> CryptoApiOrder`
 - `async AsyncClient.get_crypto_api_raw(path: str) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`
 - `async AsyncClient.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
 - `async AsyncClient.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`
 - `async AsyncClient.get_crypto_currency_pairs() -> list[CurrencyPair]`
-- `async AsyncClient.get_crypto_historicals(symbol: str, *, interval: str = 'hour', span: str = 'week', bounds: str = '24_7') -> list[CryptoHistoricalBar]`
+- `async AsyncClient.get_crypto_historicals(symbol: str, *, interval: Literal['minute', '15second', '5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['hour', 'day', 'week', 'month', '3month', 'year', '5year'] = 'week', bounds: Literal['24_7', 'extended', 'regular', 'trading'] = '24_7') -> list[CryptoHistoricalBar]`
 - `async AsyncClient.get_crypto_id(symbol: str) -> str`
 - `async AsyncClient.get_crypto_info(symbol: str) -> CurrencyPair`
 - `async AsyncClient.get_crypto_info_by_id(crypto_id: str) -> CurrencyPair`
@@ -658,10 +654,10 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_open_crypto_positions() -> list[CryptoPosition]`
 - `async AsyncClient.get_open_option_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionPosition]`
 - `async AsyncClient.get_open_stock_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockPosition]`
-- `async AsyncClient.get_option_historicals(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str, **options: Unpack[OptionHistoricalsKeywords]) -> list[OptionHistoricalBar]`
-- `async AsyncClient.get_option_instrument_data(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str) -> OptionInstrument`
+- `async AsyncClient.get_option_historicals(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: Literal['call', 'put'], *, interval: Literal['5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['day', 'week', 'year', '5year'] = 'week', bounds: Literal['extended', 'regular', 'trading'] = 'regular') -> list[OptionHistoricalBar]`
+- `async AsyncClient.get_option_instrument_data(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: Literal['call', 'put']) -> OptionInstrument`
 - `async AsyncClient.get_option_instrument_data_by_id(option_id: str) -> OptionInstrument`
-- `async AsyncClient.get_option_market_data(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str) -> list[OptionQuote | UnknownSymbol]`
+- `async AsyncClient.get_option_market_data(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: Literal['call', 'put']) -> list[OptionQuote | UnknownSymbol]`
 - `async AsyncClient.get_option_market_data_by_id(option_id: str) -> OptionQuote`
 - `async AsyncClient.get_option_order_info(order_id: str) -> OptionOrder`
 - `async AsyncClient.get_option_watchlist_by_name(name: str) -> list[OptionWatchlistItem]`
@@ -680,7 +676,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_subscription_fees() -> list[SubscriptionFee]`
 - `async AsyncClient.get_symbol_by_url(url: str) -> str`
 - `async AsyncClient.get_tax_lots(symbol: str, *, account_number: str | collections.abc.Sequence[str] | None = None) -> list[TaxLot]`
-- `async AsyncClient.get_top_movers_sp500(direction: str) -> list[Mover]`
+- `async AsyncClient.get_top_movers_sp500(direction: Literal['up', 'down']) -> list[Mover]`
 - `async AsyncClient.get_total_dividends(*, account_number: str | collections.abc.Sequence[str] | None = None) -> decimal.Decimal`
 - `async AsyncClient.get_unified_transfers() -> list[UnifiedTransfer]`
 - `async AsyncClient.get_watchlist_by_name(name: str) -> list[WatchlistItem]`
@@ -699,10 +695,10 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.login_with_tokens(*, access_token: str | None = None, refresh_token: str | None = None, device_token: str | None = None, token_type: str = 'Bearer') -> None`
 - `async AsyncClient.logout() -> None`
 - `async AsyncClient.order(symbol: str, quantity: decimal.Decimal | str | int, side: str, *, limit_price: decimal.Decimal | str | int | None = None, stop_price: decimal.Decimal | str | int | None = None, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
-- `async AsyncClient.order_buy_crypto_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `async AsyncClient.order_buy_crypto_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `async AsyncClient.order_buy_crypto_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `async AsyncClient.order_buy_crypto_limit_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
+- `async AsyncClient.order_buy_crypto_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `async AsyncClient.order_buy_crypto_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `async AsyncClient.order_buy_crypto_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `async AsyncClient.order_buy_crypto_limit_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
 - `async AsyncClient.order_buy_fractional_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_buy_fractional_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_buy_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
@@ -716,7 +712,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.order_buy_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_buy_stop_loss(symbol: str, quantity: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_buy_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
-- `async AsyncClient.order_crypto(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, *, amount_in: str = 'quantity', limit_price: decimal.Decimal | str | int | None = None, time_in_force: str = 'gtc') -> CryptoOrder | None`
+- `async AsyncClient.order_crypto(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, *, amount_in: str = 'quantity', limit_price: decimal.Decimal | str | int | None = None, time_in_force: str = 'gtc') -> CryptoOrder`
 - `async AsyncClient.order_crypto_api_limit(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, limit_price: decimal.Decimal | str | int, *, amount_in: str = 'quantity', client_order_id: str | None = None) -> CryptoApiOrder`
 - `async AsyncClient.order_crypto_api_market(symbol: str, quantity: decimal.Decimal | str | int, side: str, *, client_order_id: str | None = None) -> CryptoApiOrder`
 - `async AsyncClient.order_crypto_api_stop_limit(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, amount_in: str = 'quantity', time_in_force: str = 'gtc', client_order_id: str | None = None) -> CryptoApiOrder`
@@ -724,10 +720,10 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.order_option_credit_spread(symbol: str, quantity: decimal.Decimal | str | int, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `async AsyncClient.order_option_debit_spread(symbol: str, quantity: decimal.Decimal | str | int, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `async AsyncClient.order_option_spread(symbol: str, quantity: decimal.Decimal | str | int, direction: str, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `async AsyncClient.order_sell_crypto_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `async AsyncClient.order_sell_crypto_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `async AsyncClient.order_sell_crypto_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
-- `async AsyncClient.order_sell_crypto_limit_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder | None`
+- `async AsyncClient.order_sell_crypto_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `async AsyncClient.order_sell_crypto_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `async AsyncClient.order_sell_crypto_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
+- `async AsyncClient.order_sell_crypto_limit_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, time_in_force: str = 'gtc') -> CryptoOrder`
 - `async AsyncClient.order_sell_fractional_by_price(symbol: str, amount_in_dollars: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_sell_fractional_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_sell_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
@@ -753,4 +749,4 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.stream_quotes(input_symbols: str | collections.abc.Iterable[str]) -> AsyncQuoteStream`
 - `async AsyncClient.transfer_funds_between_accounts(amount: decimal.Decimal | str | int, *, from_account_number: str, to_account_number: str) -> InternalTransfer`
 - `async AsyncClient.unlink_bank_account(bank_id: str) -> BankAccount | None`
-- `async AsyncClient.withdraw_funds_to_bank_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer | None`
+- `async AsyncClient.withdraw_funds_to_bank_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer`

@@ -20,7 +20,7 @@ import heapq
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, NamedTuple, TypeVar
+from typing import Final, Literal, NamedTuple, TypeVar, cast
 
 from greenrobin_stocks import (
     Client,
@@ -577,7 +577,9 @@ def pick_leg(client: Client, role: str, bought: OptionInstrument) -> Pick:
 
     def pick() -> Pick:
         found = client.find_options_by_expiration(
-            contract.symbol, contract.expiration_date, option_type=contract.option_type
+            contract.symbol,
+            contract.expiration_date,
+            option_type=cast('Literal["call", "put"]', contract.option_type),
         )
         quoted = [result for result in found if isinstance(result, QuotedOption)]
         own = [result for result in quoted if result.option.id == bought.id]

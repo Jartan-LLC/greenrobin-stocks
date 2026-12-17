@@ -21,15 +21,17 @@ class NoContractAccountError(GreenrobinStocksError):
 
     Example:
         >>> from greenrobin_stocks import NoContractAccountError
-        >>> error = NoContractAccountError(product="futures")
-        >>> error.product
-        'futures'
-        >>> str(error)
-        'this login has no futures account: open one in Robinhood before trading futures'
+        >>> try:
+        ...     rh.cancel_futures_order("f0f0f0f0-0000-4000-8000-0000000000d1")
+        ... except NoContractAccountError as error:
+        ...     print(error.product)
+        ...     print(error)
+        futures
+        this login has no futures account: open one in Robinhood before trading futures
 
     Attributes:
-        product: The product whose account is missing. Its type names both products, but
-            only ``"futures"`` is raised today, by ``cancel_futures_order``.
+        product: The product whose account is missing. Its type names both products;
+            ``cancel_futures_order`` raises it with ``"futures"``.
     """
 
     def __init__(self, *, product: Product) -> None:

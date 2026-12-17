@@ -194,9 +194,12 @@ _ACCOUNT_COLLECTIONS = frozenset(
 )
 
 
+def _is_order_method(judged: _Judged) -> bool:
+    return judged.name == "order" or judged.name.startswith("order_")
+
+
 def _is_account_method(judged: _Judged) -> bool:
-    name = judged.name
-    is_order = (name == "order" or name.startswith("order_")) and "crypto" not in name
+    is_order = _is_order_method(judged) and "crypto" not in judged.name
     takes_account = any(p.name == "account_number" for p in judged.parameters)
     return is_order or (_is_public(judged) and takes_account)
 
@@ -218,6 +221,80 @@ def _check_account_number(judged: _Judged) -> Iterator[_Violation]:
             yield _Violation(_Part.PARAMETER_ANNOTATION, name, detail)
     elif parameter.annotation != str | None:
         yield _Violation(_Part.PARAMETER_ANNOTATION, name, "is not annotated str | None")
+
+
+# The choice arguments: the one list a new choice argument (A-7's sense) must join.
+_CHOICE_PARAMETERS = frozenset(
+    {
+        "amount_in",
+        "bounds",
+        "credit_or_debit",
+        "direction",
+        "interval",
+        "market_hours",
+        "option_type",
+        "order_type",
+        "position_effect",
+        "price_type",
+        "side",
+        "span",
+        "state",
+        "time_in_force",
+        "trail_type",
+        "type_profit",
+    }
+)
+
+
+def _check_choice_annotations(judged: _Judged) -> Iterator[_Violation]:
+    is_order = _is_order_method(judged)
+    for parameter in judged.parameters:
+        if parameter.name in _CHOICE_PARAMETERS:
+            detail = _choice_annotation_fault(parameter.annotation, is_order=is_order)
+            if detail is not None:
+                yield _Violation(_Part.PARAMETER_ANNOTATION, parameter.name, detail)
+        elif parameter.kind is inspect.Parameter.VAR_KEYWORD:
+            yield from _check_keyword_choices(parameter, is_order=is_order)
+
+
+def _check_keyword_choices(parameter: inspect.Parameter, *, is_order: bool) -> Iterator[_Violation]:
+    """Judge each choice key of a ``**kwargs: Unpack[TypedDict]`` parameter."""
+    if typing.get_origin(parameter.annotation) is not typing.Unpack:
+        return
+    keywords = typing.get_args(parameter.annotation)[0]
+    try:
+        hints = typing.get_type_hints(keywords)
+    except Exception as exc:
+        detail = f"cannot resolve its keys' annotations: {type(exc).__name__}: {exc}"
+        yield _Violation(_Part.PARAMETER_ANNOTATION, parameter.name, detail)
+        return
+    for key, annotation in hints.items():
+        if key in _CHOICE_PARAMETERS:
+            fault = _choice_annotation_fault(annotation, is_order=is_order)
+            if fault is not None:
+                detail = f"key {key!r} {fault}"
+                yield _Violation(_Part.PARAMETER_ANNOTATION, parameter.name, detail)
+
+
+def _choice_annotation_fault(annotation: object, *, is_order: bool) -> str | None:
+    """Why a choice's annotation breaks A-8, or ``None`` when it follows it."""
+    if is_order:
+        return None if annotation is str else "is not annotated str, as an order's choice is"
+    members = (
+        typing.get_args(annotation)
+        if typing.get_origin(annotation) in (typing.Union, types.UnionType)
+        else (annotation,)
+    )
+    choices = [member for member in members if member is not types.NoneType]
+    if len(choices) == 1 and _is_str_literal(choices[0]):
+        return None
+    return "is not annotated with one Literal of its values, as a read's choice is"
+
+
+def _is_str_literal(annotation: object) -> bool:
+    return typing.get_origin(annotation) is typing.Literal and all(
+        isinstance(value, str) for value in typing.get_args(annotation)
+    )
 
 
 def _without_metadata(annotation: object) -> object:
@@ -401,6 +478,13 @@ _RULES: tuple[_Rule, ...] = (
         ),
         applies=_is_account_method,
         check=_check_account_number,
+    ),
+    _Rule(
+        id="A-8",
+        title="A read's choice is a Literal, an order's a str",
+        parts=(_Part.PARAMETER_ANNOTATION,),
+        applies=_is_public,
+        check=_check_choice_annotations,
     ),
     _Rule(
         id="R-2",

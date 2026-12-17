@@ -17,8 +17,13 @@ class UnknownWatchlistError(GreenrobinStocksError):
 
     Example:
         >>> from greenrobin_stocks import UnknownWatchlistError
-        >>> str(UnknownWatchlistError("Tech"))
-        "no watchlist is named 'Tech'"
+        >>> try:
+        ...     rh.get_watchlist_by_name("Tech")
+        ... except UnknownWatchlistError as error:
+        ...     print(error.name)
+        ...     print(error)
+        Tech
+        no watchlist is named 'Tech'
 
     Attributes:
         name: The name asked for.
@@ -41,8 +46,13 @@ class AmbiguousWatchlistError(GreenrobinStocksError):
 
     Example:
         >>> from greenrobin_stocks import AmbiguousWatchlistError
-        >>> str(AmbiguousWatchlistError("Tech"))
-        "several watchlists are named 'Tech'"
+        >>> try:
+        ...     rh.get_watchlist_by_name("Tech")
+        ... except AmbiguousWatchlistError as error:
+        ...     print(error.name)
+        ...     print(error)
+        Tech
+        several watchlists are named 'Tech'
 
     Attributes:
         name: The name asked for.
@@ -71,9 +81,19 @@ class WatchlistKindError(GreenrobinStocksError):
 
     Example:
         >>> from greenrobin_stocks import WatchlistKindError
-        >>> print(WatchlistKindError("Opts", options=True))
+        >>> try:
+        ...     rh.get_watchlist_by_name("Opts")
+        ... except WatchlistKindError as error:
+        ...     print((error.name, error.options))
+        ...     print(error)
+        ('Opts', True)
         the watchlist 'Opts' is an options watchlist; read it with get_option_watchlist_by_name (the library doesn't edit its items)
-        >>> print(WatchlistKindError("Tech", options=False))
+        >>> try:
+        ...     rh.get_option_watchlist_by_name("Tech")
+        ... except WatchlistKindError as error:
+        ...     print((error.name, error.options))
+        ...     print(error)
+        ('Tech', False)
         the watchlist 'Tech' isn't an options watchlist; read it with get_watchlist_by_name
 
     Attributes:
@@ -109,7 +129,12 @@ class UnknownSymbolsError(GreenrobinStocksError):
 
     Example:
         >>> from greenrobin_stocks import UnknownSymbolsError
-        >>> print(UnknownSymbolsError(["ZZZZ"]))
+        >>> try:
+        ...     rh.post_symbols_to_watchlist(["ZZZZ"], name="Tech")
+        ... except UnknownSymbolsError as error:
+        ...     print(error.symbols)
+        ...     print(error)
+        ('ZZZZ',)
         Robinhood doesn't know the symbols 'ZZZZ'; the watchlist was not changed
 
     Attributes:

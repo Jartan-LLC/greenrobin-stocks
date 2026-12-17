@@ -1,6 +1,7 @@
 """The market methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
 
 import datetime
+from typing import Literal, TypeAlias
 
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._market_data._markets.models import Market, MarketHours, Mover
@@ -12,6 +13,8 @@ from greenrobin_stocks._market_data._markets.reads import (
     today_hours,
     top_movers_sp500,
 )
+
+MoverDirection: TypeAlias = Literal["up", "down"]
 
 
 class SyncMethods(SyncCore):
@@ -145,7 +148,7 @@ class SyncMethods(SyncCore):
         """
         return self._run(next_open_hours_after_date(self._state, market, date))
 
-    def get_top_movers_sp500(self, direction: str) -> list[Mover]:
+    def get_top_movers_sp500(self, direction: MoverDirection) -> list[Mover]:
         """Read the S&P 500's biggest movers up or down, every page of them.
 
         Sends one request per page of ``midlands/movers/sp500/?direction=``.
@@ -296,7 +299,7 @@ class AsyncMethods(AsyncCore):
         """
         return await self._run(next_open_hours_after_date(self._state, market, date))
 
-    async def get_top_movers_sp500(self, direction: str) -> list[Mover]:
+    async def get_top_movers_sp500(self, direction: MoverDirection) -> list[Mover]:
         """Read the S&P 500's biggest movers up or down, every page of them.
 
         Sends one request per page of ``midlands/movers/sp500/?direction=``.
