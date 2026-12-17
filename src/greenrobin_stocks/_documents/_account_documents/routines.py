@@ -114,27 +114,27 @@ def download_one(
     state: ClientState,
     url: str,
     *,
-    name: str | None,
-    dirpath: str | os.PathLike[str] | None,
+    file_name: str | None,
+    dir_path: str | os.PathLike[str] | None,
 ) -> Routine[Path]:
-    """Save the document at ``url`` as ``<name>.pdf`` in ``dirpath`` and return its path.
+    """Save the document at ``url`` as ``<file_name>.pdf`` in ``dir_path`` and return its path.
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
         ValueError: An empty input, a ``url`` that isn't ``https`` on a Robinhood host, no
-            ``name`` and nothing in ``url`` to name the file from, or a name ending in a
+            ``file_name`` and nothing in ``url`` to name the file from, or a name ending in a
             separator or in ``.pdf`` alone, or with a root, a drive or a ``..`` part; nothing
             is sent.
     """
     check_text("url", url)
     _check_robinhood_url(url)
-    check_optional_text("name", name)
-    _check_dirpath(dirpath)
-    if name is None:
-        file_name = pdf_file("the name taken from url", name_from_url(url))
+    check_optional_text("file_name", file_name)
+    _check_dir_path(dir_path)
+    if file_name is None:
+        pdf_path = pdf_file("the name taken from url", name_from_url(url))
     else:
-        file_name = pdf_file("name", name)
-    file = directory_or_default(dirpath) / file_name
+        pdf_path = pdf_file("file_name", file_name)
+    file = directory_or_default(dir_path) / pdf_path
     content = yield from read_document(state, url)
     return (yield from blocking(saver(file, content)))
 
@@ -143,10 +143,10 @@ def download_all(
     state: ClientState,
     *,
     doctype: str | None,
-    dirpath: str | os.PathLike[str] | None,
+    dir_path: str | os.PathLike[str] | None,
     account_number: object,
 ) -> Routine[list[Path]]:
-    """Save the asked accounts' documents, of every type or of ``doctype``, in ``dirpath``.
+    """Save the asked accounts' documents, of every type or of ``doctype``, in ``dir_path``.
 
     The documents are downloaded one at a time in the order of the accounts given, each
     account's documents in Robinhood's order; the first failure propagates, and the files
@@ -154,9 +154,9 @@ def download_all(
     before any download; the errors are those ``download_all_documents`` lists.
     """
     check_optional_text("doctype", doctype)
-    _check_dirpath(dirpath)
+    _check_dir_path(dir_path)
     numbers = checked_account_numbers(account_number)
-    folder = directory_or_default(dirpath)
+    folder = directory_or_default(dir_path)
     accounts = yield from read_accounts_asked(state, numbers)
     listed = yield from _account_items(state, accounts)
     saved: list[Path] = []
@@ -239,6 +239,6 @@ def _check_robinhood_url(url: str) -> None:
         raise ValueError(msg)
 
 
-def _check_dirpath(dirpath: object) -> None:
-    if dirpath is not None:
-        check_directory("dirpath", dirpath)
+def _check_dir_path(dir_path: object) -> None:
+    if dir_path is not None:
+        check_directory("dir_path", dir_path)

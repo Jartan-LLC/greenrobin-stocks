@@ -5,6 +5,7 @@ with ``install_session_hook``; it records each call and what the request had see
 """
 
 import asyncio
+import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -13,6 +14,7 @@ import pytest
 from greenrobin_stocks import AsyncClient, Client, RequestRefusedError, RetryLaterError
 from greenrobin_stocks._core import ClientState, Routine, run_async, run_sync, wait
 from greenrobin_stocks._request import NO_SESSION_HOOK, install_session_hook, paginate, request
+from greenrobin_stocks._request.attempt import RESENDING
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun, run_routine
@@ -57,10 +59,10 @@ def send(client: Client, method: Method, url: str = URL) -> object:
     return run_routine(client, request(client._state, method, url, json=body))
 
 
-# The default hook
+# The logged-in client's hook, which does nothing
 
 
-def test_with_the_default_hook_each_request_is_sent_once(client: Client, http: HttpMock):
+def test_with_the_logged_in_clients_hook_each_request_is_sent_once(client: Client, http: HttpMock):
     register_every_kind(http)
 
     assert run_routine(client, every_kind(client._state)) == EVERY_KIND_RESULT
@@ -68,7 +70,7 @@ def test_with_the_default_hook_each_request_is_sent_once(client: Client, http: H
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_with_the_default_hook_a_401_is_sent_twice_then_refused(
+def test_with_the_logged_in_clients_hook_a_401_is_sent_twice_then_refused(
     client: Client, http: HttpMock, method: Method
 ):
     http.add(method, URL, status=401, json={"answer": 1})
@@ -424,18 +426,22 @@ def test_an_unhooked_get_answered_429_is_retried(
 # Installing: the default restores, and a hook installed mid-request applies from the next
 
 
-def test_installing_no_session_hook_restores_the_default(client: Client, http: HttpMock):
+def test_installing_no_session_hook_restores_the_default(
+    caplog: pytest.LogCaptureFixture, client: Client, http: HttpMock
+):
+    caplog.set_level(logging.INFO)
     http.get(URL, status=401)
-    http.get(URL, status=401)
-    http.get(URL, json=DATA)  # answers only a third send, which must not happen
+    http.get(URL, json=DATA)  # answers only a second send, which must not happen
     hook = hooked(client, http)
     install_session_hook(client._state, NO_SESSION_HOOK)
 
-    with pytest.raises(RequestRefusedError):
+    with pytest.raises(RequestRefusedError) as raised:
         send(client, "GET")
 
+    assert raised.value.status == 401
     assert hook.records == []
-    assert len(http.calls) == 2
+    assert len(http.calls) == 1
+    assert RESENDING not in [record.msg for record in caplog.records]
 
 
 def test_a_hook_installed_while_a_request_runs_applies_from_the_next_request(

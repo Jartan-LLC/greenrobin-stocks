@@ -311,6 +311,18 @@ def order_pair(**overrides: Any) -> dict[str, Any]:
     return edited(result, **overrides)
 
 
+# Other synthetic DOGE pairs, for an order's choice among the pairs one symbol names.
+EUR_PAIR_ID = "e0e00000-0000-4000-8000-0000000000ee"
+SECOND_USD_PAIR_ID = "d0ce0000-0000-4000-8000-0000000000d2"
+
+
+def quoted_pair(quote: str, pair_id: str) -> dict[str, Any]:
+    """The synthetic DOGE order pair, quoted in the currency ``quote``, under ``pair_id``."""
+    result = order_pair(id=pair_id, symbol=f"DOGE-{quote}")
+    result["quote_currency"]["code"] = quote
+    return result
+
+
 def order_quote(**overrides: Any) -> dict[str, Any]:
     """The copied sub-$1 DOGE quote, for the synthetic pair; ``overrides`` replace or remove keys."""
     result = fixture("crypto_buy_doge")

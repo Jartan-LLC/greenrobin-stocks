@@ -21,7 +21,11 @@ from greenrobin_stocks._option_orders import (
     list_option_order_items,
 )
 from tests.docstring_raises import entries
-from tests.option_orders.placement.support import AFTER_THE_POST, METHODS as SINGLE_LEG_METHODS
+from tests.option_orders.placement.support import (
+    AFTER_THE_POST,
+    MARKET_METHODS,
+    METHODS as SINGLE_LEG_METHODS,
+)
 from tests.option_orders.spreads.support import METHOD_NAMES as SPREAD_METHODS
 
 pytestmark = pytest.mark.unit
@@ -35,6 +39,11 @@ SENTENCE_END = re.compile(r"(?<=[.?!])\s+(?=[A-Z`\"(])")
 SECTION_HEADER = re.compile(r"^[A-Z][a-z]+( [a-z]+)?:$")
 # The shortest sentence the copy check looks for; shorter ones are common phrases.
 LEAST_WORDS = 8
+# The safety sentence each placing method's RequestFailedError entry states, the crypto orders'.
+RESEND_RULE = (
+    "The order's POST is never resent after a timeout, a lost connection or any answer but a "
+    "401, which gets one resend, with the same ``ref_id``, once the session is renewed."
+)
 
 
 def words(text: str) -> str:
@@ -148,6 +157,43 @@ def test_each_raises_entry_is_one_sentence_beside_its_safety_sentences(name: str
     found["UnexpectedResponseError"] = found["UnexpectedResponseError"].replace(AFTER_THE_POST, "")
 
     assert {entry: text for entry, text in found.items() if len(sentences(text)) != 1} == {}
+
+
+# Each placing method states its safety warnings
+
+
+@CLIENTS
+@pytest.mark.parametrize("name", MARKET_METHODS)
+def test_each_market_method_warns_that_an_unfilled_order_expires_at_the_close(cls: type, name: str):
+    warnings = [
+        paragraph
+        for paragraph in body_paragraphs(doc(cls, name))
+        if "expires at the close" in paragraph
+    ]
+
+    assert len(warnings) == 1
+    assert 'refuses ``"gtc"``' in warnings[0]
+
+
+@CLIENTS
+@pytest.mark.parametrize("name", PLACING)
+def test_each_placing_methods_request_failed_entry_states_the_resend_rule(cls: type, name: str):
+    assert RESEND_RULE in entries(getattr(cls, name))["RequestFailedError"]
+
+
+def test_the_section_says_orders_match_option_type_exactly_beside_the_lookup_it_shares():
+    lookup = next(
+        paragraph
+        for paragraph in body_paragraphs(_option_orders.CLIENT_DOC)
+        if "as ``get_option_instrument_data`` does" in paragraph
+    )
+    notes = [
+        sentence
+        for sentence in sentences(lookup)
+        if "``option_type``" in sentence and "exactly" in sentence and "trim" in sentence
+    ]
+
+    assert len(notes) == 1
 
 
 # The section and each placing method name the option-order rules

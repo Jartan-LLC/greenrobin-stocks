@@ -40,7 +40,7 @@ FORBIDDEN_PACKAGES = (
     "greenrobin_stocks._accounts._history",
     "greenrobin_stocks._market_data",
 )
-LOOKUP_READERS = {"day_trades.py", "margin_calls.py", "tax_lots.py"}
+LOOKUP_READERS = {"day_trades.py", "dividends.py", "margin_calls.py", "tax_lots.py"}
 EXPORTS = [
     "UserProfile",
     "UserProfileOrigin",
@@ -341,7 +341,12 @@ ACCOUNT_READ = {*READ, "TypeError", "ValueError", "UnexpectedResponseError"}
 RAISES: dict[str, set[str]] = {
     **dict.fromkeys(PROFILES, READ),
     **{name: {*ACCOUNT_READ, "DefaultAccountError"} for name in ACCOUNT_READS},
-    "get_dividends_by_instrument": {"LoginRequiredError", "TypeError", "UnreadableFieldError"},
+    "get_dividends_by_instrument": {
+        "LoginRequiredError",
+        "TypeError",
+        "ValueError",
+        "UnreadableFieldError",
+    },
     "build_user_profile": {
         *READ,
         "TypeError",

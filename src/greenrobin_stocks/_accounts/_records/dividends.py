@@ -22,6 +22,7 @@ from greenrobin_stocks._accounts._selection import (
     read_accounts_asked,
 )
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
+from greenrobin_stocks._market_data import check_instrument_url
 from greenrobin_stocks._models.base import (
     Model,
     UnreadableFieldError,
@@ -282,16 +283,20 @@ def instrument_summary(instrument: str, dividend_data: object) -> Routine[Divide
     a login.
 
     Args:
-        instrument: The stock's instrument URL.
-        dividend_data: The caller's dividends; checked first.
+        instrument: The stock's instrument URL, as ``Dividend.instrument`` holds it; checked
+            first.
+        dividend_data: The caller's dividends; checked after ``instrument``.
 
     Returns:
         As ``summarize_dividends`` returns it.
 
     Raises:
-        TypeError: ``dividend_data`` isn't an iterable of ``Dividend`` models.
+        TypeError: ``instrument`` isn't a ``str``, or ``dividend_data`` isn't an iterable of
+            ``Dividend`` models.
+        ValueError: As ``check_instrument_url`` raises it for ``instrument``.
         UnreadableFieldError: As ``summarize_dividends`` raises it.
     """
+    check_instrument_url(instrument, argument="instrument")
     dividends = check_dividend_data(dividend_data)
     yield from ()
     return summarize_dividends(instrument, dividends)
@@ -401,7 +406,8 @@ class SyncMethods(SyncCore):
         It sends no request. ``DividendSummary`` says how each figure is computed.
 
         Args:
-            instrument: The stock's instrument URL.
+            instrument: The stock's instrument URL, the one a ``Dividend.instrument`` holds,
+                not its symbol.
             dividend_data: What ``get_dividends()`` returns.
 
         Returns:
@@ -409,7 +415,10 @@ class SyncMethods(SyncCore):
             stock's.
 
         Raises:
-            TypeError: ``dividend_data`` isn't an iterable of ``Dividend`` models.
+            TypeError: ``instrument`` isn't a ``str``, or ``dividend_data`` isn't an iterable
+                of ``Dividend`` models.
+            ValueError: ``instrument`` isn't an https URL on Robinhood's hosts with the path
+                ``/instruments/<id>/`` and no query, fragment, user name or password.
             UnreadableFieldError: A paid or reinvested dividend of the stock has no amount.
             LoginRequiredError: The client isn't logged in.
         """
@@ -503,7 +512,8 @@ class AsyncMethods(AsyncCore):
         It sends no request. ``DividendSummary`` says how each figure is computed.
 
         Args:
-            instrument: The stock's instrument URL.
+            instrument: The stock's instrument URL, the one a ``Dividend.instrument`` holds,
+                not its symbol.
             dividend_data: What ``get_dividends()`` returns.
 
         Returns:
@@ -511,7 +521,10 @@ class AsyncMethods(AsyncCore):
             stock's.
 
         Raises:
-            TypeError: ``dividend_data`` isn't an iterable of ``Dividend`` models.
+            TypeError: ``instrument`` isn't a ``str``, or ``dividend_data`` isn't an iterable
+                of ``Dividend`` models.
+            ValueError: ``instrument`` isn't an https URL on Robinhood's hosts with the path
+                ``/instruments/<id>/`` and no query, fragment, user name or password.
             UnreadableFieldError: A paid or reinvested dividend of the stock has no amount.
             LoginRequiredError: The client isn't logged in.
         """

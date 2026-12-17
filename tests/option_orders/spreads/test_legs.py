@@ -309,7 +309,7 @@ def test_legs_differing_in_type_date_or_strike_are_accepted(other: dict[str, obj
 def test_a_non_str_id_gets_no_repeat_key_and_is_left_to_the_id_check():
     message = refused(TypeError, spread=[id_leg(7), id_leg(7)])
 
-    assert message == "option_id must be a str, not int"
+    assert message == "spread[0].option_id must be a str, not int"
 
 
 # Check order: the first failure wins
@@ -347,7 +347,7 @@ def test_a_non_str_id_gets_no_repeat_key_and_is_left_to_the_id_check():
         (
             {"spread": [id_leg(SECOND_ID), id_leg("not-an-id"), id_leg(7)]},
             ValueError,
-            "option_id must be an instrument id",
+            "spread[1].option_id must be an instrument id",
         ),
     ],
     ids=[

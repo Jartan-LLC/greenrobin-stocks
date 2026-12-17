@@ -297,11 +297,12 @@ def test_json_and_data_together_raise_before_anything_is_sent(client: Client, ht
     assert http.calls == []
 
 
-# With the default hook, ``hooked`` is accepted by every entry and changes nothing
+# With the logged-in client's hook, which does nothing, ``hooked`` is accepted by every entry
+# and changes nothing
 
 
 @pytest.mark.parametrize("hooked", [True, False])
-def test_with_the_default_hook_every_entry_sends_the_same_request_hooked_or_not(
+def test_with_the_logged_in_clients_hook_every_entry_sends_the_same_request_hooked_or_not(
     client: Client, http: HttpMock, hooked: bool
 ):
     http.get(URL, query={"k": "v"}, json={"results": [1], "next": None})

@@ -30,6 +30,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             UnreadableFieldError: A field of an answer can't be read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts.
             RequestFailedError: A request failed.
         """
         return self._run(markets(self._state))
@@ -52,10 +54,12 @@ class SyncMethods(SyncCore):
             ValueError: ``market`` is empty after trimming, or holds anything but letters and
                 digits.
             UnknownMarketError: No listed market has the MIC.
-            IncompleteResponseError: The market has no ``todays_hours`` link, or one off
-                Robinhood's HTTPS hosts; it isn't requested.
+            IncompleteResponseError: The market has no ``todays_hours`` link.
             UnreadableFieldError: A listed item isn't an object or its ``mic`` can't be read,
                 or the matching market or the hours answer holds a value a field can't read.
+            UnexpectedResponseError: A page of the markets list isn't a page of results, or
+                links off Robinhood's hosts; or the market's ``todays_hours`` link doesn't
+                parse or is off Robinhood's HTTPS hosts, and isn't requested.
             RequestFailedError: A request failed.
         """
         return self._run(today_hours(self._state, market))
@@ -79,10 +83,13 @@ class SyncMethods(SyncCore):
                 digits.
             UnknownMarketError: No listed market has the MIC.
             IncompleteResponseError: The market has no ``todays_hours`` link, or the hours
-                no ``next_open_hours`` link, or one is off Robinhood's HTTPS hosts; it
-                isn't requested.
+                no ``next_open_hours`` link.
             UnreadableFieldError: A listed item isn't an object or its ``mic`` can't be read,
                 or the matching market or an hours answer holds a value a field can't read.
+            UnexpectedResponseError: A page of the markets list isn't a page of results, or
+                links off Robinhood's hosts; or the market's ``todays_hours`` link or the
+                hours' ``next_open_hours`` link doesn't parse or is off Robinhood's HTTPS
+                hosts, and isn't requested.
             RequestFailedError: A request failed.
         """
         return self._run(next_open_hours(self._state, market))
@@ -137,9 +144,10 @@ class SyncMethods(SyncCore):
             ValueError: ``market`` is empty after trimming or holds anything but letters and
                 digits, or ``date`` is a string not written ``YYYY-MM-DD`` or naming no calendar
                 day.
-            IncompleteResponseError: The hours have no ``next_open_hours`` link, or one off
-                Robinhood's HTTPS hosts; it isn't requested.
+            IncompleteResponseError: The hours have no ``next_open_hours`` link.
             UnreadableFieldError: A field of an answer can't be read.
+            UnexpectedResponseError: The hours' ``next_open_hours`` link doesn't parse or is
+                off Robinhood's HTTPS hosts; it isn't requested.
             RequestRefusedError: Robinhood answered with an error status, such as 404 for a
                 market it doesn't know; ``status`` and ``body`` hold its answer. This read
                 sends the MIC without reading the markets list, so it never raises
@@ -163,6 +171,8 @@ class SyncMethods(SyncCore):
             TypeError: ``direction`` isn't a ``str``.
             ValueError: ``direction`` isn't ``up`` or ``down``.
             UnreadableFieldError: A field of an answer can't be read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts.
             RequestFailedError: A request failed.
         """
         return self._run(top_movers_sp500(self._state, direction))
@@ -181,6 +191,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             UnreadableFieldError: A field of an answer can't be read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts.
             RequestFailedError: A request failed.
         """
         return await self._run(markets(self._state))
@@ -203,10 +215,12 @@ class AsyncMethods(AsyncCore):
             ValueError: ``market`` is empty after trimming, or holds anything but letters and
                 digits.
             UnknownMarketError: No listed market has the MIC.
-            IncompleteResponseError: The market has no ``todays_hours`` link, or one off
-                Robinhood's HTTPS hosts; it isn't requested.
+            IncompleteResponseError: The market has no ``todays_hours`` link.
             UnreadableFieldError: A listed item isn't an object or its ``mic`` can't be read,
                 or the matching market or the hours answer holds a value a field can't read.
+            UnexpectedResponseError: A page of the markets list isn't a page of results, or
+                links off Robinhood's hosts; or the market's ``todays_hours`` link doesn't
+                parse or is off Robinhood's HTTPS hosts, and isn't requested.
             RequestFailedError: A request failed.
         """
         return await self._run(today_hours(self._state, market))
@@ -230,10 +244,13 @@ class AsyncMethods(AsyncCore):
                 digits.
             UnknownMarketError: No listed market has the MIC.
             IncompleteResponseError: The market has no ``todays_hours`` link, or the hours
-                no ``next_open_hours`` link, or one is off Robinhood's HTTPS hosts; it
-                isn't requested.
+                no ``next_open_hours`` link.
             UnreadableFieldError: A listed item isn't an object or its ``mic`` can't be read,
                 or the matching market or an hours answer holds a value a field can't read.
+            UnexpectedResponseError: A page of the markets list isn't a page of results, or
+                links off Robinhood's hosts; or the market's ``todays_hours`` link or the
+                hours' ``next_open_hours`` link doesn't parse or is off Robinhood's HTTPS
+                hosts, and isn't requested.
             RequestFailedError: A request failed.
         """
         return await self._run(next_open_hours(self._state, market))
@@ -288,9 +305,10 @@ class AsyncMethods(AsyncCore):
             ValueError: ``market`` is empty after trimming or holds anything but letters and
                 digits, or ``date`` is a string not written ``YYYY-MM-DD`` or naming no calendar
                 day.
-            IncompleteResponseError: The hours have no ``next_open_hours`` link, or one off
-                Robinhood's HTTPS hosts; it isn't requested.
+            IncompleteResponseError: The hours have no ``next_open_hours`` link.
             UnreadableFieldError: A field of an answer can't be read.
+            UnexpectedResponseError: The hours' ``next_open_hours`` link doesn't parse or is
+                off Robinhood's HTTPS hosts; it isn't requested.
             RequestRefusedError: Robinhood answered with an error status, such as 404 for a
                 market it doesn't know; ``status`` and ``body`` hold its answer. This read
                 sends the MIC without reading the markets list, so it never raises
@@ -314,6 +332,8 @@ class AsyncMethods(AsyncCore):
             TypeError: ``direction`` isn't a ``str``.
             ValueError: ``direction`` isn't ``up`` or ``down``.
             UnreadableFieldError: A field of an answer can't be read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts.
             RequestFailedError: A request failed.
         """
         return await self._run(top_movers_sp500(self._state, direction))

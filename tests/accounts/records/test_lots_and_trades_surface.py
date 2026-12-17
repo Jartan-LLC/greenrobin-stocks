@@ -54,7 +54,7 @@ EXPECTED_EXPORTS = [
 ]
 EXPORTS = ["DayTradeHistory", "DayTrade", "MarginCall", "TaxLot", "SelectedTaxLot", "ClosedTaxLot"]
 # The modules allowed to import the stock lookups.
-LOOKUP_READERS = {"day_trades.py", "margin_calls.py", "tax_lots.py"}
+LOOKUP_READERS = {"day_trades.py", "dividends.py", "margin_calls.py", "tax_lots.py"}
 FORBIDDEN_PACKAGES = (
     "greenrobin_stocks._accounts._holdings",
     "greenrobin_stocks._accounts._history",
@@ -106,7 +106,7 @@ def test_no_module_imports_what_records_must_not(path: Path):
 
 
 def test_the_lookups_are_read_through_the_slot_package():
-    for name in ("margin_calls.py", "tax_lots.py"):
+    for name in ("dividends.py", "margin_calls.py", "tax_lots.py"):
         assert MARKET_DATA in imported(RECORDS_DIR / name), name
 
 

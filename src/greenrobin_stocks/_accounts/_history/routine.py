@@ -1,8 +1,8 @@
 """The portfolio-history routine, its URL and the chart's fixed query.
 
 The routine checks its arguments' form before its first request, reads the account listing
-and matches the account against it, then reads the chart. It checks the answer's lines and
-its span list, and catches nothing, logs nothing and remembers nothing.
+and matches the account against it, then reads the chart. It checks the answer's lines, the
+account it names and its span list, and catches nothing, logs nothing and remembers nothing.
 """
 
 from collections.abc import Mapping
@@ -13,7 +13,11 @@ from greenrobin_stocks._accounts._history.models import (
     PortfolioHistoricalSeries,
     series_from_answer,
 )
-from greenrobin_stocks._accounts._selection import listed_account_number
+from greenrobin_stocks._accounts._selection import (
+    account_of_read,
+    check_account_number,
+    read_accounts_asked,
+)
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, request
 
@@ -48,17 +52,28 @@ def portfolio_history(
             marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts; or the chart's answer isn't the chart's shape,
-            or its span list doesn't hold ``span``.
+            names another account than the one read or none, or its span list doesn't hold
+            ``span``.
         UnreadableFieldError: A value can't be read.
     """
     checked = check_history_arguments(span)
-    number = yield from listed_account_number(state, account_number)
-    url = f"{PERFORMANCE_URL}{number}/"
+    accounts = yield from read_accounts_asked(
+        state, None if account_number is None else check_account_number(account_number)
+    )
+    url = f"{PERFORMANCE_URL}{accounts.asked[0]}/"
     params = {"display_span": checked, **CHART_QUERY}
     answer = yield from request(state, "GET", url, params=params)
     if not isinstance(answer, dict):
         raise _unexpected(url, answer, "the answer isn't an object")
     series = series_from_answer(answer, _returns_points(url, answer))
+    account_of_read(
+        series.account_number,
+        accounts.listed,
+        accounts.asked,
+        record="the portfolio history",
+        url=url,
+        body=answer,
+    )
     listed = _listed_spans(series)
     # In the reads so far, Robinhood answered a span it doesn't list with one day's chart and
     # no error. With no span listed, the check is skipped on purpose: the history doesn't need

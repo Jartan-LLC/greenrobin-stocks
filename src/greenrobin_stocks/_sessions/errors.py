@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Final
 
-from greenrobin_stocks._core import GreenrobinStocksError
+from greenrobin_stocks._core import GreenrobinStocksError, LoginRequiredError
 
 _FULL_LOGIN_MESSAGE: Final[str] = (
     "The session can't be renewed, so a full login is needed: call login(), which may need "
@@ -19,8 +19,11 @@ class VerificationTimeoutError(GreenrobinStocksError):
     out.
 
     Attributes:
-        step: The step that ran out, such as ``"app approval"`` or ``"verification code"``; the
-            message names it too.
+        step: The step that ran out, one of ``"challenge read"`` (no challenge came to
+            answer), ``"app approval"``, ``"verification code"``, ``"workflow completion"``
+            (Robinhood didn't mark the workflow approved) and ``"re-login"`` (the login posted
+            again after the verification was still processing at its last try); the message
+            names it too.
     """
 
     def __init__(self, step: str) -> None:
@@ -33,8 +36,11 @@ class VerificationTimeoutError(GreenrobinStocksError):
         super().__init__(f"The login's verification was not completed in time: {step} step")
 
 
-class FullLoginRequiredError(GreenrobinStocksError):
+class FullLoginRequiredError(LoginRequiredError):
     """The session can't be renewed: only a full login will do.
+
+    It derives from ``LoginRequiredError``: both mean "call ``login()``", so
+    ``except LoginRequiredError`` catches this too.
 
     Raised by a call that needed to renew the session when Robinhood refused the refresh, its
     answer was lost once sent (a timeout or a broken connection, after which the refresh is

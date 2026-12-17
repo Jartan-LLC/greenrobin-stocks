@@ -63,9 +63,11 @@ A single-leg method without ``_by_id`` in its name finds its option as
 ``get_option_instrument_data`` does, from ``symbol``, ``expiration_date``, ``strike`` and
 ``option_type``. ``symbol`` is the underlying's symbol, trimmed and upper-cased by the lookup.
 ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string; for a ``datetime``,
-pass its ``.date()``. ``strike`` is a ``Decimal``, a ``str`` or an integral number, and
-``option_type`` is ``"call"`` or ``"put"``. The contract search finds active options only, so
-an option that isn't active raises ``OptionNotFoundError``, whether the order opens or closes.
+pass its ``.date()``. ``strike`` is a ``Decimal``, a ``str`` or an integral number greater
+than zero, and ``option_type`` is ``"call"`` or ``"put"``. An order matches ``option_type``
+exactly, so ``"Call"`` is refused, while the option reads trim and lower-case it. The contract
+search finds active options only, so an option that isn't active raises
+``OptionNotFoundError``, whether the order opens or closes.
 
 The indexes SPX, NDX, VIX, RUT and XSP are taken too. A contract two of an index's chains list
 raises ``AmbiguousOptionError``; order it with the method's ``_by_id`` twin.
@@ -86,9 +88,8 @@ and it fills at the market price. It is good for the day by default, and ``"gtc"
 for it.
 
 ``quantity`` is a positive whole number, of contracts for a single leg and of spreads for a
-spread. ``position_effect`` is ``"open"`` or ``"close"``. A buy takes
-``credit_or_debit="debit"`` and a sell ``"credit"``; the other word is refused.
-``time_in_force`` is ``"gtc"`` (good till cancelled), ``"gfd"`` (good for the day, the
+spread. ``position_effect`` is ``"open"`` or ``"close"``. A single leg's direction follows
+its side: a buy is sent as a debit and a sell as a credit. ``time_in_force`` is ``"gtc"`` (good till cancelled), ``"gfd"`` (good for the day, the
 default), ``"ioc"`` or ``"opg"``. ``account_number`` names the account to place the order in;
 ``None`` uses the default account, the one Robinhood marks or the only listed account.
 

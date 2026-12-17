@@ -69,10 +69,10 @@ class SyncMethods(SyncCore):
         self,
         url: str,
         *,
-        name: str | None = None,
-        dirpath: str | os.PathLike[str] | None = None,
+        file_name: str | None = None,
+        dir_path: str | os.PathLike[str] | None = None,
     ) -> Path:
-        """Download one document and save it as ``<name>.pdf`` in ``dirpath``.
+        """Download one document and save it as ``<file_name>.pdf`` in ``dir_path``.
 
         The directory is created if it is missing, and a file already at the path is
         replaced. Nothing is written when the download fails. ``url`` must be ``https`` on
@@ -80,11 +80,11 @@ class SyncMethods(SyncCore):
 
         Args:
             url: The document's download URL, such as a ``Document``'s ``download_url``.
-            name: The file's name; ``.pdf`` is added unless it already ends in ``.pdf``,
-                in any letter case. It may hold folders below ``dirpath`` but can't leave
-                it. ``None`` names the file after the document's id, the path segment
-                after ``documents/`` in ``url``.
-            dirpath: The directory to save in. ``None`` saves in ``robin_documents`` in
+            file_name: The file's name; ``.pdf`` is added unless it already ends in
+                ``.pdf``, in any letter case. It may hold folders below ``dir_path`` but can't
+                leave it. ``None`` names the file after the document's id, the path
+                segment after ``documents/`` in ``url``.
+            dir_path: The directory to save in. ``None`` saves in ``robin_documents`` in
                 the current directory.
 
         Returns:
@@ -92,22 +92,22 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument of the wrong type.
-            ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``url`` isn't ``https``
-                on ``robinhood.com`` or a subdomain, ``name`` is ``None`` and ``url`` has no
+            ValueError: ``url``, ``file_name`` or ``dir_path`` is empty, ``url`` isn't ``https``
+                on ``robinhood.com`` or a subdomain, ``file_name`` is ``None`` and ``url`` has no
                 path segment after ``documents/``, or the file's name has a root, a drive
                 or a ``..`` part, or ends in a separator or in ``.pdf`` alone.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             OSError: The directory or the file couldn't be written.
         """
-        return self._run(download_one(self._state, url, name=name, dirpath=dirpath))
+        return self._run(download_one(self._state, url, file_name=file_name, dir_path=dir_path))
 
     @requires_login
     def download_all_documents(
         self,
         *,
         doctype: str | None = None,
-        dirpath: str | os.PathLike[str] | None = None,
+        dir_path: str | os.PathLike[str] | None = None,
         account_number: str | Sequence[str] | None = None,
     ) -> list[Path]:
         """Download the default account's documents, or those of the account or accounts given.
@@ -124,7 +124,7 @@ class SyncMethods(SyncCore):
         Args:
             doctype: Save only the documents of this type, such as
                 ``"account_statement"``; ``None`` saves every type.
-            dirpath: The directory to save in. ``None`` saves in ``robin_documents`` in
+            dir_path: The directory to save in. ``None`` saves in ``robin_documents`` in
                 the current directory.
             account_number: The account or accounts whose documents to save (a ``str``, or a
                 sequence of ``str``); ``None`` saves the default account's. A document is kept when
@@ -138,18 +138,18 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too. Also when ``doctype`` or ``dirpath`` is of the wrong type.
+                generator raises it too. Also when ``doctype`` or ``dir_path`` is of the wrong type.
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``doctype`` or ``dirpath`` is empty.
+                Also when ``doctype`` or ``dir_path`` is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``.
             UnexpectedResponseError: Before any download, a matching document's ``download_url``
                 isn't ``https`` on ``robinhood.com`` or a subdomain, or its ``type`` gives a file
-                name outside ``dirpath``. A page isn't a page of results, or links off Robinhood's
+                name outside ``dir_path``. A page isn't a page of results, or links off Robinhood's
                 hosts; or a document's ``account`` isn't empty and isn't an account URL
                 (``/accounts/<number>/``).
             LoginRequiredError: The client isn't logged in.
@@ -164,7 +164,7 @@ class SyncMethods(SyncCore):
         """
         return self._run(
             download_all(
-                self._state, doctype=doctype, dirpath=dirpath, account_number=account_number
+                self._state, doctype=doctype, dir_path=dir_path, account_number=account_number
             )
         )
 
@@ -219,10 +219,10 @@ class AsyncMethods(AsyncCore):
         self,
         url: str,
         *,
-        name: str | None = None,
-        dirpath: str | os.PathLike[str] | None = None,
+        file_name: str | None = None,
+        dir_path: str | os.PathLike[str] | None = None,
     ) -> Path:
-        """Download one document and save it as ``<name>.pdf`` in ``dirpath``.
+        """Download one document and save it as ``<file_name>.pdf`` in ``dir_path``.
 
         The directory is created if it is missing, and a file already at the path is
         replaced. Nothing is written when the download fails. ``url`` must be ``https`` on
@@ -230,11 +230,11 @@ class AsyncMethods(AsyncCore):
 
         Args:
             url: The document's download URL, such as a ``Document``'s ``download_url``.
-            name: The file's name; ``.pdf`` is added unless it already ends in ``.pdf``,
-                in any letter case. It may hold folders below ``dirpath`` but can't leave
-                it. ``None`` names the file after the document's id, the path segment
-                after ``documents/`` in ``url``.
-            dirpath: The directory to save in. ``None`` saves in ``robin_documents`` in
+            file_name: The file's name; ``.pdf`` is added unless it already ends in
+                ``.pdf``, in any letter case. It may hold folders below ``dir_path`` but can't
+                leave it. ``None`` names the file after the document's id, the path
+                segment after ``documents/`` in ``url``.
+            dir_path: The directory to save in. ``None`` saves in ``robin_documents`` in
                 the current directory.
 
         Returns:
@@ -242,22 +242,24 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument of the wrong type.
-            ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``url`` isn't ``https``
-                on ``robinhood.com`` or a subdomain, ``name`` is ``None`` and ``url`` has no
+            ValueError: ``url``, ``file_name`` or ``dir_path`` is empty, ``url`` isn't ``https``
+                on ``robinhood.com`` or a subdomain, ``file_name`` is ``None`` and ``url`` has no
                 path segment after ``documents/``, or the file's name has a root, a drive
                 or a ``..`` part, or ends in a separator or in ``.pdf`` alone.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             OSError: The directory or the file couldn't be written.
         """
-        return await self._run(download_one(self._state, url, name=name, dirpath=dirpath))
+        return await self._run(
+            download_one(self._state, url, file_name=file_name, dir_path=dir_path)
+        )
 
     @requires_login
     async def download_all_documents(
         self,
         *,
         doctype: str | None = None,
-        dirpath: str | os.PathLike[str] | None = None,
+        dir_path: str | os.PathLike[str] | None = None,
         account_number: str | Sequence[str] | None = None,
     ) -> list[Path]:
         """Download the default account's documents, or those of the account or accounts given.
@@ -274,7 +276,7 @@ class AsyncMethods(AsyncCore):
         Args:
             doctype: Save only the documents of this type, such as
                 ``"account_statement"``; ``None`` saves every type.
-            dirpath: The directory to save in. ``None`` saves in ``robin_documents`` in
+            dir_path: The directory to save in. ``None`` saves in ``robin_documents`` in
                 the current directory.
             account_number: The account or accounts whose documents to save (a ``str``, or a
                 sequence of ``str``); ``None`` saves the default account's. A document is kept when
@@ -288,18 +290,18 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too. Also when ``doctype`` or ``dirpath`` is of the wrong type.
+                generator raises it too. Also when ``doctype`` or ``dir_path`` is of the wrong type.
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``doctype`` or ``dirpath`` is empty.
+                Also when ``doctype`` or ``dir_path`` is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``.
             UnexpectedResponseError: Before any download, a matching document's ``download_url``
                 isn't ``https`` on ``robinhood.com`` or a subdomain, or its ``type`` gives a file
-                name outside ``dirpath``. A page isn't a page of results, or links off Robinhood's
+                name outside ``dir_path``. A page isn't a page of results, or links off Robinhood's
                 hosts; or a document's ``account`` isn't empty and isn't an account URL
                 (``/accounts/<number>/``).
             LoginRequiredError: The client isn't logged in.
@@ -314,6 +316,6 @@ class AsyncMethods(AsyncCore):
         """
         return await self._run(
             download_all(
-                self._state, doctype=doctype, dirpath=dirpath, account_number=account_number
+                self._state, doctype=doctype, dir_path=dir_path, account_number=account_number
             )
         )

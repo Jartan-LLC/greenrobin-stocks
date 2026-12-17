@@ -84,8 +84,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker, a malformed date, a strike that isn't a finite number,
-                or a type other than call or put.
+            ValueError: A blank ticker or one holding a comma, a malformed date, a strike that
+                isn't a finite number, or a type other than call or put.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: No option matches on a ticker, or Robinhood has no market
                 data for an option found.
@@ -131,7 +131,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date included.
-            ValueError: A blank ticker, a malformed date or a type other than call or put.
+            ValueError: A blank ticker or one holding a comma, a malformed date or a type other
+                than call or put.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
@@ -174,8 +175,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker, a strike that isn't a finite number or a type other than
-                call or put.
+            ValueError: A blank ticker or one holding a comma, a strike that isn't a finite
+                number or a type other than call or put.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
@@ -219,8 +220,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker, a malformed date, a strike that isn't a finite number or
-                a type other than call or put.
+            ValueError: A blank ticker or one holding a comma, a malformed date, a strike that
+                isn't a finite number or a type other than call or put.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
@@ -276,8 +277,8 @@ class SyncMethods(SyncCore):
             TypeError: A keyword the finder doesn't take, or an argument of the wrong type, a
                 ``datetime`` expiration date or a ``float`` or ``bool`` strike or bound
                 included.
-            ValueError: A blank ticker, a malformed date, a strike or bound that isn't a finite
-                number, a floor above the ceiling, a type other than call or put, or another
+            ValueError: A blank ticker or one holding a comma, a malformed date, a strike or
+                bound that isn't a finite number, a floor above the ceiling, a type other than call or put, or another
                 ``type_profit``.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
@@ -348,8 +349,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker, a malformed date, a strike that isn't a finite number,
-                or a type other than call or put.
+            ValueError: A blank ticker or one holding a comma, a malformed date, a strike that
+                isn't a finite number, or a type other than call or put.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: No option matches on a ticker, or Robinhood has no market
                 data for an option found.
@@ -395,7 +396,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date included.
-            ValueError: A blank ticker, a malformed date or a type other than call or put.
+            ValueError: A blank ticker or one holding a comma, a malformed date or a type other
+                than call or put.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
@@ -438,8 +440,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker, a strike that isn't a finite number or a type other than
-                call or put.
+            ValueError: A blank ticker or one holding a comma, a strike that isn't a finite
+                number or a type other than call or put.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
@@ -485,8 +487,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker, a malformed date, a strike that isn't a finite number or
-                a type other than call or put.
+            ValueError: A blank ticker or one holding a comma, a malformed date, a strike that
+                isn't a finite number or a type other than call or put.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
@@ -542,8 +544,8 @@ class AsyncMethods(AsyncCore):
             TypeError: A keyword the finder doesn't take, or an argument of the wrong type, a
                 ``datetime`` expiration date or a ``float`` or ``bool`` strike or bound
                 included.
-            ValueError: A blank ticker, a malformed date, a strike or bound that isn't a finite
-                number, a floor above the ceiling, a type other than call or put, or another
+            ValueError: A blank ticker or one holding a comma, a malformed date, a strike or
+                bound that isn't a finite number, a floor above the ceiling, a type other than call or put, or another
                 ``type_profit``.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.

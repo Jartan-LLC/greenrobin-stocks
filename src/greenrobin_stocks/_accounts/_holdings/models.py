@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from greenrobin_stocks._models.base import Model, id_field, number_field, text_field
 
-# The values a holding lacks. ``Holding``'s docstring and the holdings methods' each state
+# The values a holding lacks. ``StockHolding``'s docstring and the holdings methods' each state
 # them, so ``help()`` on each shows the rule whole; a test holds each to this text.
 ABSENT_VALUES = """\
 An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
@@ -20,7 +20,7 @@ Sums, differences and products are exact; ``percent_change``, ``intraday_percent
 and ``percentage`` are rounded to 28 significant digits."""
 
 
-class Holding(Model):
+class StockHolding(Model):
     """One holding of one account: a position joined with its instrument and market data.
 
     The library computes it from the position, its instrument, its quote and fundamentals,

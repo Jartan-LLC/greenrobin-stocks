@@ -10,7 +10,7 @@ import pytest
 from greenrobin_stocks import (
     Client,
     Dividend,
-    Holding,
+    StockHolding,
     UnexpectedResponseError,
     UnreadableFieldError,
 )
@@ -52,7 +52,7 @@ NOT_ASKED = (
 )
 
 
-def figures_of(holding: Holding) -> tuple[Decimal | None, ...]:
+def figures_of(holding: StockHolding) -> tuple[Decimal | None, ...]:
     return tuple(getattr(holding, name) for name in FIGURES)
 
 

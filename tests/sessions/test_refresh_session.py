@@ -15,12 +15,11 @@ from pathlib import Path
 import pytest
 
 import greenrobin_stocks._sessions.refresh as refresh_module
-from greenrobin_stocks import AsyncClient, Client, FullLoginRequiredError
+from greenrobin_stocks import AsyncClient, Client, LoginRequiredError
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._sessions import renewal
-from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
 from greenrobin_stocks._sessions.record import SessionRecord
-from greenrobin_stocks._sessions.refresh import refresh_session
+from greenrobin_stocks._sessions.refresh import _LOGGED_OUT_MESSAGE, refresh_session
 from greenrobin_stocks._sessions.state import RenewalOutcome, Session, SessionState
 from tests.conftest import HttpMock
 from tests.sessions import renewal_support, support
@@ -248,23 +247,24 @@ def test_an_exception_from_renew_propagates_as_the_same_object(
 # No current session, at the start or after the first renew
 
 
-def test_a_logged_in_client_with_no_session_raises_full_login_and_renews_nothing(
+def test_a_logged_in_client_with_no_session_raises_login_required_and_renews_nothing(
     client: GuardedClient, http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # GIVEN the harness's client, marked logged in, with no session
     stub = RenewStub([])
     install(monkeypatch, stub)
 
-    with pytest.raises(FullLoginRequiredError) as excinfo:
+    with pytest.raises(LoginRequiredError) as excinfo:
         run_refresh(client)
 
-    # THEN the fixed message, no renew and nothing sent
-    assert str(excinfo.value) == _FULL_LOGIN_MESSAGE
+    # THEN the plain exception with the fixed logged-out message, no renew and nothing sent
+    assert type(excinfo.value) is LoginRequiredError
+    assert str(excinfo.value) == _LOGGED_OUT_MESSAGE
     assert stub.calls == []
     assert http.calls == []
 
 
-def test_a_session_cleared_during_the_first_renew_raises_full_login_with_no_second(
+def test_a_session_cleared_during_the_first_renew_raises_login_required_with_no_second(
     logged_out_client: GuardedClient, http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # GIVEN a first renew during which the session is cleared
@@ -272,10 +272,11 @@ def test_a_session_cleared_during_the_first_renew_raises_full_login_with_no_seco
     stub = RenewStub([cleared])
     install(monkeypatch, stub)
 
-    with pytest.raises(FullLoginRequiredError) as excinfo:
+    with pytest.raises(LoginRequiredError) as excinfo:
         run_refresh(logged_out_client)
 
-    assert str(excinfo.value) == _FULL_LOGIN_MESSAGE
+    assert type(excinfo.value) is LoginRequiredError
+    assert str(excinfo.value) == _LOGGED_OUT_MESSAGE
     assert stub.calls == [(record, TRIGGER)]
     assert http.calls == []
 

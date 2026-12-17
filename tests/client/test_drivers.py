@@ -304,8 +304,8 @@ def hold(name: str) -> Routine[object]:
 
 
 def named_lock(handle: object) -> object:
-    """The lock behind a driver's handle: the sync driver's wraps it, the async one's is it."""
-    return handle.lock if isinstance(handle, drivers._ThreadLockHandle) else handle
+    """The lock behind a driver's handle."""
+    return cast("drivers._ThreadLockHandle | drivers._LoopLockHandle", handle).lock
 
 
 def test_the_sync_driver_hands_out_one_thread_lock_per_name_across_states():
@@ -326,8 +326,10 @@ def test_the_async_driver_hands_out_one_asyncio_lock_per_name_on_a_loop_and_new_
             await run_async(state_for("async", ok), hold("drivers-async-other")),
         )
 
-    first, second, other = asyncio.run(on_one_loop())
-    on_a_later_loop = asyncio.run(run_async(state_for("async", ok), hold("drivers-async-shared")))
+    first, second, other = map(named_lock, asyncio.run(on_one_loop()))
+    on_a_later_loop = named_lock(
+        asyncio.run(run_async(state_for("async", ok), hold("drivers-async-shared")))
+    )
 
     assert isinstance(first, asyncio.Lock)
     assert first is second
@@ -351,7 +353,7 @@ def test_a_names_asyncio_lock_leaves_its_loops_registry_once_no_routine_holds_it
     name = "drivers-async-released"
 
     async def on_one_loop() -> tuple[bool, bool]:
-        held = await run_async(state_for("async", ok), hold(name))
+        held = named_lock(await run_async(state_for("async", ok), hold(name)))
         locks = drivers._loop_locks[asyncio.get_running_loop()]
         registered = locks.get(name) is held
         del held

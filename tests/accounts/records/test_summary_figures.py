@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client, Dividend, Holding, UnreadableFieldError
+from greenrobin_stocks import Client, Dividend, StockHolding, UnreadableFieldError
 from greenrobin_stocks._accounts._records import figures, summarize_dividends
 from greenrobin_stocks._accounts._records.dividends import DividendSummary
 from greenrobin_stocks._accounts._records.figures import written
@@ -166,7 +166,7 @@ def test_text_and_absent_values_pass_through_in_the_order_given():
         "name": None,
     }
 
-    result = figures.build_from_figures(Holding, values)
+    result = figures.build_from_figures(StockHolding, values)
 
     assert result.symbol is symbol
     assert result.name is None

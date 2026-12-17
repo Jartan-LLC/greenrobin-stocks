@@ -9,9 +9,10 @@ from greenrobin_stocks._request import RequestRefusedError
 class CryptoApiKeysMissingError(GreenrobinStocksError):
     """The client holds no Crypto Trading API keys, so nothing can be saved or signed.
 
-    Raised by ``save_crypto_api_keys`` before any file is written, and by a request to the
-    official Crypto Trading API before anything is sent. Give the client its keys with
-    ``set_crypto_api_keys``, or load them with ``load_crypto_api_keys``, first.
+    Raised by ``save_crypto_api_keys`` before any file is written, by a request to the
+    official Crypto Trading API before anything is sent, and by ``sign_crypto_api_request``,
+    which sends nothing. Give the client its keys with ``set_crypto_api_keys``, or load them
+    with ``load_crypto_api_keys``, first.
     """
 
     def __init__(self) -> None:

@@ -33,6 +33,7 @@ from tests.accounts.records.lot_support import (
     ORDER_ID,
     SYMBOL,
     answer_instrument,
+    answer_positions,
     closed_lot,
     open_lot,
     open_lots_request,
@@ -40,6 +41,7 @@ from tests.accounts.records.lot_support import (
     order_lot_query,
     order_lots_request,
     order_lots_url,
+    positions_request,
     selected_lot,
 )
 from tests.accounts.records.support import (
@@ -126,6 +128,7 @@ def test_open_lots_resolve_look_up_the_instrument_then_read_the_lots(
 ):
     lots = [open_lot(1), open_lot(2)]
     answer_listing(http, default_last())
+    answer_positions(http, FIRST)
     answer_instrument(http)
     answer_pages(http, open_lots_url(FIRST), lots, **OPEN_LOT_QUERY)
 
@@ -133,24 +136,37 @@ def test_open_lots_resolve_look_up_the_instrument_then_read_the_lots(
 
     assert all(isinstance(lot, TaxLot) for lot in result)
     assert [lot.raw for lot in result] == lots
-    assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST, open_lots_request(FIRST)]
+    assert sent(http) == [
+        LISTING_REQUEST,
+        positions_request(FIRST),
+        INSTRUMENT_REQUEST,
+        open_lots_request(FIRST),
+    ]
 
 
 def test_a_given_number_goes_in_the_path_after_the_listing(client: Client, http: HttpMock):
     answer_listing(http, accounts())
+    answer_positions(http, SECOND)
     answer_instrument(http)
     answer_pages(http, open_lots_url(SECOND), [open_lot(1, SECOND)], **OPEN_LOT_QUERY)
 
     result = client.get_tax_lots(" abcd ", account_number=SECOND)
 
     assert [lot.account_number for lot in result] == [SECOND]
-    assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST, open_lots_request(SECOND)]
+    assert sent(http) == [
+        LISTING_REQUEST,
+        positions_request(SECOND),
+        INSTRUMENT_REQUEST,
+        open_lots_request(SECOND),
+    ]
 
 
 def test_a_list_reads_each_accounts_lots_once_after_one_lookup_in_the_order_given(
     client: Client, http: HttpMock
 ):
     answer_listing(http, accounts())
+    answer_positions(http, SECOND)
+    answer_positions(http, FIRST)
     answer_instrument(http)
     answer_pages(http, open_lots_url(SECOND), [open_lot(1, SECOND)], **OPEN_LOT_QUERY)
     answer_pages(http, open_lots_url(FIRST), [open_lot(2), open_lot(3)], **OPEN_LOT_QUERY)
@@ -160,6 +176,8 @@ def test_a_list_reads_each_accounts_lots_once_after_one_lookup_in_the_order_give
     assert [lot.open_lot_id for lot in result] == ["OL-0001", "OL-0002", "OL-0003"]
     assert sent(http) == [
         LISTING_REQUEST,
+        positions_request(SECOND),
+        positions_request(FIRST),
         INSTRUMENT_REQUEST,
         open_lots_request(SECOND),
         open_lots_request(FIRST),
@@ -179,7 +197,10 @@ def test_a_lot_of_an_account_not_asked_for_or_naming_none_raises(
     client: Client, http: HttpMock, owner: object, given: list[str] | None
 ):
     stray = edited(open_lot(2), account_number=owner)
+    asked = given or [FIRST]
     answer_listing(http, accounts())
+    for number in asked:
+        answer_positions(http, number)
     answer_instrument(http)
     answer_pages(http, open_lots_url(FIRST), [open_lot(1), stray], **OPEN_LOT_QUERY)
 
@@ -189,7 +210,12 @@ def test_a_lot_of_an_account_not_asked_for_or_naming_none_raises(
     assert str(raised.value) == NOT_ASKED
     assert raised.value.status is None
     assert raised.value.body == stray
-    assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST, open_lots_request(FIRST)]
+    assert sent(http) == [
+        LISTING_REQUEST,
+        *[positions_request(number) for number in asked],
+        INSTRUMENT_REQUEST,
+        open_lots_request(FIRST),
+    ]
 
 
 def test_two_reads_answered_with_the_same_lots_raise_and_never_return_them_twice(
@@ -197,6 +223,8 @@ def test_two_reads_answered_with_the_same_lots_raise_and_never_return_them_twice
 ):
     # GIVEN Robinhood answering SECOND's read with FIRST's lots
     answer_listing(http, accounts())
+    answer_positions(http, FIRST)
+    answer_positions(http, SECOND)
     answer_instrument(http)
     answer_pages(http, open_lots_url(FIRST), [open_lot(1), open_lot(2)], **OPEN_LOT_QUERY)
     answer_pages(http, open_lots_url(SECOND), [open_lot(1), open_lot(2)], **OPEN_LOT_QUERY)
@@ -208,6 +236,8 @@ def test_two_reads_answered_with_the_same_lots_raise_and_never_return_them_twice
     assert raised.value.body == open_lot(1)
     assert sent(http) == [
         LISTING_REQUEST,
+        positions_request(FIRST),
+        positions_request(SECOND),
         INSTRUMENT_REQUEST,
         open_lots_request(FIRST),
         open_lots_request(SECOND),
@@ -215,7 +245,7 @@ def test_two_reads_answered_with_the_same_lots_raise_and_never_return_them_twice
 
 
 @pytest.mark.parametrize("read", ORDER_READS)
-def test_the_order_lot_reads_dont_check_a_lots_account(
+def test_the_order_lot_reads_refuse_a_lot_of_another_account_or_none(
     client: Client, http: HttpMock, read: OrderRead
 ):
     method, kind = read
@@ -226,14 +256,18 @@ def test_the_order_lot_reads_dont_check_a_lots_account(
     answer_listing(http, accounts())
     answer_pages(http, order_lots_url(kind), lots, **order_lot_query(FIRST))
 
-    result = getattr(client, method)(ORDER_ID)
+    with pytest.raises(UnexpectedResponseError) as raised:
+        getattr(client, method)(ORDER_ID)
 
-    assert [lot.raw for lot in result] == lots
+    assert raised.value.status is None
+    assert raised.value.body == lots[0]
+    assert sent(http) == [LISTING_REQUEST, order_lots_request(kind, FIRST)]
 
 
 def test_an_open_lot_reads_its_kinds(client: Client, http: HttpMock):
     entry = open_lot(1)
     answer_listing(http, accounts())
+    answer_positions(http, FIRST)
     answer_instrument(http)
     answer_pages(http, open_lots_url(FIRST), [entry], **OPEN_LOT_QUERY)
 
@@ -264,13 +298,14 @@ def test_an_open_lot_reads_its_kinds(client: Client, http: HttpMock):
 
 def test_an_unknown_symbol_raises_with_no_tax_lot_request(client: Client, http: HttpMock):
     answer_listing(http, default_last())
+    answer_positions(http, FIRST)
     answer_instrument(http, known=False)
 
     with pytest.raises(UnknownSymbolError) as excinfo:
         client.get_tax_lots(SYMBOL)
 
     assert excinfo.value.symbol == SYMBOL
-    assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST]
+    assert sent(http) == [LISTING_REQUEST, positions_request(FIRST), INSTRUMENT_REQUEST]
 
 
 @pytest.mark.parametrize("markers", NO_SINGLE_DEFAULT)
@@ -359,18 +394,20 @@ def test_a_bad_symbol_raises_before_any_request(
 
 def test_an_instrument_with_no_id_raises_with_no_tax_lot_request(client: Client, http: HttpMock):
     answer_listing(http, accounts())
+    answer_positions(http, SECOND)
     answer_instrument(http, with_id=False)
 
     with pytest.raises(IncompleteResponseError) as raised:
         client.get_tax_lots(SYMBOL, account_number=SECOND)
 
     assert (raised.value.field, raised.value.subject) == ("id", SYMBOL)
-    assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST]
+    assert sent(http) == [LISTING_REQUEST, positions_request(SECOND), INSTRUMENT_REQUEST]
 
 
 def test_an_open_lots_order_id_stays_in_raw_only(client: Client, http: HttpMock):
     entry = open_lot(1)
     answer_listing(http, accounts())
+    answer_positions(http, FIRST)
     answer_instrument(http)
     answer_pages(http, open_lots_url(FIRST), [entry], **OPEN_LOT_QUERY)
 
@@ -473,7 +510,7 @@ def test_an_order_whose_lots_werent_chosen_is_refused_after_one_lot_read(
 
 
 def test_a_selected_lot_reads_its_kinds(client: Client, http: HttpMock):
-    entry = selected_lot(1)
+    entry = selected_lot(1, SECOND)
     answer_listing(http, accounts())
     answer_pages(http, order_lots_url("selected"), [entry], **order_lot_query(SECOND))
 
@@ -495,7 +532,7 @@ def test_a_selected_lot_reads_its_kinds(client: Client, http: HttpMock):
 def test_a_selected_lots_basis_per_share_stays_in_raw_named_in_the_docstring(
     client: Client, http: HttpMock
 ):
-    entry = selected_lot(1)
+    entry = selected_lot(1, SECOND)
     answer_listing(http, accounts())
     answer_pages(http, order_lots_url("selected"), [entry], **order_lot_query(SECOND))
 
@@ -506,7 +543,7 @@ def test_a_selected_lots_basis_per_share_stays_in_raw_named_in_the_docstring(
 
 
 def test_a_closed_lot_keeps_its_object_in_raw(client: Client, http: HttpMock):
-    entry = closed_lot(1)
+    entry = closed_lot(1, SECOND)
     answer_listing(http, accounts())
     answer_pages(http, order_lots_url("closed"), [entry], **order_lot_query(SECOND))
 
@@ -522,7 +559,7 @@ CLOSED_LOT_NUMBERS = ("book_cost_basis", "book_proceeds", "quantity", "tax_cost_
 
 
 def test_a_closed_lot_reads_its_kinds(client: Client, http: HttpMock):
-    entry = closed_lot(1)
+    entry = closed_lot(1, SECOND)
     answer_listing(http, accounts())
     answer_pages(http, order_lots_url("closed"), [entry], **order_lot_query(SECOND))
 
@@ -623,6 +660,7 @@ class LotRead:
     def prepare(self, http: HttpMock) -> None:
         answer_listing(http, accounts())
         if self.first_requests:
+            answer_positions(http, SECOND)
             answer_instrument(http)
 
 
@@ -635,7 +673,7 @@ LOT_READS = [
             OPEN_LOT_QUERY,
             open_lot,
             TaxLot,
-            (INSTRUMENT_REQUEST,),
+            (positions_request(SECOND), INSTRUMENT_REQUEST),
         ),
         id="open",
     ),
@@ -729,6 +767,7 @@ def test_an_unreadable_quantity_raises_naming_the_model_and_field(
 
 def test_the_open_lot_read_leaks_no_account_number(client: Client, http: HttpMock):
     answer_listing(http, default_last())
+    answer_positions(http, FIRST)
     answer_instrument(http)
     answer_pages(http, open_lots_url(FIRST), [open_lot(1)], **OPEN_LOT_QUERY)
 

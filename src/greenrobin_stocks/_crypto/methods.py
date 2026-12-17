@@ -79,24 +79,28 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def get_crypto_info(self, symbol: str) -> CryptoCurrencyPair:
-        """Read the currency pair of one crypto asset, matched by its asset code.
+        """Read the currency pair of one crypto asset, matched by its asset code or pair.
 
         Each call reads the pairs list again; nothing is remembered.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
-                ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or the pair, its asset and quote
+                codes joined by one ``-``, such as ``"DOGE-USD"``; in any case, surrounding
+                spaces ignored.
 
         Returns:
-            The first pair, in Robinhood's order, whose asset currency's code is the symbol.
+            The first pair, in Robinhood's order, whose asset currency's code is the symbol's
+            asset code and, for a pair, whose quote currency's code is its quote code.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
-                be read, or the pair found holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
-                code looked for, the symbol trimmed and upper-cased.
+            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
+                pair the quote code of a listed pair with that asset code, can't be read, or the
+                pair found holds a value a field can't read.
+            UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
+                upper-cased. A text holding ``-`` other than as one asset and quote code, such
+                as ``"-DOGE"``, is looked up as an asset code.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
         """
@@ -129,13 +133,14 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def get_crypto_id(self, symbol: str) -> str:
-        """Read the pair id of one crypto asset, matched by its asset code.
+        """Read the pair id of one crypto asset, matched by its asset code or pair.
 
         Each call reads the pairs list again; nothing is remembered.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
-                ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or the pair, its asset and quote
+                codes joined by one ``-``, such as ``"DOGE-USD"``; in any case, surrounding
+                spaces ignored.
 
         Returns:
             The id of the pair ``get_crypto_info`` finds.
@@ -143,26 +148,29 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
-                be read, or the pair found holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
-                code looked for, the symbol trimmed and upper-cased.
+            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
+                pair the quote code of a listed pair with that asset code, can't be read, or the
+                pair found holds a value a field can't read.
+            UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
+                upper-cased. A text holding ``-`` other than as one asset and quote code, such
+                as ``"-DOGE"``, is looked up as an asset code.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
-            IncompleteResponseError: The pair found has no id; its subject is the code
-                looked for, the symbol trimmed and upper-cased.
+            IncompleteResponseError: The pair found has no id; its subject is the symbol,
+                trimmed and upper-cased.
         """
         return self._run(read_pair_id(self._state, symbol))
 
     @requires_login
     def get_crypto_quote(self, symbol: str) -> CryptoQuote:
-        """Read the quote of one crypto asset, matched by its asset code.
+        """Read the quote of one crypto asset, matched by its asset code or pair.
 
         Each call reads the pairs list again to find the pair, then reads its quote.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
-                ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or the pair, its asset and quote
+                codes joined by one ``-``, such as ``"DOGE-USD"``; in any case, surrounding
+                spaces ignored.
 
         Returns:
             The quote of the pair ``get_crypto_info`` finds.
@@ -170,14 +178,16 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
-                be read, or the pair found or the quote holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
-                code looked for, the symbol trimmed and upper-cased.
+            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
+                pair the quote code of a listed pair with that asset code, can't be read, or the
+                pair found or the quote holds a value a field can't read.
+            UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
+                upper-cased. A text holding ``-`` other than as one asset and quote code, such
+                as ``"-DOGE"``, is looked up as an asset code.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
-            IncompleteResponseError: The pair found has no id; its subject is the code
-                looked for, the symbol trimmed and upper-cased.
+            IncompleteResponseError: The pair found has no id; its subject is the symbol,
+                trimmed and upper-cased.
         """
         return self._run(read_quote(self._state, symbol))
 
@@ -210,13 +220,14 @@ class SyncMethods(SyncCore):
         span: CryptoSpan = "week",
         bounds: CryptoBounds = "24_7",
     ) -> list[CryptoHistoricalBar]:
-        """Read the historical bars of one crypto asset, matched by its asset code.
+        """Read the historical bars of one crypto asset, matched by its asset code or pair.
 
         Each call reads the pairs list again to find the pair, then reads its bars.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
-                ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or the pair, its asset and quote
+                codes joined by one ``-``, such as ``"DOGE-USD"``; in any case, surrounding
+                spaces ignored.
             interval: Each bar's length: ``minute``, ``15second``, ``5minute``,
                 ``10minute``, ``hour``, ``day`` or ``week``.
             span: How far back the bars go: ``hour``, ``day``, ``week``, ``month``,
@@ -231,17 +242,18 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
-                be read, or the pair found or the historicals answer holds a value a field
-                can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
-                code looked for, the symbol trimmed and upper-cased.
+            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
+                pair the quote code of a listed pair with that asset code, can't be read, or the
+                pair found or the historicals answer holds a value a field can't read.
+            UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
+                upper-cased. A text holding ``-`` other than as one asset and quote code, such
+                as ``"-DOGE"``, is looked up as an asset code.
             TypeError: ``symbol``, ``interval``, ``span`` or ``bounds`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed, an ``interval``, ``span`` or
                 ``bounds`` is outside its list, or ``extended`` or ``trading`` bounds come with
                 another span.
-            IncompleteResponseError: The pair found has no id; its subject is the code
-                looked for, the symbol trimmed and upper-cased.
+            IncompleteResponseError: The pair found has no id; its subject is the symbol,
+                trimmed and upper-cased.
             UnexpectedResponseError: The answer has no ``data_points`` list.
         """
         return self._run(
@@ -309,7 +321,9 @@ class SyncMethods(SyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             quantity: The quantity to buy, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
@@ -323,16 +337,18 @@ class SyncMethods(SyncCore):
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 quantity off the pair's increment raises it after the account and pairs reads; no
                 quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order,
+                or the pairs the symbol names hold none quoted in USD, or more than one; no order
+                is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -382,7 +398,9 @@ class SyncMethods(SyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             amount_in_dollars: The dollar amount to buy, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
@@ -396,16 +414,18 @@ class SyncMethods(SyncCore):
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. An
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. An
                 ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
                 raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order,
+                or the pairs the symbol names hold none quoted in USD, or more than one; no order
+                is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -457,7 +477,9 @@ class SyncMethods(SyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             quantity: The quantity to buy, greater than zero.
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
@@ -472,16 +494,18 @@ class SyncMethods(SyncCore):
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 price or quantity off the pair's increment raises it after the account and pairs
                 reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
-                order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order, or
+                the pairs the symbol names hold none quoted in USD, or more than one; no order is
+                sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -536,7 +560,9 @@ class SyncMethods(SyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             amount_in_dollars: The dollar amount to buy, greater than zero.
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
@@ -551,7 +577,8 @@ class SyncMethods(SyncCore):
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 limit price off the pair's increment raises it after the account and pairs reads; no
                 order is sent. An ``amount_in_dollars`` too large for the limit price, whose
                 quantity is too long to send, raises it after those reads; no order is sent.
@@ -559,9 +586,10 @@ class SyncMethods(SyncCore):
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
-                order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order, or
+                the pairs the symbol names hold none quoted in USD, or more than one; no order is
+                sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -610,7 +638,9 @@ class SyncMethods(SyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             quantity: The quantity to sell, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
@@ -624,16 +654,18 @@ class SyncMethods(SyncCore):
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 quantity off the pair's increment raises it after the account and pairs reads; no
                 quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order,
+                or the pairs the symbol names hold none quoted in USD, or more than one; no order
+                is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -685,7 +717,9 @@ class SyncMethods(SyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             amount_in_dollars: The dollar amount to sell, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
@@ -699,16 +733,18 @@ class SyncMethods(SyncCore):
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. An
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. An
                 ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
                 raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order,
+                or the pairs the symbol names hold none quoted in USD, or more than one; no order
+                is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -760,7 +796,9 @@ class SyncMethods(SyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             quantity: The quantity to sell, greater than zero.
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
@@ -775,16 +813,18 @@ class SyncMethods(SyncCore):
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 price or quantity off the pair's increment raises it after the account and pairs
                 reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
-                order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order, or
+                the pairs the symbol names hold none quoted in USD, or more than one; no order is
+                sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -841,7 +881,9 @@ class SyncMethods(SyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             amount_in_dollars: The dollar amount to sell, greater than zero.
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
@@ -856,7 +898,8 @@ class SyncMethods(SyncCore):
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 limit price off the pair's increment raises it after the account and pairs reads; no
                 order is sent. An ``amount_in_dollars`` too large for the limit price, whose
                 quantity is too long to send, raises it after those reads; no order is sent.
@@ -864,9 +907,10 @@ class SyncMethods(SyncCore):
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
-                order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order, or
+                the pairs the symbol names hold none quoted in USD, or more than one; no order is
+                sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -931,7 +975,9 @@ class SyncMethods(SyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             quantity_or_price: The quantity, or the dollar amount with ``amount_in="price"``,
                 greater than zero.
             side: ``"buy"`` or ``"sell"``.
@@ -950,8 +996,8 @@ class SyncMethods(SyncCore):
                 or a number is a ``bool``, a ``float`` or any type other than ``Decimal``, ``str``
                 or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, ``time_in_force`` is anything but ``"gtc"``, or ``side`` or
-                ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
+                once trimmed or names a pair not quoted in USD, ``time_in_force`` is anything but
+                ``"gtc"``, or ``side`` or ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
                 pair's increment raises it after the account and pairs reads; no quote or order is
                 sent. A dollar ``quantity_or_price`` too large for the price, whose quantity is too
                 long to send, raises it after the account and pairs reads, and the quote read for a
@@ -960,9 +1006,10 @@ class SyncMethods(SyncCore):
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order,
+                or the pairs the symbol names hold none quoted in USD, or more than one; no order
+                is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1180,24 +1227,28 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_crypto_info(self, symbol: str) -> CryptoCurrencyPair:
-        """Read the currency pair of one crypto asset, matched by its asset code.
+        """Read the currency pair of one crypto asset, matched by its asset code or pair.
 
         Each call reads the pairs list again; nothing is remembered.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
-                ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or the pair, its asset and quote
+                codes joined by one ``-``, such as ``"DOGE-USD"``; in any case, surrounding
+                spaces ignored.
 
         Returns:
-            The first pair, in Robinhood's order, whose asset currency's code is the symbol.
+            The first pair, in Robinhood's order, whose asset currency's code is the symbol's
+            asset code and, for a pair, whose quote currency's code is its quote code.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
-                be read, or the pair found holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
-                code looked for, the symbol trimmed and upper-cased.
+            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
+                pair the quote code of a listed pair with that asset code, can't be read, or the
+                pair found holds a value a field can't read.
+            UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
+                upper-cased. A text holding ``-`` other than as one asset and quote code, such
+                as ``"-DOGE"``, is looked up as an asset code.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
         """
@@ -1230,13 +1281,14 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_crypto_id(self, symbol: str) -> str:
-        """Read the pair id of one crypto asset, matched by its asset code.
+        """Read the pair id of one crypto asset, matched by its asset code or pair.
 
         Each call reads the pairs list again; nothing is remembered.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
-                ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or the pair, its asset and quote
+                codes joined by one ``-``, such as ``"DOGE-USD"``; in any case, surrounding
+                spaces ignored.
 
         Returns:
             The id of the pair ``get_crypto_info`` finds.
@@ -1244,26 +1296,29 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
-                be read, or the pair found holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
-                code looked for, the symbol trimmed and upper-cased.
+            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
+                pair the quote code of a listed pair with that asset code, can't be read, or the
+                pair found holds a value a field can't read.
+            UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
+                upper-cased. A text holding ``-`` other than as one asset and quote code, such
+                as ``"-DOGE"``, is looked up as an asset code.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
-            IncompleteResponseError: The pair found has no id; its subject is the code
-                looked for, the symbol trimmed and upper-cased.
+            IncompleteResponseError: The pair found has no id; its subject is the symbol,
+                trimmed and upper-cased.
         """
         return await self._run(read_pair_id(self._state, symbol))
 
     @requires_login
     async def get_crypto_quote(self, symbol: str) -> CryptoQuote:
-        """Read the quote of one crypto asset, matched by its asset code.
+        """Read the quote of one crypto asset, matched by its asset code or pair.
 
         Each call reads the pairs list again to find the pair, then reads its quote.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
-                ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or the pair, its asset and quote
+                codes joined by one ``-``, such as ``"DOGE-USD"``; in any case, surrounding
+                spaces ignored.
 
         Returns:
             The quote of the pair ``get_crypto_info`` finds.
@@ -1271,14 +1326,16 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
-                be read, or the pair found or the quote holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
-                code looked for, the symbol trimmed and upper-cased.
+            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
+                pair the quote code of a listed pair with that asset code, can't be read, or the
+                pair found or the quote holds a value a field can't read.
+            UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
+                upper-cased. A text holding ``-`` other than as one asset and quote code, such
+                as ``"-DOGE"``, is looked up as an asset code.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
-            IncompleteResponseError: The pair found has no id; its subject is the code
-                looked for, the symbol trimmed and upper-cased.
+            IncompleteResponseError: The pair found has no id; its subject is the symbol,
+                trimmed and upper-cased.
         """
         return await self._run(read_quote(self._state, symbol))
 
@@ -1311,13 +1368,14 @@ class AsyncMethods(AsyncCore):
         span: CryptoSpan = "week",
         bounds: CryptoBounds = "24_7",
     ) -> list[CryptoHistoricalBar]:
-        """Read the historical bars of one crypto asset, matched by its asset code.
+        """Read the historical bars of one crypto asset, matched by its asset code or pair.
 
         Each call reads the pairs list again to find the pair, then reads its bars.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
-                ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or the pair, its asset and quote
+                codes joined by one ``-``, such as ``"DOGE-USD"``; in any case, surrounding
+                spaces ignored.
             interval: Each bar's length: ``minute``, ``15second``, ``5minute``,
                 ``10minute``, ``hour``, ``day`` or ``week``.
             span: How far back the bars go: ``hour``, ``day``, ``week``, ``month``,
@@ -1332,17 +1390,18 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
-                be read, or the pair found or the historicals answer holds a value a field
-                can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
-                code looked for, the symbol trimmed and upper-cased.
+            UnreadableFieldError: A listed pair isn't a JSON object, or its asset code, or for a
+                pair the quote code of a listed pair with that asset code, can't be read, or the
+                pair found or the historicals answer holds a value a field can't read.
+            UnknownCryptoPairError: No pair matches the symbol; it names the symbol, trimmed and
+                upper-cased. A text holding ``-`` other than as one asset and quote code, such
+                as ``"-DOGE"``, is looked up as an asset code.
             TypeError: ``symbol``, ``interval``, ``span`` or ``bounds`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed, an ``interval``, ``span`` or
                 ``bounds`` is outside its list, or ``extended`` or ``trading`` bounds come with
                 another span.
-            IncompleteResponseError: The pair found has no id; its subject is the code
-                looked for, the symbol trimmed and upper-cased.
+            IncompleteResponseError: The pair found has no id; its subject is the symbol,
+                trimmed and upper-cased.
             UnexpectedResponseError: The answer has no ``data_points`` list.
         """
         return await self._run(
@@ -1410,7 +1469,9 @@ class AsyncMethods(AsyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             quantity: The quantity to buy, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
@@ -1424,16 +1485,18 @@ class AsyncMethods(AsyncCore):
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 quantity off the pair's increment raises it after the account and pairs reads; no
                 quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order,
+                or the pairs the symbol names hold none quoted in USD, or more than one; no order
+                is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1483,7 +1546,9 @@ class AsyncMethods(AsyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             amount_in_dollars: The dollar amount to buy, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
@@ -1497,16 +1562,18 @@ class AsyncMethods(AsyncCore):
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. An
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. An
                 ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
                 raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order,
+                or the pairs the symbol names hold none quoted in USD, or more than one; no order
+                is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1558,7 +1625,9 @@ class AsyncMethods(AsyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             quantity: The quantity to buy, greater than zero.
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
@@ -1573,16 +1642,18 @@ class AsyncMethods(AsyncCore):
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 price or quantity off the pair's increment raises it after the account and pairs
                 reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
-                order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order, or
+                the pairs the symbol names hold none quoted in USD, or more than one; no order is
+                sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1637,7 +1708,9 @@ class AsyncMethods(AsyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             amount_in_dollars: The dollar amount to buy, greater than zero.
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
@@ -1652,7 +1725,8 @@ class AsyncMethods(AsyncCore):
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 limit price off the pair's increment raises it after the account and pairs reads; no
                 order is sent. An ``amount_in_dollars`` too large for the limit price, whose
                 quantity is too long to send, raises it after those reads; no order is sent.
@@ -1660,9 +1734,10 @@ class AsyncMethods(AsyncCore):
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
-                order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order, or
+                the pairs the symbol names hold none quoted in USD, or more than one; no order is
+                sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1711,7 +1786,9 @@ class AsyncMethods(AsyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             quantity: The quantity to sell, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
@@ -1725,16 +1802,18 @@ class AsyncMethods(AsyncCore):
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 quantity off the pair's increment raises it after the account and pairs reads; no
                 quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order,
+                or the pairs the symbol names hold none quoted in USD, or more than one; no order
+                is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1786,7 +1865,9 @@ class AsyncMethods(AsyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             amount_in_dollars: The dollar amount to sell, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
@@ -1800,16 +1881,18 @@ class AsyncMethods(AsyncCore):
                 a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
                 ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. An
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. An
                 ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
                 raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order,
+                or the pairs the symbol names hold none quoted in USD, or more than one; no order
+                is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1861,7 +1944,9 @@ class AsyncMethods(AsyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             quantity: The quantity to sell, greater than zero.
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
@@ -1876,16 +1961,18 @@ class AsyncMethods(AsyncCore):
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 price or quantity off the pair's increment raises it after the account and pairs
                 reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
-                order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order, or
+                the pairs the symbol names hold none quoted in USD, or more than one; no order is
+                sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1942,7 +2029,9 @@ class AsyncMethods(AsyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             amount_in_dollars: The dollar amount to sell, greater than zero.
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
@@ -1957,7 +2046,8 @@ class AsyncMethods(AsyncCore):
                 ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
                 ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                once trimmed or names a pair not quoted in USD, or ``time_in_force`` is anything
+                but ``"gtc"``; nothing is sent. A
                 limit price off the pair's increment raises it after the account and pairs reads; no
                 order is sent. An ``amount_in_dollars`` too large for the limit price, whose
                 quantity is too long to send, raises it after those reads; no order is sent.
@@ -1965,9 +2055,10 @@ class AsyncMethods(AsyncCore):
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
-                order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order, or
+                the pairs the symbol names hold none quoted in USD, or more than one; no order is
+                sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -2032,7 +2123,9 @@ class AsyncMethods(AsyncCore):
         before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
-            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
+                ``"DOGE-USD"``; in any case, surrounding spaces ignored. The order is placed on
+                the one pair quoted in USD among those the symbol names.
             quantity_or_price: The quantity, or the dollar amount with ``amount_in="price"``,
                 greater than zero.
             side: ``"buy"`` or ``"sell"``.
@@ -2051,8 +2144,8 @@ class AsyncMethods(AsyncCore):
                 or a number is a ``bool``, a ``float`` or any type other than ``Decimal``, ``str``
                 or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
-                once trimmed, ``time_in_force`` is anything but ``"gtc"``, or ``side`` or
-                ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
+                once trimmed or names a pair not quoted in USD, ``time_in_force`` is anything but
+                ``"gtc"``, or ``side`` or ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
                 pair's increment raises it after the account and pairs reads; no quote or order is
                 sent. A dollar ``quantity_or_price`` too large for the price, whose quantity is too
                 long to send, raises it after the account and pairs reads, and the quote read for a
@@ -2061,9 +2154,10 @@ class AsyncMethods(AsyncCore):
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
                 raised after the account read; nothing else is sent.
-            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnknownCryptoPairError: No pair matches the symbol; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order,
+                or the pairs the symbol names hold none quoted in USD, or more than one; no order
+                is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before

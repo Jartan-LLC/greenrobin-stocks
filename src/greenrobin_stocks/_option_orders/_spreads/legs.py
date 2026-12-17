@@ -82,7 +82,9 @@ _Target = TypeVar("_Target", LegTarget, UncheckedLegTarget)
 
 @dataclass(frozen=True, slots=True)
 class SpreadLeg(Generic[_Target]):
-    """One leg of a spread, checked but, before :func:`spread_order` ends, for its option id.
+    """One checked leg of a spread, an id leg's ``option_id`` aside.
+
+    An id leg's ``option_id`` stays unchecked until :func:`spread_order` checks it last.
 
     Attributes:
         index: The leg's position in the caller's ``spread``.
@@ -204,8 +206,12 @@ def read_legs(spread: object) -> tuple[object, ...]:
 
 
 def _with_checked_id(leg: SpreadLeg[UncheckedLegTarget]) -> SpreadLeg[LegTarget]:
-    """The leg with its option id checked; a contract leg as it is."""
-    target = check_option_id(leg.target) if isinstance(leg.target, RawOptionId) else leg.target
+    """The leg with its option id checked as ``spread[i].option_id``; a contract leg as it is."""
+    target = (
+        check_option_id(leg.target, f"spread[{leg.index}].option_id")
+        if isinstance(leg.target, RawOptionId)
+        else leg.target
+    )
     return SpreadLeg(leg.index, target, leg.position_effect, leg.side, leg.ratio_quantity)
 
 

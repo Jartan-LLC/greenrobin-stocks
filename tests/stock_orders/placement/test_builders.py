@@ -312,10 +312,10 @@ def test_a_bad_choice_or_number_type_is_refused_before_a_price_off_its_band() ->
         quantity_order("ABCD", 0.5, "buy", limit_price="1.001", **REGULAR)
 
 
-def test_a_fractional_market_quantity_outside_regular_hours_raises_the_quantity_refusal() -> None:
+def test_a_fractional_market_quantity_outside_regular_hours_raises_the_session_refusal() -> None:
     with _refusal(
         ValueError,
-        "quantity must be a whole number of shares, not 0.5: orders outside regular hours",
+        "market_hours is 'extended_hours', but this library sends only limit orders outside",
     ):
         quantity_order("ABCD", "0.5", "buy", time_in_force="gtc", market_hours="extended_hours")
 
@@ -391,8 +391,8 @@ def test_both_stop_limit_prices_off_their_band_are_named_together() -> None:
         quantity_order("ABCD", "1", "buy", limit_price="0.37733", stop_price="1.005", **REGULAR)
 
 
-def test_the_price_band_comes_before_the_session_rule() -> None:
-    with _refusal(ValueError, "stop_price is 0.37733, but prices below $1"):
+def test_the_session_rule_comes_before_the_price_band() -> None:
+    with _refusal(ValueError, "market_hours is 'all_day_hours', but this library sends only"):
         quantity_order(
             "ABCD",
             "1",
@@ -429,8 +429,8 @@ def test_gtc_is_accepted_on_every_kind_but_a_market_order(side: Side) -> None:
     )
 
 
-def test_the_market_time_in_force_rule_comes_before_the_session_rule() -> None:
-    with _refusal(ValueError, "time_in_force 'gtc' is refused for a market sell"):
+def test_the_session_rule_comes_before_the_market_time_in_force_rule() -> None:
+    with _refusal(ValueError, "market_hours is 'extended_hours', but this library sends only"):
         quantity_order("ABCD", "1", "sell", time_in_force="gtc", market_hours="extended_hours")
 
 
@@ -469,8 +469,8 @@ def test_a_fractional_trailing_quantity_is_refused() -> None:
         trailing_order("ABCD", "0.5", "sell", "50", trail_type="percentage", **REGULAR)
 
 
-def test_the_whole_share_rule_comes_before_the_session_rule_on_a_trailing_stop() -> None:
-    with _refusal(ValueError, "quantity must be a whole number of shares, not 0.5"):
+def test_the_session_rule_comes_before_the_whole_share_rule_on_a_trailing_stop() -> None:
+    with _refusal(ValueError, "market_hours is 'extended_hours', but this library sends only"):
         trailing_order(
             "ABCD",
             "0.5",

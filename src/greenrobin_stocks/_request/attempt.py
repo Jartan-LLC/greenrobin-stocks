@@ -53,7 +53,7 @@ from greenrobin_stocks._request.errors import (
     UnexpectedResponseError,
     mark_unsent,
 )
-from greenrobin_stocks._request.hooks import SessionHook
+from greenrobin_stocks._request.hooks import NO_SESSION_HOOK, SessionHook
 from greenrobin_stocks._request.hosts import is_robinhood_url
 from greenrobin_stocks._request.judge import response_body
 from greenrobin_stocks._request.recordfilter import send_gated
@@ -381,7 +381,9 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     """Send one logical request and return its final response, unless a 429 or 503 is left.
 
     A hooked request calls the client's session hook (read once, at the start) before each
-    send. A 401 to a hooked request gets the hook's 401 call and is sent once more; a GET
+    send, unless that hook is ``NO_SESSION_HOOK`` (no login in place): then no hook runs and
+    a 401 is final, as for an unhooked request. A 401 to a hooked request whose client holds
+    another hook gets the hook's 401 call and is sent once more; a GET
     answered 429 or 503 is sent again as the clients' ``max_retries`` entry states. The
     resend and the retries count apart, and no other answer or failure is sent again. Each
     send is built from the same parts, ``headers`` included.
@@ -490,7 +492,8 @@ def attempt_with(  # noqa: PLR0913 -- attempt's policy, with the request's build
         state: The client's state.
         method: The HTTP method, for the retry policy and the records.
         url: The URL the routine asked for, for the records and the failures.
-        hooked: Whether the session hook runs around this request.
+        hooked: Whether the session hook runs around this request; none runs while the
+            client holds ``NO_SESSION_HOOK``.
         build: Builds the request for one pass.
         send: Sends one built request.
 
@@ -500,7 +503,8 @@ def attempt_with(  # noqa: PLR0913 -- attempt's policy, with the request's build
         RequestFailedError: As ``send_attempt`` raises it.
     """
     settings = state.get(RequestSettings)
-    hook = settings.session_hook if hooked else None
+    installed = settings.session_hook
+    hook = installed if hooked and installed is not NO_SESSION_HOOK else None
     resend = ResendStep(hook)
     retry = RetryStep(settings.max_retries)
     sends = 0
@@ -539,8 +543,8 @@ class ResendStep:
     """The 401 resend of one logical request: once, after the session hook's 401 call.
 
     Attributes:
-        hook: The session hook of a hooked request; ``None`` for an unhooked one, whose 401
-            is final.
+        hook: The session hook of a hooked request; ``None`` for an unhooked one, or one
+            whose client holds ``NO_SESSION_HOOK``, whose 401 is final.
         used: Whether this logical request has had its resend.
     """
 

@@ -75,7 +75,7 @@ def test_every_document_is_saved_under_its_dated_name(
     register_pages(http, three_documents())
     register_downloads(http, ID_1, ID_2, ID_3)
 
-    saved = client.download_all_documents(dirpath=folder)
+    saved = client.download_all_documents(dir_path=folder)
 
     assert saved == [folder / name for name in NAMES]
     assert all(isinstance(path, Path) and path.is_absolute() for path in saved)
@@ -108,7 +108,7 @@ def test_the_files_go_inside_the_directory_however_it_is_given(
     register_pages(http, three_documents())
     register_downloads(http, ID_1, ID_2, ID_3)
 
-    saved = client.download_all_documents(dirpath=form(folder))
+    saved = client.download_all_documents(dir_path=form(folder))
 
     assert saved == [folder / name for name in NAMES]
     assert files_under(tmp_path) == ["d", *(f"d/{name}" for name in sorted(NAMES))]
@@ -119,13 +119,13 @@ def test_a_missing_nested_directory_is_created(client: Client, http: HttpMock, t
     register_pages(http, three_documents()[:1])
     register_downloads(http, ID_1)
 
-    saved = client.download_all_documents(dirpath=folder)
+    saved = client.download_all_documents(dir_path=folder)
 
     assert saved == [folder / NAMES[0]]
     assert saved[0].read_bytes() == pdf(ID_1)
 
 
-def test_with_no_dirpath_the_files_go_in_robin_documents(
+def test_with_no_dir_path_the_files_go_in_robin_documents(
     client: Client, http: HttpMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     monkeypatch.chdir(tmp_path)
@@ -150,7 +150,7 @@ def test_only_the_type_asked_is_saved(client: Client, http: HttpMock, tmp_path: 
     register_pages(http, documents)
     register_downloads(http, ID_2)
 
-    saved = client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
+    saved = client.download_all_documents(doctype=STATEMENT, dir_path=tmp_path)
 
     assert saved == [tmp_path / f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
     assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}", f"GET {download_url(ID_2)}"]
@@ -176,7 +176,7 @@ def test_nothing_to_save_returns_an_empty_list(
     folder = tmp_path / "d"
     register_pages(http, documents)
 
-    assert client.download_all_documents(doctype=doctype, dirpath=folder) == []
+    assert client.download_all_documents(doctype=doctype, dir_path=folder) == []
     assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
     assert not folder.exists()
 
@@ -194,7 +194,7 @@ def test_without_a_number_only_the_default_accounts_documents_are_saved(
     register_pages(http, documents, listed=(ACCOUNT_A, ACCOUNT_B))
     register_downloads(http, ID_2)
 
-    saved = client.download_all_documents(dirpath=tmp_path)
+    saved = client.download_all_documents(dir_path=tmp_path)
 
     assert [path.name for path in saved] == [f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
     assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}", f"GET {download_url(ID_2)}"]
@@ -216,7 +216,7 @@ def test_the_accounts_given_are_saved_in_their_order(
     register_downloads(http, ID_1, ID_2, ID_3, ID_4)
 
     saved = client.download_all_documents(
-        dirpath=tmp_path, account_number=[LETTERED_QR9, ACCOUNT_A]
+        dir_path=tmp_path, account_number=[LETTERED_QR9, ACCOUNT_A]
     )
 
     order = [ID_2, ID_4, ID_1, ID_3]
@@ -240,7 +240,7 @@ def test_only_the_accounts_documents_are_saved(client: Client, http: HttpMock, t
     register_pages(http, documents, listed=(ACCOUNT_A, ACCOUNT_B))
     register_downloads(http, ID_2, ID_3)
 
-    saved = client.download_all_documents(dirpath=tmp_path, account_number=ACCOUNT_A)
+    saved = client.download_all_documents(dir_path=tmp_path, account_number=ACCOUNT_A)
 
     assert [path.name for path in saved] == [
         f"2026-01-02-{STATEMENT}-{ID_2}.pdf",
@@ -264,7 +264,7 @@ def test_the_account_and_the_type_both_filter(client: Client, http: HttpMock, tm
     register_downloads(http, ID_2)
 
     saved = client.download_all_documents(
-        doctype=STATEMENT, dirpath=tmp_path, account_number=ACCOUNT_A
+        doctype=STATEMENT, dir_path=tmp_path, account_number=ACCOUNT_A
     )
 
     assert [path.name for path in saved] == [f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
@@ -290,7 +290,7 @@ def test_an_unreadable_document_filtered_out_stops_nothing(
     register_pages(http, [document(ID_1, created_at="x", **other), document(ID_2, type=STATEMENT)])
     register_downloads(http, ID_2)
 
-    saved = client.download_all_documents(dirpath=tmp_path, **options)
+    saved = client.download_all_documents(dir_path=tmp_path, **options)
 
     assert [path.name for path in saved] == [f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
 
@@ -304,7 +304,7 @@ def test_an_unreadable_document_of_the_type_raises_before_any_download(
     register_downloads(http, ID_1, ID_2)
 
     with pytest.raises(UnreadableFieldError, match=r"^Document\.created_at: "):
-        client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
+        client.download_all_documents(doctype=STATEMENT, dir_path=tmp_path)
 
     assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
 
@@ -324,7 +324,7 @@ def test_a_record_whose_type_cant_be_read_raises_before_any_download(
     register_downloads(http, ID_1)
 
     with pytest.raises(UnreadableFieldError, match=message):
-        client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
+        client.download_all_documents(doctype=STATEMENT, dir_path=tmp_path)
 
     assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
 
@@ -335,7 +335,7 @@ def test_part_of_an_account_number_saves_nothing(
 ):
     register_pages(http, [document(ID_1, account=ACCOUNT_A)], listed=(ACCOUNT_A, number))
 
-    assert client.download_all_documents(dirpath=tmp_path, account_number=number) == []
+    assert client.download_all_documents(dir_path=tmp_path, account_number=number) == []
     assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
 
 
@@ -354,7 +354,7 @@ def test_a_failed_second_download_raises_and_keeps_the_first_file(
     http.get(download_url(ID_3), body=pdf(ID_3))
 
     with pytest.raises(expected):
-        client.download_all_documents(dirpath=folder)
+        client.download_all_documents(dir_path=folder)
 
     assert files_under(tmp_path) == ["d", f"d/{NAMES[0]}"]
     assert (folder / NAMES[0]).read_bytes() == pdf(ID_1)
@@ -378,7 +378,7 @@ def test_a_failed_second_save_raises_and_keeps_the_first_file(
 
     # A directory at the second file's path makes its write raise an OSError naming it.
     with pytest.raises(OSError, match=re.escape(NAMES[1])):
-        client.download_all_documents(dirpath=folder)
+        client.download_all_documents(dir_path=folder)
 
     assert files_under(tmp_path) == ["d", f"d/{NAMES[0]}", f"d/{NAMES[1]}"]
     assert (folder / NAMES[0]).read_bytes() == pdf(ID_1)
@@ -395,7 +395,7 @@ def test_a_failed_list_read_raises_and_sends_no_download(
     http.get(DOCUMENTS_URL, query={}, status=500, body="synthetic")
 
     with pytest.raises(RequestRefusedError):
-        client.download_all_documents(dirpath=tmp_path / "d")
+        client.download_all_documents(dir_path=tmp_path / "d")
 
     assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
@@ -421,7 +421,7 @@ def test_a_missing_field_is_named_with_the_documents_id(
     with pytest.raises(
         IncompleteResponseError, match=rf"^Robinhood's answer for '{ID_2}' has no {field}$"
     ) as raised:
-        client.download_all_documents(dirpath=tmp_path / "d")
+        client.download_all_documents(dir_path=tmp_path / "d")
 
     assert (raised.value.field, raised.value.subject) == (field, ID_2)
     assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
@@ -439,7 +439,7 @@ def test_a_missing_id_is_named_with_the_documents_position(
     with pytest.raises(
         IncompleteResponseError, match=r"^Robinhood's answer for 'documents\[2\]' has no id$"
     ) as raised:
-        client.download_all_documents(dirpath=tmp_path / "d")
+        client.download_all_documents(dir_path=tmp_path / "d")
 
     assert (raised.value.field, raised.value.subject) == ("id", "documents[2]")
     assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
@@ -455,14 +455,14 @@ def test_the_position_is_in_robinhoods_list(client: Client, http: HttpMock, tmp_
     register_pages(http, documents)
 
     with pytest.raises(IncompleteResponseError, match=r"for 'documents\[2\]' has no id$"):
-        client.download_all_documents(dirpath=tmp_path, account_number=ACCOUNT_A)
+        client.download_all_documents(dir_path=tmp_path, account_number=ACCOUNT_A)
 
 
 def test_the_fields_are_checked_in_order(client: Client, http: HttpMock, tmp_path: Path):
     register_pages(http, [document(ID_1, type=None, created_at=None, download_url=None)])
 
     with pytest.raises(IncompleteResponseError, match=rf"for '{ID_1}' has no type$"):
-        client.download_all_documents(dirpath=tmp_path)
+        client.download_all_documents(dir_path=tmp_path)
 
 
 def test_a_document_of_another_type_is_not_checked(client: Client, http: HttpMock, tmp_path: Path):
@@ -470,7 +470,7 @@ def test_a_document_of_another_type_is_not_checked(client: Client, http: HttpMoc
     register_pages(http, documents)
     register_downloads(http, ID_2)
 
-    saved = client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
+    saved = client.download_all_documents(doctype=STATEMENT, dir_path=tmp_path)
 
     assert [path.name for path in saved] == [f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
 
@@ -494,7 +494,7 @@ def test_a_download_url_off_robinhoods_hosts_raises_before_any_download(
             r"an https URL on robinhood\.com or a subdomain$"
         ),
     ) as raised:
-        client.download_all_documents(dirpath=tmp_path / "d")
+        client.download_all_documents(dir_path=tmp_path / "d")
 
     assert raised.value.status is None
     assert raised.value.body == documents[1]
@@ -520,7 +520,7 @@ def test_an_account_that_isnt_an_account_url_raises_before_any_download(
             r"URL$"
         ),
     ) as raised:
-        client.download_all_documents(dirpath=tmp_path / "d")
+        client.download_all_documents(dir_path=tmp_path / "d")
 
     assert raised.value.status is None
     assert raised.value.body == documents[1]
@@ -528,7 +528,7 @@ def test_an_account_that_isnt_an_account_url_raises_before_any_download(
     assert files_under(tmp_path) == []
 
 
-# A type that would place the file outside dirpath raises before any download
+# A type that would place the file outside dir_path raises before any download
 
 
 @pytest.mark.parametrize(
@@ -536,7 +536,7 @@ def test_an_account_that_isnt_an_account_url_raises_before_any_download(
     ["x/../../escape", "/../escape", "x/../y"],
     ids=["climbs-out", "rooted-climb", "dots-part"],
 )
-def test_a_type_leaving_dirpath_raises_before_any_download(
+def test_a_type_leaving_dir_path_raises_before_any_download(
     client: Client, http: HttpMock, tmp_path: Path, unsafe: str
 ):
     documents = three_documents()
@@ -550,7 +550,7 @@ def test_a_type_leaving_dirpath_raises_before_any_download(
             r"with a '\.\.' part$"
         ),
     ) as raised:
-        client.download_all_documents(doctype=None, dirpath=tmp_path / "d")
+        client.download_all_documents(doctype=None, dir_path=tmp_path / "d")
 
     assert raised.value.status is None
     assert raised.value.body == documents[1]
@@ -558,7 +558,7 @@ def test_a_type_leaving_dirpath_raises_before_any_download(
     assert files_under(tmp_path) == []
 
 
-# A type that stays inside dirpath is saved, in a folder below it when it holds a separator
+# A type that stays inside dir_path is saved, in a folder below it when it holds a separator
 
 
 @pytest.mark.parametrize(
@@ -570,7 +570,7 @@ def test_a_type_leaving_dirpath_raises_before_any_download(
     ],
     ids=["inner-dots", "dots", "slash"],
 )
-def test_a_type_staying_inside_dirpath_is_saved(
+def test_a_type_staying_inside_dir_path_is_saved(
     client: Client, http: HttpMock, tmp_path: Path, doctype: str, saved_as: str
 ):
     folder = tmp_path / "d"
@@ -579,7 +579,7 @@ def test_a_type_staying_inside_dirpath_is_saved(
     )
     register_downloads(http, ID_1)
 
-    saved = client.download_all_documents(dirpath=folder)
+    saved = client.download_all_documents(dir_path=folder)
 
     assert saved == [folder / saved_as]
     assert saved[0].read_bytes() == pdf(ID_1)
@@ -624,22 +624,22 @@ def test_a_type_staying_inside_dirpath_is_saved(
             id="account-number-empty",
         ),
         pytest.param(
-            {"dirpath": 5},
+            {"dir_path": 5},
             TypeError,
-            r"^dirpath must be a str or an os\.PathLike of str, not int$",
-            id="dirpath-int",
+            r"^dir_path must be a str or an os\.PathLike of str, not int$",
+            id="dir_path-int",
         ),
         pytest.param(
-            {"dirpath": ""}, ValueError, r"^dirpath must not be empty$", id="dirpath-empty"
+            {"dir_path": ""}, ValueError, r"^dir_path must not be empty$", id="dir_path-empty"
         ),
         pytest.param(
-            {"doctype": 5, "dirpath": 5}, TypeError, r"^doctype must be", id="doctype-first"
+            {"doctype": 5, "dir_path": 5}, TypeError, r"^doctype must be", id="doctype-first"
         ),
         pytest.param(
-            {"dirpath": "", "account_number": 5},
+            {"dir_path": "", "account_number": 5},
             ValueError,
-            r"^dirpath must not be empty$",
-            id="dirpath-before-account-number",
+            r"^dir_path must not be empty$",
+            id="dir_path-before-account-number",
         ),
     ],
 )

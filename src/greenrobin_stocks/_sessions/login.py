@@ -174,6 +174,9 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
         options: The ``login`` call's arguments.
 
     Raises:
+        TypeError: ``username``, ``password`` or ``gr_token`` is not a ``str`` or ``None``, or
+            ``force_sms`` is not a ``bool``; the message names it. Raised before the login
+            lock is taken, so the client's login and the session file are as they were.
         RequestFailedError: A request failed, as the request path raised it.
         VerificationTimeoutError: A step of the verification ran out of time.
         UnexpectedResponseError: An answer the login can't use.
@@ -183,7 +186,16 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
             can't be read, created or locked, before Robinhood issues or rotates any token.
         EOFError: Standard input ended while a prompt waited for its answer.
     """
+    _check_options(options)
     yield from _in_turn(state, _run_login(state, options))
+
+
+def _check_options(options: LoginOptions) -> None:
+    """Refuse an argument of a type ``login`` doesn't take, naming it."""
+    _str_or_none("username", options.username)
+    _str_or_none("password", options.password)
+    _str_or_none("gr_token", options.gr_token)
+    _bool("force_sms", options.force_sms)
 
 
 def _in_turn(state: ClientState, login: Routine[None]) -> Routine[None]:
@@ -337,12 +349,23 @@ def _token_commit(state: ClientState, record: SessionRecord) -> Routine[None]:
 
 def _caller_token(name: str, value: object) -> str | None:
     """Return a token argument as given, ``None`` for ``None`` or ``""``; other types raise."""
-    if value is None:
-        return None
-    if not isinstance(value, str):
-        msg = f"{name} must be a str or None, not {type(value).__name__}"
-        raise TypeError(msg)
-    return value or None
+    return _str_or_none(name, value) or None
+
+
+def _bool(name: str, value: object) -> bool:
+    """Return ``value``, a ``bool``; another type, ``int`` included, raises ``TypeError``."""
+    if isinstance(value, bool):
+        return value
+    msg = f"{name} must be a bool, not {type(value).__name__}"
+    raise TypeError(msg)
+
+
+def _str_or_none(name: str, value: object) -> str | None:
+    """Return ``value``, a ``str`` or ``None``; another type raises ``TypeError`` naming ``name``."""
+    if value is None or isinstance(value, str):
+        return value
+    msg = f"{name} must be a str or None, not {type(value).__name__}"
+    raise TypeError(msg)
 
 
 def _full_login(

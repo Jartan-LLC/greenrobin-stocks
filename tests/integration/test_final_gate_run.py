@@ -1510,6 +1510,18 @@ def calls_to(http: HttpMock, path: str, *, since: int = 0, **query: str) -> int:
     )
 
 
+def lot_reads(http: HttpMock, *, since: int = 0) -> int:
+    """How many open tax-lot reads the run sent, from its ``since``-th request on.
+
+    ``get_tax_lots`` reads its account's open positions before its lots, as a sell does.
+    """
+    return sum(
+        1
+        for call in http.calls[since:]
+        if call.request.method == "GET" and call.request.url.path.startswith("/tax_lots/open/")
+    )
+
+
 def on_approval(
     setup: FinalGateSetup, monkeypatch: pytest.MonkeyPatch, then: Callable[[], None]
 ) -> None:
@@ -1592,7 +1604,8 @@ def test_the_listing_is_read_at_each_sell_and_a_symbol_is_looked_up_once(
 
     sells = (*RESTING_SELLS, "tax-lot limit sell")
     steps_from = approved_at[0]
-    assert calls_to(http, "/positions/", since=steps_from, account_number=GATE.number) == len(sells)
+    positions_reads = calls_to(http, "/positions/", since=steps_from, account_number=GATE.number)
+    assert positions_reads == len(sells) + lot_reads(http, since=steps_from)
     assert calls_to(http, "/instruments/", symbols=DELISTED) == 1
     assert ran.code == 0
 
@@ -1630,7 +1643,7 @@ def test_a_tradable_symbol_is_looked_up_at_each_sell_one_passed_over_once_a_run(
     code = run(scenario.arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
 
     # THEN the passed-over symbol is looked up once a run, the tradable one at each sell
-    sells = calls_to(http, "/positions/", account_number=GATE.number)
+    sells = calls_to(http, "/positions/", account_number=GATE.number) - lot_reads(http)
     assert looked_up.count(DELISTED) == 1
     assert looked_up.count(GATE.held) == sells
     assert code == 0

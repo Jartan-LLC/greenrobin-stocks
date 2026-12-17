@@ -17,12 +17,12 @@ from greenrobin_stocks._documents._paths import check_file_end, check_inside
 DEFAULT_DIRECTORY = "robin_documents"
 
 
-def directory_or_default(dirpath: str | os.PathLike[str] | None) -> Path:
-    """Return the directory to save in: ``dirpath``, or ``robin_documents`` when it is ``None``.
+def directory_or_default(dir_path: str | os.PathLike[str] | None) -> Path:
+    """Return the directory to save in: ``dir_path``, or ``robin_documents`` when it is ``None``.
 
     A trailing separator names the same directory; nothing is read from the disk.
     """
-    return Path(DEFAULT_DIRECTORY if dirpath is None else dirpath)
+    return Path(DEFAULT_DIRECTORY if dir_path is None else dir_path)
 
 
 def pdf_file(parameter: str, name: str) -> Path:
@@ -54,7 +54,7 @@ def name_from_url(url: str) -> str:
         named = next((segment for segment in following if segment), None)
         if named is not None:
             return named
-    msg = "url has no path segment after 'documents/' to name the file from; pass name="
+    msg = "url has no path segment after 'documents/' to name the file from; pass file_name="
     raise ValueError(msg)
 
 

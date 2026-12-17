@@ -24,8 +24,8 @@ class OptionQuote(Model):
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``, the market-data entry as
-    Robinhood sent it. These fields came back ``null`` in every live read, so they stay in
-    ``.raw``: ``high_fill_rate_buy_price``, ``high_fill_rate_sell_price``,
+    Robinhood sent it. Robinhood has sent ``null`` for these, so they are not modelled; read
+    them from ``.raw``: ``high_fill_rate_buy_price``, ``high_fill_rate_sell_price``,
     ``low_fill_rate_buy_price`` and ``low_fill_rate_sell_price``.
 
     Attributes:

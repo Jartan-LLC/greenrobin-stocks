@@ -50,7 +50,11 @@ class BlockingEffect:
 
 @dataclass(frozen=True, slots=True)
 class LockEffect:
-    """Acquire the process-wide lock named ``name``; the answer is its ``LockHandle``."""
+    """Acquire the lock named ``name``; the answer is its ``LockHandle``.
+
+    ``Client``s share a thread lock per name; ``AsyncClient``s on one event loop share an
+    asyncio lock per name.
+    """
 
     name: str
 

@@ -294,14 +294,18 @@ except (RequestFailedError, VerificationTimeoutError) as error:
 print(rh.get_login_state().logged_in)
 ```
 
-A failed login leaves the client logged out with no session file written, and raises:
+A failed login raises, and except for a `TypeError` leaves the client logged out with no session
+file written:
 
+- `TypeError` when `username`, `password` or `gr_token` isn't a `str` or `None`, or `force_sms`
+  isn't a `bool`; the message names the argument, and nothing is sent or changed.
 - `RequestRefusedError` when Robinhood refuses it; its `status` and `body` hold Robinhood's
   answer.
 - Another `RequestFailedError`, such as `RequestTimeoutError`, when a request of the login fails.
 - `VerificationTimeoutError` when the verification isn't completed in time; its `step` names the
-  step that ran out, such as `"app approval"` or `"verification code"`. It is not a
-  `RequestFailedError`: catch both, or `GreenrobinStocksError` for any of them.
+  step that ran out: `"challenge read"`, `"app approval"`, `"verification code"`,
+  `"workflow completion"` or `"re-login"`. It is not a `RequestFailedError`: catch both, or
+  `GreenrobinStocksError` for any of them.
 
 `logout()` sends nothing, keeps the session file, and raises `LoginRequiredError` on a client that
 isn't logged in.
@@ -499,7 +503,8 @@ known = [price for price in prices if not isinstance(price, (UnknownSymbol, NoPr
 A malformed symbol, id, date, account number or choice raises `TypeError` or `ValueError` naming
 the argument, before any request. `find_stock_orders` refuses a keyword that isn't a field of
 `StockOrder` with `ValueError`, and compares number fields as numbers, so `quantity="1"` matches a
-quantity Robinhood sends as `"1.00000000"`.
+quantity Robinhood sends as `"1.00000000"`. A field that holds a list or a nested record, such as
+`executions` or `executed_notional`, takes only `None`: any other value raises `TypeError`.
 
 Find:
 
@@ -544,6 +549,9 @@ orders = rh.find_stock_orders(symbol="AAPL", quantity="1")
   `get_latest_price` raises `TypeError` for a value that is neither `None` nor a `str`, and
   `type_profit` of `find_options_by_specific_profitability` for a value that isn't a `str`, `None`
   included.
+- **Option strikes.** The `strike` of a single-leg option order or of a spread leg must be
+  greater than zero: a strike at or below zero raises `ValueError` naming it, `strike` or
+  `spread[i].strike`, before any request.
 
 ### Pass options by keyword
 
@@ -650,7 +658,7 @@ sent.
 
 ### Read holdings and account profiles as models of one account
 
-`build_holdings` returns a dictionary of `Holding` models keyed by symbol, for one account (the
+`build_holdings` returns a dictionary of `StockHolding` models keyed by symbol, for one account (the
 given or the default). `load_account_profile` and `load_portfolio_profile` return one `Account` or
 `Portfolio`; where you passed `dataType` to list the accounts, call `rh.get_all_accounts()`.
 
@@ -672,7 +680,7 @@ accounts = rh.get_all_accounts()
 buying_power = rh.load_account_profile().buying_power
 ```
 
-- Holding values are unrounded `Decimal`s. A delisted stock is kept, with `instrument_state`
+- `StockHolding` values are unrounded `Decimal`s. A delisted stock is kept, with `instrument_state`
   `"inactive"` and no market values, instead of being dropped.
 - `percent_change` and `intraday_percent_change` are `None` instead of `0.00` when
   `average_buy_price`, or the average price paid today, is `0`: a position with no shares bought
@@ -680,7 +688,9 @@ buying_power = rh.load_account_profile().buying_power
 - `build_user_profile` measures the same one account.
 - `get_total_dividends` counts paid and reinvested dividends only.
 - `get_dividends_by_instrument(instrument, dividend_data)` takes the `Dividend` models
-  `rh.get_dividends()` returns and sends no request.
+  `rh.get_dividends()` returns and sends no request. `instrument` is the instrument URL a
+  dividend names (`Dividend.instrument`), checked first: a symbol such as `"AAPL"` or another URL
+  raises `ValueError`, and a value that isn't a `str` raises `TypeError`.
 - The investment profile's net-worth and income ranges are text, as Robinhood sends them.
 - `rh.load_phoenix_account()` reads Robinhood's bonfire host instead of phoenix.robinhood.com,
   which no longer answers, and returns one account's `UnifiedAccount` (the default account's, or
@@ -839,7 +849,6 @@ rh.order_sell_option_limit(
     "AAPL",
     1,
     "close",
-    "credit",
     "2.50",
     expiration_date="2026-12-18",
     strike="200",
@@ -1004,11 +1013,12 @@ except CancelAllError as error:
 ### Put the symbol first in single-leg option orders
 
 The single-leg option order methods take the symbol and quantity first, and the contract by
-keyword: `order_buy_option_limit(symbol, quantity, position_effect, credit_or_debit, price, *,
-expiration_date, strike, option_type, account_number=None, time_in_force="gfd")`. The same order
-holds for `order_sell_option_limit`, and, with `limit_price` and `stop_price` in place of `price`,
-for `order_buy_option_stop_limit` and `order_sell_option_stop_limit`. `option_type` is required,
-`"call"` or `"put"`; `"both"` is gone.
+keyword: `order_buy_option_limit(symbol, quantity, position_effect, price, *, expiration_date,
+strike, option_type, account_number=None, time_in_force="gfd")`. The same order holds for
+`order_sell_option_limit`, and, with `limit_price` and `stop_price` in place of `price`, for
+`order_buy_option_stop_limit` and `order_sell_option_stop_limit`. `option_type` is required,
+`"call"` or `"put"`; `"both"` is gone. `credit_or_debit` is gone too: the direction follows the
+side, so a buy is sent as a debit and a sell as a credit. Drop the word.
 
 Find:
 
@@ -1023,7 +1033,6 @@ rh.order_buy_option_limit(
     "AAPL",
     1,
     "open",
-    "debit",
     "1.25",
     expiration_date="2026-12-18",
     strike="200",
@@ -1158,6 +1167,11 @@ except NoCryptoAccountError:
 - Account, pair or quote data that can't place a crypto order raises `UnusableCryptoDataError`
   before the order is sent, from the app's crypto orders and the `order_crypto_api_*` methods
   alike; its `crypto_id` names the app pair, or is `None`.
+- A crypto `symbol` is the asset code, such as `"DOGE"`, or the pair, such as
+  `"DOGE-USD"`. An order is placed on the one pair quoted in USD that the symbol names: when
+  Robinhood lists none or more than one, it raises `UnusableCryptoDataError` before the quote
+  read and the order, and a pair quoted in another currency, such as `"DOGE-EUR"`, raises
+  `ValueError` before anything is sent.
 
 ### Pass transfer amounts with two decimal places and the bank account URL
 
@@ -1285,14 +1299,15 @@ rh.delete_symbols_from_watchlist(["TSLA"], name="My First List")
 The CSV exports, `export_completed_stock_orders`, `export_completed_option_orders` and
 `export_completed_crypto_orders`, return the absolute path of the file they wrote, and take
 `file_name` by keyword. `download_document` and `download_all_documents` return the saved files'
-absolute `pathlib.Path`s, and take `name`, `doctype` and `dirpath` by keyword.
+absolute `pathlib.Path`s, and take `file_name`, `doctype` and `dir_path` by keyword: 3.4.0's `name`
+and `dirpath` take the exports' names.
 
-A `file_name`, or a download's `name`, with a root, a drive or a `..` part raises `ValueError`
-before anything is sent, where 3.4.0 wrote an export to an absolute `file_name` as given: pass its
-directory as `dir_path` and its last part as `file_name`. Given no `account_number`, a download
-saves the default account's documents only; [Name the account where the default account isn't the
-one you mean](#name-the-account-where-the-default-account-isnt-the-one-you-mean) shows how to pass
-every account.
+A `file_name` with a root, a drive or a `..` part raises `ValueError` before anything is sent, where
+3.4.0 wrote an export to an absolute `file_name` as given: pass its directory as `dir_path` and its
+last part as `file_name`. Given no `account_number`, a download saves the default account's
+documents only; [Name the account where the default account isn't the one you
+mean](#name-the-account-where-the-default-account-isnt-the-one-you-mean) shows how to pass every
+account.
 
 Find:
 
@@ -1307,13 +1322,14 @@ Write:
 ```python
 csv_path = rh.export_completed_stock_orders("exports", file_name="stock_orders.csv")
 crypto_path = rh.export_completed_crypto_orders("/home/me/exports", file_name="crypto.csv")
-pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="statements")
+pdf_paths = rh.download_all_documents(doctype="account_statement", dir_path="statements")
 ```
 
-- **Empty paths.** An empty `dir_path`, `dirpath` or `name`, and a download's `name` ending in a
+- **Empty paths.** An empty `dir_path`, and a download's `file_name` that is empty or ends in a
   separator, raise `ValueError`. Where an export's `dir_path` was `""`, which 3.4.0 read as the
-  current directory, pass `"."`. Where a download's `dirpath` or `name` was `""`, leave it out,
-  which saves in `robin_documents` and names the file from the URL, as 3.4.0 did.
+  current directory, pass `"."`. Where a download's `dirpath` or `name` was `""`, leave out its
+  `dir_path` or `file_name`, which saves in `robin_documents` and names the file from the URL, as
+  3.4.0 did.
 - **Export file names.** A given `file_name` lands under `dir_path`, its last suffix replaced by
   `.csv`; with none, the file is `<kind>_orders_<Mon-DD-YYYY>.csv` there. `dir_path`, and any
   folder in `file_name`, must exist: otherwise the export raises `FileNotFoundError` before any
@@ -1352,8 +1368,8 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `request_delete`: removed; nothing public replaces it. Call the client method for what you
   deleted; a failed request raises with Robinhood's status and body.
   [Reason](api-convention.md#name-request-delete).
-- `request_document`: removed; use `rh.download_document(url, name=..., dirpath=...)` instead,
-  which saves the document and returns its path. [Reason](api-convention.md#name-request-document).
+- `request_document`: removed; use `rh.download_document(url, file_name=..., dir_path=...)`
+  instead, which saves the document and returns its path. [Reason](api-convention.md#name-request-document).
 - `request_get`: removed; nothing public replaces it. Call the client method that reads that data;
   a failed request raises with Robinhood's status and body.
   [Reason](api-convention.md#name-request-get).
@@ -1379,6 +1395,9 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   such as `name="My First List"` for the list 3.4.0 edited by default.
 - `deposit_funds_to_robinhood_account`, argument `info`: removed; read the field as an attribute of
   the `BankTransfer` it returns.
+- `download_all_documents`, argument `dirpath`: renamed to `dir_path`.
+- `download_document`, argument `dirpath`: renamed to `dir_path`.
+- `download_document`, argument `name`: renamed to `file_name`.
 - `find_options_by_expiration`, argument `expirationDate`: renamed to `expiration_date`.
 - `find_options_by_expiration`, argument `info`: removed; read the field as an attribute of the
   `QuotedOption` models it returns, except a quote's `high_fill_rate_buy_price`,
@@ -1673,14 +1692,15 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   use `order_buy_limit` with `market_hours="extended_hours"`.
 - `order_buy_market`, argument `jsonify`: removed; drop it.
 - `order_buy_market`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_buy_option_limit`, argument `creditOrDebit`: renamed to `credit_or_debit`.
+- `order_buy_option_limit`, argument `creditOrDebit`: removed; drop it. A buy is sent as a debit.
 - `order_buy_option_limit`, argument `expirationDate`: renamed to `expiration_date`, keyword-only.
 - `order_buy_option_limit`, argument `jsonify`: removed; drop it.
 - `order_buy_option_limit`, argument `optionType`: renamed to `option_type`, keyword-only and now
   required: pass `option_type="call"` or `option_type="put"`; `"both"` is refused.
 - `order_buy_option_limit`, argument `positionEffect`: renamed to `position_effect`.
 - `order_buy_option_limit`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_buy_option_stop_limit`, argument `creditOrDebit`: renamed to `credit_or_debit`.
+- `order_buy_option_stop_limit`, argument `creditOrDebit`: removed; drop it. A buy is sent as a
+  debit.
 - `order_buy_option_stop_limit`, argument `expirationDate`: renamed to `expiration_date`,
   keyword-only.
 - `order_buy_option_stop_limit`, argument `jsonify`: removed; drop it.
@@ -1755,14 +1775,15 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   use `order_sell_limit` with `market_hours="extended_hours"`.
 - `order_sell_market`, argument `jsonify`: removed; drop it.
 - `order_sell_market`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_sell_option_limit`, argument `creditOrDebit`: renamed to `credit_or_debit`.
+- `order_sell_option_limit`, argument `creditOrDebit`: removed; drop it. A sell is sent as a credit.
 - `order_sell_option_limit`, argument `expirationDate`: renamed to `expiration_date`, keyword-only.
 - `order_sell_option_limit`, argument `jsonify`: removed; drop it.
 - `order_sell_option_limit`, argument `optionType`: renamed to `option_type`, keyword-only and now
   required: pass `option_type="call"` or `option_type="put"`; `"both"` is refused.
 - `order_sell_option_limit`, argument `positionEffect`: renamed to `position_effect`.
 - `order_sell_option_limit`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_sell_option_stop_limit`, argument `creditOrDebit`: renamed to `credit_or_debit`.
+- `order_sell_option_stop_limit`, argument `creditOrDebit`: removed; drop it. A sell is sent as a
+  credit.
 - `order_sell_option_stop_limit`, argument `expirationDate`: renamed to `expiration_date`,
   keyword-only.
 - `order_sell_option_stop_limit`, argument `jsonify`: removed; drop it.

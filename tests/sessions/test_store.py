@@ -13,11 +13,9 @@ import logging
 import os
 import stat
 import sys
-import tempfile
 import threading
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from pathlib import Path
-from typing import Any, cast
 
 import pytest
 
@@ -474,15 +472,15 @@ def test_the_new_file_a_save_writes_is_named_as_the_next_save_removes(
     # GIVEN a save whose new file's name is recorded
     path = tmp_path / "sessions" / "robinhood.session.json"
     names: list[str] = []
-    # ``write_private`` passes ``str`` affixes, so ``mkstemp`` names the file with a ``str``.
-    mkstemp = cast("Callable[..., tuple[int, str]]", tempfile.mkstemp)
+    real_open = os.open
 
-    def recording(*args: Any, **kwargs: Any) -> tuple[int, str]:
-        fd, name = mkstemp(*args, **kwargs)
-        names.append(name)
-        return fd, name
+    def recording(path: str | os.PathLike[str], flags: int, mode: int = 0o777) -> int:
+        fd = real_open(path, flags, mode)
+        if os.fspath(path).endswith(".tmp"):
+            names.append(os.fspath(path))
+        return fd
 
-    monkeypatch.setattr(tempfile, "mkstemp", recording)
+    monkeypatch.setattr(os, "open", recording)
     run_routine(logged_out_client, locked_save(path, FULL))
 
     # WHEN a file of that name is left beside the session file, as a killed save leaves it,

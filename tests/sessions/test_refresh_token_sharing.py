@@ -41,7 +41,7 @@ from tests.sessions.sharing_support import Running, close_async, close_sync
 pytestmark = pytest.mark.unit
 
 LIFETIME = 3600
-# How far the clock moves between one sharer's save and the other's call, in seconds.
+# How far the clock moves between one sharer's send or save and the other's call, in seconds.
 LATER = 5
 POLLS_WHILE_HELD = 3
 
@@ -205,7 +205,8 @@ def test_two_async_clients_on_one_loop_refreshing_at_once_rotate_once(
 def test_a_pair_saved_while_the_call_waited_is_taken_with_no_refresh_on_threads(
     session_dir: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # GIVEN A inside its refresh, holding the session file, and B's call started meanwhile
+    # GIVEN A inside its refresh, holding the session file, and B's call started meanwhile,
+    # later than A's send
     endpoint = TokenEndpoint()
     gate = RefreshGate(endpoint)
     first, second = sync_clients(session_dir, clock, gate.handle)
@@ -213,6 +214,7 @@ def test_a_pair_saved_while_the_call_waited_is_taken_with_no_refresh_on_threads(
     try:
         renewing = Running(first.refresh_token)
         assert gate.entered.wait(WAIT_SECONDS)
+        clock.sleep(LATER)
         waiting = Running(second.refresh_token)
         assert entries.entered.wait(WAIT_SECONDS)
         assert waiting.alive()
@@ -245,6 +247,7 @@ def test_a_pair_saved_while_the_call_waited_is_taken_with_no_refresh_on_one_loop
         try:
             renewing = asyncio.ensure_future(first.refresh_token())
             assert await asyncio.to_thread(gate.entered.wait, WAIT_SECONDS)
+            await clock.asleep(LATER)
             waiting = asyncio.ensure_future(second.refresh_token())
             assert await asyncio.to_thread(entries.entered.wait, WAIT_SECONDS)
             still_waiting = not waiting.done()

@@ -20,7 +20,6 @@ from greenrobin_stocks._option_orders._placement.checks import (
     OrderKind,
     Side,
     SingleLegSpec,
-    check_direction_for_side,
     check_price,
     check_whole_quantity,
 )
@@ -217,7 +216,7 @@ def test_each_member_is_accepted_and_returned(accepted: tuple[str, ...]):
         (" open", "position_effect", POSITION_EFFECTS, "'open', 'close'"),
         ("both", "option_type", OPTION_TYPES, "'call', 'put'"),
         ("day", "time_in_force", TIMES_IN_FORCE, "'gtc', 'gfd', 'ioc', 'opg'"),
-        ("", "credit_or_debit", DIRECTIONS, "'credit', 'debit'"),
+        ("", "direction", DIRECTIONS, "'credit', 'debit'"),
     ],
 )
 def test_a_value_outside_the_choices_is_refused_listing_them(
@@ -238,25 +237,3 @@ def test_a_choice_that_isnt_a_str_raises_type_error(value: object, kind: str):
 
     assert type(raised.value) is TypeError
     assert str(raised.value) == f"position_effect must be a str, not {kind}"
-
-
-# Direction against side
-
-
-@pytest.mark.parametrize(("direction", "side"), [("credit", "buy"), ("debit", "sell")])
-def test_a_buy_marked_credit_or_a_sell_marked_debit_is_refused(direction: str, side: Side):
-    with pytest.raises(
-        ValueError,
-        match=exactly(
-            f"credit_or_debit is {direction!r}, but a buy pays a premium ('debit') "
-            "and a sell receives one ('credit')"
-        ),
-    ) as raised:
-        check_direction_for_side(direction, side, "credit_or_debit")
-
-    assert type(raised.value) is ValueError
-
-
-@pytest.mark.parametrize(("direction", "side"), [("debit", "buy"), ("credit", "sell")])
-def test_a_buy_paying_or_a_sell_receiving_passes(direction: str, side: Side):
-    assert check_direction_for_side(direction, side, "credit_or_debit") is None

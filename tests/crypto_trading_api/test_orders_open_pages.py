@@ -284,5 +284,5 @@ def test_cancel_all_reads_its_first_page_without_limit(client: Client, http: Htt
     assert "limit" not in http.calls[1].request.url.params
 
 
-def test_the_page_size_is_the_official_apis_symbol_list_cap():
+def test_the_page_size_is_100():
     assert OPEN_ORDERS_PAGE_SIZE == 100

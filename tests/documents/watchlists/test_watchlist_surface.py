@@ -66,6 +66,7 @@ RAISES = {
     "get_all_watchlists": {
         "LoginRequiredError",
         "RequestFailedError",
+        "UnexpectedResponseError",
         "UnreadableFieldError",
     },
     **{
@@ -75,6 +76,7 @@ RAISES = {
             "LoginRequiredError",
             "RequestFailedError",
             "TypeError",
+            "UnexpectedResponseError",
             "UnknownWatchlistError",
             "UnreadableFieldError",
             "ValueError",
@@ -88,6 +90,7 @@ RAISES = {
         "LoginRequiredError",
         "RequestFailedError",
         "TypeError",
+        "UnexpectedResponseError",
         "UnknownSymbolsError",
         "UnknownWatchlistError",
         "UnreadableFieldError",
@@ -100,6 +103,7 @@ RAISES = {
         "LoginRequiredError",
         "RequestFailedError",
         "TypeError",
+        "UnexpectedResponseError",
         "UnknownSymbolsError",
         "UnknownWatchlistError",
         "UnreadableFieldError",

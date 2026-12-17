@@ -28,10 +28,10 @@ trigger decides whether to renew, and ``renew`` decides how. Under the session f
    refresh, so they are never held off: they send it, and the pair it brings ends the hold.
 6. *Refresh.* The refresh, sent once and never again, unless a cancellation or
    ``KeyboardInterrupt`` ends the send before the answer: ``stale`` is then left live, and a
-   later renewal sends it again. Robinhood's new pair is adopted and saved to the file, a save
-   that succeeds making it the synced pair; a 429 or 503 raises ``RetryLaterError``, and a
-   failure before the connection was made raises the request path's exception (``unsent``), each
-   with the session unchanged. Before the lock is released, so that the callers waiting for it
+   later renewal sends it again. Robinhood's new pair, stamped with the time its answer
+   arrived, is adopted and saved to the file, a save that succeeds making it the synced pair;
+   a 429 or 503 raises ``RetryLaterError``, and a failure before the connection was made
+   raises the request path's exception (``unsent``), each with the session unchanged. Before the lock is released, so that the callers waiting for it
    see the hold, a 429 or 503 holds ``stale`` off, whichever trigger sent the refresh, and so
    does a connection failure of the keep-alive's refresh, for the ``retry_after`` of the
    ``RetryLaterError``, at least ``KEEP_ALIVE_RETRY_SECONDS`` and at most
@@ -465,7 +465,6 @@ def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Rout
         "scope": stale.scope or settings.scope,
         "expires_in": stale.expires_in or settings.expires_in,
     }
-    issued_at = state.clock.now()
     failure: RequestFailedError | None = None
     renewed: SessionRecord | None = None
     try:
@@ -479,7 +478,7 @@ def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Rout
             raise
         failure = error
     else:
-        renewed = _renewed_record(answer, stale, issued_at)
+        renewed = _renewed_record(answer, stale, state.clock.now())
     if renewed is not None:
         return renewed
     _mark_dead(state, current, stale)

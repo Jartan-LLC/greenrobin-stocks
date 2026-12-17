@@ -26,7 +26,7 @@ pytestmark = pytest.mark.unit
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 KEYWORD = inspect.Parameter.KEYWORD_ONLY
 POSITIONAL = inspect.Parameter.POSITIONAL_OR_KEYWORD
-DIRPATH = str | os.PathLike[str] | None
+DIR_PATH = str | os.PathLike[str] | None
 ACCOUNT_NUMBER = ("account_number", KEYWORD, None, str | Sequence[str] | None)
 
 # Each method's parameters after self: (name, kind, default, annotation).
@@ -35,15 +35,15 @@ SIGNATURES = {
     "download_document": (
         [
             ("url", POSITIONAL, inspect.Parameter.empty, str),
-            ("name", KEYWORD, None, str | None),
-            ("dirpath", KEYWORD, None, DIRPATH),
+            ("file_name", KEYWORD, None, str | None),
+            ("dir_path", KEYWORD, None, DIR_PATH),
         ],
         Path,
     ),
     "download_all_documents": (
         [
             ("doctype", KEYWORD, None, str | None),
-            ("dirpath", KEYWORD, None, DIRPATH),
+            ("dir_path", KEYWORD, None, DIR_PATH),
             ACCOUNT_NUMBER,
         ],
         list[Path],

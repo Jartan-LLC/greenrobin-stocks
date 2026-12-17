@@ -1371,6 +1371,7 @@ def _final_gate_crypto(
         "id": FINAL_GATE_CRYPTO_PAIR_ID,
         "symbol": f"{FINAL_GATE_CRYPTO_PAIR}-USD",
         "asset_currency": {"code": FINAL_GATE_CRYPTO_PAIR},
+        "quote_currency": {"code": "USD"},
         "min_order_price_increment": FINAL_GATE_CRYPTO_PRICE_INCREMENT,
         "min_order_quantity_increment": FINAL_GATE_CRYPTO_QUANTITY_STEP,
         "min_order_size": FINAL_GATE_CRYPTO_SMALLEST,

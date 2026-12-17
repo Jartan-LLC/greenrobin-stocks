@@ -45,8 +45,9 @@ def search_options(
 
     Raises:
         UnreadableFieldError: A result can't be read as an option.
-        RequestFailedError: A page failed, or isn't a page of results; no partial list
-            is returned.
+        UnexpectedResponseError: As ``paginate``: a page isn't a page of results, or its
+            ``next`` link is refused or would read a page again; no partial list is returned.
+        RequestFailedError: A page failed; no partial list is returned.
     """
     params: dict[str, str] = {"chain_id": chain.id, "chain_symbol": chain.symbol, "state": _ACTIVE}
     if filters.expiration_date is not None:
@@ -155,7 +156,8 @@ def tradable_options(
     Raises:
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
-        UnknownSymbolError: Robinhood has no instrument for the symbol.
+        UnknownSymbolError: Robinhood has no instrument for the symbol, or, for an index, no
+            index record.
         NoTradableChainError: The symbol has no tradable chain, after one request.
         UnexpectedResponseError: As ``resolve_chains`` or ``search_options``.
         IncompleteResponseError: As ``resolve_chains``.
@@ -184,7 +186,8 @@ def search_symbol(
         As ``tradable_options`` returns them.
 
     Raises:
-        UnknownSymbolError: Robinhood has no instrument for the symbol.
+        UnknownSymbolError: Robinhood has no instrument for the symbol, or, for an index, no
+            index record.
         NoTradableChainError: The symbol has no tradable chain, after one request.
         UnexpectedResponseError: As ``resolve_chains`` or ``search_options``.
         IncompleteResponseError: As ``resolve_chains``.
@@ -244,7 +247,8 @@ def option_for_contract(  # noqa: PLR0913 -- the method's arguments, and its nam
     Raises:
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
-        UnknownSymbolError: Robinhood has no instrument for the symbol.
+        UnknownSymbolError: Robinhood has no instrument for the symbol, or, for an index, no
+            index record.
         NoTradableChainError: The symbol has no tradable chain, after one request.
         OptionNotFoundError: No search result matches.
         AmbiguousOptionError: Several search results match.
@@ -275,7 +279,8 @@ def find_contract(
         As ``option_for_contract`` returns it.
 
     Raises:
-        UnknownSymbolError: Robinhood has no instrument for the symbol.
+        UnknownSymbolError: Robinhood has no instrument for the symbol, or, for an index, no
+            index record.
         NoTradableChainError: The symbol has no tradable chain, after one request.
         OptionNotFoundError: No search result matches.
         AmbiguousOptionError: Several search results match.

@@ -11,12 +11,12 @@ that runs them, in one fixed order, so a call with several mistakes is refused f
    zero;
 3. each choice, in signature order: ``side``, ``trail_type``, ``time_in_force``,
    ``market_hours``;
-4. the whole-share rule on the quantity, by order kind and session, then its places against
+4. the session rule: the library sends only limit orders outside regular hours;
+5. the whole-share rule on the quantity, by order kind and session, then its places against
    ``QUANTITY_PLACES``;
-5. each caller price's band places, every failing price named together; the by-dollar $1
+6. each caller price's band places, every failing price named together; the by-dollar $1
    minimum;
-6. the market time-in-force rule: a market order refuses ``"gtc"``;
-7. the session rule: the library sends only limit orders outside regular hours.
+7. the market time-in-force rule: a market order refuses ``"gtc"``.
 
 Each builder (:func:`quantity_order`, :func:`dollar_order`, :func:`trailing_order`, and the
 tax-lot sell's ``tax_lot_sale``) states its inputs to those steps in an :class:`Asked` and
@@ -226,10 +226,10 @@ class Numbers(Generic[_V]):
 
     Attributes:
         kind: The order kind the numbers describe.
-        quantities: Each share quantity step 4 checks, by the caller's label for it.
-        prices: The caller prices step 5 and the tick check read: ``limit_price`` then
+        quantities: Each share quantity step 5 checks, by the caller's label for it.
+        prices: The caller prices step 6 and the tick check read: ``limit_price`` then
             ``stop_price``, those given.
-        amount_in_dollars: A by-dollar order's amount, which step 5 checks; ``None``
+        amount_in_dollars: A by-dollar order's amount, which step 6 checks; ``None``
             otherwise.
         values: The checked numbers the builder's spec takes, as the builder holds them.
     """
@@ -314,13 +314,13 @@ def check_order(asked: Asked[_V]) -> Checked[_V]:
     )
     time_in_force: TimeInForce = check_choice(asked.time_in_force, "time_in_force", TIMES_IN_FORCE)
     market_hours: Session = check_choice(asked.market_hours, "market_hours", SESSIONS)
+    check_session(market_hours, kind=numbers.kind)
     for label, quantity in numbers.quantities:
         check_quantity(quantity, label, kind=numbers.kind, market_hours=market_hours)
     check_prices(numbers.prices)
     if numbers.amount_in_dollars is not None:
         check_dollar_minimum(numbers.amount_in_dollars)
     check_market_time_in_force(time_in_force, kind=numbers.kind, side=side)
-    check_session(market_hours, kind=numbers.kind)
     return Checked(
         symbol=symbol,
         numbers=numbers,

@@ -97,9 +97,10 @@ def listing_renumbering(old: str, new: str) -> dict[str, Any]:
     return payload
 
 
-def chart() -> dict[str, Any]:
-    """The synthetic chart answer."""
-    return json.loads((FIXTURES / "performance_week.json").read_text(encoding="utf-8"))
+def chart(number: str = DEFAULT) -> dict[str, Any]:
+    """The synthetic chart answer, echoing the account ``number`` as the answer of its read."""
+    answer = json.loads((FIXTURES / "performance_week.json").read_text(encoding="utf-8"))
+    return {**answer, "account_number": number}
 
 
 def received_points(answer: dict[str, Any]) -> list[Any]:
@@ -117,11 +118,11 @@ def register_history(http: HttpMock, number: str, **reply: Any) -> None:
     """Answer one GET of ``number``'s chart with ``reply``.
 
     The request must carry the default query unless ``reply`` holds another ``query``;
-    with no reply given, it answers ``chart()``.
+    with no reply given, it answers ``chart(number)``.
     """
     reply.setdefault("query", DEFAULT_QUERY)
     if not {"json", "body"} & set(reply):
-        reply["json"] = chart()
+        reply["json"] = chart(number)
     http.get(history_url(number), **reply)
 
 

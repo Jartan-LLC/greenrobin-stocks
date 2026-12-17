@@ -288,6 +288,7 @@ def signed_post_noting_outcome(
     Raises:
         TypeError: ``path`` isn't a ``str``; nothing is sent.
         ValueError: ``path`` breaks a rule of ``checked_path``; nothing is sent.
+        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         RequestFailedError: As ``signed_exchange`` raises it, with the note on a failure that
             ``noting_outcome`` notes.
     """

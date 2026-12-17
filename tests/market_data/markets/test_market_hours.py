@@ -11,7 +11,7 @@ import ast
 import datetime
 import inspect
 import logging
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx2
 import pytest
@@ -22,6 +22,7 @@ from greenrobin_stocks import (
     IncompleteResponseError,
     IndexOptionsExtendedHours,
     MarketHours,
+    RequestFailedError,
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
@@ -32,6 +33,7 @@ from greenrobin_stocks._market_data._markets import reads
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.market_data.markets.fixtures import (
+    API,
     CURSOR,
     MARKETS,
     MARKETS_PAGE_2,
@@ -538,21 +540,36 @@ def test_both_dated_reads_check_the_date_in_one_place() -> None:
 # A missing or refused link raises before it is requested
 
 
-def todays_link_case(http: HttpMock, link: str | None) -> list[Request]:
+class Arranged(NamedTuple):
+    """A link case's requests before the link, and the answer that holds the link."""
+
+    requests: list[Request]
+    # The answer's URL as ``RequestFailedError.url`` shows it, redacted.
+    answer_url: str
+    record: dict[str, Any]
+
+
+# The hours URL of the copied date, redacted: its date segment holds digits.
+HOURS_URL_REDACTED = f"{API}/markets/XNYS/hours/{{id}}/"
+
+
+def todays_link_case(http: HttpMock, link: str | None) -> Arranged:
     records = markets_page()["results"]
     records[0] = without(records[0], "todays_hours", link)
-    return answer_list(http, 1, records=records)
+    return Arranged(answer_list(http, 1, records=records), MARKETS, records[0])
 
 
-def next_open_after_list_case(http: HttpMock, link: str | None) -> list[Request]:
+def next_open_after_list_case(http: HttpMock, link: str | None) -> Arranged:
     listed = answer_list(http, 1)
-    http.get(hours_url("XNYS"), json=without(hours(), "next_open_hours", link))
-    return [*listed, get(hours_url("XNYS"))]
+    today = without(hours(), "next_open_hours", link)
+    http.get(hours_url("XNYS"), json=today)
+    return Arranged([*listed, get(hours_url("XNYS"))], HOURS_URL_REDACTED, today)
 
 
-def next_open_after_date_case(http: HttpMock, link: str | None) -> list[Request]:
-    http.get(hours_url("XNYS"), json=without(hours(), "next_open_hours", link))
-    return [get(hours_url("XNYS"))]
+def next_open_after_date_case(http: HttpMock, link: str | None) -> Arranged:
+    on_date = without(hours(), "next_open_hours", link)
+    http.get(hours_url("XNYS"), json=on_date)
+    return Arranged([get(hours_url("XNYS"))], HOURS_URL_REDACTED, on_date)
 
 
 LINK_CASES = [
@@ -578,8 +595,8 @@ LINK_CASES = [
 
 
 @pytest.mark.parametrize(("method", "extra", "field", "arrange"), LINK_CASES)
-@pytest.mark.parametrize("link", MISSING_LINKS + REFUSED_LINKS)
-def test_a_missing_or_refused_link_raises_naming_it_before_any_request_to_it(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+@pytest.mark.parametrize("link", MISSING_LINKS)
+def test_a_missing_link_raises_naming_it_before_any_request_to_it(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     client: Client,
     http: HttpMock,
     method: str,
@@ -588,10 +605,7 @@ def test_a_missing_or_refused_link_raises_naming_it_before_any_request_to_it(  #
     arrange: Any,
     link: str | None,
 ):
-    before = arrange(http, link)
-    if link not in (None, "null", ""):
-        # Answered, so only the refusal keeps the read from following it.
-        http.get(link, json=hours())
+    before = arrange(http, link).requests
 
     with pytest.raises(IncompleteResponseError) as raised:
         getattr(client, method)("xnys", *extra)
@@ -599,6 +613,34 @@ def test_a_missing_or_refused_link_raises_naming_it_before_any_request_to_it(  #
     assert (raised.value.field, raised.value.subject) == (field, "XNYS")
     assert str(raised.value) == f"Robinhood's answer for 'XNYS' has no {field}"
     assert sent(http) == before
+
+
+@pytest.mark.parametrize(("method", "extra", "field", "arrange"), LINK_CASES)
+@pytest.mark.parametrize("link", REFUSED_LINKS)
+def test_a_refused_link_raises_unexpected_response_with_nothing_sent_to_it(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    method: str,
+    extra: tuple[str, ...],
+    field: str,
+    arrange: Any,
+    link: str,
+):
+    arranged = arrange(http, link)
+    # Answered, so only the refusal keeps the read from following it.
+    http.get(link, json=hours())
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        getattr(client, method)("xnys", *extra)
+
+    error = raised.value
+    assert isinstance(error, RequestFailedError)
+    assert (error.method, error.url, error.status) == ("GET", arranged.answer_url, None)
+    assert error.body == arranged.record
+    assert field in str(error)
+    assert link not in str(error)
+    assert "example.com" not in str(error)
+    assert sent(http) == arranged.requests
 
 
 # Any request of a call failing raises for the whole call

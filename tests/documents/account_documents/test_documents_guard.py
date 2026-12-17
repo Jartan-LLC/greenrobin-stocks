@@ -29,7 +29,7 @@ def list_documents(client: Client, folder: Path) -> object:
 
 
 def download_one(client: Client, folder: Path) -> object:
-    return client.download_document(download_url(ID_1), name="statement", dirpath=folder)
+    return client.download_document(download_url(ID_1), file_name="statement", dir_path=folder)
 
 
 def download_one_by_default(client: Client, folder: Path) -> object:
@@ -37,7 +37,7 @@ def download_one_by_default(client: Client, folder: Path) -> object:
 
 
 def download_all(client: Client, folder: Path) -> object:
-    return client.download_all_documents(dirpath=folder)
+    return client.download_all_documents(dir_path=folder)
 
 
 def download_all_by_default(client: Client, folder: Path) -> object:
@@ -119,7 +119,7 @@ def test_download_document_saves_off_the_event_loop(
 ):
     http.get(download_url(ID_1), body=pdf(ID_1))
 
-    saved = client.download_document(download_url(ID_1), dirpath=tmp_path / "d")
+    saved = client.download_document(download_url(ID_1), dir_path=tmp_path / "d")
 
     assert saved.read_bytes() == pdf(ID_1)
     assert_on_the_drivers_thread(disk_threads, harness_run)
@@ -136,7 +136,7 @@ def test_download_all_documents_saves_off_the_event_loop(
     http.get(download_url(ID_1), body=pdf(ID_1))
     http.get(download_url(ID_2), body=pdf(ID_2))
 
-    saved = client.download_all_documents(dirpath=tmp_path / "d")
+    saved = client.download_all_documents(dir_path=tmp_path / "d")
 
     assert len(saved) == 2
     assert [name for name, _ in disk_threads].count("write_bytes") == 2

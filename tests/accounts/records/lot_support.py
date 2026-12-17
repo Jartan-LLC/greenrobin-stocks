@@ -10,12 +10,25 @@ which no live lot carried and ``TaxLot`` doesn't declare, so a case can check th
 Every lot has the live answers' encodings: decimal strings for amounts and quantities, JSON
 booleans, UUIDs for the instrument and order ids, and the lot ids and dates as strings. A
 closed lot's two keys the live answer sent as null are null.
+An open-lot read first reads each asked account's open positions; a held position is the copied
+open position renumbered to its account and set to hold one symbol in one instrument.
 """
 
 from typing import Any
 
-from tests.accounts.records.support import API, FIRST, Request, get, load
+from tests.accounts.records.support import (
+    API,
+    FIRST,
+    POSITIONS,
+    Request,
+    account_url,
+    answer_pages,
+    get,
+    load,
+    open_positions,
+)
 from tests.conftest import HttpMock
+from tests.support import edited
 
 SYMBOL = "ABCD"
 INSTRUMENT_ID = "0f6b4a5e-1c2d-4e3f-8a9b-0c1d2e3f4a5b"
@@ -32,8 +45,8 @@ def day_trades_url(number: str) -> str:
     return f"{API}/accounts/{number}/recent_day_trades/"
 
 
-def open_lots_url(number: str) -> str:
-    return f"{API}/tax_lots/open/{number}/{INSTRUMENT_ID}/"
+def open_lots_url(number: str, instrument_id: str = INSTRUMENT_ID) -> str:
+    return f"{API}/tax_lots/open/{number}/{instrument_id}/"
 
 
 def order_lots_url(kind: str, order_id: str = ORDER_ID) -> str:
@@ -44,8 +57,34 @@ def order_lot_query(number: str) -> dict[str, str]:
     return {"account_number": number, "fetch_max_abs_values": "true"}
 
 
-def open_lots_request(number: str) -> Request:
-    return get(open_lots_url(number), **OPEN_LOT_QUERY)
+def open_lots_request(number: str, instrument_id: str = INSTRUMENT_ID) -> Request:
+    return get(open_lots_url(number, instrument_id), **OPEN_LOT_QUERY)
+
+
+def held_position(
+    number: str = FIRST, *, symbol: object = SYMBOL, instrument_id: object = INSTRUMENT_ID
+) -> dict[str, Any]:
+    """``number``'s open position holding ``symbol`` in the instrument ``instrument_id``."""
+    [entry] = open_positions()
+    return edited(
+        entry,
+        account=account_url(number),
+        account_number=number,
+        symbol=symbol,
+        instrument_id=instrument_id,
+        instrument=f"{INSTRUMENTS}{instrument_id}/",
+        url=f"{POSITIONS}{number}/{instrument_id}/",
+    )
+
+
+def answer_positions(http: HttpMock, number: str = FIRST, *held: dict[str, Any]) -> None:
+    """Answer ``number``'s open-position read with ``held``, none by default."""
+    answer_pages(http, POSITIONS, list(held), nonzero="true", account_number=number)
+
+
+def positions_request(number: str = FIRST) -> Request:
+    """The open-position read of ``number``'s account an open-lot read sends first."""
+    return get(POSITIONS, nonzero="true", account_number=number)
 
 
 def order_lots_request(kind: str, number: str) -> Request:

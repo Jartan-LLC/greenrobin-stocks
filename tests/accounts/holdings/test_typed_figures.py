@@ -36,7 +36,9 @@ def test_a_positive_exponent_reads_as_its_plain_form(client: Client, http: HttpM
 def test_a_figure_past_the_exponent_bound_is_refused_naming_the_field(
     client: Client, http: HttpMock
 ):
-    with pytest.raises(UnreadableFieldError, match=r"^Holding\.equity: expected a decimal number$"):
+    with pytest.raises(
+        UnreadableFieldError, match=r"^StockHolding\.equity: expected a decimal number$"
+    ):
         one_holding(
             client,
             http,

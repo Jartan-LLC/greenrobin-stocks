@@ -41,7 +41,8 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._core import Routine, run_async, run_sync
+from greenrobin_stocks._core import ClientState, Routine, run_async, run_sync
+from greenrobin_stocks._request import install_session_hook
 
 if TYPE_CHECKING:
     from tests.conftest import HttpMock
@@ -340,7 +341,9 @@ def build_client(
     Args:
         cls: ``Client``, ``AsyncClient`` or a subclass of either.
         handler: Answers each request, as an ``httpx2.MockTransport`` handler.
-        logged_in: Mark the client logged in, with a synthetic ``Authorization`` header.
+        logged_in: Mark the client logged in, with a synthetic ``Authorization`` header and
+            a session hook that does nothing, so a 401 is sent once more as a real session's
+            is; a client not logged in keeps ``NO_SESSION_HOOK``, so its 401 is final.
         clock: The client's clock; a new ``FakeClock`` by default.
         stream: Answers each WebSocket opening in ``handler``'s place.
 
@@ -363,8 +366,26 @@ def build_client(
     if logged_in:
         state.set_logged_in(True)
         state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
+        install_session_hook(state, _LoggedInHook())
     state.set_clock(clock or FakeClock())
     return client
+
+
+class _LoggedInHook:
+    """A logged-in client's hook: it does nothing, but it runs, so a 401 is sent once more."""
+
+    def before_request(
+        self,
+        state: ClientState,
+    ) -> Routine[None]:
+        yield from ()
+
+    def after_unauthorized(
+        self,
+        state: ClientState,
+        request: httpx2.Request,
+    ) -> Routine[None]:
+        yield from ()
 
 
 def _route(

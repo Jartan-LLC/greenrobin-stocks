@@ -6,9 +6,10 @@ docstrings, and nothing else, so the clients' member check finds no helper to cl
 
 import datetime
 from collections.abc import Sequence
+from typing import Unpack
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
-from greenrobin_stocks._stock_orders._history.matching import find_orders
+from greenrobin_stocks._stock_orders._history.matching import StockOrderFilters, find_orders
 from greenrobin_stocks._stock_orders._history.models import StockOrder
 from greenrobin_stocks._stock_orders._history.vocabulary import (
     read_stock_order,
@@ -93,7 +94,10 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def find_stock_orders(
-        self, *, account_number: str | Sequence[str] | None = None, **filters: object
+        self,
+        *,
+        account_number: str | Sequence[str] | None = None,
+        **filters: Unpack[StockOrderFilters],
     ) -> list[StockOrder]:
         """Read the stock orders that match every keyword given.
 
@@ -103,14 +107,71 @@ class SyncMethods(SyncCore):
         equals the value (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``,
         matched when the order is for that stock's instrument. A number field, such as
         ``quantity``, is compared as a number, so ``quantity=1`` matches ``"1.00000000"``; a time
-        field takes a ``datetime`` with a time zone. With no keyword but ``account_number``, every
-        order read matches. A ``symbol`` costs one instrument request, sent before the account
-        listing and the history's pages.
+        field takes a ``datetime`` with a time zone. A field that holds a list or a nested record,
+        such as ``executions`` or ``executed_notional``, matches only ``None``. With no keyword
+        but ``account_number``, every order read matches. A ``symbol`` costs one instrument
+        request, sent before the account listing and the history's pages.
 
         Args:
             account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
                 ``None`` reads the default account.
-            **filters: The fields, or ``symbol``, with the value each must have.
+            **filters: Only these keywords, as ``StockOrderFilters`` types them, each optional;
+                any other raises ``ValueError``. Each field also takes ``None``, matching an
+                order where the field is absent:
+
+                - ``id``: a ``str``.
+                - ``ref_id``: a ``str``.
+                - ``instrument_id``: a ``str``.
+                - ``url``: a ``str``.
+                - ``account``: a ``str``.
+                - ``instrument``: a ``str``.
+                - ``cancel``: a ``str``.
+                - ``position``: a ``str``.
+                - ``state``: a ``str``.
+                - ``derived_state``: a ``str``.
+                - ``side``: a ``str``.
+                - ``type``: a ``str``.
+                - ``time_in_force``: a ``str``.
+                - ``trigger``: a ``str``.
+                - ``market_hours``: a ``str``.
+                - ``position_effect``: a ``str``.
+                - ``extended_hours``: a ``bool``.
+                - ``quantity``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``cumulative_quantity``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``average_price``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``price``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``stop_price``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``preset_percent_limit``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``fees``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``sec_fees``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``taf_fees``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``cat_fees``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``executions``: ``None`` only.
+                - ``executed_notional``: ``None`` only.
+                - ``dollar_based_amount``: ``None`` only.
+                - ``total_notional``: ``None`` only.
+                - ``created_at``: a ``datetime`` with a time zone.
+                - ``updated_at``: a ``datetime`` with a time zone.
+                - ``last_transaction_at``: a ``datetime`` with a time zone.
+                - ``account_number_rhs``: a ``str``.
+                - ``has_ipo_access_custom_price_limit``: a ``bool``.
+                - ``ipo_access_cancellation_reason``: a ``str``.
+                - ``is_editable``: a ``bool``.
+                - ``is_ipo_access_order``: a ``bool``.
+                - ``is_ipo_access_price_finalized``: a ``bool``.
+                - ``is_primary_account``: a ``bool``.
+                - ``is_visible_to_user``: a ``bool``.
+                - ``last_update_version``: an ``int``.
+                - ``order_form_type``: a ``str``.
+                - ``order_form_version``: an ``int``.
+                - ``override_day_trade_checks``: a ``bool``.
+                - ``override_dtbp_checks``: a ``bool``.
+                - ``placed_agent``: a ``str``.
+                - ``response_category``: a ``str``.
+                - ``tax_lot_selection_type``: a ``str``.
+                - ``user_cancel_request_state``: a ``str``.
+                - ``user_uuid``: a ``str``.
+                - ``symbol``: a ticker, matched by its instrument.
 
         Returns:
             The matching orders, in the order of the accounts given, each account's records in
@@ -125,13 +186,15 @@ class SyncMethods(SyncCore):
                 one only in ``.raw``, or the symbol is empty or holds a comma.
             TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
                 generator raises it too. Also when a number field's value is a ``float``, a ``bool``
-                or another type that can't be read exactly, another field's value is neither
-                ``None`` nor of the field's type, a whole-number field's value is a ``bool``, a time
-                field's ``datetime`` has no time zone, or ``symbol`` isn't a ``str``.
+                or another type that can't be read exactly, a list or nested-record field's value
+                isn't ``None``, another field's value is neither ``None`` nor of the field's type, a
+                whole-number field's value is a ``bool``, a time field's ``datetime`` has no time
+                zone, or ``symbol`` isn't a ``str``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            IncompleteResponseError: The symbol's instrument has no id.
+            IncompleteResponseError: The symbol's instrument has no id; its ``subject`` is the
+                symbol as sent, trimmed and upper-cased.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; the instrument lookup's answer has no ``results`` list, more than one
@@ -223,7 +286,10 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def find_stock_orders(
-        self, *, account_number: str | Sequence[str] | None = None, **filters: object
+        self,
+        *,
+        account_number: str | Sequence[str] | None = None,
+        **filters: Unpack[StockOrderFilters],
     ) -> list[StockOrder]:
         """Read the stock orders that match every keyword given.
 
@@ -233,14 +299,71 @@ class AsyncMethods(AsyncCore):
         equals the value (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``,
         matched when the order is for that stock's instrument. A number field, such as
         ``quantity``, is compared as a number, so ``quantity=1`` matches ``"1.00000000"``; a time
-        field takes a ``datetime`` with a time zone. With no keyword but ``account_number``, every
-        order read matches. A ``symbol`` costs one instrument request, sent before the account
-        listing and the history's pages.
+        field takes a ``datetime`` with a time zone. A field that holds a list or a nested record,
+        such as ``executions`` or ``executed_notional``, matches only ``None``. With no keyword
+        but ``account_number``, every order read matches. A ``symbol`` costs one instrument
+        request, sent before the account listing and the history's pages.
 
         Args:
             account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
                 ``None`` reads the default account.
-            **filters: The fields, or ``symbol``, with the value each must have.
+            **filters: Only these keywords, as ``StockOrderFilters`` types them, each optional;
+                any other raises ``ValueError``. Each field also takes ``None``, matching an
+                order where the field is absent:
+
+                - ``id``: a ``str``.
+                - ``ref_id``: a ``str``.
+                - ``instrument_id``: a ``str``.
+                - ``url``: a ``str``.
+                - ``account``: a ``str``.
+                - ``instrument``: a ``str``.
+                - ``cancel``: a ``str``.
+                - ``position``: a ``str``.
+                - ``state``: a ``str``.
+                - ``derived_state``: a ``str``.
+                - ``side``: a ``str``.
+                - ``type``: a ``str``.
+                - ``time_in_force``: a ``str``.
+                - ``trigger``: a ``str``.
+                - ``market_hours``: a ``str``.
+                - ``position_effect``: a ``str``.
+                - ``extended_hours``: a ``bool``.
+                - ``quantity``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``cumulative_quantity``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``average_price``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``price``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``stop_price``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``preset_percent_limit``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``fees``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``sec_fees``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``taf_fees``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``cat_fees``: a number: a ``Decimal``, ``str`` or ``int``.
+                - ``executions``: ``None`` only.
+                - ``executed_notional``: ``None`` only.
+                - ``dollar_based_amount``: ``None`` only.
+                - ``total_notional``: ``None`` only.
+                - ``created_at``: a ``datetime`` with a time zone.
+                - ``updated_at``: a ``datetime`` with a time zone.
+                - ``last_transaction_at``: a ``datetime`` with a time zone.
+                - ``account_number_rhs``: a ``str``.
+                - ``has_ipo_access_custom_price_limit``: a ``bool``.
+                - ``ipo_access_cancellation_reason``: a ``str``.
+                - ``is_editable``: a ``bool``.
+                - ``is_ipo_access_order``: a ``bool``.
+                - ``is_ipo_access_price_finalized``: a ``bool``.
+                - ``is_primary_account``: a ``bool``.
+                - ``is_visible_to_user``: a ``bool``.
+                - ``last_update_version``: an ``int``.
+                - ``order_form_type``: a ``str``.
+                - ``order_form_version``: an ``int``.
+                - ``override_day_trade_checks``: a ``bool``.
+                - ``override_dtbp_checks``: a ``bool``.
+                - ``placed_agent``: a ``str``.
+                - ``response_category``: a ``str``.
+                - ``tax_lot_selection_type``: a ``str``.
+                - ``user_cancel_request_state``: a ``str``.
+                - ``user_uuid``: a ``str``.
+                - ``symbol``: a ticker, matched by its instrument.
 
         Returns:
             The matching orders, in the order of the accounts given, each account's records in
@@ -255,13 +378,15 @@ class AsyncMethods(AsyncCore):
                 one only in ``.raw``, or the symbol is empty or holds a comma.
             TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
                 generator raises it too. Also when a number field's value is a ``float``, a ``bool``
-                or another type that can't be read exactly, another field's value is neither
-                ``None`` nor of the field's type, a whole-number field's value is a ``bool``, a time
-                field's ``datetime`` has no time zone, or ``symbol`` isn't a ``str``.
+                or another type that can't be read exactly, a list or nested-record field's value
+                isn't ``None``, another field's value is neither ``None`` nor of the field's type, a
+                whole-number field's value is a ``bool``, a time field's ``datetime`` has no time
+                zone, or ``symbol`` isn't a ``str``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            IncompleteResponseError: The symbol's instrument has no id.
+            IncompleteResponseError: The symbol's instrument has no id; its ``subject`` is the
+                symbol as sent, trimmed and upper-cased.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; the instrument lookup's answer has no ``results`` list, more than one

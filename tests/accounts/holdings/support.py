@@ -25,7 +25,7 @@ from typing import Any
 
 import httpx2
 
-from greenrobin_stocks import Client, Holding
+from greenrobin_stocks import Client, StockHolding
 from tests.conftest import HttpMock
 from tests.support import REMOVED, edited
 
@@ -434,7 +434,7 @@ def one_holding(  # noqa: PLR0913 -- the client and mock, then the case's figure
     portfolio_fields: Mapping[str, object],
     account_fields: Mapping[str, object],
     price: str = "5.00",
-) -> Holding:
+) -> StockHolding:
     """``build_holdings`` of ``A`` holding one position over ``RECORD``, priced at ``price``."""
     answer_listing(http, [edited(account(A), **account_fields)])
     answer_positions(http, A, [position(RECORD, A, **position_fields)])

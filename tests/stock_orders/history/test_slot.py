@@ -38,7 +38,7 @@ VOCABULARY = (
     "list_order_items",
     "order_url",
 )
-EXPORTS = ["StockOrder", "StockOrderExecution"]
+EXPORTS = ["StockOrder", "StockOrderExecution", "StockOrderFilters"]
 
 
 # The slot's shape

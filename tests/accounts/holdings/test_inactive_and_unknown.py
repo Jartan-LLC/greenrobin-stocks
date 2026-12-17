@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import pytest
 
-from greenrobin_stocks import Client, Holding, UnexpectedResponseError
+from greenrobin_stocks import Client, StockHolding, UnexpectedResponseError
 from tests.accounts.holdings.support import (
     FUNDAMENTALS,
     QUOTES,
@@ -79,7 +79,7 @@ def symbols_asked(http: HttpMock, url: str) -> list[str]:
     return query["symbols"].split(",")
 
 
-def assert_inactive(holding: Holding, entry: Record, number: str = A) -> None:
+def assert_inactive(holding: StockHolding, entry: Record, number: str = A) -> None:
     assert holding.instrument_state == "inactive"
     assert holding.id == entry["instrument_id"]
     assert holding.account_number == number
@@ -89,7 +89,7 @@ def assert_inactive(holding: Holding, entry: Record, number: str = A) -> None:
         assert getattr(holding, name) is None, name
 
 
-def assert_priced(holding: Holding) -> None:
+def assert_priced(holding: StockHolding) -> None:
     for name in MARKET_VALUES:
         if name != "intraday_percent_change":
             assert getattr(holding, name) is not None, name
@@ -240,7 +240,7 @@ def without_symbol(no_symbol: object, number: str = A) -> tuple[list[Record], li
     return records, held
 
 
-def raws(holdings: Iterable[Holding]) -> list[Mapping[str, object]]:
+def raws(holdings: Iterable[StockHolding]) -> list[Mapping[str, object]]:
     return [holding.raw for holding in holdings]
 
 

@@ -89,12 +89,20 @@ FIELD_CONSTANTS = (
     "PAIR_ID",
     "PRICE_INCREMENT",
     "QUANTITY_INCREMENT",
+    "QUOTE_CURRENCY",
     "ASK_PRICE",
     "BID_PRICE",
     "ASSET_INCREMENT",
     "QUOTE_INCREMENT",
 )
-REASON_CONSTANTS = ("NO_ID", "ABSENT_OR_NOT_POSITIVE", "ROUNDS_TO_ZERO", "TOO_LONG_TO_WRITE")
+REASON_CONSTANTS = (
+    "NO_ID",
+    "ABSENT_OR_NOT_POSITIVE",
+    "ROUNDS_TO_ZERO",
+    "TOO_LONG_TO_WRITE",
+    "NO_USD_PAIR",
+    "SEVERAL_USD_PAIRS",
+)
 # The modules that raise the error, and so must name each value by its constant.
 RAISING_MODULES = (order_checks, placement, reads, order_placement)
 

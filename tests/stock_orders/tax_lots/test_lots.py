@@ -203,14 +203,13 @@ SESSION = "orders outside regular hours take whole shares"
     [
         ([lot("10"), lot("0.5", LOT_B)], {"limit_price": "0.3773"}, KIND),
         ([lot("0.5"), lot("0.5", LOT_B)], {"limit_price": "0.3773"}, KIND),
-        ([lot("10"), lot("0.5", LOT_B)], {"market_hours": "extended_hours"}, SESSION),
         (
             [lot("10"), lot("0.5", LOT_B)],
             {"market_hours": "all_day_hours", "limit_price": "0.3773"},
             f"{KIND}, and {SESSION}",
         ),
     ],
-    ids=["limit", "limit-whole-total", "extended-no-price", "all-day-limit"],
+    ids=["limit", "limit-whole-total", "all-day-limit"],
 )
 def test_a_fractional_lot_is_refused_naming_the_lot_even_with_a_whole_total(
     lots: list[dict[str, object]], options: dict[str, object], reasons: str
@@ -343,7 +342,7 @@ def test_a_refused_symbol_raises_naming_it(symbol: object, error: type[Exception
             [lot("0.5")],
             {"market_hours": "extended_hours"},
             ValueError,
-            'lots[0]["quantity"] must be a whole',
+            "market_hours is 'extended_hours', but this library sends only limit orders",
         ),
     ],
     ids=[
@@ -351,7 +350,7 @@ def test_a_refused_symbol_raises_naming_it(symbol: object, error: type[Exception
         "lot-keys-before-choice",
         "lot-quantity-before-price",
         "duplicate-before-price",
-        "whole-share-before-session",
+        "session-before-whole-share",
     ],
 )
 def test_two_faults_raise_the_first_in_placements_order(

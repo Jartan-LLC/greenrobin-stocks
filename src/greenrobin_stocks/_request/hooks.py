@@ -1,8 +1,9 @@
 """The session hook: what the request path calls before each request, and once on a 401.
 
 The session side implements ``SessionHook`` and installs it for one client with
-``install_session_hook``; until then each client holds ``NO_SESSION_HOOK``, which does
-nothing. Requests the hook sends itself pass ``hooked=False``, so it never re-enters itself.
+``install_session_hook``; until then each client holds ``NO_SESSION_HOOK``, which the
+request path treats as no hook. Requests the hook sends itself pass ``hooked=False``, so it
+never re-enters itself.
 """
 
 from typing import Final, Protocol
@@ -37,7 +38,11 @@ class SessionHook(Protocol):
 
 
 class NoSessionHook:
-    """The default hook: both calls do nothing, so a 401 is sent once more as it was."""
+    """The default hook, held while no login is in place: the request path treats it as no hook.
+
+    Neither call is made for it, and a 401 is final: the request is not sent again. Its
+    calls do nothing.
+    """
 
     def before_request(
         self,

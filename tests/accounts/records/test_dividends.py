@@ -525,7 +525,11 @@ def test_the_first_listed_dividend_gives_rate_and_amount_whatever_its_state(
 @pytest.mark.parametrize(
     ("instrument", "entries"),
     [
-        pytest.param("https://api.robinhood.com/instruments/unknown/", dividends(), id="unknown"),
+        pytest.param(
+            "https://api.robinhood.com/instruments/00000000-0000-4000-8000-000000000000/",
+            dividends(),
+            id="unknown",
+        ),
         pytest.param(dividends()[1]["instrument"], [], id="empty"),
     ],
 )

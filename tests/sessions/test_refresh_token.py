@@ -28,6 +28,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._sessions import codec, wire
 from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
 from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.refresh import _LOGGED_OUT_MESSAGE
 from greenrobin_stocks._sessions.state import Session, SessionState
 from tests.conftest import HttpMock, sent
 from tests.convention import assert_follows_convention
@@ -479,13 +480,14 @@ def test_a_client_not_logged_in_raises_the_guard_s_exception_with_nothing_sent(
     assert http.calls == []
 
 
-def test_a_client_marked_logged_in_with_no_session_raises_full_login_with_nothing_sent(
+def test_a_client_marked_logged_in_with_no_session_raises_login_required_with_nothing_sent(
     client: GuardedClient, http: HttpMock
 ) -> None:
-    with pytest.raises(FullLoginRequiredError) as excinfo:
+    with pytest.raises(LoginRequiredError) as excinfo:
         client.refresh_token()
 
-    assert str(excinfo.value) == _FULL_LOGIN_MESSAGE
+    assert type(excinfo.value) is LoginRequiredError
+    assert str(excinfo.value) == _LOGGED_OUT_MESSAGE
     assert http.calls == []
 
 

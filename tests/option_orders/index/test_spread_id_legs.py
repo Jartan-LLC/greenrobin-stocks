@@ -4,7 +4,8 @@ Through the spread methods on both clients, and the rule (``check_leg_underlying
 directly through ``run_routine`` on both drivers: for one of the five index symbols, a leg by id
 is accepted when its option's ``chain_id`` is among the index record's ``tradable_chain_ids``,
 at the cost of one ``indexes/`` read sent only when an id leg exists; for every other symbol the
-chain-symbol rule holds, with no ``indexes/`` read.
+leg's ``chain_id`` must be the instrument's ``tradable_chain_id``, after one ``instruments/``
+read and with no ``indexes/`` read.
 """
 
 from typing import Any
@@ -57,11 +58,23 @@ from tests.option_orders.index.payloads import (
     spread_body,
     two_chain_lookup,
 )
-from tests.option_orders.spreads.support import found_option
+from tests.option_orders.spreads.support import (
+    INSTRUMENT_READ,
+    INSTRUMENTS,
+    found_option,
+    instrument_page,
+)
 
 pytestmark = pytest.mark.unit
 
 AAPL_CALL_2 = Option("AAPL call 210", AAPL_CHAIN, "AAPL", "210")
+
+
+def answer_aapl_instrument(http: HttpMock) -> None:
+    """Answer the AAPL instrument read with a record whose tradable chain is ``AAPL_CHAIN``."""
+    instruments = instrument_page()
+    instruments["results"][0]["tradable_chain_id"] = AAPL_CHAIN
+    http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=instruments)
 
 
 def unlisted(index: int, chain_symbol: str, symbol: str) -> str:
@@ -130,6 +143,7 @@ def test_an_id_leg_on_no_listed_chain_is_refused_before_the_account_read(
 def test_an_aapl_spread_with_id_legs_sends_no_index_read(client: Client, http: HttpMock):
     answer_by_id(http, AAPL_CALL)
     answer_by_id(http, AAPL_CALL_2)
+    answer_aapl_instrument(http)
     answer_placement(http)
 
     client.order_option_spread(
@@ -139,26 +153,30 @@ def test_an_aapl_spread_with_id_legs_sends_no_index_read(client: Client, http: H
     assert requests(http) == [
         by_id_read(AAPL_CALL),
         by_id_read(AAPL_CALL_2),
+        INSTRUMENT_READ,
         LISTING,
         order_post(spread_body([("buy", AAPL_CALL), ("sell", AAPL_CALL_2)])),
     ]
 
 
-def test_an_spxw_id_leg_in_an_aapl_spread_is_refused_by_the_chain_symbol_rule(
+def test_an_spxw_id_leg_in_an_aapl_spread_is_refused_by_the_tradable_chain_rule(
     client: Client, http: HttpMock
 ):
     answer_by_id(http, AAPL_CALL)
     answer_by_id(http, SPXW_CALL)
+    answer_aapl_instrument(http)
 
     with pytest.raises(
         ValueError,
-        match=exactly("spread[1] names an option of 'SPXW', not of the spread's symbol 'AAPL'"),
+        match=exactly(
+            "spread[1] names an option of 'SPXW', which is not on 'AAPL''s tradable chain"
+        ),
     ):
         client.order_option_spread(
             "AAPL", 2, "debit", "0.35", spread=[id_leg(AAPL_CALL), id_leg(SPXW_CALL, "sell")]
         )
 
-    assert requests(http) == [by_id_read(AAPL_CALL), by_id_read(SPXW_CALL)]
+    assert requests(http) == [by_id_read(AAPL_CALL), by_id_read(SPXW_CALL), INSTRUMENT_READ]
     assert index_reads(http) == []
 
 
@@ -272,11 +290,13 @@ def test_the_first_unlisted_leg_is_named(client: Client, http: HttpMock):
         underlyings(client, "XSP", legs)
 
 
-def test_a_stock_symbol_s_id_legs_send_nothing(client: Client, http: HttpMock):
+def test_a_stock_symbol_s_id_legs_send_only_the_instrument_read(client: Client, http: HttpMock):
+    answer_aapl_instrument(http)
+
     check(
         client,
         "AAPL",
         [(0, found_option(by_id_record(AAPL_CALL))), (1, found_option(by_id_record(AAPL_CALL_2)))],
     )
 
-    assert http.calls == []
+    assert requests(http) == [INSTRUMENT_READ]

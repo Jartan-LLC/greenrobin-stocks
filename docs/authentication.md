@@ -81,20 +81,25 @@ state = rh.get_login_state()
 print(state.logged_in, state.kind, state.session_file)
 ```
 
-A login that fails raises, and the client stays logged out with no session file written:
+A login that fails raises. Except for a `TypeError`, the client stays logged out with no
+session file written:
 
+- `TypeError` when `username`, `password` or `gr_token` isn't a `str` or `None`, or
+  `force_sms` isn't a `bool`; the message names the argument. It is raised before anything
+  else, so the client's login and the session file are as they were.
 - `RequestRefusedError` when Robinhood refuses the login, such as for a wrong password; its
   `status` and `body` hold Robinhood's answer.
 - `VerificationTimeoutError` when the verification isn't completed in time; its `step` names
-  the step that ran out.
+  the step that ran out: `"challenge read"`, `"app approval"`, `"verification code"`,
+  `"workflow completion"` or `"re-login"`.
 - Another `RequestFailedError`, such as `RequestTimeoutError` or `ConnectionFailedError`, when
   a request of the login fails; `UnexpectedResponseError` when Robinhood's answer is one the
   login can't use.
 - `EOFError` when standard input ends while `login` asks for the username, the password or a
   code, as it does at once in a job with nothing on standard input.
 
-Every login first ends the client's current login, so a client that was logged in is logged
-out when a new login fails.
+Every login whose arguments have the right types first ends the client's current login, so a
+client that was logged in is logged out when a new login fails.
 
 ## The CAPTCHA token
 
@@ -401,10 +406,10 @@ token lifetime a login asks for by default is 24 hours. Run it more often if you
 sooner.
 
 `refresh_token()` renews the session once and saves the new pair to the session file, however
-many clients and processes share it; when another of them saved a new pair after the call
-started, the call takes that pair and sends nothing. It returns `None`. Each renewal rotates
-the pair, so a copy of the session file elsewhere stops working: its refresh token at once, its
-access token within minutes.
+many clients and processes share it; when another of them received a new pair from Robinhood
+after the call started, the call takes that pair and sends nothing. It returns `None`. Each
+renewal rotates the pair, so a copy of the session file elsewhere stops working: its refresh
+token at once, its access token within minutes.
 
 What it raises, and what to do:
 

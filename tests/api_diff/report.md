@@ -235,7 +235,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `UnifiedAccountEquities`: model
 - `UnifiedAccountCrypto`: model
 - `UnifiedAccountMarginHealth`: model
-- `Holding`: model
+- `StockHolding`: model
 - `PortfolioHistoricalSeries`: model
 - `PortfolioHistoricalPoint`: model
 - `PortfolioHistoricalSpanSet`: model
@@ -272,6 +272,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `OptionEvent`: model
 - `StockOrder`: model
 - `StockOrderExecution`: model
+- `StockOrderFilters`: type
 - `OptionOrder`: model
 - `OptionOrderLeg`: model
 - `OptionOrderExecution`: model
@@ -339,8 +340,8 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 Each public method of `Client`, its constructor included.
 
 - `Client.__init__(*, http_client: httpx2.Client | None = None, timeout: float = <default>, max_retries: int = 3, session_path: str | os.PathLike[str] | None = None, session_name: str = '', store_session: bool = True, expires_in: int = 86400, scope: str = 'internal', keep_alive_age: float | None = 86400) -> None`
-- `Client.build_all_holdings(*, with_dividends: bool = False) -> list[Holding]`
-- `Client.build_holdings(*, account_number: str | None = None, with_dividends: bool = False) -> dict[str, Holding]`
+- `Client.build_all_holdings(*, with_dividends: bool = False) -> list[StockHolding]`
+- `Client.build_holdings(*, account_number: str | None = None, with_dividends: bool = False) -> dict[str, StockHolding]`
 - `Client.build_user_profile(*, account_number: str | None = None) -> AccountSummary`
 - `Client.cancel_all_crypto_api_orders() -> list[CryptoApiOrder]`
 - `Client.cancel_all_crypto_orders() -> list[CryptoOrder]`
@@ -356,8 +357,8 @@ Each public method of `Client`, its constructor included.
 - `Client.delete_symbols_from_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str) -> list[WatchlistEdit | None]`
 - `Client.delete_watchlist(name: str) -> Watchlist | None`
 - `Client.deposit_funds_to_robinhood_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer`
-- `Client.download_all_documents(*, doctype: str | None = None, dirpath: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> list[pathlib.Path]`
-- `Client.download_document(url: str, *, name: str | None = None, dirpath: str | os.PathLike[str] | None = None) -> pathlib.Path`
+- `Client.download_all_documents(*, doctype: str | None = None, dir_path: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> list[pathlib.Path]`
+- `Client.download_document(url: str, *, file_name: str | None = None, dir_path: str | os.PathLike[str] | None = None) -> pathlib.Path`
 - `Client.export_completed_crypto_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None) -> pathlib.Path`
 - `Client.export_completed_option_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
 - `Client.export_completed_stock_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
@@ -366,7 +367,7 @@ Each public method of `Client`, its constructor included.
 - `Client.find_options_by_expiration_and_strike(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, *, option_type: Literal['call', 'put'] | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `Client.find_options_by_specific_profitability(input_symbols: str | collections.abc.Iterable[str], **options: Unpack[ProfitabilityKeywords]) -> list[QuotedOption | UnknownSymbol]`
 - `Client.find_options_by_strike(input_symbols: str | collections.abc.Iterable[str], strike_price: decimal.Decimal | str | int, *, option_type: Literal['call', 'put'] | None = None) -> list[QuotedOption | UnknownSymbol]`
-- `Client.find_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, **filters: object) -> list[StockOrder]`
+- `Client.find_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, **filters: Unpack[StockOrderFilters]) -> list[StockOrder]`
 - `Client.find_tradable_options(symbol: str, *, expiration_date: str | datetime.date | None = None, strike_price: decimal.Decimal | str | int | None = None, option_type: Literal['call', 'put'] | None = None) -> list[OptionInstrument]`
 - `Client.get_aggregate_open_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
 - `Client.get_aggregate_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
@@ -494,12 +495,12 @@ Each public method of `Client`, its constructor included.
 - `Client.order_buy_fractional_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_buy_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_buy_market(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
-- `Client.order_buy_option_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `Client.order_buy_option_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `Client.order_buy_option_market(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `Client.order_buy_option_market_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `Client.order_buy_option_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `Client.order_buy_option_stop_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_buy_option_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_buy_option_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_buy_option_market(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_buy_option_market_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_buy_option_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_buy_option_stop_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `Client.order_buy_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_buy_stop_loss(symbol: str, quantity: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_buy_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
@@ -519,12 +520,12 @@ Each public method of `Client`, its constructor included.
 - `Client.order_sell_fractional_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_sell_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_sell_market(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
-- `Client.order_sell_option_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `Client.order_sell_option_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `Client.order_sell_option_market(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `Client.order_sell_option_market_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `Client.order_sell_option_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `Client.order_sell_option_stop_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_sell_option_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_sell_option_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_sell_option_market(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_sell_option_market_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_sell_option_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `Client.order_sell_option_stop_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `Client.order_sell_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_sell_stop_loss(symbol: str, quantity: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_sell_tax_lot(symbol: str, lots: collections.abc.Sequence[collections.abc.Mapping[str, object]], *, limit_price: decimal.Decimal | str | int | None = None, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
@@ -547,8 +548,8 @@ Each public method of `Client`, its constructor included.
 Each public method of `AsyncClient`, its constructor included. Each one is a coroutine but `__init__`.
 
 - `AsyncClient.__init__(*, http_client: httpx2.AsyncClient | None = None, timeout: float = <default>, max_retries: int = 3, session_path: str | os.PathLike[str] | None = None, session_name: str = '', store_session: bool = True, expires_in: int = 86400, scope: str = 'internal', keep_alive_age: float | None = 86400) -> None`
-- `async AsyncClient.build_all_holdings(*, with_dividends: bool = False) -> list[Holding]`
-- `async AsyncClient.build_holdings(*, account_number: str | None = None, with_dividends: bool = False) -> dict[str, Holding]`
+- `async AsyncClient.build_all_holdings(*, with_dividends: bool = False) -> list[StockHolding]`
+- `async AsyncClient.build_holdings(*, account_number: str | None = None, with_dividends: bool = False) -> dict[str, StockHolding]`
 - `async AsyncClient.build_user_profile(*, account_number: str | None = None) -> AccountSummary`
 - `async AsyncClient.cancel_all_crypto_api_orders() -> list[CryptoApiOrder]`
 - `async AsyncClient.cancel_all_crypto_orders() -> list[CryptoOrder]`
@@ -564,8 +565,8 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.delete_symbols_from_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str) -> list[WatchlistEdit | None]`
 - `async AsyncClient.delete_watchlist(name: str) -> Watchlist | None`
 - `async AsyncClient.deposit_funds_to_robinhood_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer`
-- `async AsyncClient.download_all_documents(*, doctype: str | None = None, dirpath: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> list[pathlib.Path]`
-- `async AsyncClient.download_document(url: str, *, name: str | None = None, dirpath: str | os.PathLike[str] | None = None) -> pathlib.Path`
+- `async AsyncClient.download_all_documents(*, doctype: str | None = None, dir_path: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> list[pathlib.Path]`
+- `async AsyncClient.download_document(url: str, *, file_name: str | None = None, dir_path: str | os.PathLike[str] | None = None) -> pathlib.Path`
 - `async AsyncClient.export_completed_crypto_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None) -> pathlib.Path`
 - `async AsyncClient.export_completed_option_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
 - `async AsyncClient.export_completed_stock_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
@@ -574,7 +575,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.find_options_by_expiration_and_strike(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, *, option_type: Literal['call', 'put'] | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `async AsyncClient.find_options_by_specific_profitability(input_symbols: str | collections.abc.Iterable[str], **options: Unpack[ProfitabilityKeywords]) -> list[QuotedOption | UnknownSymbol]`
 - `async AsyncClient.find_options_by_strike(input_symbols: str | collections.abc.Iterable[str], strike_price: decimal.Decimal | str | int, *, option_type: Literal['call', 'put'] | None = None) -> list[QuotedOption | UnknownSymbol]`
-- `async AsyncClient.find_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, **filters: object) -> list[StockOrder]`
+- `async AsyncClient.find_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, **filters: Unpack[StockOrderFilters]) -> list[StockOrder]`
 - `async AsyncClient.find_tradable_options(symbol: str, *, expiration_date: str | datetime.date | None = None, strike_price: decimal.Decimal | str | int | None = None, option_type: Literal['call', 'put'] | None = None) -> list[OptionInstrument]`
 - `async AsyncClient.get_aggregate_open_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
 - `async AsyncClient.get_aggregate_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
@@ -702,12 +703,12 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.order_buy_fractional_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_buy_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_buy_market(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
-- `async AsyncClient.order_buy_option_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `async AsyncClient.order_buy_option_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `async AsyncClient.order_buy_option_market(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `async AsyncClient.order_buy_option_market_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `async AsyncClient.order_buy_option_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `async AsyncClient.order_buy_option_stop_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_buy_option_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_buy_option_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_buy_option_market(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_buy_option_market_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_buy_option_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_buy_option_stop_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `async AsyncClient.order_buy_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_buy_stop_loss(symbol: str, quantity: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_buy_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
@@ -727,12 +728,12 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.order_sell_fractional_by_quantity(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_sell_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_sell_market(symbol: str, quantity: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
-- `async AsyncClient.order_sell_option_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `async AsyncClient.order_sell_option_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `async AsyncClient.order_sell_option_market(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `async AsyncClient.order_sell_option_market_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `async AsyncClient.order_sell_option_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
-- `async AsyncClient.order_sell_option_stop_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, credit_or_debit: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_sell_option_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_sell_option_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_sell_option_market(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_sell_option_market_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_sell_option_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, position_effect: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, expiration_date: str | datetime.date, strike: decimal.Decimal | str | int, option_type: str, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
+- `async AsyncClient.order_sell_option_stop_limit_by_id(option_id: str, quantity: decimal.Decimal | str | int, position_effect: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `async AsyncClient.order_sell_stop_limit(symbol: str, quantity: decimal.Decimal | str | int, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_sell_stop_loss(symbol: str, quantity: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_sell_tax_lot(symbol: str, lots: collections.abc.Sequence[collections.abc.Mapping[str, object]], *, limit_price: decimal.Decimal | str | int | None = None, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`

@@ -128,7 +128,7 @@ def chain_for_symbol(state: ClientState, symbol: str) -> Routine[OptionChain]:
 
     Raises:
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-        ValueError: ``symbol`` is empty after trimming; nothing is sent.
+        ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol, or, for an index, no
             index record.
         NoTradableChainError: The symbol has no tradable chain, after one request: the

@@ -1,7 +1,7 @@
 """The chart read as models: the series, its span list, its points and their amounts.
 
-The cases through the method run on ``Client`` and ``AsyncClient``, with ``account_number``
-given. The builder's and the epoch reader's own cases call them directly, since only there
+The cases through the method run on ``Client`` and ``AsyncClient``, reading the default
+account, whose chart the synthetic answer is. The builder's and the epoch reader's own cases call them directly, since only there
 can a test hold the received objects whose identity ``.raw`` keeps.
 """
 
@@ -25,7 +25,7 @@ from greenrobin_stocks._accounts._history.models import read_epoch_seconds, seri
 from greenrobin_stocks._models.base import build
 from tests.accounts.history.support import (
     AMOUNTS,
-    OTHER,
+    DEFAULT,
     POINT_FIELDS,
     SERIES_FIELDS,
     chart,
@@ -51,8 +51,8 @@ POINT = 3
 
 def read(client: Client, http: HttpMock, answer: Any) -> PortfolioHistoricalSeries:
     register_listing(http, listing())
-    register_history(http, OTHER, json=answer)
-    return client.get_historical_portfolio(account_number=OTHER)
+    register_history(http, DEFAULT, json=answer)
+    return client.get_historical_portfolio()
 
 
 def at(answer: dict[str, Any], index: int) -> dict[str, Any]:
@@ -105,12 +105,24 @@ def test_every_declared_series_field_holds_the_answers_value(client: Client, htt
     ]
 
 
+# The read refuses a chart naming no account, so ``account_number`` is read by the builder alone.
 @pytest.mark.parametrize("form", ABSENT_FORMS)
-@pytest.mark.parametrize("name", [name for name in SERIES_FIELDS if name != "points"])
+@pytest.mark.parametrize(
+    "name", [name for name in SERIES_FIELDS if name not in {"points", "account_number"}]
+)
 def test_an_absent_series_field_reads_none(client: Client, http: HttpMock, name: str, form: object):
     series = read(client, http, edited(chart(), **{name: form}))
 
     assert getattr(series, name) is None
+
+
+@pytest.mark.parametrize("form", ABSENT_FORMS)
+def test_an_absent_account_number_reads_none_in_the_builder(form: object):
+    answer = edited(chart(), account_number=form)
+
+    series = series_from_answer(answer, received_points(answer))
+
+    assert series.account_number is None
 
 
 def test_the_keys_left_in_raw_are_not_attributes(client: Client, http: HttpMock):

@@ -10,11 +10,11 @@ the built-in ``TypeError`` or ``ValueError`` at the first refusal, before any re
    and its quantity a number greater than zero, then no trimmed id in two entries; then
    ``limit_price``, when given;
 3. ``time_in_force``, then ``market_hours``;
-4. each lot's quantity against the whole-share rule and the quantity-places rule, by order
+4. the session rule;
+5. each lot's quantity against the whole-share rule and the quantity-places rule, by order
    kind and session;
-5. the limit price's band places;
-6. the market-sell time-in-force rule;
-7. the session rule.
+6. the limit price's band places;
+7. the market-sell time-in-force rule.
 
 An entry is named ``lots[<i>]`` and its quantity ``lots[<i>]["quantity"]``, ``<i>`` its index;
 no message shows an ``open_lot_id`` value. The order's quantity is the lots' exact sum.

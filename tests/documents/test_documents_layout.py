@@ -76,7 +76,7 @@ def test_the_optional_name_and_doctype_have_the_one_check_and_no_other():
         and "TypeError" in names_in(node.exc)
     ]
 
-    assert checked == {"name", "doctype"}
+    assert checked == {"file_name", "doctype"}
     assert type_errors == []
 
 

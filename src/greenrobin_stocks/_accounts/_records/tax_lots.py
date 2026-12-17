@@ -1,26 +1,40 @@
 """Tax lots as response models: a stock's open lots, and the lots an order selected or closed.
 
 Each read reads the account listing once, then every page of its lots: the open-lot read those of
-each account asked for, after the stock's instrument, one account at a time; an order-lot read those
-of its one account.
+each account asked for, one account at a time, after every asked account's open positions and,
+when one holds no position in the stock, its instrument lookup; an order-lot read those of its one
+account.
 
 It also holds the methods of both clients that read the tax lots.
 """
 
 import datetime
+import string
 from collections.abc import Sequence
 from decimal import Decimal
-from typing import Literal, overload
+from typing import Literal, TypeVar, overload
 
 from greenrobin_stocks._accounts._records.account_reads import BuiltAccount, read_each_account
-from greenrobin_stocks._accounts._records.urls import OrderLotKind, open_lots_url, order_lots_url
+from greenrobin_stocks._accounts._records.positions import StockPosition, read_positions
+from greenrobin_stocks._accounts._records.urls import (
+    POSITIONS,
+    OrderLotKind,
+    open_lots_url,
+    order_lots_url,
+)
 from greenrobin_stocks._accounts._selection import (
+    AccountsAsked,
+    account_of_read,
+    check_account_number,
     checked_account_numbers,
-    listed_account_number,
     read_accounts_asked,
 )
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
-from greenrobin_stocks._market_data import instrument_id_for_symbol, normalize_symbol
+from greenrobin_stocks._market_data import (
+    UnknownSymbolError,
+    instrument_id_for_symbol,
+    normalize_symbol,
+)
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
@@ -31,7 +45,9 @@ from greenrobin_stocks._models.base import (
     text_field,
 )
 from greenrobin_stocks._orders.ids import check_order_id
-from greenrobin_stocks._request import paginate
+from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, paginate
+
+_ASCII_UPPER = str.maketrans(string.ascii_lowercase, string.ascii_uppercase)
 
 
 class TaxLot(Model):
@@ -143,19 +159,28 @@ class ClosedTaxLot(Model):
     term: str | None = text_field()
 
 
+_OrderLot = TypeVar("_OrderLot", SelectedTaxLot, ClosedTaxLot)
+
+
 def read_open_lots(
     state: ClientState, symbol: str, account_number: object
 ) -> Routine[list[TaxLot]]:
     """Read one stock's open tax lots in the default account, or the account or accounts given.
 
-    The listing is read, then the symbol's instrument, then every page of each account's lots, one
-    account at a time; a failure at any step stops the call before the next request. Each lot built
-    must be of the account its read was for, as ``account_of_read`` checks it.
+    The listing is read, then each account's open positions, one account at a time. An account
+    whose open positions hold the symbol reads its lots of their instrument, so a delisted stock
+    the symbol search leaves out still reads. When an account holds none, the symbol's
+    instrument is looked up once, after every positions read, and that account reads its lots
+    of it; if Robinhood doesn't know the symbol but another account holds it, the account
+    holding none reads no lots. Then every page of each account's lots is read, one account at
+    a time. A failure at any step stops the call before the next request. Each position and
+    lot built must be of the account its read was for, as ``account_of_read`` checks it.
 
     Args:
         state: The client's state.
         symbol: The stock's symbol; trimmed and upper-cased, checked before anything is
-            sent.
+            sent. A position holds it when its ``symbol`` equals it ignoring ASCII letter
+            case and it names an instrument.
         account_number: ``None`` for the default account, a number, or a sequence of them; its form
             is checked before anything is sent.
 
@@ -170,30 +195,82 @@ def read_open_lots(
             ``account_number``'s form is refused, with nothing sent; or as
             ``read_accounts_asked`` raises it.
         DefaultAccountError: As ``read_accounts_asked`` raises it.
-        UnknownSymbolError: Robinhood doesn't know the symbol.
-        IncompleteResponseError: The instrument has no id.
+        UnknownSymbolError: No account read holds the symbol, and Robinhood doesn't know it.
+        IncompleteResponseError: The instrument looked up has no id.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
             hosts; or the instrument lookup's answer has no ``results`` list, more than one
-            instrument, or a result that isn't an object; or a lot is of another account than
-            the one its read was for, or names none.
-        UnreadableFieldError: A lot holds a value its model can't read, or the listing can't
-            be read, as ``read_accounts_asked`` raises it.
+            instrument, or a result that isn't an object; or two open positions of one account
+            hold the symbol with different instruments; or a position or a lot is of another
+            account than the one its read was for, or names none.
+        UnreadableFieldError: A position or a lot holds a value its model can't read, or the
+            listing can't be read, as ``read_accounts_asked`` raises it.
     """
     sent = normalize_symbol(symbol)
     numbers = checked_account_numbers(account_number)
     accounts = yield from read_accounts_asked(state, numbers)
-    instrument_id = yield from instrument_id_for_symbol(state, sent)
+    held: dict[str, str | None] = {}
+    for number in accounts.asked:
+        one = AccountsAsked(asked=(number,), listed=accounts.listed)
+        positions = yield from read_positions(state, one, open_only=True)
+        held[number] = _held_instrument(positions, sent)
+    instruments = yield from _instruments(state, sent, held)
     params = {"sort_type": "date", "sort_direction": "DESC", "fetch_max_abs_values": "true"}
     return (
         yield from read_each_account(
             state,
-            accounts,
+            AccountsAsked(asked=tuple(instruments), listed=accounts.listed),
             TaxLot,
             BuiltAccount(_lot_account),
             record="a lot",
-            read=lambda number: (open_lots_url(number, instrument_id), params),
+            read=lambda number: (open_lots_url(number, instruments[number]), params),
         )
     )
+
+
+def _held_instrument(positions: list[StockPosition], symbol: str) -> str | None:
+    """Return the instrument of the open positions holding ``symbol``, lower-cased, or ``None``.
+
+    Raises:
+        UnexpectedResponseError: Two of them name different instruments.
+    """
+    matches = [
+        (position, position.instrument_id.lower())
+        for position in positions
+        if position.instrument_id is not None
+        and position.symbol is not None
+        and position.symbol.translate(_ASCII_UPPER) == symbol
+    ]
+    named = {instrument for _, instrument in matches}
+    if len(named) > 1:
+        detail = "two positions of one account hold the symbol with different instruments"
+        body = [position.raw for position, _ in matches]
+        raise UnexpectedResponseError(method="GET", url=POSITIONS, body=body, detail=detail)
+    return next(iter(named), None)
+
+
+def _instruments(
+    state: ClientState, symbol: str, held: dict[str, str | None]
+) -> Routine[dict[str, str]]:
+    """Return each account's instrument: its positions', else the lookup's, in ``held``'s order.
+
+    The lookup runs only when an account holds no position in ``symbol``. An account whose
+    instrument neither gives is left out.
+
+    Raises:
+        UnknownSymbolError: No account holds ``symbol``, and Robinhood doesn't know it.
+        IncompleteResponseError: As ``instrument_id_for_symbol`` raises it.
+        UnexpectedResponseError: As ``instrument_id_for_symbol`` raises it.
+    """
+    resolved = {number: instrument for number, instrument in held.items() if instrument}
+    if len(resolved) == len(held):
+        return resolved
+    try:
+        looked_up = yield from instrument_id_for_symbol(state, symbol)
+    except UnknownSymbolError:
+        if not resolved:
+            raise
+        return resolved
+    return {number: instrument or looked_up for number, instrument in held.items()}
 
 
 def _lot_account(lot: TaxLot) -> str | None:
@@ -245,19 +322,41 @@ def read_order_lots(
             the listed accounts, or matches two of them only when letter case is ignored.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
+        UnexpectedResponseError: A page of the listing or of the lots isn't a page of results,
+            or links off Robinhood's hosts; or a lot is of another account than the one read,
+            or names none.
         UnreadableFieldError: A lot holds a value its model can't read, or the listing can't
-            be read, as ``listed_account_number`` raises it.
+            be read, as ``read_accounts_asked`` raises it.
     """
     checked = check_order_id(order_id)
-    number = yield from listed_account_number(state, account_number)
+    accounts = yield from read_accounts_asked(
+        state, None if account_number is None else check_account_number(account_number)
+    )
+    url = order_lots_url(checked, kind)
     entries = yield from paginate(
-        state,
-        order_lots_url(checked, kind),
-        params={"account_number": number, "fetch_max_abs_values": "true"},
+        state, url, params={"account_number": accounts.asked[0], "fetch_max_abs_values": "true"}
     )
     if kind == "selected":
-        return [build(SelectedTaxLot, entry) for entry in entries]
-    return [build(ClosedTaxLot, entry) for entry in entries]
+        return _lots_of_the_account(SelectedTaxLot, entries, accounts, url)
+    return _lots_of_the_account(ClosedTaxLot, entries, accounts, url)
+
+
+def _lots_of_the_account(
+    model: type[_OrderLot], entries: list[JSONValue], accounts: AccountsAsked, url: str
+) -> list[_OrderLot]:
+    """Build each entry as ``model``, raising unless the lot is of the one account read.
+
+    Raises:
+        UnexpectedResponseError: A lot is of another account than the one read, or names
+            none; the entry is the ``body``.
+        UnreadableFieldError: A lot holds a value its model can't read.
+    """
+    lots = [build(model, entry) for entry in entries]
+    for lot, entry in zip(lots, entries, strict=True):
+        account_of_read(
+            lot.account_number, accounts.listed, accounts.asked, record="a lot", url=url, body=entry
+        )
+    return lots
 
 
 class SyncMethods(SyncCore):
@@ -269,8 +368,13 @@ class SyncMethods(SyncCore):
     ) -> list[TaxLot]:
         """Read one stock's open tax lots in the default account, or the account or accounts given.
 
-        It reads the account listing, then the stock's instrument, once, then every page of each
-        account's lots.
+        It reads the account listing, then each account's open positions, one account at a
+        time. An account whose open positions hold ``symbol`` (its ``symbol`` equal ignoring
+        ASCII letter case) reads its lots of their instrument, so a delisted stock still held
+        reads. When an account holds none, the stock's instrument is looked up once, after every
+        positions read, and that account reads its lots of it; if Robinhood doesn't know
+        ``symbol`` but another account holds it, the account holding none reads no lots. Then it
+        reads every page of each account's lots.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -284,23 +388,25 @@ class SyncMethods(SyncCore):
         Raises:
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnknownSymbolError: Robinhood doesn't know ``symbol``.
-            IncompleteResponseError: The instrument has no id.
+            UnknownSymbolError: No account read holds ``symbol``, and Robinhood doesn't know it.
+            IncompleteResponseError: The instrument looked up has no id.
             TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
                 generator raises it too. Also when ``symbol`` isn't a ``str``.
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
                 Also when ``symbol`` is empty after trimming or holds a comma.
-            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
-                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the default
-                account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: A position or a lot holds a value its model can't read; or a
+                listed entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` other than ``true``, ``false``, ``null`` or ``""``, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or, without
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or the instrument lookup's answer has no ``results`` list,
-                more than one instrument, or a result that isn't an object; or a lot is of an
-                account not asked for, or names none.
+                more than one instrument, or a result that isn't an object; or two open positions
+                of one account hold ``symbol`` with different instruments; or a position or a lot
+                is of an account not asked for, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """
@@ -336,7 +442,8 @@ class SyncMethods(SyncCore):
                 ``account_number`` that isn't a string; or, without ``account_number``, the default
                 account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts.
+                Robinhood's hosts; or a lot is of another account than the one read, or names
+                none.
             RequestFailedError: A request failed.
             RequestRefusedError: The order's lots were chosen first-in-first-out or not at
                 all, which Robinhood refuses with status 400.
@@ -377,7 +484,8 @@ class SyncMethods(SyncCore):
                 ``account_number`` that isn't a string; or, without ``account_number``, the default
                 account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts.
+                Robinhood's hosts; or a lot is of another account than the one read, or names
+                none.
             RequestFailedError: A request failed.
             RequestRefusedError: The order's lots were chosen first-in-first-out or not at
                 all, which Robinhood refuses with status 400.
@@ -395,8 +503,13 @@ class AsyncMethods(AsyncCore):
     ) -> list[TaxLot]:
         """Read one stock's open tax lots in the default account, or the account or accounts given.
 
-        It reads the account listing, then the stock's instrument, once, then every page of each
-        account's lots.
+        It reads the account listing, then each account's open positions, one account at a
+        time. An account whose open positions hold ``symbol`` (its ``symbol`` equal ignoring
+        ASCII letter case) reads its lots of their instrument, so a delisted stock still held
+        reads. When an account holds none, the stock's instrument is looked up once, after every
+        positions read, and that account reads its lots of it; if Robinhood doesn't know
+        ``symbol`` but another account holds it, the account holding none reads no lots. Then it
+        reads every page of each account's lots.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -410,23 +523,25 @@ class AsyncMethods(AsyncCore):
         Raises:
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnknownSymbolError: Robinhood doesn't know ``symbol``.
-            IncompleteResponseError: The instrument has no id.
+            UnknownSymbolError: No account read holds ``symbol``, and Robinhood doesn't know it.
+            IncompleteResponseError: The instrument looked up has no id.
             TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
                 generator raises it too. Also when ``symbol`` isn't a ``str``.
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
                 Also when ``symbol`` is empty after trimming or holds a comma.
-            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
-                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the default
-                account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: A position or a lot holds a value its model can't read; or a
+                listed entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` other than ``true``, ``false``, ``null`` or ``""``, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or, without
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or the instrument lookup's answer has no ``results`` list,
-                more than one instrument, or a result that isn't an object; or a lot is of an
-                account not asked for, or names none.
+                more than one instrument, or a result that isn't an object; or two open positions
+                of one account hold ``symbol`` with different instruments; or a position or a lot
+                is of an account not asked for, or names none.
             RequestFailedError: A request failed.
             LoginRequiredError: The client isn't logged in.
         """
@@ -462,7 +577,8 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` that isn't a string; or, without ``account_number``, the default
                 account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts.
+                Robinhood's hosts; or a lot is of another account than the one read, or names
+                none.
             RequestFailedError: A request failed.
             RequestRefusedError: The order's lots were chosen first-in-first-out or not at
                 all, which Robinhood refuses with status 400.
@@ -503,7 +619,8 @@ class AsyncMethods(AsyncCore):
                 ``account_number`` that isn't a string; or, without ``account_number``, the default
                 account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts.
+                Robinhood's hosts; or a lot is of another account than the one read, or names
+                none.
             RequestFailedError: A request failed.
             RequestRefusedError: The order's lots were chosen first-in-first-out or not at
                 all, which Robinhood refuses with status 400.

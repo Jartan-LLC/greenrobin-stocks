@@ -90,7 +90,6 @@ def test_single_leg_order_builds_each_kinds_prices_class_from_the_table(
     args = SingleLegArgs(
         quantity=1,
         position_effect="open",
-        credit_or_debit="debit",
         limit_price=limit_price,
         stop_price=stop_price,
         account_number=None,

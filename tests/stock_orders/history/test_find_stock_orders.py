@@ -5,17 +5,27 @@
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from typing import Any, cast
 
 import pytest
 
 from greenrobin_stocks import (
     Client,
+    DefaultAccountError,
     IncompleteResponseError,
+    RequestFailedError,
     RequestRefusedError,
+    StockOrder,
+    StockOrderFilters,
+    UnexpectedResponseError,
     UnknownSymbolError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._stock_orders._history import matching
+from greenrobin_stocks._stock_orders._history.matching import NONE_ONLY_FIELDS, find_orders
 from tests.conftest import HttpMock
+from tests.docstring_raises import raised
 from tests.stock_orders.history.fixtures import (
     DEFAULT_QUERY,
     EMPTY_PAGE,
@@ -98,7 +108,9 @@ def test_a_none_value_keeps_every_recorded_order(client: Client, http: HttpMock)
 
 
 @pytest.mark.parametrize("quantity", [1, "1", Decimal("1.0")], ids=["int", "str", "decimal"])
-def test_a_number_field_matches_as_a_number(client: Client, http: HttpMock, quantity: object):
+def test_a_number_field_matches_as_a_number(
+    client: Client, http: HttpMock, quantity: Decimal | str | int
+):
     one = quantity_one_order()
     other = first_page()["results"][1]
     answer_listing(http)
@@ -114,7 +126,7 @@ def test_a_number_field_refuses_a_float_or_bool_before_sending(
     client: Client, http: HttpMock, quantity: object
 ):
     with pytest.raises(TypeError, match=r"^quantity must be a Decimal, a str or an int"):
-        client.find_stock_orders(quantity=quantity)
+        client.find_stock_orders(quantity=quantity)  # pyright: ignore[reportArgumentType] -- refused input
 
     assert http.calls == []
 
@@ -151,7 +163,6 @@ def test_a_whole_number_field_matches_an_int(client: Client, http: HttpMock):
         pytest.param(
             "extended_hours", 0, "extended_hours must be a bool or None, not int", id="bool"
         ),
-        pytest.param("executions", (), "executions must be a list or None, not tuple", id="list"),
     ],
 )
 def test_a_value_of_another_type_than_its_field_is_refused_before_sending(
@@ -162,6 +173,79 @@ def test_a_value_of_another_type_than_its_field_is_refused_before_sending(
 
     assert str(raised.value) == message
     assert http.calls == []
+
+
+# A list or a nested record matches only None
+
+
+def none_only_values() -> dict[str, object]:
+    """A non-``None`` value of each list- or model-typed field, as a recorded order holds it."""
+    order = build(StockOrder, first_order())
+    return {name: getattr(order, name) for name in NONE_ONLY_FIELDS}
+
+
+def test_the_recorded_order_holds_a_value_for_each_none_only_field():
+    assert {"executions", "executed_notional"} <= NONE_ONLY_FIELDS
+    values = none_only_values()
+    assert values["executions"]
+    assert values["executed_notional"] is not None
+
+
+@pytest.mark.parametrize(
+    ("keyword", "value"),
+    [
+        pytest.param("executions", [1], id="executions-list"),
+        pytest.param("executions", (), id="executions-tuple"),
+        pytest.param("total_notional", object(), id="total_notional-object"),
+    ],
+)
+def test_a_list_or_model_field_refuses_any_value_but_none_before_sending(
+    client: Client, http: HttpMock, keyword: str, value: object
+):
+    with pytest.raises(TypeError) as raised_error:
+        client.find_stock_orders(**{keyword: value})  # pyright: ignore[reportArgumentType] -- refused input
+
+    assert str(raised_error.value) == f"{keyword} must be None, not {type(value).__name__}"
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("keyword", sorted(NONE_ONLY_FIELDS))
+def test_a_list_or_model_field_refuses_the_value_an_order_holds_before_sending(
+    client: Client, http: HttpMock, keyword: str
+):
+    value = none_only_values()[keyword]
+    if value is None:
+        value = none_only_values()["executed_notional"]
+
+    with pytest.raises(TypeError) as raised_error:
+        client.find_stock_orders(**{keyword: value})  # pyright: ignore[reportArgumentType] -- refused input
+
+    assert str(raised_error.value) == f"{keyword} must be None, not {type(value).__name__}"
+    assert http.calls == []
+
+
+def test_a_list_or_model_value_is_refused_before_the_symbol_is_read(client: Client, http: HttpMock):
+    with pytest.raises(TypeError, match=r"^executions must be None"):
+        client.find_stock_orders(symbol="AAPL", executions=[1])  # pyright: ignore[reportArgumentType] -- refused input
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("keyword", sorted(NONE_ONLY_FIELDS))
+def test_none_still_matches_a_list_or_model_field_that_is_absent(
+    client: Client, http: HttpMock, keyword: str
+):
+    held: dict[str, Any] = first_order()
+    absent: dict[str, Any] = first_page()["results"][1]
+    if held[keyword] is None:
+        held[keyword] = held["executed_notional"]
+    absent[keyword] = None
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(held, absent))
+
+    found = client.find_stock_orders(**cast("StockOrderFilters", {keyword: None}))
+
+    assert [o.id for o in found] == [absent["id"]]
 
 
 def test_a_time_field_matches_an_aware_datetime_by_its_instant(client: Client, http: HttpMock):
@@ -194,7 +278,7 @@ def test_a_keyword_that_isnt_a_field_is_refused_before_sending(
     client: Client, http: HttpMock, keyword: str
 ):
     with pytest.raises(ValueError, match="not a StockOrder field or symbol") as raised:
-        client.find_stock_orders(**{keyword: "secret-value"})
+        client.find_stock_orders(**{keyword: "secret-value"})  # pyright: ignore[reportArgumentType] -- refused input
 
     assert repr(keyword) in str(raised.value)
     assert "secret-value" not in str(raised.value)
@@ -203,7 +287,7 @@ def test_a_keyword_that_isnt_a_field_is_refused_before_sending(
 
 def test_every_unknown_keyword_is_named_in_the_order_given(client: Client, http: HttpMock):
     with pytest.raises(ValueError, match="zeta") as raised:
-        client.find_stock_orders(zeta=1, state="filled", alpha=2)
+        client.find_stock_orders(zeta=1, state="filled", alpha=2)  # pyright: ignore[reportCallIssue] -- refused input
 
     assert str(raised.value) == (
         "find_stock_orders can't match 'zeta', 'alpha': not a StockOrder field or symbol"
@@ -251,14 +335,37 @@ def test_an_unknown_symbol_raises_after_one_request(client: Client, http: HttpMo
     assert requests(http) == [("GET", INSTRUMENTS_URL, {"symbol": "ZZZZ"})]
 
 
-def test_an_instrument_without_an_id_raises(client: Client, http: HttpMock):
+@pytest.mark.parametrize("symbol", ["aapl", " aapl"], ids=["lower", "padded"])
+def test_an_instrument_without_an_id_raises_naming_the_symbol_sent(
+    client: Client, http: HttpMock, symbol: str
+):
     http.get(INSTRUMENTS_URL, query={"symbol": "AAPL"}, json=instrument_page_without_id())
 
-    with pytest.raises(IncompleteResponseError) as raised:
-        client.find_stock_orders(symbol="aapl")
+    with pytest.raises(IncompleteResponseError) as raised_error:
+        client.find_stock_orders(symbol=symbol)
 
-    assert (raised.value.field, raised.value.subject) == ("id", "aapl")
-    assert len(http.calls) == 1
+    assert (raised_error.value.field, raised_error.value.subject) == ("id", "AAPL")
+    assert requests(http) == [("GET", INSTRUMENTS_URL, {"symbol": "AAPL"})]
+
+
+def test_matching_resolves_the_symbol_with_the_shared_id_lookup():
+    assert matching.instrument_id_for_symbol.__module__ == (
+        "greenrobin_stocks._market_data._lookups.instruments"
+    )
+    assert not hasattr(matching, "instrument_for_symbol")
+
+
+def test_find_orders_raises_section_names_each_error_it_raises():
+    assert raised(find_orders) == {
+        ValueError,
+        TypeError,
+        UnknownSymbolError,
+        IncompleteResponseError,
+        DefaultAccountError,
+        RequestFailedError,
+        UnexpectedResponseError,
+        UnreadableFieldError,
+    }
 
 
 def test_no_match_reads_as_no_orders(client: Client, http: HttpMock):
@@ -367,13 +474,13 @@ def test_a_bad_account_number_is_refused_before_the_symbol_is_read(
 
 def test_an_unknown_keyword_is_refused_before_a_float_value(client: Client, http: HttpMock):
     with pytest.raises(ValueError, match="'stat'"):
-        client.find_stock_orders(stat="x", quantity=1.0)
+        client.find_stock_orders(stat="x", quantity=1.0)  # pyright: ignore[reportCallIssue, reportArgumentType] -- refused input
 
     assert http.calls == []
 
 
 def test_a_float_value_is_refused_before_the_symbol_is_read(client: Client, http: HttpMock):
     with pytest.raises(TypeError, match=r"^quantity "):
-        client.find_stock_orders(symbol="ZZZZ", quantity=1.0)
+        client.find_stock_orders(symbol="ZZZZ", quantity=1.0)  # pyright: ignore[reportArgumentType] -- refused input
 
     assert http.calls == []

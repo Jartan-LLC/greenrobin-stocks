@@ -16,6 +16,7 @@ ACCOUNT_ID: Final = "CryptoAccount.id"
 PAIR_ID: Final = "CryptoCurrencyPair.id"
 PRICE_INCREMENT: Final = "CryptoCurrencyPair.min_order_price_increment"
 QUANTITY_INCREMENT: Final = "CryptoCurrencyPair.min_order_quantity_increment"
+QUOTE_CURRENCY: Final = "CryptoCurrencyPair.quote_currency"
 ASK_PRICE: Final = "CryptoQuote.ask_price"
 BID_PRICE: Final = "CryptoQuote.bid_price"
 ASSET_INCREMENT: Final = "CryptoApiTradingPair.asset_increment"
@@ -26,6 +27,8 @@ NO_ID: Final = "is absent"
 ABSENT_OR_NOT_POSITIVE: Final = "is absent, zero or negative"
 ROUNDS_TO_ZERO: Final = "rounds down to zero at the pair's price increment"
 TOO_LONG_TO_WRITE: Final = "is too long to write"
+NO_USD_PAIR: Final = "is USD on none of the pairs the symbol names"
+SEVERAL_USD_PAIRS: Final = "is USD on more than one of the pairs the symbol names"
 
 # Literal can't name a constant, so each alias restates the values above; a test holds the two
 # equal.
@@ -34,6 +37,7 @@ UnusableField: TypeAlias = Literal[
     "CryptoCurrencyPair.id",
     "CryptoCurrencyPair.min_order_price_increment",
     "CryptoCurrencyPair.min_order_quantity_increment",
+    "CryptoCurrencyPair.quote_currency",
     "CryptoQuote.ask_price",
     "CryptoQuote.bid_price",
     "CryptoApiTradingPair.asset_increment",
@@ -44,6 +48,8 @@ UnusableReason: TypeAlias = Literal[
     "is absent, zero or negative",
     "rounds down to zero at the pair's price increment",
     "is too long to write",
+    "is USD on none of the pairs the symbol names",
+    "is USD on more than one of the pairs the symbol names",
 ]
 
 
@@ -65,25 +71,30 @@ class UnusableCryptoDataError(GreenrobinStocksError):
 
     Raised by the app's crypto orders and the official Crypto Trading API's
     ``order_crypto_api_*`` methods before the order is sent, and nothing is sent after it: the
-    crypto account has no id, the pair has no id or an unusable price or quantity increment, or
-    the quote price a market order uses is unusable. The message names the symbol, the field,
-    the reason and, once known, the pair's id, and no other value Robinhood sent.
+    crypto account has no id, the pairs the symbol names hold no single pair quoted in USD, the
+    pair has no id or an unusable price or quantity increment, or the quote price a market order
+    uses is unusable. The message names the symbol, the field, the reason and, once known, the
+    pair's id, and no other value Robinhood sent.
 
     Attributes:
         symbol: The symbol of the order, as the caller gave it.
         crypto_id: The app pair's id once the pair is read, the ``crypto_id`` other methods
-            take; ``None`` when ``field`` is ``"CryptoAccount.id"`` or
-            ``"CryptoCurrencyPair.id"``, and from the official API, whose pairs carry no id.
+            take; ``None`` when ``field`` is ``"CryptoAccount.id"``,
+            ``"CryptoCurrencyPair.quote_currency"`` or ``"CryptoCurrencyPair.id"``, and from the
+            official API, whose pairs carry no id.
         field: The model and field that can't be used. From the app's orders:
-            ``"CryptoAccount.id"``, ``"CryptoCurrencyPair.id"``,
-            ``"CryptoCurrencyPair.min_order_price_increment"``,
+            ``"CryptoAccount.id"``, ``"CryptoCurrencyPair.quote_currency"``,
+            ``"CryptoCurrencyPair.id"``, ``"CryptoCurrencyPair.min_order_price_increment"``,
             ``"CryptoCurrencyPair.min_order_quantity_increment"``,
             ``"CryptoQuote.ask_price"`` or ``"CryptoQuote.bid_price"``. From the official API:
             ``"CryptoApiTradingPair.asset_increment"`` for a quantity or
             ``"CryptoApiTradingPair.quote_increment"`` for a price.
         reason: Why: ``"is absent"`` for an id, ``"is absent, zero or negative"``,
-            ``"is too long to write"`` for an increment or a quote price, or
-            ``"rounds down to zero at the pair's price increment"``.
+            ``"is too long to write"`` for an increment or a quote price,
+            ``"rounds down to zero at the pair's price increment"``, or, for the quote
+            currency, ``"is USD on none of the pairs the symbol names"`` or
+            ``"is USD on more than one of the pairs the symbol names"``: orders are sized in US
+            dollars, so only a pair quoted in USD can take one.
     """
 
     def __init__(

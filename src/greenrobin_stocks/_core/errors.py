@@ -34,7 +34,12 @@ def _rebuilt(cls: type[_Error], args: tuple[object, ...]) -> _Error:
 
 
 class LoginRequiredError(GreenrobinStocksError):
-    """A method that needs a logged-in client was called on one that isn't logged in."""
+    """A method that needs a logged-in client was called on one that isn't logged in.
+
+    ``refresh_token()`` raises it too when a logout ends the client's login during the call.
+    ``FullLoginRequiredError``, raised when the session can't be renewed, derives from it, so
+    ``except LoginRequiredError`` catches every failure whose remedy is to call ``login()``.
+    """
 
 
 class RemovedNameError(GreenrobinStocksError, ImportError):

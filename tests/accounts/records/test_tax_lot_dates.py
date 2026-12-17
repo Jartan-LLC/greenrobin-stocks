@@ -25,6 +25,7 @@ from tests.accounts.records.lot_support import (
     ORDER_ID,
     SYMBOL,
     answer_instrument,
+    answer_positions,
     closed_lot,
     open_lot,
     open_lots_url,
@@ -54,6 +55,7 @@ class DateRead:
 
 def _read_open(client: Client, http: HttpMock, entry: dict[str, Any]) -> list[Any]:
     answer_listing(http, accounts())
+    answer_positions(http, FIRST)
     answer_instrument(http)
     answer_pages(http, open_lots_url(FIRST), [entry], **OPEN_LOT_QUERY)
     return client.get_tax_lots(SYMBOL, account_number=FIRST)

@@ -23,8 +23,9 @@ Other pages cover the rest:
 
 ## How to read a rule
 
-- **ID.** `N-` rules cover names and visibility, `A-` arguments, `R-` returns and errors. An ID
-  is stable: a corrected rule keeps its ID, and a withdrawn rule's ID is never reused.
+- **ID.** `N-` rules cover names and visibility, `A-` arguments, `R-` returns and errors, `M-`
+  models. An ID is stable: a corrected rule keeps its ID, and a withdrawn rule's ID is never
+  reused.
 - **Mark.** How the rule is enforced:
   - `Checked — constrains <part>`: the signature checker, `assert_follows_convention` in
     `tests/convention.py`, judges each method from its signature (as `inspect.signature`
@@ -73,9 +74,12 @@ A new method or parameter takes the name existing ones give the same thing:
 | Thing | Name |
 |---|---|
 | One ticker | `symbol` |
+| One crypto asset or pair | `symbol`: app crypto takes the asset code (`"DOGE"`) or the pair (`"DOGE-USD"`); the Crypto Trading API takes the pair (`"BTC-USD"`) |
 | One or more tickers | `input_symbols` |
 | A strike, on a read | `strike_price` |
 | A strike, on an option order | `strike` |
+| A directory to save under | `dir_path` |
+| A file name to save as | `file_name` |
 | Others | `account_number`, `expiration_date`, `option_type`, `time_in_force`, `market_hours` |
 
 Two names have a wider meaning than their siblings', and N-3 keeps both, since each comes from
@@ -83,6 +87,10 @@ Two names have a wider meaning than their siblings', and N-3 keeps both, since e
 in the `load_*_profile` methods and a local key file in `load_crypto_api_keys`. `start_date` on
 `get_all_stock_orders` and `get_all_option_orders` takes a point in time (A-5), where every other
 `*_date` takes a calendar day.
+
+`download_document` and `download_all_documents` took 3.4.16's `dirpath` and `name`, where the
+CSV exports take `dir_path` and `file_name` for the same things. `dirpath` is a style no other
+name uses, so the downloads take the exports' two names.
 
 **Applies to:** the method names, parameter names and dictionary-argument keys of `Client` and
 `AsyncClient`.
@@ -185,7 +193,7 @@ takes it:
 2. For a method that reads option data, the required option-contract parameters among
    `expiration_date`, `strike_price` and `option_type`, in that order.
 3. The amount: `quantity`, `amount_in_dollars`, `quantity_or_price` or `amount`.
-4. The order's choices: `side`, `direction`, `position_effect`, `credit_or_debit`, in that order.
+4. The order's choices: `side`, `direction`, `position_effect`, in that order.
 5. The prices: `limit_price` before `stop_price`, or `price`, or `trail_amount`.
 6. Any other required input.
 
@@ -356,10 +364,10 @@ close to expire at.
 ### A-7 A choice that isn't a str raises TypeError
 
 A choice argument takes one value from a fixed list of strings, such as an order's `side`,
-`time_in_force`, `market_hours`, `trail_type`, `amount_in`, `direction`, `position_effect` or
-`credit_or_debit`, or a read's `interval`, `span`, `bounds`, `price_type` or `option_type`. A
-value that isn't a `str` raises `TypeError` naming the argument and the type given; `None` is
-such a value too, except for a choice whose default is `None`, where it means no choice is made.
+`time_in_force`, `market_hours`, `trail_type`, `amount_in`, `direction` or `position_effect`,
+or a read's `interval`, `span`, `bounds`, `price_type` or `option_type`. A value that isn't a
+`str` raises `TypeError` naming the argument and the type given; `None` is such a value too,
+except for a choice whose default is `None`, where it means no choice is made.
 A `str` outside the list raises `ValueError` naming the argument and the values it takes. Both are
 checked before anything is sent (R-6). The value is matched by its text as written, with no
 trimming or case folding, except a crypto order's `time_in_force` (A-6), the option reads'
@@ -667,6 +675,9 @@ apart:
   order history before placing the order again, the order, read back, before cancelling it
   again, the bank transfers before making the transfer again, `get_unified_transfers()` before making a transfer between accounts again,
   or the linked bank accounts before unlinking again.
+- The official Crypto Trading API's order methods, `order_crypto_api_*`, carry no note: a
+  failure once their POST was sent or tried raises a `CryptoApiOrderSentError` subclass, whose
+  `client_order_id` names the order to look for before placing it again.
 
 **Applies to:** every public method that sends a POST that may act: one that places or
 cancels an order, makes a deposit, a withdrawal or a transfer between accounts, or unlinks a
@@ -693,6 +704,108 @@ signal a failure: a failure raises (R-6).
 name.
 
 **Reason:** a caller has to tell "nothing there" from "the request failed".
+
+**Mark:** Review
+
+## Models
+
+These rules cover the models the public methods return: their fields and what each field holds.
+A model's class name follows N-5: where two areas return the same kind of record, the name starts
+with the asset class. A record every area returns has one model with no prefix: `Money`,
+Robinhood's money object.
+
+### M-1 Field names are snake_case
+
+A model's field name matches the pattern of N-1, and no field is named `raw`. A field is read
+from Robinhood's payload key of the same name. Where Robinhood's key differs, such as the
+camelCase `orderId`, the field reads that key under its own snake_case name
+(`FuturesOrder.order_id`), and its docstring's Attributes entry names the key. One field keeps
+Robinhood's key as its name: `StockHistoricalSeries.InstrumentID`.
+
+**Applies to:** every field of every exported model.
+
+**Reason:** PEP 8's style for attributes, as N-1 and N-2 apply it to methods and parameters. A
+caller writes `contract.product_id` beside `quote.instrument_id` and every other area's fields,
+and the Attributes entry still matches each field to its key in `.raw`.
+
+**Mark:** Review
+
+### M-2 A field missing, null or "" reads None
+
+A field Robinhood leaves out of its answer, sends as `null` or sends as `""` reads `None`, so
+every field's annotation includes `None`. A value that is present but can't be read as the
+field's kind raises `UnreadableFieldError` (R-6); it never reads as `None`.
+
+**Applies to:** every field of every exported model.
+
+**Reason:** Robinhood leaves a field out, or blanks it, from one record to the next. One reading
+of the three lets a caller test `is None` once, and an unreadable value fails the read rather
+than passing for an absent one.
+
+**Mark:** Review
+
+### M-3 Amounts and prices are Decimal, counts and sizes int
+
+A number field is a `Decimal` where Robinhood's value can hold a fraction: amounts and prices,
+and the quantities, rates and averages that can be fractional, crypto's volumes among them. It
+is an `int` where the value is a whole number: a count, a bid or ask size, a stock or option
+volume, a year. No field is a `float`.
+
+**Applies to:** every number field of every exported model.
+
+**Reason:** a `float` can't hold most decimal prices exactly, so sums and comparisons drift. A
+`Decimal` keeps the value Robinhood sent, and an `int` says the value has no fraction.
+
+**Mark:** Review
+
+### M-4 A day is a date, a point in time an aware datetime
+
+A field holding a calendar day is a `datetime.date`. A field holding a point in time is a
+`datetime.datetime` with a time zone. A field holding a time of day that Robinhood sends with no
+zone, such as `FuturesContract.settlement_start_time`, is a naive `datetime.time`. A model that
+keeps a day as text says so in its docstring.
+
+**Applies to:** every date and time field of every exported model.
+
+**Reason:** a caller compares and subtracts days and times with their own, which text doesn't
+allow and a naive point in time gets wrong across zones. A-5 splits arguments the same way.
+
+**Mark:** Review
+
+### M-5 .raw holds the payload as received
+
+Every model has `.raw`: the payload it was read from, the same object, unchanged, every key the
+model doesn't declare included. A nested model's `.raw` is its own part of the payload. A key the
+model doesn't declare never fails a read.
+
+**Applies to:** every exported model.
+
+**Reason:** Robinhood sends more keys than the models declare, and a field is typed only once a
+live answer has shown its key. `.raw` keeps the rest reachable without waiting for a release.
+
+**Mark:** Review
+
+### M-6 A model equals only itself
+
+Two models compare equal only when they are the same object, even when read from equal payloads,
+and a model hashes by identity.
+
+**Applies to:** every exported model.
+
+**Reason:** a model's declared fields are only part of the record Robinhood sent, so equal fields
+don't make two records the same. Compare the fields you need.
+
+**Mark:** Review
+
+### M-7 A model prints without its values
+
+A model's repr names its class and nothing it holds, as `object`'s does:
+`<greenrobin_stocks.StockQuote object at 0x...>`.
+
+**Applies to:** every exported model.
+
+**Reason:** a model holds account data, such as balances, account numbers and positions. A repr
+that printed it would put that data in every log line and traceback that shows the model.
 
 **Mark:** Review
 
@@ -776,7 +889,6 @@ def order_buy_option_limit(
     symbol,
     quantity,
     position_effect,
-    credit_or_debit,
     price,
     *,
     expiration_date,

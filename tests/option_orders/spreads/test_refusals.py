@@ -255,10 +255,18 @@ def test_an_id_leg_of_another_symbol_is_refused_after_the_lookups(
     answer_listing(http)
     answer_post(http)
 
-    with pytest.raises(ValueError, match=r"^spread\[1\] names an option of 'MSFT', .*'AAPL'"):
+    with pytest.raises(
+        ValueError,
+        match=r"^spread\[1\] names an option of 'MSFT', which is not on 'AAPL''s tradable chain$",
+    ):
         place(client, name, spread=[contract_leg(), id_leg(FOREIGN_ID, action="sell")])
 
-    assert requests(http) == [INSTRUMENT_READ, search(STRIKE), by_id_read(FOREIGN_ID)]
+    assert requests(http) == [
+        INSTRUMENT_READ,
+        search(STRIKE),
+        by_id_read(FOREIGN_ID),
+        INSTRUMENT_READ,
+    ]
     assert account_reads(http) == []
     assert posts(http) == []
 
