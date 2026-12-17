@@ -136,7 +136,9 @@ class _SyncWire:
     A ``Client`` reads in a thread of its own and counts the wire quiet while a read waits,
     so data given to a waiting read could still be unread when the routine's next wait
     starts its bound, which a fake clock ends at once. So ``push`` returns only once that
-    read has taken the data and, unless the data ends the reading, the next read has begun.
+    read has taken the data and, unless the data ends the reading, the next read has begun,
+    or once the client has closed the stream: a push from another thread, as a fake clock on
+    the client's timer thread makes, can meet the client closing just after it took the data.
     """
 
     def __init__(self, wrote: Callable[[], None]) -> None:
@@ -146,6 +148,7 @@ class _SyncWire:
         self._unread: collections.deque[bytes] = collections.deque()
         self._begun = 0
         self._taken = 0
+        self._closed = False
 
     def push(self, data: bytes, *, last: bool = False) -> None:
         with self._changed:
@@ -156,7 +159,9 @@ class _SyncWire:
                 return
             taken = self._taken + 1
             if not self._changed.wait_for(
-                lambda: self._taken >= taken and (last or self._begun > self._taken),
+                lambda: (
+                    self._closed or (self._taken >= taken and (last or self._begun > self._taken))
+                ),
                 _READ_LIMIT,
             ):
                 msg = "the client stopped reading"
@@ -177,6 +182,7 @@ class _SyncWire:
 
     def close(self) -> None:
         with self._changed:
+            self._closed = True
             self._unread.append(b"")
             self._changed.notify_all()
 
