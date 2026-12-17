@@ -13,6 +13,7 @@ import json
 import subprocess
 import sys
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, cast
 
@@ -45,6 +46,7 @@ from tests.harness import (
     FakeClock,
     HarnessRun,
     ScriptedStream,
+    _SyncWire,
     build_client,
     run_routine,
 )
@@ -585,6 +587,53 @@ def test_the_builder_answers_an_upgrade_from_its_stream_and_everything_else_from
         client.close()
         cast("httpx2.Client", client._state.http).close()
     assert stream.subprotocols == [("bearer", ACCESS)]
+
+
+def _push_taken_by_a_waiting_read(wire: _SyncWire, pool: ThreadPoolExecutor) -> Future[None]:
+    """Push from another thread, as a fake clock on the client's timer does, to a waiting read.
+
+    Returns the push, still running, once the read has taken its data.
+    """
+    read = pool.submit(wire.read, 1024)
+    with wire._changed:
+        assert wire._changed.wait_for(lambda: wire._begun == 1, 5)
+    pushed = pool.submit(wire.push, b"message")
+    assert read.result(5) == b"message"
+    return pushed
+
+
+def test_a_push_from_another_thread_returns_when_the_client_closes_before_reading_again(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # GIVEN a push from another thread whose data a client's read took; the bound is the time the
+    # test thread has to close the wire, so it leaves room for a stall on a loaded machine
+    monkeypatch.setattr("tests.harness._READ_LIMIT", 2.0)
+    wire = _SyncWire(lambda: None)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pushed = _push_taken_by_a_waiting_read(wire, pool)
+
+        # WHEN the client closes its stream before its next read, which then takes the close
+        wire.close()
+        closing_read = wire.read(1024)
+
+        # THEN the push returns: the client stopped reading because it closed
+        pushed.result()
+    assert closing_read == b""
+
+
+def test_a_push_from_another_thread_fails_when_an_open_client_stops_reading(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # GIVEN a push from another thread whose data a client's read took
+    monkeypatch.setattr("tests.harness._READ_LIMIT", 0.2)
+    wire = _SyncWire(lambda: None)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pushed = _push_taken_by_a_waiting_read(wire, pool)
+
+        # WHEN the client, its stream still open, never reads again
+        # THEN the push fails the test
+        with pytest.raises(AssertionError, match=r"^the client stopped reading$"):
+            pushed.result(5)
 
 
 def test_the_harness_imports_nothing_outside_the_clients():
