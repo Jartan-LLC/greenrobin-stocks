@@ -309,7 +309,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "the crypto round trip buy's cost",
         "crypto:CryptoSection._round_trip_cost",
-        "most_by_dollar(_ONE, terms.quantity_step, quote.ask)",
+        "most_crypto_by_dollar(_ONE, terms.quantity_step, quote.ask, terms.price_increment)",
         "_ONE",
         (f"{COST}[crypto round trip buy]",),
     ),
@@ -1076,8 +1076,17 @@ MUTATIONS: tuple[Mutation, ...] = (
         "return amount",
         (
             f"{COST}[fractional round trip buy]",
-            f"{COST}[crypto round trip buy]",
             "test_final_gate_safeguards.py::test_most_by_dollar_adds_one_step_at_the_ask",
+        ),
+    ),
+    Mutation(
+        "a crypto by-dollar buy's cost is at its collared price",
+        "safeguards:most_crypto_by_dollar",
+        'collared_price("buy", ask, increment)',
+        "ask",
+        (
+            f"{COST}[crypto round trip buy]",
+            "test_final_gate_safeguards.py::test_most_crypto_by_dollar_is_the_quantity_at_the_collared_ask",
             "test_final_gate_crypto.py::test_with_a_crypto_account_the_crypto_orders_rest_and_round_trip",
         ),
     ),
@@ -2890,6 +2899,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "safeguards:fitting_lot",
     "safeguards:fitting_positions",
     "safeguards:most_by_dollar",
+    "safeguards:most_crypto_by_dollar",
     "safeguards:most_limit",
     "safeguards:most_market_buy",
     "safeguards:most_option",

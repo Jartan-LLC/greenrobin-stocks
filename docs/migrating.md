@@ -1163,9 +1163,14 @@ except NoCryptoAccountError:
 - A login with several crypto accounts raises `MultipleProductAccountsError` on a crypto order,
   and sends nothing after the account read; `load_crypto_profile`, the crypto position, order and
   export reads, and `cancel_all_crypto_orders` raise it too.
-- A market order's price is the ask rounded up (buy) or the bid rounded down (sell) to the pair's
-  price increment. A by-dollar quantity is rounded up to the pair's quantity step, on sells too,
-  so a by-dollar sell may ask for a little more than you hold.
+- A market order's price is the ask plus 1% (buy) or the bid less 5% (sell), the collar Robinhood
+  documents for crypto market orders, rounded down (buy) or up (sell) to the pair's price
+  increment. Where the increment is too coarse to put a price between the quote and its collar,
+  it is the ask rounded up (buy) or the bid rounded down (sell), which can be further from the
+  quote than 1% or 5%. 3.4.0 sent the ask or bid with no collar, and Robinhood refused the order
+  whenever the price moved against it before it filled. A by-dollar quantity is worked out from
+  the ask or bid, not that price, and rounded up to the pair's quantity step, on sells too, so a
+  by-dollar sell may ask for a little more than you hold.
 - `order_crypto` returns a `CryptoOrder`. For a success reply with no body, see
   [Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again).
 - Account, pair or quote data that can't place a crypto order raises `UnusableCryptoDataError`

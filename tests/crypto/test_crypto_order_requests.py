@@ -3,8 +3,8 @@
 Each branch (every wrapper, and ``order_crypto`` market and limit, by quantity and by
 dollar amount, on each side) sends its reads in order and one POST whose URL and every body
 key and value are asserted, with prices below $1 that the rounding changes. By-dollar
-quantities are never under the amount, at the quote or at the price sent, and over it by less
-than one step at the reference price.
+quantities are never under the amount at the reference price, and over it by less than one step
+there; a market order's reference is its quote, not the collared price it sends.
 """
 
 import json
@@ -186,7 +186,7 @@ def test_a_market_order_sends_gtc_in_any_case_or_spacing_as_gtc(
 @pytest.mark.parametrize(
     ("side", "reference"),
     [("buy", QUOTE_PRICE), ("sell", "0.055555")],
-    ids=["buy-at-the-ask-as-read", "sell-at-the-price-sent"],
+    ids=["buy-at-the-ask-as-read", "sell-at-the-bid-rounded-down"],
 )
 def test_a_market_by_dollar_quantity_holds_both_bounds(
     client: Client, http: HttpMock, side: str, reference: str
@@ -203,9 +203,9 @@ def test_a_market_by_dollar_quantity_holds_both_bounds(
         Decimal(body["price"]),
         Decimal(QUOTE_PRICE),
     )
-    # The quote is off the price increment, so the price sent differs from it.
+    # The price sent carries the collar, so the quantity isn't sized from it.
     assert price != quoted
-    assert quantity * price >= amount
+    assert price != Decimal(reference)
     assert quantity * quoted >= amount
     assert quantity * Decimal(reference) >= amount > (quantity - STEP) * Decimal(reference)
     assert quantity % STEP == 0
@@ -230,19 +230,25 @@ def test_a_limit_by_dollar_quantity_is_measured_at_the_limit_price(
 
 
 @pytest.mark.parametrize(
-    ("side", "quoted", "amount", "other"),
+    ("side", "quoted", "amount", "price", "reference"),
     [
-        # At the ask as read, 1 / 0.0499995 is 20.0002, 200.002 steps of 0.1, so 201;
-        # at the price sent, 200.
-        ("buy", "0.0499995", "1", "20"),
-        # At the price sent, 1.00001 / 0.05 is 20.0002, 200.002 steps of 0.1, so 201;
-        # at the bid, 200.
-        ("sell", "0.0500009", "1.00001", "20"),
+        # At the ask as read, 1 / 0.0499995 is 20.0002, 200.002 steps of 0.1, so 201; at the
+        # ask rounded up, 0.05, 200, and at the collared price, 0.050499, 199.
+        ("buy", "0.0499995", "1", "0.050499", "0.0499995"),
+        # At the bid rounded down, 0.05, 1.00001 / 0.05 is 20.0002, 200.002 steps of 0.1, so
+        # 201; at the bid as read, 200, and at the collared price, 0.047501, 211.
+        ("sell", "0.0500009", "1.00001", "0.047501", "0.05"),
     ],
-    ids=["buy-at-the-ask-as-read", "sell-at-the-price-sent"],
+    ids=["buy-at-the-ask-as-read", "sell-at-the-bid-rounded-down"],
 )
 def test_the_reference_price_decides_the_step_count(  # noqa: PLR0913, PLR0917 -- pytest fixtures
-    client: Client, http: HttpMock, side: str, quoted: str, amount: str, other: str
+    client: Client,
+    http: HttpMock,
+    side: str,
+    quoted: str,
+    amount: str,
+    price: str,
+    reference: str,
 ):
     register_order_reads(http, quote=order_quote(ask_price=quoted, bid_price=quoted))
     http.post(ORDERS_URL, json=order_reply())
@@ -250,11 +256,9 @@ def test_the_reference_price_decides_the_step_count(  # noqa: PLR0913, PLR0917 -
     client.order_crypto("DOGE", amount, side, amount_in="price")
 
     body = posted_body(http)
-    assert (body["price"], body["quantity"]) == ("0.05", "20.1")
-    assert body["quantity"] != other
+    assert (body["price"], body["quantity"]) == (price, "20.1")
     quantity = Decimal(body["quantity"])
-    assert quantity * Decimal(body["price"]) >= Decimal(amount)
-    assert quantity * Decimal(quoted) >= Decimal(amount)
+    assert quantity * Decimal(reference) >= Decimal(amount) > (quantity - STEP) * Decimal(reference)
 
 
 # An amount that divides exactly gives exactly that many steps, not one more
@@ -291,7 +295,8 @@ def test_an_exact_market_division_gives_exactly_that_many_steps(client: Client, 
     client.order_buy_crypto_by_price("DOGE", "1")
 
     body = posted_body(http)
-    assert (body["price"], body["quantity"]) == ("0.05", "20")
+    # The price sent is the ask with the collar; the quantity is sized from the ask.
+    assert (body["price"], body["quantity"]) == ("0.0505", "20")
 
 
 # An over-held by-dollar sell is sent as computed; Robinhood's rejection raises

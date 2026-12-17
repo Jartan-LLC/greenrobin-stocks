@@ -116,8 +116,12 @@ FAR_PRICE = "0.040867"
 """Half the planted bid, 0.081734, on the pair's 0.000001 price increment."""
 CHECK_MOST = "0.50961149"
 """The far price times the pair's smallest order, 12.47."""
-TRIP_MOST = "1.00083196"
-"""$1 and one 0.01 quantity step at the planted ask, 0.083196."""
+TRIP_PRICE = "0.084027"
+"""The planted ask, 0.083196, with the 1% collar, 0.08402796, rounded down to 0.000001."""
+TRIP_QUANTITY = "12.02"
+"""$1 at the planted ask, 0.083196, rounded up to the pair's 0.01 quantity step."""
+TRIP_MOST = "1.01000454"
+"""The round trip buy's quantity at its price: 12.02 times 0.084027."""
 CRYPTO_FILLED = "12.02"
 """The crypto round trip's filled quantity, as the scenario's re-read reports it."""
 
@@ -458,6 +462,7 @@ def test_with_a_crypto_account_the_crypto_orders_rest_and_round_trip(
     (buy,) = placed(http, "crypto round trip buy")
     (sell,) = placed(http, "crypto round trip sell")
     assert (buy["type"], buy["side"], sell["side"]) == ("market", "buy", "sell")
+    assert (buy["price"], buy["quantity"]) == (TRIP_PRICE, TRIP_QUANTITY)
     assert Decimal(sell["quantity"]) == Decimal(CRYPTO_FILLED)
     trip_screens = [block for block in ran.screens if f"step: {TRIP}" in block]
     assert len(trip_screens) == 2

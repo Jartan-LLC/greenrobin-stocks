@@ -319,8 +319,11 @@ class SyncMethods(SyncCore):
     ) -> CryptoOrder:
         """Place a market order to buy a quantity of a crypto asset.
 
-        The price sent is the ask rounded up to the pair's price increment, so the price sent never
-        makes the order stricter than the quote; Robinhood sets the fill price.
+        The price sent is the ask plus 1%, the collar Robinhood documents for a crypto market buy,
+        rounded down to the pair's price increment. Where the increment is too coarse to put a
+        price between the ask and that collar, the price sent is the ask rounded up instead, which
+        can be more than 1% above the ask. Robinhood fills the order at the price sent or lower,
+        and refuses it if the ask rises past that price first.
 
         The quantity is sent exactly as written: one off the pair's quantity increment
         (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
@@ -395,12 +398,15 @@ class SyncMethods(SyncCore):
     ) -> CryptoOrder:
         """Place a market order to buy a dollar amount of a crypto asset.
 
-        The price sent is the ask rounded up to the pair's price increment, so the price sent never
-        makes the order stricter than the quote; Robinhood sets the fill price.
+        The price sent is the ask plus 1%, the collar Robinhood documents for a crypto market buy,
+        rounded down to the pair's price increment. Where the increment is too coarse to put a
+        price between the ask and that collar, the price sent is the ask rounded up instead, which
+        can be more than 1% above the ask. Robinhood fills the order at the price sent or lower,
+        and refuses it if the ask rises past that price first.
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
-        the reference price, which is the ask as read.
+        the reference price, which is the ask as read, not the price sent.
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
@@ -636,8 +642,11 @@ class SyncMethods(SyncCore):
     ) -> CryptoOrder:
         """Place a market order to sell a quantity of a crypto asset.
 
-        The price sent is the bid rounded down to the pair's price increment, so the price sent
-        never makes the order stricter than the quote; Robinhood sets the fill price.
+        The price sent is the bid less 5%, the collar Robinhood documents for a crypto market
+        sell, rounded up to the pair's price increment. Where the increment is too coarse to put a
+        price between the bid and that collar, the price sent is the bid rounded down instead,
+        which can be more than 5% below the bid. Robinhood fills the order at the price sent or
+        higher, and refuses it if the bid falls past that price first.
 
         The quantity is sent exactly as written: one off the pair's quantity increment
         (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
@@ -712,14 +721,18 @@ class SyncMethods(SyncCore):
     ) -> CryptoOrder:
         """Place a market order to sell a dollar amount of a crypto asset.
 
-        The price sent is the bid rounded down to the pair's price increment, so the price sent
-        never makes the order stricter than the quote; Robinhood sets the fill price.
+        The price sent is the bid less 5%, the collar Robinhood documents for a crypto market
+        sell, rounded up to the pair's price increment. Where the increment is too coarse to put a
+        price between the bid and that collar, the price sent is the bid rounded down instead,
+        which can be more than 5% below the bid. Robinhood fills the order at the price sent or
+        higher, and refuses it if the bid falls past that price first.
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
-        the reference price, which is the price sent. A sell rounded up may ask for more than you
-        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
-        whole position, sell it with ``order_sell_crypto_by_quantity``.
+        the reference price, which is the bid rounded down to the pair's price increment, not the
+        price sent. A sell rounded up may ask for more than you hold; that is left to Robinhood's
+        answer, which raises ``RequestRefusedError``. To close a whole position, sell it with
+        ``order_sell_crypto_by_quantity``.
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
@@ -964,20 +977,23 @@ class SyncMethods(SyncCore):
     ) -> CryptoOrder:
         """Place a crypto order: market or limit, by quantity or by dollar amount.
 
-        A limit order sends its limit price as written. A market order's price is, for a buy, the
-        ask rounded up to the pair's price increment, and for a sell, the bid rounded down to the
-        pair's price increment, so the price sent never makes the order stricter than the quote;
-        Robinhood sets the fill price. A quantity or limit price you give is sent exactly as
+        A limit order sends its limit price as written. A market order's price carries the collar
+        Robinhood documents for crypto market orders: for a buy, the ask plus 1%, rounded down to
+        the pair's price increment; for a sell, the bid less 5%, rounded up to it. Where the
+        increment is too coarse to put a price between the quote and its collar, a buy sends the
+        ask rounded up and a sell the bid rounded down, which can be further from the quote than
+        1% or 5%. Robinhood fills a market order at the price sent or better, and refuses it if the
+        market moves past that price first. A quantity or limit price you give is sent exactly as
         written: one off the pair's increment (``min_order_price_increment`` or
         ``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 
         With ``amount_in="price"``, the quantity sent is the dollar amount divided by the reference
         price, rounded up to the pair's quantity step: never under the amount, and over it by less
         than one quantity step at the reference price, which is the limit price for a limit order,
-        the ask as read for a market buy and the price sent for a market sell. A sell rounded up may
-        ask for more than you hold; that is left to Robinhood's answer, which raises
-        ``RequestRefusedError``. To close a whole position, sell it with
-        ``order_sell_crypto_by_quantity``.
+        the ask as read for a market buy and the bid rounded down to the pair's price increment for
+        a market sell. A sell rounded up may ask for more than you hold; that is left to
+        Robinhood's answer, which raises ``RequestRefusedError``. To close a whole position, sell it
+        with ``order_sell_crypto_by_quantity``.
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
@@ -1480,8 +1496,11 @@ class AsyncMethods(AsyncCore):
     ) -> CryptoOrder:
         """Place a market order to buy a quantity of a crypto asset.
 
-        The price sent is the ask rounded up to the pair's price increment, so the price sent never
-        makes the order stricter than the quote; Robinhood sets the fill price.
+        The price sent is the ask plus 1%, the collar Robinhood documents for a crypto market buy,
+        rounded down to the pair's price increment. Where the increment is too coarse to put a
+        price between the ask and that collar, the price sent is the ask rounded up instead, which
+        can be more than 1% above the ask. Robinhood fills the order at the price sent or lower,
+        and refuses it if the ask rises past that price first.
 
         The quantity is sent exactly as written: one off the pair's quantity increment
         (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
@@ -1556,12 +1575,15 @@ class AsyncMethods(AsyncCore):
     ) -> CryptoOrder:
         """Place a market order to buy a dollar amount of a crypto asset.
 
-        The price sent is the ask rounded up to the pair's price increment, so the price sent never
-        makes the order stricter than the quote; Robinhood sets the fill price.
+        The price sent is the ask plus 1%, the collar Robinhood documents for a crypto market buy,
+        rounded down to the pair's price increment. Where the increment is too coarse to put a
+        price between the ask and that collar, the price sent is the ask rounded up instead, which
+        can be more than 1% above the ask. Robinhood fills the order at the price sent or lower,
+        and refuses it if the ask rises past that price first.
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
-        the reference price, which is the ask as read.
+        the reference price, which is the ask as read, not the price sent.
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
@@ -1797,8 +1819,11 @@ class AsyncMethods(AsyncCore):
     ) -> CryptoOrder:
         """Place a market order to sell a quantity of a crypto asset.
 
-        The price sent is the bid rounded down to the pair's price increment, so the price sent
-        never makes the order stricter than the quote; Robinhood sets the fill price.
+        The price sent is the bid less 5%, the collar Robinhood documents for a crypto market
+        sell, rounded up to the pair's price increment. Where the increment is too coarse to put a
+        price between the bid and that collar, the price sent is the bid rounded down instead,
+        which can be more than 5% below the bid. Robinhood fills the order at the price sent or
+        higher, and refuses it if the bid falls past that price first.
 
         The quantity is sent exactly as written: one off the pair's quantity increment
         (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
@@ -1873,14 +1898,18 @@ class AsyncMethods(AsyncCore):
     ) -> CryptoOrder:
         """Place a market order to sell a dollar amount of a crypto asset.
 
-        The price sent is the bid rounded down to the pair's price increment, so the price sent
-        never makes the order stricter than the quote; Robinhood sets the fill price.
+        The price sent is the bid less 5%, the collar Robinhood documents for a crypto market
+        sell, rounded up to the pair's price increment. Where the increment is too coarse to put a
+        price between the bid and that collar, the price sent is the bid rounded down instead,
+        which can be more than 5% below the bid. Robinhood fills the order at the price sent or
+        higher, and refuses it if the bid falls past that price first.
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
-        the reference price, which is the price sent. A sell rounded up may ask for more than you
-        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
-        whole position, sell it with ``order_sell_crypto_by_quantity``.
+        the reference price, which is the bid rounded down to the pair's price increment, not the
+        price sent. A sell rounded up may ask for more than you hold; that is left to Robinhood's
+        answer, which raises ``RequestRefusedError``. To close a whole position, sell it with
+        ``order_sell_crypto_by_quantity``.
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
@@ -2125,20 +2154,23 @@ class AsyncMethods(AsyncCore):
     ) -> CryptoOrder:
         """Place a crypto order: market or limit, by quantity or by dollar amount.
 
-        A limit order sends its limit price as written. A market order's price is, for a buy, the
-        ask rounded up to the pair's price increment, and for a sell, the bid rounded down to the
-        pair's price increment, so the price sent never makes the order stricter than the quote;
-        Robinhood sets the fill price. A quantity or limit price you give is sent exactly as
+        A limit order sends its limit price as written. A market order's price carries the collar
+        Robinhood documents for crypto market orders: for a buy, the ask plus 1%, rounded down to
+        the pair's price increment; for a sell, the bid less 5%, rounded up to it. Where the
+        increment is too coarse to put a price between the quote and its collar, a buy sends the
+        ask rounded up and a sell the bid rounded down, which can be further from the quote than
+        1% or 5%. Robinhood fills a market order at the price sent or better, and refuses it if the
+        market moves past that price first. A quantity or limit price you give is sent exactly as
         written: one off the pair's increment (``min_order_price_increment`` or
         ``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 
         With ``amount_in="price"``, the quantity sent is the dollar amount divided by the reference
         price, rounded up to the pair's quantity step: never under the amount, and over it by less
         than one quantity step at the reference price, which is the limit price for a limit order,
-        the ask as read for a market buy and the price sent for a market sell. A sell rounded up may
-        ask for more than you hold; that is left to Robinhood's answer, which raises
-        ``RequestRefusedError``. To close a whole position, sell it with
-        ``order_sell_crypto_by_quantity``.
+        the ask as read for a market buy and the bid rounded down to the pair's price increment for
+        a market sell. A sell rounded up may ask for more than you hold; that is left to
+        Robinhood's answer, which raises ``RequestRefusedError``. To close a whole position, sell it
+        with ``order_sell_crypto_by_quantity``.
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.

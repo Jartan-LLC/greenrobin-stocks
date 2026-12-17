@@ -102,7 +102,12 @@ or below the user's value threshold without asking. Its default time in force is
 - Error messages don't carry the `Authorization` header.
 - A stock market buy by quantity is sent as a limit order at the ask, rounded up, with
   `preset_percent_limit` 0.05. The library adds nothing above the ask itself. Stock orders by
-  dollar amount, stock market sells, option market orders and crypto market orders carry no collar.
+  dollar amount, stock market sells and option market orders carry no collar. An app crypto
+  market order is sent at the ask plus 1% (buy) or the bid less 5% (sell), the collar Robinhood
+  documents for crypto market orders, rounded toward the quote to the pair's price increment.
+  Where the increment is too coarse to put a price between the quote and its collar, it is sent
+  at the ask rounded up or the bid rounded down, which can be further from the quote than 1% or
+  5%.
 - A stock order by dollar amount, buy or sell, is a dollar-based market order: it sends the amount
   and no quantity or price, and Robinhood sizes the order. An app crypto order by dollar amount
   sends a quantity worked out from the amount and rounded up to the pair's step, on sells too; one

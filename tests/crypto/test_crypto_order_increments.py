@@ -2,12 +2,13 @@
 
 A caller's limit price and quantity go out as written, or are refused when off the pair's
 increment, after the account and pairs reads and before any quote or order request. A pair
-or quote that can't price the order is refused before the POST; market prices land on the
-price increment, a buy rounded up and a sell rounded down.
+or quote that can't price the order is refused before the POST; a market price is the quote
+with Robinhood's collar, on the price increment, rounded toward the quote but never past it.
 """
 
+import decimal
 from collections.abc import Callable
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_DOWN, Context, Decimal
 from typing import Any
 
 import pytest
@@ -19,6 +20,7 @@ from greenrobin_stocks import (
     UnusableCryptoDataError,
 )
 from greenrobin_stocks._crypto.order_errors import TOO_LONG_TO_WRITE
+from greenrobin_stocks._crypto.placement import collared_price
 from tests.conftest import HttpMock
 from tests.crypto.support import (
     ACCOUNTS_URL,
@@ -441,21 +443,44 @@ def test_another_pair_s_malformed_asset_code_raises_before_any_quote(  # noqa: P
     assert_not_logged_instead(caplog)
 
 
-# Market prices land on the price increment, buys up and sells down
+# A market price is the quote with Robinhood's collar, on the price increment: a buy's ask
+# plus 1% rounded down, a sell's bid less 5% rounded up, never past the quote
 
 
 @pytest.mark.parametrize(
     ("side", "quoted", "sent"),
     [
-        ("buy", "0.05555555", "0.055556"),
-        ("buy", "0.055556", "0.055556"),
-        ("buy", "0.055556000000000000", "0.055556"),
-        ("sell", "0.05555555", "0.055555"),
-        ("sell", "0.055555", "0.055555"),
+        # 0.05555555 * 1.01 = 0.0561111055
+        ("buy", "0.05555555", "0.056111"),
+        # 0.05 * 1.01 = 0.0505, on the increment
+        ("buy", "0.05", "0.0505"),
+        # 0.055556 * 1.01 = 0.05611156, the quote written with 18 places as Robinhood does
+        ("buy", "0.055556000000000000", "0.056111"),
+        # 0.0000501 * 1.01 = 0.000050601 rounds down to 0.00005, under the ask: the ask
+        # rounded up instead
+        ("buy", "0.0000501", "0.000051"),
+        # 0.0000005 * 1.01 rounds down to zero: the ask rounded up instead
+        ("buy", "0.0000005", "0.000001"),
+        # 0.05555555 * 0.95 = 0.0527777725
+        ("sell", "0.05555555", "0.052778"),
+        # 0.06 * 0.95 = 0.057, on the increment
+        ("sell", "0.06", "0.057"),
+        # 0.0000159 * 0.95 = 0.000015105 rounds up to 0.000016, over the bid: the bid rounded
+        # down instead
+        ("sell", "0.0000159", "0.000015"),
     ],
-    ids=["buy-off", "buy-on", "buy-on-18-places", "sell-off", "sell-on"],
+    ids=[
+        "buy-off",
+        "buy-on",
+        "buy-18-places",
+        "buy-no-step-in-the-collar",
+        "buy-collar-rounds-to-zero",
+        "sell-off",
+        "sell-on",
+        "sell-no-step-in-the-collar",
+    ],
 )
-def test_a_market_price_is_the_quote_on_the_increment(
+def test_a_market_price_is_the_collared_quote_on_the_increment(
     client: Client, http: HttpMock, side: str, quoted: str, sent: str
 ):
     quote = order_quote(ask_price=quoted, bid_price=quoted)
@@ -466,6 +491,37 @@ def test_a_market_price_is_the_quote_on_the_increment(
     assert sent_requests(http) == [*QUOTED, ("POST", ORDERS_URL)]
 
 
+@pytest.mark.parametrize(
+    ("side", "quoted", "sent"),
+    [
+        # 45704.24 * 1.01 = 46161.2824
+        ("buy", "45704.24", "46161.28"),
+        # 45704.245 * 1.01 = 46161.28745: rounded down, not to the nearest cent
+        ("buy", "45704.245", "46161.28"),
+        # 44837.68 * 0.95 = 42595.796
+        ("sell", "44837.68", "42595.8"),
+        # 44837.6 * 0.95 = 42595.72, on the increment
+        ("sell", "44837.6", "42595.72"),
+        # 44837.601 * 0.95 = 42595.72095: rounded up, not to the nearest cent
+        ("sell", "44837.601", "42595.73"),
+    ],
+    ids=["buy-off", "buy-half-cent", "sell-off", "sell-on", "sell-rounds-up"],
+)
+def test_a_market_price_on_a_cent_increment(
+    client: Client, http: HttpMock, side: str, quoted: str, sent: str
+):
+    register_order_reads(
+        http,
+        pairs=pairs_page(order_pair(min_order_price_increment="0.01")),
+        quote=order_quote(ask_price=quoted, bid_price=quoted),
+    )
+    http.post(ORDERS_URL, json=order_reply())
+
+    client.order_crypto("DOGE", "10", side)
+
+    assert posted_body(http)["price"] == sent
+
+
 def test_a_market_buy_reads_the_ask_and_a_sell_the_bid(client: Client, http: HttpMock):
     quote = order_quote(ask_price="0.07", bid_price="0.03")
 
@@ -473,7 +529,22 @@ def test_a_market_buy_reads_the_ask_and_a_sell_the_bid(client: Client, http: Htt
     http.reset()
     sell = place(http, lambda: client.order_sell_crypto_by_quantity("DOGE", "10"), quote=quote)
 
-    assert (buy["price"], sell["price"]) == ("0.07", "0.03")
+    assert (buy["price"], sell["price"]) == ("0.0707", "0.0285")
+
+
+@pytest.mark.parametrize(
+    "context",
+    [Context(prec=3, rounding=ROUND_DOWN), Context(prec=3, rounding=ROUND_CEILING, traps=[])],
+    ids=["prec3-down", "prec3-untrapped"],
+)
+def test_a_collared_price_ignores_the_callers_context(context: Context) -> None:
+    increment = Decimal("0.000001")
+
+    with decimal.localcontext(context):
+        buy = collared_price("buy", Decimal("0.05555555"), increment)
+        sell = collared_price("sell", Decimal("0.05555555"), increment)
+
+    assert (buy, sell) == (Decimal("0.056111"), Decimal("0.052778"))
 
 
 # A quote price that is absent, zero, negative or too long to write sends no order
@@ -568,7 +639,7 @@ def test_a_buy_ignores_an_unusable_bid(client: Client, http: HttpMock):
         quote=order_quote(bid_price="0"),
     )
 
-    assert body["price"] == "0.055556"
+    assert body["price"] == "0.056111"
 
 
 # A bid that rounds down to zero is refused like a zero quote
