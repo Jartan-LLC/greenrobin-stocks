@@ -158,7 +158,7 @@ the session as they were. A client logged in by `login_with_tokens` takes whatev
 file holds.
 
 To avoid both, give each account's clients, and a client that calls `login_with_tokens`, their
-own `session_name` or `session_path`.
+own `session_name` or `session_dir`.
 
 ### From tokens you hold
 
@@ -192,7 +192,7 @@ Where the session file is, and whether there is one, are settings of the client,
 
 ```python
 rh = greenrobin_stocks.Client(
-    session_path="<directory>",
+    session_dir="<directory>",
     session_name="-work",
     store_session=True,
     expires_in=86400,
@@ -203,15 +203,21 @@ rh = greenrobin_stocks.Client(
 The [`Client`](project:#greenrobin_stocks.Client) reference states each of these settings:
 its type, its default and the values it refuses.
 
-**Warning:** choose a `session_path` only you can write to. The library uses a session file
+**Warning:** choose a `session_dir` only you can write to. The library uses a session file
 it finds there even when another user owns it, logging only a WARNING, so in a directory other
 users can write to, such as `/tmp`, another user can plant a session file holding their own
 tokens, and your calls, orders included, then act on their account.
 
-The file is `<session_path>/robinhood<session_name>.session.json`, so by default
+The file is `<session_dir>/robinhood<session_name>.session.json`, so by default
 `~/.tokens/robinhood.session.json`. A `session_name` holding `/`, `..` or the system's path
 separator (`\` on Windows) would name a file elsewhere, so building the client with one raises
 `ValueError`.
+
+A `session_dir` starting with `~` or `~user` names that home directory, such as
+`session_dir="~/robinhood"`; a `~` later in the path is kept as it is. Where it can't be expanded,
+because there is no home directory or no such user, building the client raises `RuntimeError`
+before anything is written. A relative `session_dir` is taken from the working directory when the
+client is built.
 
 ### Keeping it private
 
@@ -234,7 +240,7 @@ chmod 600 <directory>/robinhood.session.json
 ```
 
 A file system that reports every file as readable by others, such as a FAT or SMB mount, gets
-the WARNING on every load, and `chmod 600` may not take there: keep `session_path` on a POSIX
+the WARNING on every load, and `chmod 600` may not take there: keep `session_dir` on a POSIX
 file system instead.
 
 On Windows, the file modes don't apply and loading checks nothing: the file relies on your user
@@ -352,7 +358,7 @@ still works, as [Keeping a session alive](#keeping-a-session-alive) says.
 ## Sharing one session file
 
 Any number of processes, threads, clients and coroutines logged in to one account may share one
-session file: give each client the same `session_path` and `session_name`, with
+session file: give each client the same `session_dir` and `session_name`, with
 `store_session` on. When the session needs renewing, one of them renews it and saves the new
 pair, and the others pick that pair up from the file, so the pair rotates once however many
 share it.
@@ -549,11 +555,13 @@ A client holds its keys alone; no other client sees them.
 
 ### The keys file
 
-`save_crypto_api_keys` writes `<session_path>/robinhood<session_name>.crypto-api-keys.json`,
-beside the session file, so by default `robinhood.crypto-api-keys.json` in `~/.tokens`. Pass
-`path=` to save or load another file. A file whose name doesn't end in `.crypto-api-keys.json`
-falls outside the two `.gitignore` entries above: add its own two before saving it, such as
-`keys.json` and `.keys.json.*.tmp` for a file named `keys.json`.
+`save_crypto_api_keys` writes `<session_dir>/robinhood<session_name>.crypto-api-keys.json`, beside
+the session file, so by default `robinhood.crypto-api-keys.json` in `~/.tokens`. Pass `path=` to
+save or load another file. A `path` starting with `~` or `~user` names that home directory; one
+that can't be expanded makes the call raise `RuntimeError` before anything is read or written. A
+relative `path` is taken from the working directory when the method is called. A file whose name
+doesn't end in `.crypto-api-keys.json` falls outside the two `.gitignore` entries above: add its
+own two before saving it, such as `keys.json` and `.keys.json.*.tmp` for a file named `keys.json`.
 
 The file holds the private key, which lets anyone who reads it trade crypto on your account.
 Never share it, never copy it into a repository, and never commit it. It is written as the

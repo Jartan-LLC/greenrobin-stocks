@@ -13,6 +13,7 @@ from this file's location, so the same tests run in the checkout and in the unpa
 
 import asyncio
 import functools
+import getpass
 import importlib
 import logging
 import re
@@ -20,7 +21,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, cast
+from typing import Any, TextIO, cast
 
 import httpx2
 import pytest
@@ -32,6 +33,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 PAGES = "tests/examples/pages"
 REPLIES_PACKAGE = "tests.examples.replies"
 LIBRARY_LOGGER = "greenrobin_stocks"
+PROMPTED_PASSWORD = "made-up-password"  # noqa: S105 -- made up, answers the runner's prompt
 
 Registration = Callable[[HttpMock, ScriptedStream], None]
 """Registers a block's replies: HTTP answers on the suite mock, and the quote stream's script."""
@@ -325,11 +327,17 @@ def _restore_handlers(logger: logging.Logger, saved: list[logging.Handler]) -> N
     logger.handlers[:] = saved
 
 
+def _prompted_password(prompt: str = "Password: ", stream: TextIO | None = None) -> str:
+    return PROMPTED_PASSWORD
+
+
 def run_block(block: Block, http: HttpMock) -> None:
     """Register the block's replies, run it, then put back the state it changed.
 
     Its replies get the suite mock and a fresh stream; while it runs, a WebSocket opening
-    on a default transport reaches that stream if the replies scripted it.
+    on a default transport reaches that stream if the replies scripted it, and a password
+    prompt is answered with ``PROMPTED_PASSWORD``. A prompt for the username is not answered:
+    every program passes it, so a block that asks for it fails instead of waiting.
     """
     root = logging.getLogger()
     library = logging.getLogger(LIBRARY_LOGGER)
@@ -341,17 +349,18 @@ def run_block(block: Block, http: HttpMock) -> None:
         library.disabled,
     )
     disable = logging.root.manager.disable
-    transports = pytest.MonkeyPatch()
+    patches = pytest.MonkeyPatch()
     try:
         stream = BlockStream()
         registration = replies_for(replies_module(block.path), block.name)
         if registration is not None:
             registration(http, stream)
-        _route_openings(transports, http, stream)
+        _route_openings(patches, http, stream)
+        patches.setattr(getpass, "getpass", _prompted_password)
         code = compile(block.text, block.filename, "exec")
         exec(code, {"__name__": "__main__"})  # noqa: S102 -- runs a published example exactly as written
     finally:
-        transports.undo()
+        patches.undo()
         _restore_handlers(root, root_handlers)
         _restore_handlers(library, library_handlers)
         root.setLevel(root_level)

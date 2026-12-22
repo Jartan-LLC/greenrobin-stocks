@@ -37,7 +37,7 @@ PAST_BOUND = "9E+1000"
 
 
 def summarize(client: Client, http: HttpMock, *, equity: str, amounts: tuple[str, str]) -> Any:
-    """``build_user_profile`` of ``FIRST``, its equity and its two paid dividends' amounts given."""
+    """``build_account_summary`` of ``FIRST``, its equity and its two paid dividends' amounts given."""
     answer_listing(http, default_last())
     http.get(f"{PORTFOLIOS}{FIRST}/", json={**portfolio(FIRST), "equity": equity})
     paid = [
@@ -45,7 +45,7 @@ def summarize(client: Client, http: HttpMock, *, equity: str, amounts: tuple[str
         for entry, amount in zip(two_account_dividends()[:2], amounts, strict=True)
     ]
     answer_pages(http, DIVIDENDS, paid, account_numbers=FIRST)
-    return client.build_user_profile()
+    return client.build_account_summary()
 
 
 def paid_dividends(*amounts: str, rate: str | None = "1E+2") -> list[Dividend]:
@@ -89,12 +89,12 @@ def test_dividend_figures_with_a_positive_exponent_read_as_their_plain_form():
     assert summary is not None
     assert (
         repr(summary.dividend_rate),
-        repr(summary.total_dividend),
+        repr(summary.first_dividend_amount),
         repr(summary.amount_paid_to_date),
     ) == ("Decimal('100')", "Decimal('12000')", "Decimal('12000')")
     assert summary.raw == {
         "dividend_rate": "100",
-        "total_dividend": "12000",
+        "first_dividend_amount": "12000",
         "amount_paid_to_date": "12000",
     }
 
@@ -113,7 +113,7 @@ def test_an_absent_dividend_rate_keeps_its_key_in_the_raw():
     assert summary.dividend_rate is None
     assert summary.raw == {
         "dividend_rate": None,
-        "total_dividend": "0.25",
+        "first_dividend_amount": "0.25",
         "amount_paid_to_date": "0.25",
     }
 
@@ -153,9 +153,9 @@ def test_a_figure_reads_as_its_written_form_read_back(figure: str, precision: in
 def test_a_figure_whose_exponent_is_not_positive_is_the_object_given(figure: str):
     value = Decimal(figure)
 
-    result = figures.build_from_figures(DividendSummary, {"total_dividend": value})
+    result = figures.build_from_figures(DividendSummary, {"first_dividend_amount": value})
 
-    assert result.total_dividend is value
+    assert result.first_dividend_amount is value
 
 
 def test_text_and_absent_values_pass_through_in_the_order_given():

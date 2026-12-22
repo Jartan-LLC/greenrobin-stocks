@@ -71,7 +71,7 @@ def read_dividends(read: str) -> Callable[[Client], object]:
 
 
 def summarize(client: Client) -> object:
-    return client.build_user_profile()
+    return client.build_account_summary()
 
 
 def build_holdings_with_dividends(client: Client) -> object:
@@ -130,7 +130,7 @@ METHODS = [
         summarize,
         answer_summary,
         of_first,
-        id="build_user_profile",
+        id="build_account_summary",
     ),
     pytest.param(
         build_holdings_with_dividends,
@@ -193,7 +193,7 @@ def test_a_dividend_that_cant_be_read_keeps_its_unreadable_field_error(  # noqa:
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
 @pytest.mark.parametrize(
-    "name", ["get_dividends", "get_total_dividends", "build_user_profile", "build_holdings"]
+    "name", ["get_dividends", "get_total_dividends", "build_account_summary", "build_holdings"]
 )
 def test_each_methods_raises_names_both_classes(cls: type, name: str):
     assert {UnexpectedResponseError, UnreadableFieldError} <= raised(getattr(cls, name))

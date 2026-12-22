@@ -14,6 +14,7 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import (
+    AsyncClient,
     Client,
     NoPrice,
     Pricebook,
@@ -30,6 +31,7 @@ from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from greenrobin_stocks._market_data._shared import PriceField
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import entries as raises_entries
 from tests.market_data.lookups.fixtures import (
     AAPL_ID,
     AAPL_URL,
@@ -43,7 +45,13 @@ from tests.market_data.lookups.fixtures import (
     quotes_request,
     sent,
 )
-from tests.market_data.lookups.quotes_support import INACTIVE, SESSION_PRICES, quote, quotes
+from tests.market_data.lookups.quotes_support import (
+    INACTIVE,
+    LATEST_PRICE_RULE,
+    SESSION_PRICES,
+    quote,
+    quotes,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -531,8 +539,8 @@ def test_the_latest_price_prefers_a_later_non_regular_trade(client: Client, http
 @pytest.mark.parametrize(
     ("absent", "expected"),
     [
-        ({"last_non_reg_trade_price": None}, "122.100000"),
-        ({"last_non_reg_trade_price": ""}, "122.100000"),
+        ({"last_non_reg_trade_price": None}, "121.000000"),
+        ({"last_non_reg_trade_price": ""}, "121.000000"),
         (
             {"last_non_reg_trade_price": None, "last_extended_hours_trade_price": None},
             "121.000000",
@@ -547,6 +555,16 @@ def test_the_latest_price_falls_back_through_each_absent_trade_price(
     answer_quotes(http, "AAPL", json=latest_quotes(**{**SESSION_PRICES, **absent}))
 
     assert client.get_latest_price("AAPL") == [Decimal(expected)]
+
+
+@pytest.mark.parametrize(("trades", "expected"), LATEST_PRICE_RULE)
+def test_the_latest_price_follows_the_rule(
+    client: Client, http: HttpMock, trades: dict[str, Any], expected: str
+):
+    answer_quotes(http, "AAPL", json=latest_quotes(**trades))
+
+    assert client.get_latest_price("AAPL") == [Decimal(expected)]
+    assert sent(http) == [quotes_request("AAPL")]
 
 
 def test_the_latest_price_skips_a_non_regular_trade_older_than_the_regular_one(
@@ -604,6 +622,59 @@ def test_the_price_type_is_checked_before_the_symbols(client: Client, http: Http
     with pytest.raises(ValueError, match=r"^price_type "):
         call(client, "get_latest_price", 42, price_type="last_price")
     assert http.calls == []
+
+
+@pytest.mark.parametrize("price_type", [None, "ask_price"], ids=["default", "ask"])
+@pytest.mark.parametrize(
+    ("value", "type_name"),
+    [
+        pytest.param("false", "str", id="str"),
+        pytest.param(0, "int", id="zero"),
+        pytest.param(1, "int", id="one"),
+        pytest.param(None, "NoneType", id="none"),
+    ],
+)
+def test_an_include_extended_hours_that_isnt_a_bool_is_refused_before_any_request(
+    client: Client, http: HttpMock, price_type: str | None, value: object, type_name: str
+):
+    with pytest.raises(
+        TypeError, match=rf"^include_extended_hours must be a bool, not {type_name}$"
+    ):
+        call(
+            client,
+            "get_latest_price",
+            ["AAPL"],
+            price_type=price_type,
+            include_extended_hours=value,
+        )
+    assert http.calls == []
+
+
+def test_the_flag_is_checked_after_the_price_type(client: Client, http: HttpMock):
+    with pytest.raises(ValueError, match=r"^price_type "):
+        call(
+            client,
+            "get_latest_price",
+            ["AAPL"],
+            price_type="last_price",
+            include_extended_hours="false",
+        )
+    assert http.calls == []
+
+
+def test_the_flag_is_checked_before_the_symbols(client: Client, http: HttpMock):
+    with pytest.raises(TypeError, match=r"^include_extended_hours "):
+        call(client, "get_latest_price", 42, include_extended_hours="false")
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+def test_the_latest_price_type_error_entry_names_an_include_extended_hours_that_isnt_a_bool(
+    cls: type[Client] | type[AsyncClient],
+):
+    refusal = "``include_extended_hours`` isn't a ``bool`` (``0`` and ``1`` included)"
+
+    assert refusal in raises_entries(cls.get_latest_price)["TypeError"]
 
 
 NO_TRADE_PRICE: dict[str, Any] = {

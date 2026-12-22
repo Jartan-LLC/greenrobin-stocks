@@ -10,6 +10,8 @@ run is given, ``_orders.cancel_all`` how it runs, and the client methods' docstr
 caller sees.
 """
 
+from functools import partial
+
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
 from greenrobin_stocks._crypto_trading_api.order_echo import differing_field
@@ -28,25 +30,45 @@ from greenrobin_stocks._orders.cancel_all import (
 )
 from greenrobin_stocks._orders.ids import check_order_id
 from greenrobin_stocks._request import UnexpectedResponseError
-from greenrobin_stocks._request.entries import CANCEL_OUTCOME, reply_record, unreadable_reply
+from greenrobin_stocks._request.entries import (
+    CANCEL_OUTCOME,
+    noting_outcome,
+    reply_record,
+    unreadable_reply,
+)
 
 
 def _cancel_path(order_id: str) -> str:
     return f"{ORDERS_PATH}{order_id}/cancel/"
 
 
-def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | None]:
+def _send_cancel(
+    state: ClientState, order_id: str, *, noted: bool
+) -> Routine[CryptoApiOrder | None]:
     """Send the cancel of ``order_id``, already checked, once, and read its answer.
 
     The one place that decides what a cancel's 2xx answer means, for one cancel and for
     cancel-all alike. An order in the answer is compared with ``order_id`` by
     ``differing_field``, so the same id in another letter case names the same order.
 
+    The single cancel's POST is sent inside ``noting_outcome`` (``noted``), as every other
+    area's single cancel is, so a failure Robinhood may have acted on carries the cancel note.
+    Cancel-all's is sent bare, since the run counts its failures. The answer is read outside
+    the noted step, so an error for an answer that can't be read ends its message with the
+    outcome and carries no second, duplicate note.
+
+    Args:
+        state: The client's state.
+        order_id: The order's id, already checked.
+        noted: Whether a failure of the POST carries the cancel note.
+
     Returns:
         The order Robinhood answers with, as it wrote it; ``None`` for an answer that holds
         no order: no body, ``{}`` or a JSON string, as v2 answers.
 
     Raises:
+        RequestFailedError: The POST's, with the cancel note when ``noted``, as
+            ``noting_outcome`` adds it.
         UnexpectedResponseError: The answer can't be decoded, isn't JSON (a ``text/plain``
             answer included), is JSON other than a string that can't be read as an order, or
             is a non-empty object with no order ``id`` or another order's; the cancel may
@@ -59,8 +81,9 @@ def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | 
     # HTML page, may have come after the cancel was accepted.
     path = _cancel_path(order_id)
     url = OFFICIAL_HOST + path
+    post = signed_exchange(state, "POST", path)
     try:
-        answer = yield from signed_exchange(state, "POST", path)
+        answer = yield from (noting_outcome(post, url, CANCEL_OUTCOME) if noted else post)
     except UnexpectedResponseError as error:
         # The request path raises before there is an ``Answer`` for ``unreadable_reply``, so
         # its one form is written out here. With no status, httpx2 couldn't decode the
@@ -103,7 +126,7 @@ def _cancel(state: ClientState, order_id: object) -> Routine[CryptoApiOrder | No
     """
     checked = check_order_id(order_id)
     yield from read_order_answer(state, checked)
-    return (yield from _send_cancel(state, checked))
+    return (yield from _send_cancel(state, checked, noted=True))
 
 
 # A cancel answered 401 stops the run: every cancel left would be refused too.
@@ -157,7 +180,8 @@ def _cancel_all(
         build=lambda item: build(CryptoApiOrder, item),
         order_id=lambda order: order.id,
     )
-    return (yield from run(state, open_orders, _send_cancel, _CANCEL_ALL, progress))
+    send = partial(_send_cancel, noted=False)
+    return (yield from run(state, open_orders, send, _CANCEL_ALL, progress))
 
 
 class SyncMethods(SyncCore):
@@ -188,27 +212,31 @@ class SyncMethods(SyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401) on
                 the account read or the order read, and no cancel is sent, or on the cancel,
-                which it refused.
+                which it refused; it carries no note.
             IncompleteResponseError: The account answer has no ``account_number``, or an
                 empty one or one that isn't text; no cancel is sent.
             RequestRefusedError: Robinhood refused the account read or the order read with another
                 status, such as 404 for an order id it doesn't know, read before the cancel, and no
-                cancel is sent; or it answered the cancel with another status: a 4xx other than a
-                408 or 409 refuses it, such as for an order already cancelled, and after a 408, a
-                409 or a 5xx the cancel may have been accepted. Its ``status`` and ``body`` hold the
-                answer.
+                cancel is sent; or it answered the cancel with another status. A 4xx other than a
+                408 or 409 refuses it, such as for an order already cancelled, and carries no note.
+                After a 5xx, a redirect left unfollowed, a 408 or a 409, the cancel may have been
+                accepted, and the error carries a note saying so: read the order back before
+                cancelling it again. Its ``status`` and ``body`` hold the answer.
             UnexpectedResponseError: The account or order answer isn't JSON, or the account
                 answer isn't an object, and no cancel is sent; or Robinhood answered the
                 cancel 2xx with a body that isn't JSON, such as a ``text/plain`` sentence or a
                 gateway's HTML page, or with JSON other than a string that can't be read as
                 an order or is a non-empty object with no order ``id`` or another order's, an
                 id in another letter case naming the same order; the cancel may have been
-                accepted. Its ``status`` and ``body`` hold the answer.
+                accepted. That outcome ends its message, with no note. Its ``status`` and
+                ``body`` hold the answer.
             RequestTimeoutError: The account read or the order read got no answer in time,
-                and no cancel is sent; or the cancel got none, and it may have been accepted.
+                and no cancel is sent; or the cancel got none, and it may have been accepted:
+                the error carries a note saying so.
             ConnectionFailedError: The account read or the order read couldn't reach
-                Robinhood, and no cancel is sent; or the cancel couldn't, and it may have been
-                accepted.
+                Robinhood, and no cancel is sent; or the cancel couldn't. A connection that
+                failed before the cancel was sent carries no note; one dropped after it was
+                sent carries the note that the cancel may have been accepted.
         """
         return self._run(_cancel(self._state, order_id))
 
@@ -304,27 +332,31 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401) on
                 the account read or the order read, and no cancel is sent, or on the cancel,
-                which it refused.
+                which it refused; it carries no note.
             IncompleteResponseError: The account answer has no ``account_number``, or an
                 empty one or one that isn't text; no cancel is sent.
             RequestRefusedError: Robinhood refused the account read or the order read with another
                 status, such as 404 for an order id it doesn't know, read before the cancel, and no
-                cancel is sent; or it answered the cancel with another status: a 4xx other than a
-                408 or 409 refuses it, such as for an order already cancelled, and after a 408, a
-                409 or a 5xx the cancel may have been accepted. Its ``status`` and ``body`` hold the
-                answer.
+                cancel is sent; or it answered the cancel with another status. A 4xx other than a
+                408 or 409 refuses it, such as for an order already cancelled, and carries no note.
+                After a 5xx, a redirect left unfollowed, a 408 or a 409, the cancel may have been
+                accepted, and the error carries a note saying so: read the order back before
+                cancelling it again. Its ``status`` and ``body`` hold the answer.
             UnexpectedResponseError: The account or order answer isn't JSON, or the account
                 answer isn't an object, and no cancel is sent; or Robinhood answered the
                 cancel 2xx with a body that isn't JSON, such as a ``text/plain`` sentence or a
                 gateway's HTML page, or with JSON other than a string that can't be read as
                 an order or is a non-empty object with no order ``id`` or another order's, an
                 id in another letter case naming the same order; the cancel may have been
-                accepted. Its ``status`` and ``body`` hold the answer.
+                accepted. That outcome ends its message, with no note. Its ``status`` and
+                ``body`` hold the answer.
             RequestTimeoutError: The account read or the order read got no answer in time,
-                and no cancel is sent; or the cancel got none, and it may have been accepted.
+                and no cancel is sent; or the cancel got none, and it may have been accepted:
+                the error carries a note saying so.
             ConnectionFailedError: The account read or the order read couldn't reach
-                Robinhood, and no cancel is sent; or the cancel couldn't, and it may have been
-                accepted.
+                Robinhood, and no cancel is sent; or the cancel couldn't. A connection that
+                failed before the cancel was sent carries no note; one dropped after it was
+                sent carries the note that the cancel may have been accepted.
         """
         return await self._run(_cancel(self._state, order_id))
 

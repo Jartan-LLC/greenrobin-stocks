@@ -2,7 +2,7 @@
 
 Each case runs ``login`` through the harness on a client that has not logged in, on the
 suite mock and the run's fake clock, so no wait sleeps; the prompts are answered by the
-test. Sessions go to a temporary directory through ``session_path``. Every credential is
+test. Sessions go to a temporary directory through ``session_dir``. Every credential is
 synthetic (``support``).
 """
 
@@ -73,7 +73,7 @@ def session_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def settings() -> dict[str, Any]:
-    """Constructor settings beside ``session_path``; a case parametrizes it to change them."""
+    """Constructor settings beside ``session_dir``; a case parametrizes it to change them."""
     return {}
 
 
@@ -81,7 +81,7 @@ def settings() -> dict[str, Any]:
 def harness_clients(
     session_dir: Path, settings: dict[str, Any]
 ) -> tuple[type[Client], type[AsyncClient]]:
-    return support.clients_with(session_path=session_dir, **settings)
+    return support.clients_with(session_dir=session_dir, **settings)
 
 
 @pytest.fixture
@@ -301,7 +301,7 @@ def test_the_event_loop_runs_during_the_username_and_password_prompts(
 
     monkeypatch.setattr("builtins.input", lambda _prompt="": prompt(0, USERNAME))
     monkeypatch.setattr("getpass.getpass", lambda _prompt="": prompt(1, PLANTED_PASSWORD))
-    _, async_cls = support.clients_with(session_path=tmp_path)
+    _, async_cls = support.clients_with(session_dir=tmp_path)
     client = build_client(async_cls, handler=http.handle, logged_in=False, clock=YieldingClock())
 
     async def main() -> None:
@@ -530,7 +530,7 @@ def test_a_login_leaves_another_client_of_its_kind_logged_out(
 ) -> None:
     http.post(TOKEN_URL, json=token_answer())
     other_http = HttpMock()
-    sync_cls, async_cls = support.clients_with(session_path=tmp_path / "other")
+    sync_cls, async_cls = support.clients_with(session_dir=tmp_path / "other")
     cls = sync_cls if harness_run.kind == "Client" else async_cls
     other = build_client(cls, handler=other_http.handle, logged_in=False)
 

@@ -40,7 +40,7 @@ def recorded_bounds(http: HttpMock) -> list[object]:
 
 def timeout_entry(cls: type[Client | AsyncClient]) -> str:
     doc = inspect.getdoc(cls.__init__) or ""
-    return " ".join(doc.split("timeout:")[1].split("session_path:")[0].split())
+    return " ".join(doc.split("timeout:")[1].split("session_dir:")[0].split())
 
 
 # Every request kind is bounded by the default, which the reference entry states

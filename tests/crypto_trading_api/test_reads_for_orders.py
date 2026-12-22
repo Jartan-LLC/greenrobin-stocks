@@ -147,7 +147,13 @@ def test_both_routines_raise_as_the_public_reads_do(client: Client, http: HttpMo
 
 
 @pytest.mark.parametrize(
-    "name", ["trading_pairs_for_normalized_symbols", "_account", "read_account_number"]
+    "name",
+    [
+        "trading_pairs_for_normalized_symbols",
+        "refuses_the_symbol",
+        "_account",
+        "read_account_number",
+    ],
 )
 def test_the_routines_are_in_no_all(name: str):
     assert callable(getattr(reads, name))

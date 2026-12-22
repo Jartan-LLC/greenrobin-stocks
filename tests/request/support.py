@@ -4,7 +4,8 @@ Every URL, account number, token and body here is made up. The redirect cases ru
 case on the harness's client and on two clients the case builds itself: one with its own
 httpx2 client (``Client()``, which follows redirects) and one on a caller-built
 ``httpx2.Client()`` with httpx2's defaults (which doesn't). Both reach the suite mock
-through httpx2's patched default transports.
+through httpx2's patched default transports. ``CountingAuth`` is a caller's own httpx2
+``auth=`` for the cases on a caller-built client that carries one.
 
 The bound, header and session-hook cases add: a builder taking ``timeout=`` and a
 caller-built ``http_client``; ``GatedClock``, whose waits block until the test releases
@@ -16,7 +17,7 @@ session side will install one; one request of each kind, registered on the mock;
 import asyncio
 import logging
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -194,6 +195,29 @@ def caller_http(kind: str, **settings: Any) -> httpx2.Client | httpx2.AsyncClien
     if kind == "Client":
         return httpx2.Client(**settings)
     return httpx2.AsyncClient(**settings)
+
+
+# The Authorization a caller's own httpx2 auth writes; synthetic.
+CALLER_AUTHORIZATION = "Basic c3ludGhldGljLWNhbGxlcg=="
+
+
+class CountingAuth(httpx2.Auth):
+    """A caller's own httpx2 ``auth``: sets ``CALLER_AUTHORIZATION`` and counts its runs.
+
+    httpx2's default ``sync_auth_flow`` and ``async_auth_flow`` wrap ``auth_flow``, so one
+    serves both client kinds.
+    """
+
+    def __init__(self) -> None:
+        self.runs = 0
+
+    def auth_flow(
+        self, request: httpx2.Request
+    ) -> Generator[httpx2.Request, httpx2.Response, None]:
+        """Count the run and set the caller's ``Authorization`` on ``request``."""
+        self.runs += 1
+        request.headers["Authorization"] = CALLER_AUTHORIZATION
+        yield request
 
 
 def close_http(http: httpx2.Client | httpx2.AsyncClient) -> None:

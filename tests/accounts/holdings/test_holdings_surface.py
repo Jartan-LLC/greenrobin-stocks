@@ -28,7 +28,7 @@ from tests.client.imports_support import imported, within
 from tests.client.reference_page_support import words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 
 pytestmark = pytest.mark.unit
 
@@ -183,7 +183,7 @@ READ = {
 }
 RAISES: dict[str, set[str]] = {
     "build_holdings": {*READ, "TypeError", "ValueError", "DefaultAccountError"},
-    "build_all_holdings": READ,
+    "build_all_holdings": {*READ, "TypeError"},
 }
 
 
@@ -191,6 +191,14 @@ RAISES: dict[str, set[str]] = {
 @pytest.mark.parametrize("name", METHODS)
 def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
     assert {exception.__name__ for exception in raised(getattr(cls, name))} == RAISES[name]
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_type_error_entry_names_a_with_dividends_that_isnt_a_bool(cls: type, name: str):
+    refusal = "``with_dividends`` isn't a ``bool`` (``0`` and ``1`` included)"
+
+    assert refusal in entries(getattr(cls, name))["TypeError"]
 
 
 # The cases of a record of another account, and of an unreadable dividend

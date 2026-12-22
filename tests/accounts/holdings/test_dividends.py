@@ -45,7 +45,7 @@ from tests.support import edited
 
 pytestmark = pytest.mark.unit
 
-FIGURES = ("dividend_rate", "total_dividend", "amount_paid_to_date")
+FIGURES = ("dividend_rate", "first_dividend_amount", "amount_paid_to_date")
 NOT_ASKED = (
     "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend is of an account "
     "not asked for, or names none"
@@ -59,7 +59,7 @@ def figures_of(holding: StockHolding) -> tuple[Decimal | None, ...]:
 def summary_of(record: Record, entries: list[Record]) -> tuple[Decimal | None, ...]:
     summary = summarize_dividends(record["url"], [build(Dividend, entry) for entry in entries])
     assert summary is not None
-    return (summary.dividend_rate, summary.total_dividend, summary.amount_paid_to_date)
+    return (summary.dividend_rate, summary.first_dividend_amount, summary.amount_paid_to_date)
 
 
 # One dividends read, after the fundamentals, no request per position

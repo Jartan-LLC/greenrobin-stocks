@@ -79,7 +79,7 @@ def harness_clients(
     session_file: Path, store_session: bool
 ) -> tuple[type[Client], type[AsyncClient]]:
     return renewal_support.bound_clients(
-        session_path=session_file.parent, store_session=store_session
+        session_dir=session_file.parent, store_session=store_session
     )
 
 

@@ -41,7 +41,8 @@ def key_file_path(state: ClientState, path: object) -> Path:
 
     The default sits in the session file's directory, under the session file's name with
     ``.session.json`` replaced by ``.crypto-api-keys.json``, so it carries ``session_name``.
-    A relative ``path`` is taken from the working directory, and ``~`` isn't expanded.
+    A leading ``~`` or ``~user`` in ``path`` is expanded to that home directory; a ``path``
+    still relative is taken from the working directory.
 
     Args:
         state: The client's state.
@@ -52,6 +53,8 @@ def key_file_path(state: ClientState, path: object) -> Path:
 
     Raises:
         TypeError: ``path`` is of another type.
+        RuntimeError: ``path`` starts with a ``~`` or ``~user`` that can't be expanded (no
+            home directory, an unknown user).
     """
     if path is None:
         session_file = state.get(SessionState).settings.session_file
@@ -63,7 +66,7 @@ def key_file_path(state: ClientState, path: object) -> Path:
             f"path must be a str, an os.PathLike giving a str, or None, not {type(value).__name__}"
         )
         raise TypeError(msg)
-    return Path(value)
+    return Path(value).expanduser()
 
 
 def save_keys(state: ClientState, *, path: object) -> Routine[None]:
@@ -75,6 +78,7 @@ def save_keys(state: ClientState, *, path: object) -> Routine[None]:
 
     Raises:
         TypeError: As ``key_file_path`` raises it; nothing is written.
+        RuntimeError: As ``key_file_path`` raises it; nothing is written.
         CryptoApiKeysMissingError: The client holds no keys; nothing is written.
         OSError: The file couldn't be written; the old file, if any, is kept whole.
     """
@@ -105,6 +109,7 @@ def load_keys(state: ClientState, *, path: object) -> Routine[None]:
 
     Raises:
         TypeError: As ``key_file_path`` raises it.
+        RuntimeError: As ``key_file_path`` raises it; nothing is read, the keys held are kept.
         FileNotFoundError: No file is at the path; the keys held are kept.
         ValueError: The file isn't one this library wrote, or holds a key that can't be
             used; the keys held are kept.

@@ -266,7 +266,7 @@ def test_a_failed_transfers_read_is_shown_by_its_error_kind(
     assert ran.outcome("limit buy") == "rested, cancel confirmed"
 
 
-@pytest.mark.parametrize("created_at", [None, "yesterday"])
+@pytest.mark.parametrize("created_at", [None])
 def test_a_dollar_transfer_without_a_readable_time_counts_as_todays(created_at: str | None) -> None:
     found = build(BankTransfer, transfer("1.00", created_at))
 

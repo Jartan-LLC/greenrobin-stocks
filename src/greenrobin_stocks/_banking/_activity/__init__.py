@@ -161,11 +161,10 @@ class SyncMethods(SyncCore):
         return self._run(read_records(self._state, REFERRALS_URL, Referral))
 
     @requires_login
-    def get_notifications(self) -> list[NotificationDevice]:
+    def get_notification_devices(self) -> list[NotificationDevice]:
         """List the devices registered for push notifications, from every page.
 
-        The method keeps 3.4.16's name, so a 3.x caller finds it, though it returns devices,
-        not notifications. Each device's push ``token`` and ``arn`` are in ``raw`` only.
+        Each device's push ``token`` and ``arn`` are in ``raw`` only.
 
         Returns:
             Every ``NotificationDevice``, in Robinhood's order; ``[]`` when there is none.
@@ -294,11 +293,10 @@ class AsyncMethods(AsyncCore):
         return await self._run(read_records(self._state, REFERRALS_URL, Referral))
 
     @requires_login
-    async def get_notifications(self) -> list[NotificationDevice]:
+    async def get_notification_devices(self) -> list[NotificationDevice]:
         """List the devices registered for push notifications, from every page.
 
-        The method keeps 3.4.16's name, so a 3.x caller finds it, though it returns devices,
-        not notifications. Each device's push ``token`` and ``arn`` are in ``raw`` only.
+        Each device's push ``token`` and ``arn`` are in ``raw`` only.
 
         Returns:
             Every ``NotificationDevice``, in Robinhood's order; ``[]`` when there is none.

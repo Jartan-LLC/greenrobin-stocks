@@ -54,7 +54,7 @@ def session_file(session_dir: Path) -> Path:
 
 @pytest.fixture
 def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]:
-    return renewal_support.bound_clients(session_path=session_dir, keep_alive_age=AGE)
+    return renewal_support.bound_clients(session_dir=session_dir, keep_alive_age=AGE)
 
 
 @pytest.fixture(autouse=True)
@@ -186,7 +186,7 @@ def sharers(
         session_file,
         support.saved_record(issued_at=clock.now() - (AGE + 1), expires_in=EXPIRES_IN),
     )
-    pair = renewal_support.bound_clients(session_path=session_dir, keep_alive_age=AGE)
+    pair = renewal_support.bound_clients(session_dir=session_dir, keep_alive_age=AGE)
     cls = pair[0] if request.param == "Client" else pair[1]
     built = [
         build_client(cls, handler=endpoint.handle, logged_in=False, clock=clock) for _ in range(2)

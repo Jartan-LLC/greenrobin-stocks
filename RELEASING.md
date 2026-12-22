@@ -43,6 +43,29 @@ once.
    `gh run list` prints nothing until GitHub has created the run; run it again until the run
    appears. If the run fails, fix `main` through another pull request and repeat this step
    with that one.
+
+   Then run CI's wider legs on the same commit. Their `lowest` leg runs the suite with the
+   runtime dependencies at their declared floors on the lowest supported Python, which no other
+   run tests. Start the run on a branch pushed at the commit, since a manual run tests its
+   branch's head and `main` may move on:
+
+   ```bash
+   git fetch origin   # so the merge commit exists locally
+   git push origin "$sha":refs/heads/wider/X.Y.Z
+   gh workflow run ci.yml --ref wider/X.Y.Z -f wider_legs=true
+   gh run list --workflow ci.yml --event workflow_dispatch --branch wider/X.Y.Z
+   gh run view <run ID> --json headSha --jq .headSha   # must print the commit, "$sha"
+   gh run watch <run ID>
+   gh run view <run ID> --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'
+   git push origin --delete wider/X.Y.Z
+   ```
+
+   If the run's head commit isn't `$sha`, delete the branch, push it again at `$sha` and start
+   a new run. The job whose name starts `Wider legs (lowest` must show `success`; if it fails,
+   fix `main` through another pull request and repeat this step with that one. A macOS or
+   Windows leg's failure is advisory and doesn't hold the release: [docs/support.md](docs/support.md)
+   promises Linux only. Such a failure also fails the whole run, which is why `gh run watch`
+   runs without `--exit-status` here and the job list decides.
 6. Run the live checks on that commit, by hand; CI never runs them. They log in only from the
    stored session, and stop when it can't be renewed. To store a new one, run
    `python -m tests.integration.setup_session`, which reads the login from `.env`, as the
@@ -92,10 +115,11 @@ once.
 
 ## After the tag
 
-The tag starts two runs: `publish-pypi.yml` uploads the wheel and sdist to PyPI with their
+The tag starts three runs: `publish-pypi.yml` uploads the wheel and sdist to PyPI with their
 PEP 740 attestations, which its upload job signs, and `release.yml` waits up to 45 minutes for
 that upload, then creates the GitHub Release with the same files. A tag whose upload hasn't
-succeeded by then gets no Release.
+succeeded by then gets no Release. `pages.yml` deploys the docs site from the highest
+full-release `v*` tag.
 
 1. Approve the upload. The `publish-pypi.yml` run waits at its `publish-pypi` job for the
    `pypi` environment's required reviewer. Find the run:
@@ -106,7 +130,7 @@ succeeded by then gets no Release.
 
    On the run's page, choose Review deployments, select `pypi`, then Approve and deploy,
    within the 45-minute wait.
-2. Check that both runs succeeded:
+2. Check that the three runs succeeded:
 
    ```bash
    gh run list --branch vX.Y.Z
@@ -127,6 +151,9 @@ there is only one reviewer: with it on, nobody could approve the run their own t
 PyPI's trusted publisher, on the `greenrobin-stocks` project's Publishing page, names the owner
 `Jartan-LLC`, the repository `greenrobin-stocks`, the workflow `publish-pypi.yml` and the
 environment `pypi`.
+
+If the `github-pages` environment has to be set up again, its deployment policy admits the
+branch `main` and the tag rule `v*`.
 
 ### If a run fails
 
@@ -161,6 +188,9 @@ replaces a file.
   - A full release whose version is below an existing Release's: pass `--latest=false`.
 
   Then check the Release as [After the tag](#after-the-tag) says.
+- `pages.yml` failed: re-run its failed jobs, or start it by hand on `main` with
+  `gh workflow run pages.yml --ref main`, which deploys the highest full-release tag. A docs fix
+  reaches the site with the next release's tag; never move or reuse a tag to publish it sooner.
 - A fault in the code: fix it through a pull request, then release a new version.
 
 ## Pre-releases
@@ -169,7 +199,9 @@ For a tag with a pre-release version, such as `v4.0.0-rc.1`:
 
 - `release.yml` creates a GitHub pre-release, which GitHub never marks Latest;
 - `publish-pypi.yml` publishes the version normalized (`4.0.0rc1`), which installers skip
-  unless asked for a pre-release, so `~=` pins don't move to it.
+  unless asked for a pre-release, so `~=` pins don't move to it;
+- `pages.yml` deploys the highest full release's docs site again, so the site never shows a
+  pre-release.
 
 `release.yml` builds a release's notes from its own CHANGELOG section only, so a final
 release's section repeats the entries of its pre-releases, breaking ones first.

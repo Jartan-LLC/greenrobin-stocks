@@ -23,7 +23,7 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import UnknownSymbol
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options._lookups import no_market_data, option_instrument_url
-from greenrobin_stocks._options._quotes.models import OptionQuote
+from greenrobin_stocks._options._quotes.models import NoTradableChain, OptionQuote
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, request
 
 OPTION_MARKET_DATA = "https://api.robinhood.com/marketdata/options/"
@@ -32,6 +32,8 @@ OPTION_MARKET_DATA = "https://api.robinhood.com/marketdata/options/"
 MARKET_DATA_BATCH = 17
 
 _Item = TypeVar("_Item")
+# Generic, so a caller giving only ``UnknownSymbol`` markers gets only those back.
+_Marker = TypeVar("_Marker", bound=UnknownSymbol | NoTradableChain)
 
 
 def quotes_for_options(
@@ -73,13 +75,14 @@ def quotes_for_options(
 
 
 def quotes_by_ticker(
-    state: ClientState, groups: Sequence[Sequence[tuple[_Item, str]] | UnknownSymbol]
-) -> Routine[list[list[tuple[_Item, OptionQuote | None]] | UnknownSymbol]]:
+    state: ClientState, groups: Sequence[Sequence[tuple[_Item, str]] | _Marker]
+) -> Routine[list[list[tuple[_Item, OptionQuote | None]] | _Marker]]:
     """Read the market data of each ticker's options in one set of batches, kept per ticker.
 
     Args:
         state: The client's state.
-        groups: Each ticker's options, as an item with its option id; or the ticker's marker.
+        groups: Each ticker's options, as an item with its option id; or the ticker's
+            marker, an ``UnknownSymbol`` or a ``NoTradableChain``.
 
     Returns:
         Each ticker's items with their quotes, as ``quotes_for_options`` reads them, in the
@@ -94,13 +97,15 @@ def quotes_by_ticker(
     option_ids = [
         option_id
         for group in groups
-        if not isinstance(group, UnknownSymbol)
+        if not isinstance(group, UnknownSymbol | NoTradableChain)
         for _, option_id in group
     ]
     # One iterator over the quotes, taken group by group, so a marker takes no quote.
     quotes = iter((yield from quotes_for_options(state, option_ids)))
     return [
-        group if isinstance(group, UnknownSymbol) else [(item, next(quotes)) for item, _ in group]
+        group
+        if isinstance(group, UnknownSymbol | NoTradableChain)
+        else [(item, next(quotes)) for item, _ in group]
         for group in groups
     ]
 

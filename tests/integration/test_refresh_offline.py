@@ -107,7 +107,7 @@ def test_the_refresh_rotates_the_pair_and_the_file_keeps_it(
     http.get(wire.CHECK_URL, query=wire.CHECK_PARAMS, json={"next": None, "results": []})
     monkeypatch.setattr(builtins, "input", _refuse_prompt)
     monkeypatch.setattr(getpass, "getpass", _refuse_prompt)
-    client = Client(session_path=tokens)
+    client = Client(session_dir=tokens)
     try:
         client.login()
         state = client.get_login_state()

@@ -491,7 +491,7 @@ def test_the_summary_of_what_get_dividends_returned_sends_no_request(
     assert sent(http) == [LISTING_REQUEST, dividends_request(FIRST)]
     assert isinstance(summary, DividendSummary)
     assert summary.dividend_rate == Decimal("0.6211111110")
-    assert summary.total_dividend == Decimal("0.06")
+    assert summary.first_dividend_amount == Decimal("0.06")
     assert summary.amount_paid_to_date == Decimal("0.12")
 
 
@@ -518,7 +518,7 @@ def test_the_first_listed_dividend_gives_rate_and_amount_whatever_its_state(
 
     assert summary is not None
     assert summary.dividend_rate == Decimal("0.25")
-    assert summary.total_dividend == Decimal("9.99")
+    assert summary.first_dividend_amount == Decimal("9.99")
     assert str(summary.amount_paid_to_date) == "0.07"
 
 
@@ -563,7 +563,7 @@ def test_the_summary_raw_holds_the_three_written_figures(client: Client, http: H
     assert summary is not None
     assert summary.raw == {
         "dividend_rate": "0.6211111110",
-        "total_dividend": "0.06",
+        "first_dividend_amount": "0.06",
         "amount_paid_to_date": "0.12",
     }
 

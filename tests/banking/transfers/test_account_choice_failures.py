@@ -45,6 +45,8 @@ from tests.banking.transfers.support import (
     assert_no_banking_record,
     assert_not_sent_again,
     form,
+    made_note,
+    sent_ref_id,
     transfer_reply,
 )
 from tests.conftest import HttpMock
@@ -136,7 +138,6 @@ POST_FAILURES = [
 ]
 WARNED = {"list-201"}
 NOTED = {i for i, _, _ in SENT_FAILURES}
-TRANSFER_NOTE = "The transfer may have been made: read the bank transfers before trying again."
 
 
 @pytest.mark.parametrize(
@@ -169,7 +170,9 @@ def test_a_failed_post_raises_after_the_listing_and_one_post(  # noqa: PLR0913, 
         if "json" in reply:
             assert raised.value.body == reply["json"]
     assert (TRANSFER_OUTCOME in str(raised.value)) is warned
-    assert getattr(raised.value, "__notes__", []) == ([TRANSFER_NOTE] if noted else [])
+    assert getattr(raised.value, "__notes__", []) == (
+        [made_note(sent_ref_id(http))] if noted else []
+    )
     assert harness_run.clock.waits == []
     assert requests_sent(http) == [LISTING_GET, POST]
     assert_no_banking_record(caplog)
@@ -195,7 +198,7 @@ def test_a_timed_out_post_raises_with_the_note_after_the_listing_and_one_post(
         None,
     )
     assert str(error) == f"Timed out: POST {TRANSFERS_URL}: ReadTimeout"
-    assert error.__notes__ == [TRANSFER_NOTE]
+    assert error.__notes__ == [made_note(sent_ref_id(http))]
     assert error.__cause__ is None
     assert error.__context__ is None
     assert requests_sent(http) == [LISTING_GET, POST]

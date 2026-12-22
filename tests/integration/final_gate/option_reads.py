@@ -22,6 +22,7 @@ from typing import Final, Literal, cast
 
 from greenrobin_stocks import (
     Client,
+    NoTradableChain,
     OptionInstrument,
     QuotedOption,
     RequestRefusedError,
@@ -209,6 +210,8 @@ def _part(read: Callable[[], str]) -> str:
     return attempt(read, error_kind)
 
 
-def _quoted(found: Sequence[QuotedOption | UnknownSymbol]) -> list[QuotedOption] | None:
+def _quoted(
+    found: Sequence[QuotedOption | UnknownSymbol | NoTradableChain],
+) -> list[QuotedOption] | None:
     options = [result for result in found if isinstance(result, QuotedOption)]
     return None if len(options) != len(found) else options

@@ -41,6 +41,7 @@ from greenrobin_stocks._crypto.reads import (
     read_quote_by_id,
 )
 from greenrobin_stocks._orders.cancel_all import CancelAllProgress, noting_interrupt
+from greenrobin_stocks._orders.ids import check_ref_id
 
 
 class SyncMethods(SyncCore):
@@ -315,7 +316,12 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def order_buy_crypto_by_quantity(
-        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+        self,
+        symbol: str,
+        quantity: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a market order to buy a quantity of a crypto asset.
 
@@ -328,11 +334,13 @@ class SyncMethods(SyncCore):
         The quantity is sent exactly as written: one off the pair's quantity increment
         (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -341,20 +349,24 @@ class SyncMethods(SyncCore):
             quantity: The quantity to buy, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
-                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
-                ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A quantity off the pair's increment raises it after the account and pairs
-                reads; no quote or order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -366,13 +378,15 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -389,12 +403,18 @@ class SyncMethods(SyncCore):
                     limit_required=False,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
     @requires_login
     def order_buy_crypto_by_price(
-        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+        self,
+        symbol: str,
+        amount_in_dollars: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a market order to buy a dollar amount of a crypto asset.
 
@@ -408,11 +428,13 @@ class SyncMethods(SyncCore):
         pair's quantity step: never under the amount, and over it by less than one quantity step at
         the reference price, which is the ask as read, not the price sent.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -421,20 +443,25 @@ class SyncMethods(SyncCore):
             amount_in_dollars: The dollar amount to buy, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
-                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
-                ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. An ``amount_in_dollars`` too large for the price, whose quantity is too long
-                to send, raises it after the account, pairs and quote reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. An ``amount_in_dollars``
+                too large for the price, whose quantity is too long to send, raises it after the
+                account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -446,13 +473,15 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -469,6 +498,7 @@ class SyncMethods(SyncCore):
                     limit_required=False,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
@@ -480,6 +510,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a limit order to buy a quantity of a crypto asset.
 
@@ -487,11 +518,13 @@ class SyncMethods(SyncCore):
         (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
         ``ValueError``, never rounded.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -501,20 +534,25 @@ class SyncMethods(SyncCore):
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
-                ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
-                ``str`` or an integral type such as ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, a required limit price is ``None``, or a number is a ``bool``,
+                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
+                ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A price or quantity off the pair's increment raises it after the account and
-                pairs reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A price or quantity off
+                the pair's increment raises it after the account and pairs reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -526,13 +564,15 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -549,6 +589,7 @@ class SyncMethods(SyncCore):
                     limit_required=True,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
@@ -560,6 +601,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a limit order to buy a dollar amount of a crypto asset.
 
@@ -570,11 +612,13 @@ class SyncMethods(SyncCore):
         pair's quantity step: never under the amount, and over it by less than one quantity step at
         the reference price, which is the limit price.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -584,21 +628,27 @@ class SyncMethods(SyncCore):
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
-                ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
-                ``str`` or an integral type such as ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, a required limit price is ``None``, or a number is a ``bool``,
+                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
+                ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A limit price off the pair's increment raises it after the account and pairs
-                reads; no order is sent. An ``amount_in_dollars`` too large for the limit price,
-                whose quantity is too long to send, raises it after those reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A limit price off the
+                pair's increment raises it after the account and pairs reads; no order is sent. An
+                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
+                send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -610,13 +660,15 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -633,12 +685,18 @@ class SyncMethods(SyncCore):
                     limit_required=True,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
     @requires_login
     def order_sell_crypto_by_quantity(
-        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+        self,
+        symbol: str,
+        quantity: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a market order to sell a quantity of a crypto asset.
 
@@ -651,11 +709,13 @@ class SyncMethods(SyncCore):
         The quantity is sent exactly as written: one off the pair's quantity increment
         (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -664,20 +724,24 @@ class SyncMethods(SyncCore):
             quantity: The quantity to sell, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
-                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
-                ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A quantity off the pair's increment raises it after the account and pairs
-                reads; no quote or order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -689,13 +753,15 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -712,12 +778,18 @@ class SyncMethods(SyncCore):
                     limit_required=False,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
     @requires_login
     def order_sell_crypto_by_price(
-        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+        self,
+        symbol: str,
+        amount_in_dollars: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a market order to sell a dollar amount of a crypto asset.
 
@@ -734,11 +806,13 @@ class SyncMethods(SyncCore):
         answer, which raises ``RequestRefusedError``. To close a whole position, sell it with
         ``order_sell_crypto_by_quantity``.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -747,20 +821,25 @@ class SyncMethods(SyncCore):
             amount_in_dollars: The dollar amount to sell, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
-                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
-                ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. An ``amount_in_dollars`` too large for the price, whose quantity is too long
-                to send, raises it after the account, pairs and quote reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. An ``amount_in_dollars``
+                too large for the price, whose quantity is too long to send, raises it after the
+                account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -772,13 +851,15 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -795,6 +876,7 @@ class SyncMethods(SyncCore):
                     limit_required=False,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
@@ -806,6 +888,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a limit order to sell a quantity of a crypto asset.
 
@@ -813,11 +896,13 @@ class SyncMethods(SyncCore):
         (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
         ``ValueError``, never rounded.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -827,20 +912,25 @@ class SyncMethods(SyncCore):
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
-                ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
-                ``str`` or an integral type such as ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, a required limit price is ``None``, or a number is a ``bool``,
+                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
+                ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A price or quantity off the pair's increment raises it after the account and
-                pairs reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A price or quantity off
+                the pair's increment raises it after the account and pairs reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -852,13 +942,15 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -875,6 +967,7 @@ class SyncMethods(SyncCore):
                     limit_required=True,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
@@ -886,6 +979,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a limit order to sell a dollar amount of a crypto asset.
 
@@ -898,11 +992,13 @@ class SyncMethods(SyncCore):
         hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
         whole position, sell it with ``order_sell_crypto_by_quantity``.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -912,21 +1008,27 @@ class SyncMethods(SyncCore):
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
-                ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
-                ``str`` or an integral type such as ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, a required limit price is ``None``, or a number is a ``bool``,
+                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
+                ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A limit price off the pair's increment raises it after the account and pairs
-                reads; no order is sent. An ``amount_in_dollars`` too large for the limit price,
-                whose quantity is too long to send, raises it after those reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A limit price off the
+                pair's increment raises it after the account and pairs reads; no order is sent. An
+                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
+                send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -938,13 +1040,15 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -961,6 +1065,7 @@ class SyncMethods(SyncCore):
                     limit_required=True,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
@@ -974,6 +1079,7 @@ class SyncMethods(SyncCore):
         amount_in: str = "quantity",
         limit_price: Decimal | str | int | None = None,
         time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a crypto order: market or limit, by quantity or by dollar amount.
 
@@ -995,11 +1101,13 @@ class SyncMethods(SyncCore):
         Robinhood's answer, which raises ``RequestRefusedError``. To close a whole position, sell it
         with ``order_sell_crypto_by_quantity``.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -1013,6 +1121,10 @@ class SyncMethods(SyncCore):
                 order. Zero is refused, never read as a market order.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
@@ -1020,16 +1132,18 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol``, ``side``, ``amount_in`` or ``time_in_force`` isn't a ``str``,
-                or a number is a ``bool``, a ``float`` or any type other than ``Decimal``, ``str``
-                or an integral type such as ``int``; nothing is sent.
+                ``ref_id`` is neither a ``str`` nor ``None``, or a number is a ``bool``, a ``float``
+                or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``side``
-                or ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
-                pair's increment raises it after the account and pairs reads; no quote or order is
-                sent. A dollar ``quantity_or_price`` too large for the price, whose quantity is too
-                long to send, raises it after the account and pairs reads, and the quote read for a
-                market order; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, ``side`` or
+                ``amount_in`` is outside its values, or ``ref_id`` isn't a UUID in lower case with
+                hyphens; nothing is sent. A price or quantity off the pair's increment raises it
+                after the account and pairs reads; no quote or order is sent. A dollar
+                ``quantity_or_price`` too large for the price, whose quantity is too long to send,
+                raises it after the account and pairs reads, and the quote read for a market order;
+                no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1041,13 +1155,15 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1064,6 +1180,7 @@ class SyncMethods(SyncCore):
                     limit_required=False,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
@@ -1492,7 +1609,12 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def order_buy_crypto_by_quantity(
-        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+        self,
+        symbol: str,
+        quantity: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a market order to buy a quantity of a crypto asset.
 
@@ -1505,11 +1627,13 @@ class AsyncMethods(AsyncCore):
         The quantity is sent exactly as written: one off the pair's quantity increment
         (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -1518,20 +1642,24 @@ class AsyncMethods(AsyncCore):
             quantity: The quantity to buy, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
-                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
-                ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A quantity off the pair's increment raises it after the account and pairs
-                reads; no quote or order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1543,13 +1671,15 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1566,12 +1696,18 @@ class AsyncMethods(AsyncCore):
                     limit_required=False,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
     @requires_login
     async def order_buy_crypto_by_price(
-        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+        self,
+        symbol: str,
+        amount_in_dollars: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a market order to buy a dollar amount of a crypto asset.
 
@@ -1585,11 +1721,13 @@ class AsyncMethods(AsyncCore):
         pair's quantity step: never under the amount, and over it by less than one quantity step at
         the reference price, which is the ask as read, not the price sent.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -1598,20 +1736,25 @@ class AsyncMethods(AsyncCore):
             amount_in_dollars: The dollar amount to buy, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
-                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
-                ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. An ``amount_in_dollars`` too large for the price, whose quantity is too long
-                to send, raises it after the account, pairs and quote reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. An ``amount_in_dollars``
+                too large for the price, whose quantity is too long to send, raises it after the
+                account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1623,13 +1766,15 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1646,6 +1791,7 @@ class AsyncMethods(AsyncCore):
                     limit_required=False,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
@@ -1657,6 +1803,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a limit order to buy a quantity of a crypto asset.
 
@@ -1664,11 +1811,13 @@ class AsyncMethods(AsyncCore):
         (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
         ``ValueError``, never rounded.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -1678,20 +1827,25 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
-                ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
-                ``str`` or an integral type such as ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, a required limit price is ``None``, or a number is a ``bool``,
+                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
+                ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A price or quantity off the pair's increment raises it after the account and
-                pairs reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A price or quantity off
+                the pair's increment raises it after the account and pairs reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1703,13 +1857,15 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1726,6 +1882,7 @@ class AsyncMethods(AsyncCore):
                     limit_required=True,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
@@ -1737,6 +1894,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a limit order to buy a dollar amount of a crypto asset.
 
@@ -1747,11 +1905,13 @@ class AsyncMethods(AsyncCore):
         pair's quantity step: never under the amount, and over it by less than one quantity step at
         the reference price, which is the limit price.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -1761,21 +1921,27 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
-                ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
-                ``str`` or an integral type such as ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, a required limit price is ``None``, or a number is a ``bool``,
+                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
+                ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A limit price off the pair's increment raises it after the account and pairs
-                reads; no order is sent. An ``amount_in_dollars`` too large for the limit price,
-                whose quantity is too long to send, raises it after those reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A limit price off the
+                pair's increment raises it after the account and pairs reads; no order is sent. An
+                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
+                send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1787,13 +1953,15 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1810,12 +1978,18 @@ class AsyncMethods(AsyncCore):
                     limit_required=True,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
     @requires_login
     async def order_sell_crypto_by_quantity(
-        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+        self,
+        symbol: str,
+        quantity: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a market order to sell a quantity of a crypto asset.
 
@@ -1828,11 +2002,13 @@ class AsyncMethods(AsyncCore):
         The quantity is sent exactly as written: one off the pair's quantity increment
         (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -1841,20 +2017,24 @@ class AsyncMethods(AsyncCore):
             quantity: The quantity to sell, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
-                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
-                ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A quantity off the pair's increment raises it after the account and pairs
-                reads; no quote or order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1866,13 +2046,15 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1889,12 +2071,18 @@ class AsyncMethods(AsyncCore):
                     limit_required=False,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
     @requires_login
     async def order_sell_crypto_by_price(
-        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+        self,
+        symbol: str,
+        amount_in_dollars: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a market order to sell a dollar amount of a crypto asset.
 
@@ -1911,11 +2099,13 @@ class AsyncMethods(AsyncCore):
         answer, which raises ``RequestRefusedError``. To close a whole position, sell it with
         ``order_sell_crypto_by_quantity``.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -1924,20 +2114,25 @@ class AsyncMethods(AsyncCore):
             amount_in_dollars: The dollar amount to sell, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
-                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
-                ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. An ``amount_in_dollars`` too large for the price, whose quantity is too long
-                to send, raises it after the account, pairs and quote reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. An ``amount_in_dollars``
+                too large for the price, whose quantity is too long to send, raises it after the
+                account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -1949,13 +2144,15 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1972,6 +2169,7 @@ class AsyncMethods(AsyncCore):
                     limit_required=False,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
@@ -1983,6 +2181,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a limit order to sell a quantity of a crypto asset.
 
@@ -1990,11 +2189,13 @@ class AsyncMethods(AsyncCore):
         (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
         ``ValueError``, never rounded.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -2004,20 +2205,25 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
-                ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
-                ``str`` or an integral type such as ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, a required limit price is ``None``, or a number is a ``bool``,
+                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
+                ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A price or quantity off the pair's increment raises it after the account and
-                pairs reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A price or quantity off
+                the pair's increment raises it after the account and pairs reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -2029,13 +2235,15 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -2052,6 +2260,7 @@ class AsyncMethods(AsyncCore):
                     limit_required=True,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
@@ -2063,6 +2272,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         *,
         time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a limit order to sell a dollar amount of a crypto asset.
 
@@ -2075,11 +2285,13 @@ class AsyncMethods(AsyncCore):
         hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
         whole position, sell it with ``order_sell_crypto_by_quantity``.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -2089,21 +2301,27 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price, greater than zero.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
-                ``None``, or a number is a ``bool``, a ``float`` or any type other than ``Decimal``,
-                ``str`` or an integral type such as ``int``; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, ``ref_id`` is neither a
+                ``str`` nor ``None``, a required limit price is ``None``, or a number is a ``bool``,
+                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
+                ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, or ``time_in_force`` is anything but ``"gtc"``; nothing is
-                sent. A limit price off the pair's increment raises it after the account and pairs
-                reads; no order is sent. An ``amount_in_dollars`` too large for the limit price,
-                whose quantity is too long to send, raises it after those reads; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``ref_id``
+                isn't a UUID in lower case with hyphens; nothing is sent. A limit price off the
+                pair's increment raises it after the account and pairs reads; no order is sent. An
+                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
+                send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -2115,13 +2333,15 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -2138,6 +2358,7 @@ class AsyncMethods(AsyncCore):
                     limit_required=True,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 
@@ -2151,6 +2372,7 @@ class AsyncMethods(AsyncCore):
         amount_in: str = "quantity",
         limit_price: Decimal | str | int | None = None,
         time_in_force: str = "gtc",
+        ref_id: str | None = None,
     ) -> CryptoOrder:
         """Place a crypto order: market or limit, by quantity or by dollar amount.
 
@@ -2172,11 +2394,13 @@ class AsyncMethods(AsyncCore):
         Robinhood's answer, which raises ``RequestRefusedError``. To close a whole position, sell it
         with ``order_sell_crypto_by_quantity``.
 
-        The order's POST is never resent after a timeout, a lost connection or any answer but
-        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders
+        The order's POST is never resent after a timeout, a lost connection or any answer but a 401,
+        which gets one resend, with the same ``ref_id``, a caller's included, once the session is
+        renewed. When a call raises a ``RequestFailedError``, read the open orders
         (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
-        before placing it again, because an order that filled meanwhile is no longer open.
+        before placing it again, because an order that filled meanwhile is no longer open. Look the
+        order up there by its ``ref_id`` before sending it again: don't rely on Robinhood
+        deduplicating a resent or reused ``ref_id``.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, or its pair quoted in US dollars,
@@ -2190,6 +2414,10 @@ class AsyncMethods(AsyncCore):
                 order. Zero is refused, never read as a market order.
             time_in_force: ``"gtc"`` (good till cancelled), the default and the only value crypto
                 orders accept, in any case, surrounding spaces ignored.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a fresh
+                one. An error after which the order may have been placed holds it as ``ref_id`` and
+                in its note or message.
 
         Returns:
             The order as Robinhood answered it.
@@ -2197,16 +2425,18 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol``, ``side``, ``amount_in`` or ``time_in_force`` isn't a ``str``,
-                or a number is a ``bool``, a ``float`` or any type other than ``Decimal``, ``str``
-                or an integral type such as ``int``; nothing is sent.
+                ``ref_id`` is neither a ``str`` nor ``None``, or a number is a ``bool``, a ``float``
+                or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero, negative or more than 100 digits
                 long on either side of the decimal point, ``symbol`` is empty once trimmed or names
-                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, or ``side``
-                or ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
-                pair's increment raises it after the account and pairs reads; no quote or order is
-                sent. A dollar ``quantity_or_price`` too large for the price, whose quantity is too
-                long to send, raises it after the account and pairs reads, and the quote read for a
-                market order; no order is sent.
+                a pair not quoted in USD, ``time_in_force`` is anything but ``"gtc"``, ``side`` or
+                ``amount_in`` is outside its values, or ``ref_id`` isn't a UUID in lower case with
+                hyphens; nothing is sent. A price or quantity off the pair's increment raises it
+                after the account and pairs reads; no quote or order is sent. A dollar
+                ``quantity_or_price`` too large for the price, whose quantity is too long to send,
+                raises it after the account and pairs reads, and the quote read for a market order;
+                no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
@@ -2218,13 +2448,15 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
-                POST never sent, such as a refused connection, carry none.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts; no order is sent. After the POST, a success reply with no body, one that
-                can't be read as an order, or one holding no order id raises it too, and the order
-                may have been placed: read the open orders and the recent order history before
-                placing it again.
+                placing it again; its ref_id is <ref_id>." in ``__notes__``, and its ``ref_id``
+                holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and a POST never
+                sent, such as a refused connection, carry neither.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                no order is sent. After the POST, a success reply with no body, one that can't be
+                read as an order, or one holding no order id raises it too, and the order may have
+                been placed: read the open orders and the recent order history before placing it
+                again. Such an error's message ends with "; its ref_id is <ref_id>", and its
+                ``ref_id`` holds the ``ref_id`` sent.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -2241,6 +2473,7 @@ class AsyncMethods(AsyncCore):
                     limit_required=False,
                     time_in_force=time_in_force,
                 ),
+                check_ref_id(ref_id),
             )
         )
 

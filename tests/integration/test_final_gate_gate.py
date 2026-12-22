@@ -322,7 +322,7 @@ def test_the_librarys_own_session_refresh_passes_disarmed(http: HttpMock, tmp_pa
         follow_redirects=True,
         timeout=None,
     ) as http_client:
-        client = Client(session_path=session_dir, http_client=http_client)
+        client = Client(session_dir=session_dir, http_client=http_client)
         client._state.set_clock(FakeClock())
         try:
             log_in(client)

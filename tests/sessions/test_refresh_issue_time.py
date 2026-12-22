@@ -118,7 +118,7 @@ class SlowEndpoint:
 def client_of(
     request: pytest.FixtureRequest, session_dir: Path
 ) -> type[Client] | type[AsyncClient]:
-    sync_cls, async_cls = bound_clients(session_path=session_dir)
+    sync_cls, async_cls = bound_clients(session_dir=session_dir)
     return sync_cls if request.param == "Client" else async_cls
 
 
@@ -199,7 +199,7 @@ def test_a_sharer_refused_while_the_call_waited_leaves_one_refresh_of_the_files_
     # GIVEN A inside its refresh, holding the session file, and B's call started later
     endpoint = TokenEndpoint()
     gate = RefusingFirstRefresh(endpoint, session_file)
-    cls = bound_clients(session_path=session_dir)[0]
+    cls = bound_clients(session_dir=session_dir)[0]
     first, second = (
         build_client(cls, handler=gate.handle, logged_in=False, clock=clock) for _ in range(2)
     )

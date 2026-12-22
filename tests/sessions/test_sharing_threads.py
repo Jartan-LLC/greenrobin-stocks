@@ -72,7 +72,7 @@ def _no_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
 def make_client(session_dir: Path) -> Iterator[MakeClient]:
     """Build logged-out ``GuardedClient``s on the shared file, each on its own fake clock."""
     built: list[GuardedClient] = []
-    client_class = bound_clients(session_path=session_dir)[0]
+    client_class = bound_clients(session_dir=session_dir)[0]
 
     def make(endpoint: TokenEndpoint) -> GuardedClient:
         client = build_client(client_class, handler=endpoint.handle, logged_in=False)

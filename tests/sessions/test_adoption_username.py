@@ -71,7 +71,7 @@ def session_file(session_dir: Path) -> Path:
 
 @pytest.fixture
 def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]:
-    return renewal_support.bound_clients(session_path=session_dir)
+    return renewal_support.bound_clients(session_dir=session_dir)
 
 
 @pytest.fixture(autouse=True)

@@ -536,7 +536,7 @@ def test_both_constructors_take_the_same_parameters():
         "http_client",
         "timeout",
         "max_retries",
-        "session_path",
+        "session_dir",
         "session_name",
         "store_session",
         "expires_in",

@@ -1,11 +1,13 @@
 # Deploys the Sphinx docs to GitHub Pages. ci.yml's docs job already checks the docs build
-# on every PR; this only publishes. A Pages site is public even from a private repo, so
-# nothing is built or deployed until the repo is public.
+# on every PR; this only publishes. On a v* tag push or a manual run, it builds the highest
+# full-release v* tag, never a branch's content: users install releases, and the PyPI README
+# links into the site. A Pages site is public even from a private repo, so nothing is built
+# or deployed until the repo is public.
 name: Deploy Pages
 
 on:
   push:
-    branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions: {}
@@ -40,11 +42,54 @@ jobs:
               ;;
           esac
 
+  # Every run deploys the same tag, whatever the event's ref, so a pre-release or a lower
+  # version pushed after a higher one redeploys the highest full release.
+  tag:
+    needs: visibility
+    if: needs.visibility.outputs.public == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # checkout
+    outputs:
+      tag: ${{ steps.highest.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Pre-releases are left out by release.yml's classifier before sorting: sort -V puts
+      # 4.1.0-rc.1 above 4.1.0. Only v-and-a-digit names are sorted, as release.yml's Latest
+      # rule does, since sort -V puts a tag such as vnext above every version.
+      - name: Find the highest full-release tag
+        id: highest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name') || {
+            echo "::error::Could not list the repository's tags"
+            exit 1
+          }
+          releases=()
+          while read -r tag; do
+            case "$tag" in v[0-9]*) ;; *) continue ;; esac
+            prerelease=$(python3 ci/release_notes.py --prerelease "${tag#v}")
+            if [ "$prerelease" = false ]; then
+              releases+=("$tag")
+            fi
+          done <<<"$tags"
+          if [ "${#releases[@]}" -eq 0 ]; then
+            echo "::error::No full-release v* tag exists, so there is nothing to deploy"
+            exit 1
+          fi
+          highest=$(printf '%s\n' "${releases[@]}" | sort -V | tail -n 1)
+          echo "Deploying the docs site from $highest"
+          echo "tag=$highest" >>"$GITHUB_OUTPUT"
+
   # The docs toolchain comes from PyPI on every run, so it runs here, apart from the job
   # that can write to Pages.
   docs:
-    needs: visibility
-    if: needs.visibility.outputs.public == 'true'
+    needs: tag
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -52,6 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: refs/tags/${{ needs.tag.outputs.tag }}
           persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

@@ -243,6 +243,19 @@ def form_of(request: httpx2.Request) -> dict[str, str]:
     return dict(parse_qsl(request.content.decode()))
 
 
+MAY_HAVE_BEEN_MADE = "the transfer may have been made"
+"""The library's clause, in a transfer error's message, that ends with the ref_id sent."""
+
+
+def with_ref_id(outcome: str, posted: httpx2.Request) -> str:
+    """``outcome`` with the ref_id ``posted`` sent, where the library's message names it."""
+    head = outcome.removesuffix(f"; {CHECK_HISTORY}")
+    assert MAY_HAVE_BEEN_MADE in head
+    assert head != outcome
+    ref_id = dict(parse_qsl(posted.content.decode()))["ref_id"]
+    return f"{head}; its ref_id is {ref_id}; {CHECK_HISTORY}"
+
+
 def deposit_screen() -> Screen:
     return Screen(
         STEP_NAME, GateAccount(GATE.number, GATE.type or "", {}), None, ending=Ending.NO_CANCEL
@@ -369,8 +382,9 @@ def test_the_deposit_record_gives_its_outcome(  # noqa: PLR0913, PLR0917 -- pyte
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=reply)
 
-    assert ran.outcome(STEP_NAME) == outcome
-    assert len(deposits(http)) == 1
+    (sent,) = deposits(http)
+    expected = with_ref_id(outcome, sent) if MAY_HAVE_BEEN_MADE in outcome else outcome
+    assert ran.outcome(STEP_NAME) == expected
 
 
 def test_the_deposit_amount_is_one_dollar() -> None:
@@ -1003,7 +1017,7 @@ def test_a_default_account_deposit_recorded_against_another_account_stops_the_ru
     )
 
     assert ran.outside[-2:] == [
-        f"{DEFAULT_ROW}: {FINAL_GATE_ELSEWHERE_REFUSED}",
+        f"{DEFAULT_ROW}: {with_ref_id(FINAL_GATE_ELSEWHERE_REFUSED, deposits(http)[-1])}",
         f"stopped at {DEFAULT_ROW}: {DEPOSITED_ELSEWHERE}",
     ]
     assert ran.outcome(WITHDRAWAL_NAME) is None
@@ -1164,7 +1178,7 @@ def test_a_default_gate_accounts_deposit_recorded_against_another_account_stops_
     )
 
     assert ran.outside[-2:] == [
-        f"{STEP_NAME}: {FINAL_GATE_ELSEWHERE_REFUSED}",
+        f"{STEP_NAME}: {with_ref_id(FINAL_GATE_ELSEWHERE_REFUSED, deposits(http)[-1])}",
         f"stopped at {STEP_NAME}: {DEPOSITED_ELSEWHERE}",
     ]
     assert ran.outcome(WITHDRAWAL_NAME) is None
@@ -1187,7 +1201,7 @@ def test_a_deposit_whose_account_url_names_another_account_stops_the_run(
     )
 
     assert ran.outside[-2:] == [
-        f"{STEP_NAME}: {FINAL_GATE_ELSEWHERE_REFUSED}",
+        f"{STEP_NAME}: {with_ref_id(FINAL_GATE_ELSEWHERE_REFUSED, deposits(http)[-1])}",
         f"stopped at {STEP_NAME}: {DEPOSITED_ELSEWHERE}",
     ]
     assert ran.outcome(WITHDRAWAL_NAME) is None

@@ -249,7 +249,7 @@ def test_a_history_naming_the_account_in_another_letter_case_reads(client: Clien
 
 PORTFOLIO_READS = [
     pytest.param("load_portfolio_profile", id="load_portfolio_profile"),
-    pytest.param("build_user_profile", id="build_user_profile"),
+    pytest.param("build_account_summary", id="build_account_summary"),
 ]
 # A portfolio's ``account`` that isn't the account read: another listed account, none, or a URL
 # that names no account.
@@ -321,7 +321,7 @@ def test_a_portfolio_naming_the_account_in_another_letter_case_reads(
         "get_day_trades",
         "get_historical_portfolio",
         "load_portfolio_profile",
-        "build_user_profile",
+        "build_account_summary",
     ],
 )
 def test_each_reads_raises_names_unexpected_response_error(cls: type, name: str):

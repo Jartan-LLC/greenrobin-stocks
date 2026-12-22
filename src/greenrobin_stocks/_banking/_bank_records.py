@@ -54,6 +54,7 @@ class BankTransfer(Model):
         direction: The transfer's direction.
         ach_relationship: The URL of the linked bank account the money moves through.
         ref_id: The reference id the request carried.
+        created_at: When the transfer was created.
 
     Every other field Robinhood sends is in ``raw``.
     """
@@ -64,6 +65,7 @@ class BankTransfer(Model):
     direction: str | None = text_field()
     ach_relationship: str | None = text_field()
     ref_id: str | None = text_field()
+    created_at: datetime | None = timestamp_field()
 
 
 class BankAccount(Model):

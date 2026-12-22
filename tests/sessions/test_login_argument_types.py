@@ -38,7 +38,7 @@ def session_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]:
-    return support.clients_with(session_path=session_dir)
+    return support.clients_with(session_dir=session_dir)
 
 
 def directory_state(directory: Path) -> dict[str, bytes]:

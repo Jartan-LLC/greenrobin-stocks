@@ -12,11 +12,11 @@ from decimal import Decimal
 from typing import Literal, TypeAlias, TypedDict
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._inputs.numeric_input import check_number
+from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
 from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbols
 from greenrobin_stocks._options._lookups import OptionType, check_filters, led_by
 from greenrobin_stocks._options._quotes.finders import find_quoted
-from greenrobin_stocks._options._quotes.models import OptionQuote, QuotedOption
+from greenrobin_stocks._options._quotes.models import NoTradableChain, OptionQuote, QuotedOption
 from greenrobin_stocks._orders.choices import match_choice
 
 TypeProfit: TypeAlias = Literal["chance_of_profit_short", "chance_of_profit_long"]
@@ -30,14 +30,14 @@ class ProfitabilityKeywords(TypedDict, total=False):
     Attributes:
         expiration_date: Only options expiring on this day, a ``datetime.date`` or a
             ``str`` written ``YYYY-MM-DD``.
-        strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int``.
+        strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
         option_type: Only ``"call"`` or only ``"put"`` options, in any case.
         type_profit: The chance compared, default ``"chance_of_profit_short"``; one of
             ``"chance_of_profit_short"`` and ``"chance_of_profit_long"``.
-        profit_floor: The lowest chance kept, a ``Decimal``, ``str`` or ``int``; ``0`` by
-            default.
-        profit_ceiling: The highest chance kept, a ``Decimal``, ``str`` or ``int``; ``1``
-            by default.
+        profit_floor: The lowest chance kept, a fraction from 0 to 1 given as a ``Decimal``,
+            ``str`` or ``int``; ``0`` by default.
+        profit_ceiling: The highest chance kept, a fraction from 0 to 1 given as a
+            ``Decimal``, ``str`` or ``int``; ``1`` by default.
     """
 
     expiration_date: str | datetime.date | None
@@ -53,6 +53,10 @@ _PROFIT_DEFAULTS: dict[str, object] = {
     "profit_floor": 0,
     "profit_ceiling": 1,
 }
+# Robinhood's chances of profit are fractions, so a bound outside this range is a mistake,
+# such as a percent, that would keep nothing or everything after every request was sent.
+_LOWEST_CHANCE = Decimal(0)
+_HIGHEST_CHANCE = Decimal(1)
 _METHOD = "find_options_by_specific_profitability"
 _KEYWORDS = ("expiration_date", "strike_price", "option_type", *_PROFIT_DEFAULTS)
 _CHANCES: dict[str, Callable[[OptionQuote], Decimal | None]] = {
@@ -96,7 +100,8 @@ def check_profitability(keywords: Mapping[str, object]) -> ProfitRule:
 
     Raises:
         ValueError: ``type_profit`` is a ``str`` other than its two values, a bound is a
-            string that isn't a finite number, or the floor is above the ceiling.
+            string that isn't a finite number, a bound isn't from 0 to 1, or the floor is
+            above the ceiling.
         TypeError: ``type_profit`` isn't a ``str``, ``None`` included; or a bound of a type
             the numeric-input rule refuses, ``float``, ``bool`` and ``None`` included.
     """
@@ -105,8 +110,8 @@ def check_profitability(keywords: Mapping[str, object]) -> ProfitRule:
     if field is None:
         msg = "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long'"
         raise ValueError(msg)
-    floor = check_number(given["profit_floor"], "profit_floor")
-    ceiling = check_number(given["profit_ceiling"], "profit_ceiling")
+    floor = _check_bound(given["profit_floor"], "profit_floor")
+    ceiling = _check_bound(given["profit_ceiling"], "profit_ceiling")
     # An empty range would read as "no option matches" after every request was sent.
     if floor > ceiling:
         msg = f"profit_floor must not be above profit_ceiling, got {floor} and {ceiling}"
@@ -114,9 +119,19 @@ def check_profitability(keywords: Mapping[str, object]) -> ProfitRule:
     return ProfitRule(_CHANCES[field], floor, ceiling)
 
 
+def _check_bound(value: object, name: str) -> Decimal:
+    bound = check_number(value, name)
+    if not _LOWEST_CHANCE <= bound <= _HIGHEST_CHANCE:
+        msg = (
+            f"{name} must be from {_LOWEST_CHANCE} to {_HIGHEST_CHANCE}, not {plain_decimal(bound)}"
+        )
+        raise ValueError(msg)
+    return bound
+
+
 def options_by_profitability(
     state: ClientState, input_symbols: object, keywords: Mapping[str, object]
-) -> Routine[list[QuotedOption | UnknownSymbol]]:
+) -> Routine[list[QuotedOption | UnknownSymbol | NoTradableChain]]:
     """Find each ticker's options whose chance of profit lies in the range asked.
 
     Raises what ``find_quoted`` raises, and the input errors below.

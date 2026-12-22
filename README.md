@@ -36,7 +36,7 @@ greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernand
   and no login, and signed raw requests for the endpoints the library doesn't wrap
   ([setting up the keys](https://jartan-llc.github.io/greenrobin-stocks/authentication.html#keys-for-the-official-crypto-trading-api)).
 - Results are typed models: prices and other amounts are exact `Decimal` values, and counts, such
-  as volumes, are `int`.
+  as a quote's bid and ask sizes, are `int`.
 
 ## Installation
 

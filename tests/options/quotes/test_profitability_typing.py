@@ -12,7 +12,7 @@ from decimal import Decimal
 
 import pytest
 
-from greenrobin_stocks import Client, QuotedOption, UnknownSymbol
+from greenrobin_stocks import Client, NoTradableChain, QuotedOption, UnknownSymbol
 from tests.conftest import HttpMock
 from tests.options.quotes.fixtures import OPTION_ID
 from tests.options.quotes.profitability_support import answer_committed, committed_entry, ids_of
@@ -23,14 +23,16 @@ pytestmark = pytest.mark.unit
 def test_every_keyword_of_its_type_is_accepted(client: Client, http: HttpMock):
     answer_committed(http, committed_entry(chance_of_profit_long="0.3"))
 
-    results: list[QuotedOption | UnknownSymbol] = client.find_options_by_specific_profitability(
-        "AAPL",
-        expiration_date=datetime.date(2026, 1, 2),
-        strike_price=None,
-        option_type=None,
-        type_profit="chance_of_profit_long",
-        profit_floor=Decimal("0.2"),
-        profit_ceiling="0.4",
+    results: list[QuotedOption | UnknownSymbol | NoTradableChain] = (
+        client.find_options_by_specific_profitability(
+            "AAPL",
+            expiration_date=datetime.date(2026, 1, 2),
+            strike_price=None,
+            option_type=None,
+            type_profit="chance_of_profit_long",
+            profit_floor=Decimal("0.2"),
+            profit_ceiling="0.4",
+        )
     )
 
     assert ids_of(results) == [OPTION_ID]

@@ -23,6 +23,7 @@ from greenrobin_stocks import (
     UnknownCryptoPairError,
     UnusableCryptoDataError,
 )
+from tests.client.exceptions_support import pickled
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
     PAIR_READ_PATH,
@@ -519,6 +520,30 @@ def test_a_pair_read_refused_for_the_symbol_raises_unknown_pair_chained_and_send
     assert isinstance(cause, RequestRefusedError)
     assert (cause.status, cause.body) == (400, SYMBOL_REFUSED)
     assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
+
+
+def test_the_unknown_pair_error_an_order_raises_comes_back_whole_through_pickle(
+    client: Client, http: HttpMock
+):
+    http.get(PAIRS_URL, query={"symbol": SYMBOL}, json=page([]))
+    with pytest.raises(UnknownCryptoPairError) as raised:
+        placer("order_crypto_api_market", symbol=" doge-usd ")(keyed(client))
+
+    again = pickled(raised.value)
+
+    assert type(again) is UnknownCryptoPairError
+    assert again.args == ("no crypto pair has symbol ' doge-usd '",)
+    assert (again.symbol, again.crypto_id) == (" doge-usd ", None)
+
+
+def test_an_unknown_pair_error_for_an_id_comes_back_whole_through_pickle():
+    error = UnknownCryptoPairError(crypto_id="synthetic-pair-id")
+
+    again = pickled(error)
+
+    assert type(again) is UnknownCryptoPairError
+    assert again.args == ("no crypto pair has id 'synthetic-pair-id'",)
+    assert (again.symbol, again.crypto_id) == (None, "synthetic-pair-id")
 
 
 @pytest.mark.parametrize(

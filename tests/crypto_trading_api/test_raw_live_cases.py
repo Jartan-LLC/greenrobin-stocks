@@ -144,7 +144,7 @@ def test_the_sign_case_reports_three_entries(
     cases = tmp_path / "cases"
     cases.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(cases))
-    base, _ = clients_in(session_path=str(tmp_path / "tokens"))
+    base, _ = clients_in(session_dir=str(tmp_path / "tokens"))
     client = build_client(base, handler=http.handle, clock=FakeClock())
     runner = CaseRunner(registry.Registry(module.CASES, module.NEVER_CALL), client)
     try:

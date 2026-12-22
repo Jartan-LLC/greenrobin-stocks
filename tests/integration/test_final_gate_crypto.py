@@ -808,10 +808,12 @@ def test_a_crypto_order_reply_with_an_unreadable_field_names_its_path_and_no_val
         answers={LIMIT: {"price": [planted]}},
     )
 
+    # The limit buy is the last crypto order the run sends: its unreadable reply stops it.
+    ref_id = crypto_orders(http)[-1]["ref_id"]
     kind = (
         "UnexpectedResponseError, status 200, the reply can't be read as an order "
         "(CryptoOrder.price: expected a decimal number); the order may have been placed, so read "
-        "the open orders and the recent order history before placing it again"
+        f"the open orders and the recent order history before placing it again; its ref_id is {ref_id}"
     )
     assert ran.outside[-3:] == [
         f"{LIMIT}: rejected, {kind}",

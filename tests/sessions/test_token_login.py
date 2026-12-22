@@ -46,7 +46,7 @@ def session_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def settings() -> dict[str, Any]:
-    """Constructor settings beside ``session_path``; a case parametrizes it to change them."""
+    """Constructor settings beside ``session_dir``; a case parametrizes it to change them."""
     return {}
 
 
@@ -54,7 +54,7 @@ def settings() -> dict[str, Any]:
 def harness_clients(
     session_dir: Path, settings: dict[str, Any]
 ) -> tuple[type[Client], type[AsyncClient]]:
-    return support.clients_with(session_path=session_dir, **settings)
+    return support.clients_with(session_dir=session_dir, **settings)
 
 
 @pytest.fixture
@@ -255,7 +255,7 @@ def test_storing_on_writes_the_tokens_and_another_client_logs_in_from_them(
     assert codec.decode(session_file.read_bytes()) == current_record(harness_run)
     other_http = HttpMock()
     support.accept_check(other_http)
-    sync_cls, async_cls = support.clients_with(session_path=session_dir)
+    sync_cls, async_cls = support.clients_with(session_dir=session_dir)
     other = build_client(
         sync_cls if harness_run.kind == "Client" else async_cls,
         handler=other_http.handle,

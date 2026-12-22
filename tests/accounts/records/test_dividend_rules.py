@@ -157,7 +157,7 @@ def test_the_summary_figures():
     summary = summarize_dividends(dividends()[1]["instrument"], models(dividends()))
 
     assert summary is not None
-    assert (summary.dividend_rate, summary.total_dividend, summary.amount_paid_to_date) == (
+    assert (summary.dividend_rate, summary.first_dividend_amount, summary.amount_paid_to_date) == (
         Decimal("0.6211111110"),
         Decimal("0.06"),
         Decimal("0.12"),
@@ -254,7 +254,7 @@ def test_the_user_profile_summary_is_exact_under_the_callers_precision_of_2(
     answer_pages(http, DIVIDENDS, entries, account_numbers=FIRST)
 
     assert run_routine(client, precision()) == 2
-    summary = client.build_user_profile()
+    summary = client.build_account_summary()
 
     assert str(summary.dividend_total) == "0.1333"
     assert summary.raw["dividend_total"] == "0.1333"

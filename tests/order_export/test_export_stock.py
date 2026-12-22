@@ -1,6 +1,7 @@
 """The stock export's rows, cells, accounts and symbol lookups."""
 
 import json
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -133,9 +134,53 @@ def test_filled_orders_get_one_row_and_cancelled_ones_one_per_fill(
         STOCK_HEADER[:-1],
         ["AAA", "2026-01-02T03:04:05.000000Z", "limit", "buy", "0.01", "0.05555555", "1.10000000"],
         ["AAA", "2026-03-04T05:06:07.000000Z", "market", "sell", "0.02", "0.10000000", "10.01"],
-        ["AAA", "2026-03-04T05:06:08.000000Z", "market", "sell", "0.02", "0.20000000", "10.02"],
+        ["AAA", "2026-03-04T05:06:08.000000Z", "market", "sell", "0", "0.20000000", "10.02"],
     ]
     assert [row[-1] for row in rows] == ["account_number", *[RECORDED_ACCOUNT] * 3]
+
+
+# A cancelled order's fee is written once, on its first fill row
+
+
+def test_a_cancelled_orders_fee_is_on_its_first_fill_row_alone(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    fills = [execution(quantity=quantity, fees="0.01") for quantity in ("0.1", "0.2", "0.3")]
+    register_history(http, [stock_order(1, state="cancelled", executions=fills, fees="0.03")])
+    register_symbols(http, {ID_1: "AAA"})
+
+    rows = export(client, tmp_path)
+
+    assert [(row[4], row[5]) for row in rows[1:]] == [("0.03", "0.1"), ("0", "0.2"), ("0", "0.3")]
+
+
+def test_the_fees_column_sums_to_the_written_orders_fees(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    # GIVEN fill fees that don't add up to their order's, so only the order's fee sums right
+    orders = [
+        stock_order(1, fees="0.01"),
+        stock_order(
+            2,
+            state="cancelled",
+            executions=[execution(fees="0.05"), execution(fees="0.05")],
+            fees="0.02",
+        ),
+        stock_order(3, fees="1.25"),
+        stock_order(
+            4,
+            state="cancelled",
+            executions=[execution(fees="0"), execution(fees="0"), execution(fees="0")],
+            fees="0.30",
+        ),
+    ]
+    register_history(http, orders)
+    register_symbols(http, {ID_1: "AAA"})
+
+    rows = export(client, tmp_path)
+
+    assert len(rows) - 1 == 7
+    assert sum(Decimal(row[4]) for row in rows[1:]) == Decimal("1.58")
 
 
 @pytest.mark.parametrize("cancel", [REMOVED, None, ""], ids=["absent", "null", "empty"])

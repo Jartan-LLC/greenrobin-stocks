@@ -29,7 +29,7 @@ BAD_SETTINGS: list[tuple[str, dict[str, object], type[Exception]]] = [
     ("max_retries-type", {"max_retries": 1.5}, TypeError),
     ("max_retries-below", {"max_retries": -1}, ValueError),
     ("max_retries-above", {"max_retries": 11}, ValueError),
-    ("session_path-type", {"session_path": 7}, TypeError),
+    ("session_dir-type", {"session_dir": 7}, TypeError),
     ("session_name-type", {"session_name": None}, TypeError),
     ("store_session-type", {"store_session": 1}, TypeError),
     ("expires_in-type", {"expires_in": "86400"}, TypeError),
@@ -80,7 +80,7 @@ def test_an_http_client_of_the_other_kind_raises_a_named_type_error(cls: ClientC
 def test_a_bad_setting_raises_a_named_exception(
     cls: ClientClass, bad: dict[str, object], error: type[Exception], tmp_path: Path
 ):
-    settings: dict[str, object] = {"session_path": tmp_path, **bad}
+    settings: dict[str, object] = {"session_dir": tmp_path, **bad}
     (name,) = bad
 
     with pytest.raises(error, match=name) as caught:

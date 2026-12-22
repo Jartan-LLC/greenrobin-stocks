@@ -95,9 +95,9 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
     return Answer(response.status_code, value)
 
 
-# Each outcome is a lowercase clause with no full stop: ``noting_outcome`` capitalises it and
-# adds one for its note, and ``unreadable_reply`` puts it after a semicolon. Each order call
-# draws a new ref_id, so placing an order again without reading could place a second one.
+# Each outcome is a lowercase clause with no full stop, the start of the note: ``noting_outcome``
+# capitalises it and adds one, and ``unreadable_reply`` puts it after a semicolon. An order's or a
+# transfer's POST extends it with ``outcome_with_ref_id``.
 PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
     "before placing it again"
@@ -105,6 +105,22 @@ PLACED_OUTCOME = (
 CANCEL_OUTCOME = (
     "the cancel may have been accepted, so read the order back before cancelling it again"
 )
+
+
+def outcome_with_ref_id(outcome: str, ref_id: str) -> str:
+    """Return ``outcome`` naming the ``ref_id`` its POST was sent with, still a clause.
+
+    Args:
+        outcome: What Robinhood may have done, a clause with no full stop.
+        ref_id: The ``ref_id`` the POST carried.
+
+    Returns:
+        ``<outcome>; its ref_id is <ref_id>``.
+
+    >>> outcome_with_ref_id("the order may have been placed", "1b4e28ba-2fa1-41d2-883f-0016d3cca427")
+    'the order may have been placed; its ref_id is 1b4e28ba-2fa1-41d2-883f-0016d3cca427'
+    """
+    return f"{outcome}; its ref_id is {ref_id}"
 
 
 def unreadable_reply(
@@ -184,7 +200,9 @@ def reply_record(  # noqa: PLR0913 -- the reply, how to read it, and the error's
     return built
 
 
-def noting_outcome(routine: Routine[_T], url: str, outcome: str) -> Routine[_T]:
+def noting_outcome(
+    routine: Routine[_T], url: str, outcome: str, *, ref_id: str | None = None
+) -> Routine[_T]:
     """Run a POST's routine; a failure Robinhood may have acted on carries ``outcome`` as a note.
 
     The note goes on a ``RequestFailedError`` about ``url`` once the POST was sent, except a 4xx
@@ -192,18 +210,20 @@ def noting_outcome(routine: Routine[_T], url: str, outcome: str) -> Routine[_T]:
     took, so it gets the note. A failure before the connection was made, or of another request,
     such as a session renewal the hook sends, gets none: the POST wasn't sent yet or was answered
     401. The note is ``outcome`` capitalised, with a full stop; the error is raised again
-    unchanged otherwise.
+    unchanged otherwise. With ``ref_id``, the noted error's note is built from
+    ``outcome_with_ref_id`` and its ``ref_id`` is set, so the two go together.
 
     Args:
         routine: The POST's routine, not yet started, so its input checks run inside this step.
         url: The URL the routine was given, which the failure names redacted.
         outcome: What Robinhood may have done, a clause with no full stop.
+        ref_id: The ``ref_id`` the POST carries, or ``None`` for a POST without one.
 
     Returns:
         What ``routine`` returns.
 
     Raises:
-        RequestFailedError: ``routine``'s, unchanged but for the note.
+        RequestFailedError: ``routine``'s, unchanged but for the note and ``ref_id``.
     """
     try:
         return (yield from routine)
@@ -214,7 +234,10 @@ def noting_outcome(routine: Routine[_T], url: str, outcome: str) -> Routine[_T]:
             and error.status not in _MAY_HAVE_ACTED_4XX
         )
         if error.url == redacted_url(url) and not unsent(error) and not refused:
-            error.add_note(f"{outcome[:1].upper()}{outcome[1:]}.")
+            noted = outcome if ref_id is None else outcome_with_ref_id(outcome, ref_id)
+            error.add_note(f"{noted[:1].upper()}{noted[1:]}.")
+            if ref_id is not None:
+                error.ref_id = ref_id
         raise
 
 
@@ -226,6 +249,7 @@ def post_noting_outcome(  # noqa: PLR0913 -- the request's parts a POST takes, p
     json: JSONValue | None = None,
     data: FormData | None = None,
     outcome: str,
+    ref_id: str | None = None,
 ) -> Routine[Answer]:
     """Send one hooked POST; a failure Robinhood may have acted on carries ``outcome`` as a note.
 
@@ -238,6 +262,7 @@ def post_noting_outcome(  # noqa: PLR0913 -- the request's parts a POST takes, p
         json: A body sent as JSON.
         data: A body sent as a form; not with ``json``.
         outcome: What Robinhood may have done, a clause with no full stop.
+        ref_id: The ``ref_id`` the body carries, as ``noting_outcome`` takes it.
 
     Returns:
         The judged answer.
@@ -251,8 +276,55 @@ def post_noting_outcome(  # noqa: PLR0913 -- the request's parts a POST takes, p
             exchange(state, "POST", url, params=params, json=json, data=data, hooked=True),
             url,
             outcome,
+            ref_id=ref_id,
         )
     )
+
+
+def post_with_ref_id(  # noqa: PLR0913 -- the POST's parts, its ref_id, outcome and reader
+    state: ClientState,
+    url: str,
+    *,
+    params: QueryParams | None = None,
+    json: JSONValue | None = None,
+    data: FormData | None = None,
+    ref_id: str,
+    outcome: str,
+    reader: Callable[[Answer, str], _R],
+) -> Routine[_R]:
+    """Send an order's or a bank transfer's one POST, carrying ``ref_id``, and read its reply.
+
+    The POST goes through ``post_noting_outcome`` with ``ref_id``. A success reply goes to
+    ``reader`` with ``outcome_with_ref_id(outcome, ref_id)``, which the reader ends its
+    ``UnexpectedResponseError`` messages with; any ``RequestFailedError`` it raises gets
+    ``ref_id`` set too, so every error carrying the outcome carries the id.
+
+    Args:
+        state: The client's state.
+        url: The URL to POST to; its own query is kept.
+        params: Query parameters, each replacing a key of the URL's own query.
+        json: A body sent as JSON, holding ``ref_id``.
+        data: A body sent as a form, holding ``ref_id``; not with ``json``.
+        ref_id: The ``ref_id`` the body carries.
+        outcome: What Robinhood may have done, a clause with no full stop.
+        reader: Reads the judged answer as the record, given the id-bearing outcome.
+
+    Returns:
+        What ``reader`` returns.
+
+    Raises:
+        RequestFailedError: The POST's, as ``post_noting_outcome`` raises it, or the reader's,
+            with ``ref_id`` set.
+        ValueError: Both ``json`` and ``data`` are given; nothing is sent.
+    """
+    answer = yield from post_noting_outcome(
+        state, url, params=params, json=json, data=data, outcome=outcome, ref_id=ref_id
+    )
+    try:
+        return reader(answer, outcome_with_ref_id(outcome, ref_id))
+    except RequestFailedError as error:
+        error.ref_id = ref_id
+        raise
 
 
 def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may pass

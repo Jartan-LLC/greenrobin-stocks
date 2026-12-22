@@ -76,7 +76,7 @@ class SyncMethods(SyncCore):
             symbol: The ticker.
             expiration_date: Only options expiring on this day, a ``datetime.date`` or a
                 ``str`` written ``YYYY-MM-DD``.
-            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int``.
+            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
@@ -87,7 +87,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
             ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
-                isn't a finite number, or a type other than call or put.
+                isn't a finite number, a ``strike_price`` at or below zero, or a type other
+                than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             UnexpectedResponseError: An answer isn't the shape the call reads.
@@ -127,7 +128,7 @@ class SyncMethods(SyncCore):
             symbol: The ticker.
             expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
                 ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
             option_type: ``"call"`` or ``"put"``, in any case.
 
         Returns:
@@ -137,7 +138,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
             ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
-                isn't a finite number, or a type other than call or put.
+                isn't a finite number, a ``strike_price`` at or below zero, or a type other
+                than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches.
@@ -245,7 +247,7 @@ class AsyncMethods(AsyncCore):
             symbol: The ticker.
             expiration_date: Only options expiring on this day, a ``datetime.date`` or a
                 ``str`` written ``YYYY-MM-DD``.
-            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int``.
+            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
@@ -256,7 +258,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
             ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
-                isn't a finite number, or a type other than call or put.
+                isn't a finite number, a ``strike_price`` at or below zero, or a type other
+                than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             UnexpectedResponseError: An answer isn't the shape the call reads.
@@ -296,7 +299,7 @@ class AsyncMethods(AsyncCore):
             symbol: The ticker.
             expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
                 ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
             option_type: ``"call"`` or ``"put"``, in any case.
 
         Returns:
@@ -306,7 +309,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
                 ``float`` or ``bool`` strike included.
             ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
-                isn't a finite number, or a type other than call or put.
+                isn't a finite number, a ``strike_price`` at or below zero, or a type other
+                than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches.

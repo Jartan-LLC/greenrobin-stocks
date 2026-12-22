@@ -43,7 +43,7 @@ def test_the_unreleased_changed_section_names_the_read_and_its_model(name: str):
     assert re.search(rf"`{name}\b", unreleased("### Changed"))
 
 
-def test_the_guides_one_account_section_calls_load_phoenix_account():
+def test_the_guides_one_account_section_calls_load_unified_account():
     guide = (ROOT / "docs" / "migrating.md").read_text(encoding="utf-8")
 
-    assert "rh.load_phoenix_account(" in section(guide, ONE_ACCOUNT)
+    assert "rh.load_unified_account(" in section(guide, ONE_ACCOUNT)

@@ -1,9 +1,13 @@
 """Redirects, followed the same way whether the httpx2 client follows them or the path does.
 
-Each case runs on three builds of each client kind: the harness's client, a client with its
-own httpx2 client (which follows redirects), and one on a caller-built ``httpx2.Client()``
-or ``httpx2.AsyncClient()`` with httpx2's defaults (which doesn't, so the path follows).
+The cases marked ``ON_EACH_BUILD`` run on three builds of each client kind: the harness's
+client, a client with its own httpx2 client (which follows redirects), and one on a
+caller-built ``httpx2.Client()`` or ``httpx2.AsyncClient()`` with httpx2's defaults (which
+doesn't, so the path follows). The last cases run on a caller-built httpx2 client with its own
+``auth=``, following redirects or not, on each client kind.
 """
+
+from typing import TypeVar
 
 import httpx2
 import pytest
@@ -18,6 +22,7 @@ from tests.conftest import HttpMock, sent
 from tests.harness import HarnessRun
 from tests.request.support import (
     API,
+    CALLER_AUTHORIZATION,
     CALLER_BUILT,
     HARNESS,
     NUMMUS,
@@ -26,11 +31,20 @@ from tests.request.support import (
     PDF,
     REFUSAL,
     SYNTHETIC_AUTHORIZATION,
+    CountingAuth,
+    Make,
     assert_unchained,
+    caller_http,
+    close_http,
     run,
+    run_built,
 )
 
-pytestmark = [pytest.mark.unit, pytest.mark.parametrize("build", [HARNESS, OWN, CALLER_BUILT])]
+pytestmark = pytest.mark.unit
+
+ON_EACH_BUILD = pytest.mark.parametrize("build", [HARNESS, OWN, CALLER_BUILT])
+
+_T = TypeVar("_T")
 
 START = f"{API}/redirecting/"
 TARGET = f"{API}/redirected/"
@@ -73,6 +87,7 @@ REDIRECTS: list[tuple[Method, int, str, JSONValue]] = [
 ]
 
 
+@ON_EACH_BUILD
 @pytest.mark.parametrize("redirect", REDIRECTS, ids=lambda r: f"{r[0]}-{r[1]}")
 def test_a_redirect_is_followed_and_the_final_answer_returned(
     build: str,
@@ -92,6 +107,7 @@ def test_a_redirect_is_followed_and_the_final_answer_returned(
     assert sent(http.calls[1])[2] == final_body
 
 
+@ON_EACH_BUILD
 @pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE"])
 def test_a_redirect_ending_in_a_refusal_raises_naming_the_routines_own_url(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock, method: Method
@@ -109,6 +125,7 @@ def test_a_redirect_ending_in_a_refusal_raises_naming_the_routines_own_url(
 # A redirect to another host carries no Authorization there
 
 
+@ON_EACH_BUILD
 def test_a_redirect_to_another_host_drops_the_authorization_header(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock
 ):
@@ -125,6 +142,7 @@ def test_a_redirect_to_another_host_drops_the_authorization_header(
 # A 3xx without Location is refused; too many redirects fail to connect
 
 
+@ON_EACH_BUILD
 def test_a_redirect_without_location_is_refused_with_its_status(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock
 ):
@@ -137,6 +155,7 @@ def test_a_redirect_without_location_is_refused_with_its_status(
     assert len(http.calls) == 1
 
 
+@ON_EACH_BUILD
 def test_a_redirect_loop_raises_connection_failed(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock
 ):
@@ -155,6 +174,7 @@ def test_a_redirect_loop_raises_connection_failed(
 # A redirect hop that can't connect follows a sent request, so it isn't marked unsent
 
 
+@ON_EACH_BUILD
 def test_a_redirect_hop_that_never_connected_is_not_marked_unsent(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock
 ):
@@ -171,6 +191,7 @@ def test_a_redirect_hop_that_never_connected_is_not_marked_unsent(
 # A document redirected to a storage host returns that host's bytes
 
 
+@ON_EACH_BUILD
 def test_a_document_redirected_to_another_host_returns_its_bytes_without_authorization(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock
 ):
@@ -214,6 +235,7 @@ OFF_ROBINHOOD: list[tuple[Method, int, str]] = [
 ]
 
 
+@ON_EACH_BUILD
 @pytest.mark.parametrize("redirect", OFF_ROBINHOOD, ids=lambda r: f"{r[0]}-{r[1]}-{r[2]}")
 def test_a_body_redirect_off_robinhood_is_refused_and_nothing_is_sent_there(
     build: str,
@@ -233,6 +255,7 @@ def test_a_body_redirect_off_robinhood_is_refused_and_nothing_is_sent_there(
     assert [sent(call)[:2] for call in http.calls] == [(method, START)]
 
 
+@ON_EACH_BUILD
 def test_a_body_redirect_to_a_robinhood_host_on_another_port_is_refused(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock
 ):
@@ -247,6 +270,7 @@ def test_a_body_redirect_to_a_robinhood_host_on_another_port_is_refused(
     assert [sent(call)[:2] for call in http.calls] == [("POST", START)]
 
 
+@ON_EACH_BUILD
 def test_a_refused_body_redirect_of_a_post_noting_outcome_carries_the_note(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock
 ):
@@ -264,6 +288,7 @@ def test_a_refused_body_redirect_of_a_post_noting_outcome_carries_the_note(
     assert [sent(call)[:2] for call in http.calls] == [("POST", START)]
 
 
+@ON_EACH_BUILD
 @pytest.mark.parametrize("status", [301, 302, 303])
 def test_a_post_turned_into_a_get_by_a_301_302_or_303_still_goes_to_another_host(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock, status: int
@@ -279,6 +304,7 @@ def test_a_post_turned_into_a_get_by_a_301_302_or_303_still_goes_to_another_host
 # A chain that would come back to Robinhood after another host
 
 
+@ON_EACH_BUILD
 def test_a_body_redirect_that_would_return_to_robinhood_never_leaves_it(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock
 ):
@@ -293,6 +319,7 @@ def test_a_body_redirect_that_would_return_to_robinhood_never_leaves_it(
     assert [sent(call)[:2] for call in http.calls] == [("POST", START)]
 
 
+@ON_EACH_BUILD
 def test_a_get_chain_through_another_host_carries_no_authorization_after_leaving(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock
 ):
@@ -309,6 +336,7 @@ def test_a_get_chain_through_another_host_carries_no_authorization_after_leaving
     assert "Authorization" not in back
 
 
+@ON_EACH_BUILD
 def test_a_body_redirect_to_another_robinhood_host_then_off_it_is_refused_at_the_second_hop(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock
 ):
@@ -325,3 +353,97 @@ def test_a_body_redirect_to_another_robinhood_host_then_off_it_is_refused_at_the
         ("POST", START, PAYLOAD),
         ("POST", nummus, PAYLOAD),
     ]
+
+
+# A caller's httpx2 client with its own auth: the auth runs for the first send only, so no hop
+# is sent with it, whether that client follows redirects itself or the path does. A hop keeps
+# the Authorization of the send before it for the same origin and drops it for another.
+
+CALLER_FOLLOWS = pytest.mark.parametrize(
+    "follows", [False, True], ids=["caller-not-following", "caller-following"]
+)
+
+
+def on_a_caller_client_with_auth(kind: str, make: Make[_T], *, follows: bool) -> tuple[_T, int]:
+    """Run ``make``'s routine on a caller-built httpx2 client with a ``CountingAuth``.
+
+    Returns:
+        The routine's result and the number of times the auth flow ran.
+    """
+    auth = CountingAuth()
+    http_client = caller_http(kind, auth=auth, follow_redirects=follows)
+    try:
+        result = run_built(kind, make, own=False, http_client=http_client)
+    finally:
+        close_http(http_client)
+    return result, auth.runs
+
+
+@CALLER_FOLLOWS
+def test_a_caller_auth_runs_once_and_its_authorization_never_reaches_another_host(
+    client: Client, harness_run: HarnessRun, http: HttpMock, follows: bool
+):
+    http.get(START, status=302, headers={"Location": ELSEWHERE})
+    http.get(ELSEWHERE, json={"elsewhere": True})
+
+    result, runs = on_a_caller_client_with_auth(harness_run.kind, asking("GET"), follows=follows)
+
+    assert result == {"elsewhere": True}
+    assert [str(call.request.url) for call in http.calls] == [START, ELSEWHERE]
+    first, hop = (call.request.headers for call in http.calls)
+    assert first["Authorization"] == CALLER_AUTHORIZATION
+    assert "Authorization" not in hop
+    assert runs == 1
+
+
+@CALLER_FOLLOWS
+def test_a_document_on_another_host_gets_no_caller_authorization(
+    client: Client, harness_run: HarnessRun, http: HttpMock, follows: bool
+):
+    http.get(START, status=302, headers={"Location": ELSEWHERE})
+    http.get(ELSEWHERE, body=PDF, headers={"Content-Type": "application/pdf"})
+
+    result, runs = on_a_caller_client_with_auth(harness_run.kind, document(), follows=follows)
+
+    assert result == PDF
+    assert [str(call.request.url) for call in http.calls] == [START, ELSEWHERE]
+    first, hop = (call.request.headers for call in http.calls)
+    assert first["Authorization"] == CALLER_AUTHORIZATION
+    assert "Authorization" not in hop
+    assert runs == 1
+
+
+@CALLER_FOLLOWS
+def test_a_same_host_redirect_keeps_the_caller_authorization_from_one_auth_run(
+    client: Client, harness_run: HarnessRun, http: HttpMock, follows: bool
+):
+    http.get(START, status=302, headers={"Location": TARGET})
+    http.get(TARGET, json={"final": True})
+
+    result, runs = on_a_caller_client_with_auth(harness_run.kind, asking("GET"), follows=follows)
+
+    assert result == {"final": True}
+    assert [str(call.request.url) for call in http.calls] == [START, TARGET]
+    first, hop = (call.request.headers for call in http.calls)
+    assert first["Authorization"] == CALLER_AUTHORIZATION
+    assert hop["Authorization"] == CALLER_AUTHORIZATION
+    assert runs == 1
+
+
+@CALLER_FOLLOWS
+def test_a_chain_leaving_robinhood_and_back_carries_no_caller_authorization_after_leaving(
+    client: Client, harness_run: HarnessRun, http: HttpMock, follows: bool
+):
+    http.get(START, status=302, headers={"Location": FOREIGN})
+    http.get(FOREIGN, status=302, headers={"Location": TARGET})
+    http.get(TARGET, json={"final": True})
+
+    result, runs = on_a_caller_client_with_auth(harness_run.kind, asking("GET"), follows=follows)
+
+    assert result == {"final": True}
+    assert [str(call.request.url) for call in http.calls] == [START, FOREIGN, TARGET]
+    first, foreign, back = (call.request.headers for call in http.calls)
+    assert first["Authorization"] == CALLER_AUTHORIZATION
+    assert "Authorization" not in foreign
+    assert "Authorization" not in back
+    assert runs == 1

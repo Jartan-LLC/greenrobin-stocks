@@ -289,9 +289,17 @@ def assert_not_logged_instead(caplog: pytest.LogCaptureFixture) -> None:
 
 # Crypto orders. The URL is written out here, apart from placement.py's.
 ORDERS_URL = f"{NUMMUS}/orders/"
-# The note a failed order POST carries and every order docstring quotes, built from the
-# library's clause as post_noting_outcome writes it, so no copy can drift from it.
-PLACED_NOTE = f"{PLACED_OUTCOME[:1].upper()}{PLACED_OUTCOME[1:]}."
+
+
+def placed_note(ref_id: str) -> str:
+    """The note a failed order POST sent with ``ref_id`` carries.
+
+    Every order docstring quotes it with ``<ref_id>`` for the id. It is built from the library's
+    clause as ``noting_outcome`` writes it, so no copy can drift from it.
+    """
+    return f"{PLACED_OUTCOME[:1].upper()}{PLACED_OUTCOME[1:]}; its ref_id is {ref_id}."
+
+
 # A synthetic DOGE pair's increments, as Robinhood writes them, chosen so a
 # sub-$1 quote of 0.05555555 is off the price increment and a by-dollar quantity rounds.
 PRICE_INCREMENT = "0.000001000000000000"

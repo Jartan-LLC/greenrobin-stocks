@@ -67,7 +67,7 @@ def test_the_default_accounts_item_is_returned_after_the_listing(
     answer_listing(http, listing())
     answer(http, {"results": unified_items()})
 
-    account = client.load_phoenix_account()
+    account = client.load_unified_account()
 
     assert isinstance(account, UnifiedAccount)
     assert account.account_number == FIRST
@@ -79,7 +79,7 @@ def test_a_named_accounts_item_is_returned(client: Client, http: HttpMock):
     answer_listing(http, accounts())
     answer(http, {"results": unified_items()})
 
-    account = client.load_phoenix_account(account_number=SECOND)
+    account = client.load_unified_account(account_number=SECOND)
 
     assert account.account_number == SECOND
     assert account.raw == unified_items()[1]
@@ -99,7 +99,7 @@ def test_a_lettered_number_matches_its_item_ignoring_letter_case(
     answer_listing(http, lettered())
     answer(http, {"results": [first, edited(second, account_number=spelled)]})
 
-    account = client.load_phoenix_account(account_number=given)
+    account = client.load_unified_account(account_number=given)
 
     assert account.account_number == spelled
     assert sent(http) == [LISTING_REQUEST, UNIFIED_REQUEST]
@@ -114,7 +114,7 @@ def test_an_unlisted_number_raises_value_error_with_no_bonfire_request(
     answer_listing(http, accounts())
 
     with pytest.raises(ValueError, match=r"^account_number isn't one of the accounts") as raised:
-        client.load_phoenix_account(account_number="900000009")
+        client.load_unified_account(account_number="900000009")
 
     assert "900000009" not in str(raised.value)
     assert sent(http) == [LISTING_REQUEST]
@@ -125,7 +125,7 @@ def test_a_refused_number_raises_and_sends_nothing(
     client: Client, http: HttpMock, value: Any, error: type[Exception]
 ):
     with pytest.raises(error, match=r"^account_number must be "):
-        client.load_phoenix_account(account_number=value)
+        client.load_unified_account(account_number=value)
 
     assert http.calls == []
 
@@ -140,7 +140,7 @@ def test_no_single_default_raises_with_no_bonfire_request(
     answer_listing(http, marked(*markers))
 
     with pytest.raises(DefaultAccountError):
-        client.load_phoenix_account()
+        client.load_unified_account()
 
     assert sent(http) == [LISTING_REQUEST]
 
@@ -177,7 +177,7 @@ def test_an_answer_without_one_item_for_the_account_raises(
     answer(http, payload)
 
     with pytest.raises(UnexpectedResponseError) as raised:
-        client.load_phoenix_account()
+        client.load_unified_account()
 
     assert detail in str(raised.value)
     assert raised.value.body == payload
@@ -201,7 +201,7 @@ def test_two_items_for_a_lettered_account_in_either_case_raise(client: Client, h
     )
 
     with pytest.raises(UnexpectedResponseError, match="holds several items") as raised:
-        client.load_phoenix_account(account_number=LETTERED)
+        client.load_unified_account(account_number=LETTERED)
 
     assert_names_no_account(raised.value)
 
@@ -224,7 +224,7 @@ def test_an_item_whose_number_cant_be_read_raises_even_beside_the_asked_one(
     answer(http, {"results": [unified_items()[0], entry]})
 
     with pytest.raises(UnreadableFieldError) as raised:
-        client.load_phoenix_account()
+        client.load_unified_account()
 
     assert str(raised.value).startswith(message)
     assert sent(http) == [LISTING_REQUEST, UNIFIED_REQUEST]
@@ -235,6 +235,6 @@ def test_an_item_with_no_number_is_another_accounts(client: Client, http: HttpMo
     answer_listing(http, accounts())
     answer(http, {"results": [edited(second, account_number=None), first]})
 
-    account = client.load_phoenix_account()
+    account = client.load_unified_account()
 
     assert account.account_number == FIRST

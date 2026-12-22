@@ -39,7 +39,7 @@ from greenrobin_stocks._crypto.order_errors import (
 )
 from greenrobin_stocks._models.base import declared_fields
 from tests.conftest import HttpMock
-from tests.crypto.support import DOGE_PAIR_ID, LIVE_READ_ORDER_FIELDS, PLACED_NOTE, on_client
+from tests.crypto.support import DOGE_PAIR_ID, LIVE_READ_ORDER_FIELDS, on_client, placed_note
 from tests.docstring_raises import entries, raised
 
 pytestmark = pytest.mark.unit
@@ -54,6 +54,7 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
             ("symbol", POSITIONAL, EMPTY),
             ("quantity", POSITIONAL, EMPTY),
             ("time_in_force", KEYWORD, "gtc"),
+            ("ref_id", KEYWORD, None),
         ]
         for side in ("buy", "sell")
     },
@@ -62,6 +63,7 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
             ("symbol", POSITIONAL, EMPTY),
             ("amount_in_dollars", POSITIONAL, EMPTY),
             ("time_in_force", KEYWORD, "gtc"),
+            ("ref_id", KEYWORD, None),
         ]
         for side in ("buy", "sell")
     },
@@ -71,6 +73,7 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
             ("quantity", POSITIONAL, EMPTY),
             ("limit_price", POSITIONAL, EMPTY),
             ("time_in_force", KEYWORD, "gtc"),
+            ("ref_id", KEYWORD, None),
         ]
         for side in ("buy", "sell")
     },
@@ -80,6 +83,7 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
             ("amount_in_dollars", POSITIONAL, EMPTY),
             ("limit_price", POSITIONAL, EMPTY),
             ("time_in_force", KEYWORD, "gtc"),
+            ("ref_id", KEYWORD, None),
         ]
         for side in ("buy", "sell")
     },
@@ -90,6 +94,7 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
         ("amount_in", KEYWORD, "quantity"),
         ("limit_price", KEYWORD, None),
         ("time_in_force", KEYWORD, "gtc"),
+        ("ref_id", KEYWORD, None),
     ],
 }
 METHODS = tuple(SIGNATURES)
@@ -149,9 +154,9 @@ MAY_HAVE_BEEN_PLACED = {
     ),
     "RequestFailedError": (
         "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or "
-        f'a dropped connection, carries the note "{PLACED_NOTE}" in ``__notes__``; a 4xx '
-        "refusal other than a 408 or 409 and a POST never sent, such as a refused connection, "
-        "carry none."
+        f'a dropped connection, carries the note "{placed_note("<ref_id>")}" in ``__notes__``, '
+        "and its ``ref_id`` holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and "
+        "a POST never sent, such as a refused connection, carry neither."
     ),
 }
 

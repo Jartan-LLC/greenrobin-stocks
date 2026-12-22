@@ -1,17 +1,18 @@
 """The transfer and unlink routines, each one checked POST through the request path.
 
 Every check of an argument runs before the routine's first effect, so a refused argument
-sends nothing. Neither routine logs or remembers anything. Each sends its POST through
-``post_noting_outcome``, whose docstring says which failures get a note. A transfer reads its
-success reply with ``_bank_record``, which raises for one with no body; an unlink reads its reply
-with ``record_of_reply``, which returns ``None`` for one. ``check_transfer_account``
-reads the account listing before every transfer, and a transfer's reply naming another account
-than the one sent raises (``_bank_records.names_another_account``).
+sends nothing. Neither routine logs or remembers anything. A transfer sends its POST through
+``post_with_ref_id``, which carries its ``ref_id`` on every error the transfer may have been
+made after, and an unlink through ``post_noting_outcome``; their docstrings say which failures
+get a note. A transfer reads its success reply with ``_bank_record``, which raises for one with
+no body; an unlink reads its reply with ``record_of_reply``, which returns ``None`` for one.
+``check_transfer_account`` reads the account listing before every transfer, and a transfer's
+reply naming another account than the one sent raises
+(``_bank_records.names_another_account``).
 """
 
 from collections.abc import Mapping, Sequence
 from typing import Literal, TypeVar
-from uuid import uuid4
 
 from greenrobin_stocks._accounts import (
     DefaultAccountError,
@@ -38,16 +39,19 @@ from greenrobin_stocks._banking._bank_records import (
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._models.base import build
+from greenrobin_stocks._orders.ids import check_ref_id
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import (
     Answer,
     post_noting_outcome,
+    post_with_ref_id,
     reply_record,
     unreadable_reply,
 )
 
 # Each outcome is a lowercase clause with no full stop: ``post_noting_outcome`` capitalises it
-# and adds one for its note, and ``reply_record`` puts it after a semicolon.
+# and adds one for its note, and ``reply_record`` puts it after a semicolon. A transfer's is
+# extended with its ``ref_id`` by ``post_with_ref_id``.
 TRANSFER_OUTCOME = "the transfer may have been made: read the bank transfers before trying again"
 UNLINK_OUTCOME = (
     "the account may have been unlinked: read the linked bank accounts before trying again"
@@ -164,13 +168,14 @@ def refuse_other_than_default(entries: Sequence[JSONValue], chosen: Sequence[JSO
         raise ValueError(NOT_DEFAULT_MESSAGE)
 
 
-def transfer(
+def transfer(  # noqa: PLR0913 -- the transfer's arguments, each a keyword a method passes
     state: ClientState,
     ach_relationship: object,
     amount: object,
     direction: Direction,
     *,
     account_number: object = None,
+    ref_id: object = None,
 ) -> Routine[BankTransfer]:
     """Send one deposit or withdrawal and return the record Robinhood sends back.
 
@@ -182,28 +187,31 @@ def transfer(
         account_number: The brokerage account's number, which must name the default
             account, or ``None`` for the default account; the default's number is sent as
             ``account_id`` once the listing shows it isn't an IRA.
+        ref_id: The ``ref_id`` to send, or ``None`` to send a fresh UUID4; resolved by
+            ``check_ref_id`` before the listing read.
 
     Returns:
         The transfer.
 
     Raises:
-        TypeError: ``ach_relationship``, ``amount`` or ``account_number`` is of a type its
-            check refuses; nothing is sent.
-        ValueError: The value of ``ach_relationship``, ``amount`` or ``account_number`` is
-            refused, with nothing sent; or, after the listing read, as
+        TypeError: ``ach_relationship``, ``amount``, ``account_number`` or ``ref_id`` is of a
+            type its check refuses; nothing is sent.
+        ValueError: The value of ``ach_relationship``, ``amount``, ``account_number`` or
+            ``ref_id`` is refused, with nothing sent; or, after the listing read, as
             ``check_transfer_account`` raises it.
         DefaultAccountError: As ``check_transfer_account`` raises it.
         UnreadableFieldError: As ``check_transfer_account`` raises it.
         RequestFailedError: The POST failed; one Robinhood may have acted on carries the
-            note ``post_noting_outcome`` adds. A failed listing read raises the request
-            path's own, with no note.
+            note ``post_with_ref_id`` adds, naming the ``ref_id`` sent, and that ``ref_id``.
+            A failed listing read raises the request path's own, with neither.
         UnexpectedResponseError: A page of the account listing isn't a page of results, or
             links off Robinhood's hosts; or the success reply has no body, isn't a JSON object,
             holds a value a field can't read, has no id, or names an account other than the one
             sent (its ``account_id``, or the account segment of its ``account`` URL as sent,
             ASCII letter case ignored; a null or absent value names none, and any other value
             that isn't an ASCII string counts as another),
-            and its detail says the transfer may have been made.
+            and its detail says the transfer may have been made, naming the ``ref_id`` sent,
+            which it also carries.
     """
     relationship = check_relationship_url(ach_relationship)
     value = check_amount(amount)
@@ -212,22 +220,33 @@ def transfer(
         "amount": plain_decimal(value),
         "direction": direction,
         "ach_relationship": relationship,
-        "ref_id": str(uuid4()),
+        "ref_id": check_ref_id(ref_id),
     }
     form["account_id"] = yield from check_transfer_account(state, number)
-    answer = yield from post_noting_outcome(
-        state, TRANSFERS_URL, data=form, outcome=TRANSFER_OUTCOME
-    )
-    record = _bank_record(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)
-    if _names_another_bank_account(record.raw, form["account_id"]):
-        raise unreadable_reply(
-            answer,
-            url=TRANSFERS_URL,
-            record="a BankTransfer",
-            reason=ANOTHER_ACCOUNT_REASON,
+    sent_account = form["account_id"]
+
+    def read(answer: Answer, outcome: str) -> BankTransfer:
+        record = _bank_record(BankTransfer, answer, url=TRANSFERS_URL, outcome=outcome)
+        if _names_another_bank_account(record.raw, sent_account):
+            raise unreadable_reply(
+                answer,
+                url=TRANSFERS_URL,
+                record="a BankTransfer",
+                reason=ANOTHER_ACCOUNT_REASON,
+                outcome=outcome,
+            )
+        return record
+
+    return (
+        yield from post_with_ref_id(
+            state,
+            TRANSFERS_URL,
+            data=form,
+            ref_id=form["ref_id"],
             outcome=TRANSFER_OUTCOME,
+            reader=read,
         )
-    return record
+    )
 
 
 def _names_another_bank_account(raw: Mapping[str, JSONValue], sent: str) -> bool:

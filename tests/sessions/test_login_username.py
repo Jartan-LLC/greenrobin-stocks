@@ -60,7 +60,7 @@ def session_file(session_dir: Path) -> Path:
 
 @pytest.fixture
 def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]:
-    return support.clients_with(session_path=session_dir)
+    return support.clients_with(session_dir=session_dir)
 
 
 def stored(session_file: Path) -> dict[str, object]:
@@ -147,7 +147,8 @@ def test_a_login_given_another_username_raises_sends_nothing_and_leaves_the_file
     message = str(error)
     assert str(session_file) in message
     assert "session_name" in message
-    assert "session_path" in message
+    assert "session_dir" in message
+    assert message.endswith("with a different session_name or session_dir")
     assert USERNAME not in message
     assert other not in message
 

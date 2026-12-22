@@ -165,7 +165,8 @@ def test_a_refused_later_request_raises_and_sends_no_more(
 ):
     asked = symbols(250)
     answer_all(read, http, asked[:100])
-    body = {"type": "validation_error", "errors": [{"attr": "symbol", "detail": "synthetic"}]}
+    # A refusal that isn't about an unknown symbol: no error on ``symbol``
+    body = {"type": "validation_error", "errors": [{"attr": "side", "detail": "synthetic"}]}
     http.get(read.url, query={"symbol": asked[100:200]}, status=400, json=body)
     answer_all(read, http, asked[200:])
 

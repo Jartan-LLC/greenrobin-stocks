@@ -61,19 +61,19 @@ PICKS = [
     pytest.param(
         {"venue_last_non_reg_trade_time": "2026-01-02T15:59:58-05:00"},
         {},
-        "122.100000",
+        "121.000000",
         id="non-regular-earlier-other-offset",
     ),
     pytest.param(
         {"venue_last_non_reg_trade_time": "2026-01-02T20:59:59Z"},
         {},
-        "122.100000",
+        "121.000000",
         id="non-regular-same-time",
     ),
     pytest.param(
-        {"venue_last_non_reg_trade_time": None}, {}, "122.100000", id="non-regular-no-time"
+        {"venue_last_non_reg_trade_time": None}, {}, "121.000000", id="non-regular-no-time"
     ),
-    pytest.param({"venue_last_trade_time": None}, {}, "122.100000", id="regular-no-time"),
+    pytest.param({"venue_last_trade_time": None}, {}, "121.000000", id="regular-no-time"),
     pytest.param(
         {
             "venue_last_non_reg_trade_time": "2026-01-02T09:00:00Z",
@@ -83,7 +83,9 @@ PICKS = [
         "121.000000",
         id="non-regular-earlier-no-extended",
     ),
-    pytest.param({"last_non_reg_trade_price": None}, {}, "122.100000", id="extended"),
+    pytest.param(
+        {"last_non_reg_trade_price": None}, {}, "121.000000", id="last-over-untimed-extended"
+    ),
     pytest.param(
         {"last_non_reg_trade_price": "", "last_extended_hours_trade_price": None},
         {},
@@ -112,4 +114,75 @@ MISSING_FIELDS = [
     ),
     pytest.param({"ask_price": None}, {"price_type": "ask_price"}, "ask_price", id="no-ask"),
     pytest.param({"bid_price": ""}, {"price_type": "bid_price"}, "bid_price", id="no-bid"),
+]
+
+# get_latest_price's rule with its defaults, as the lookups and the holdings apply it: the five
+# trade fields of a quote, and the price picked. last_extended_hours_trade_price carries no time.
+LATEST_PRICE_RULE = [
+    pytest.param(
+        {
+            "last_trade_price": "121.00",
+            "venue_last_trade_time": "2026-01-02T20:59:59Z",
+            "last_non_reg_trade_price": "119.00",
+            "venue_last_non_reg_trade_time": "2026-01-02T09:00:00Z",
+            "last_extended_hours_trade_price": "118.00",
+        },
+        "121.00",
+        id="earlier-non-regular-and-untimed-beside-a-later-last-trade",
+    ),
+    pytest.param(
+        {
+            "last_trade_price": "121.00",
+            "venue_last_trade_time": "2026-01-02T20:59:59Z",
+            "last_non_reg_trade_price": None,
+            "venue_last_non_reg_trade_time": None,
+            "last_extended_hours_trade_price": "118.00",
+        },
+        "121.00",
+        id="last-trade-over-untimed",
+    ),
+    pytest.param(
+        {
+            "last_trade_price": None,
+            "venue_last_trade_time": None,
+            "last_non_reg_trade_price": None,
+            "venue_last_non_reg_trade_time": None,
+            "last_extended_hours_trade_price": "118.00",
+        },
+        "118.00",
+        id="only-untimed",
+    ),
+    pytest.param(
+        {
+            "last_trade_price": "121.00",
+            "venue_last_trade_time": "2026-01-02T20:59:59Z",
+            "last_non_reg_trade_price": "123.45",
+            "venue_last_non_reg_trade_time": "2026-01-03T01:00:00Z",
+            "last_extended_hours_trade_price": "118.00",
+        },
+        "123.45",
+        id="later-timed-non-regular",
+    ),
+    pytest.param(
+        {
+            "last_trade_price": "121.00",
+            "venue_last_trade_time": "2026-01-02T20:59:59Z",
+            "last_non_reg_trade_price": "120.50",
+            "venue_last_non_reg_trade_time": "2026-01-02T13:00:00Z",
+            "last_extended_hours_trade_price": "119.75",
+        },
+        "121.00",
+        id="earlier-timed-non-regular-with-untimed",
+    ),
+    pytest.param(
+        {
+            "last_trade_price": None,
+            "venue_last_trade_time": None,
+            "last_non_reg_trade_price": "120.00",
+            "venue_last_non_reg_trade_time": None,
+            "last_extended_hours_trade_price": "118.00",
+        },
+        "120.00",
+        id="no-last-trade-untimed-non-regular-and-untimed",
+    ),
 ]

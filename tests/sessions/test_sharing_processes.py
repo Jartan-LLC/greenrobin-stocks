@@ -241,7 +241,7 @@ def test_loads_see_a_whole_session_while_processes_rotate_it(
     endpoint.hold_samples()
     write_session(session_file, expires_in=1)
     reader = build_client(
-        bound_clients(session_path=session_dir)[0],
+        bound_clients(session_dir=session_dir)[0],
         handler=forwarding_handler(endpoint),
         logged_in=False,
     )
@@ -293,7 +293,7 @@ def test_a_token_login_in_another_process_makes_a_username_client_raise_at_renew
     endpoint = TokenEndpoint()
     write_session(session_file, username=USERNAME)
     client = build_client(
-        bound_clients(session_path=session_dir)[0], handler=endpoint.handle, logged_in=False
+        bound_clients(session_dir=session_dir)[0], handler=endpoint.handle, logged_in=False
     )
     client._state.set_clock(SystemClock())
     try:

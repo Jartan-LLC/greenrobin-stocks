@@ -5,14 +5,22 @@ chosen chance of profit compare as ``Decimal``s, both bounds included.
 """
 
 import datetime
+import re
 from decimal import Decimal
 from typing import Any, get_args
 
 import pytest
 
-from greenrobin_stocks import Client, ProfitabilityKeywords, UnreadableFieldError
-from greenrobin_stocks._options._quotes.profitability import _CHANCES, _KEYWORDS, TypeProfit
+from greenrobin_stocks import Client, OptionQuote, ProfitabilityKeywords, UnreadableFieldError
+from greenrobin_stocks._options._quotes.profitability import (
+    _CHANCES,
+    _HIGHEST_CHANCE,
+    _KEYWORDS,
+    _LOWEST_CHANCE,
+    TypeProfit,
+)
 from tests.conftest import HttpMock
+from tests.docstring_raises import entries
 from tests.options.quotes.fixtures import (
     OPTION_ID,
     answer_instrument,
@@ -131,23 +139,33 @@ def test_a_refused_bound_raises_naming_it_before_any_request(
     assert http.calls == []
 
 
-@pytest.mark.parametrize(
-    ("floor", "ceiling"),
-    [("0.6", "0.5"), ("1.5", None), (None, "-0.1")],
-    ids=["both", "floor-above-default-ceiling", "ceiling-below-default-floor"],
-)
+@pytest.mark.parametrize(("floor", "ceiling"), [("0.6", "0.5")], ids=["both"])
 def test_a_floor_above_the_ceiling_is_refused_before_any_request(
-    client: Client, http: HttpMock, floor: str | None, ceiling: str | None
+    client: Client, http: HttpMock, floor: str, ceiling: str
 ):
-    bounds = {"profit_floor": floor, "profit_ceiling": ceiling}
-
     with pytest.raises(
         ValueError,
         match=r"^find_options_by_specific_profitability\(\): "
         r"profit_floor must not be above profit_ceiling",
     ):
-        profitable(client, **{name: value for name, value in bounds.items() if value is not None})
+        profitable(client, profit_floor=floor, profit_ceiling=ceiling)
 
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("name", ["profit_floor", "profit_ceiling"])
+@pytest.mark.parametrize("value", ["-0.1", "1.5", 50, -3])
+def test_a_bound_outside_zero_to_one_is_refused_naming_it_before_any_request(
+    client: Client, http: HttpMock, name: str, value: object
+):
+    with pytest.raises(
+        ValueError,
+        match=rf"^find_options_by_specific_profitability\(\): {name} must be from "
+        rf"{_LOWEST_CHANCE} to {_HIGHEST_CHANCE}, not ",
+    ) as raised:
+        profitable(client, **{name: value})
+
+    assert str(raised.value).endswith(f"not {value}")
     assert http.calls == []
 
 
@@ -248,6 +266,35 @@ def test_strike_and_type_are_searched_when_given(client: Client, http: HttpMock)
 
     assert profitable(client, strike_price=Decimal("122.50"), option_type="PUT") == []
     assert sent(http)[1] == search_request(strike_price="122.50", type="put")
+
+
+# The stated scale
+
+# A range a docstring states, such as "a fraction from 0 to 1".
+STATED_RANGE = re.compile(r"\bfrom (-?\d+(?:\.\d+)?) to (-?\d+(?:\.\d+)?)\b")
+
+
+@pytest.mark.parametrize(
+    ("owner", "section", "name", "least"),
+    [
+        (ProfitabilityKeywords, "Attributes", "profit_floor", 1),
+        (ProfitabilityKeywords, "Attributes", "profit_ceiling", 1),
+        (Client.find_options_by_specific_profitability, "Args", "**options", 2),
+        (Client.find_options_by_specific_profitability, "Raises", "ValueError", 1),
+        (OptionQuote, "Attributes", "chance_of_profit_long", 1),
+        (OptionQuote, "Attributes", "chance_of_profit_short", 1),
+    ],
+    ids=lambda value: value if isinstance(value, str) else None,
+)
+def test_the_bounds_and_chances_are_documented_in_the_range_checked(
+    owner: Any, section: str, name: str, least: int
+):
+    stated = STATED_RANGE.findall(entries(owner, section)[name])
+
+    assert len(stated) >= least
+    assert all(
+        (Decimal(low), Decimal(high)) == (_LOWEST_CHANCE, _HIGHEST_CHANCE) for low, high in stated
+    )
 
 
 # Defaults

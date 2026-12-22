@@ -174,12 +174,12 @@ def test_the_captured_referrals_with_null_stock_fields_read_them_absent(
 
 
 def test_the_captured_device_page_reads_two_devices_after_one_get(client: Client, http: HttpMock):
-    body = fixture("get_notifications")
+    body = fixture("get_notification_devices")
     assert body["next"] == ""
     records = body["results"]
     http.get(NOTIFICATION_DEVICES_URL, json=body)
 
-    devices = client.get_notifications()
+    devices = client.get_notification_devices()
 
     only_get(http, NOTIFICATION_DEVICES_URL)
     assert len(devices) == 2

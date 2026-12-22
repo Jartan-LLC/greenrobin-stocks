@@ -125,7 +125,7 @@ def logged_out(http: HttpMock, tmp_path: Path) -> Iterator[tuple[Client, Gate, i
         follow_redirects=True,
         timeout=None,
     )
-    client = Client(session_path=tmp_path / "tokens", http_client=http_client)
+    client = Client(session_dir=tmp_path / "tokens", http_client=http_client)
     try:
         yield client, gate, stdout
     finally:

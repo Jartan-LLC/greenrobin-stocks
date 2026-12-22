@@ -15,7 +15,7 @@ from greenrobin_stocks import (
     Client,
     IncompleteResponseError,
     LoginRequiredError,
-    NoTradableChainError,
+    NoTradableChain,
     OptionInstrument,
     OptionNotFoundError,
     OptionQuote,
@@ -363,20 +363,80 @@ def test_a_finder_results_raw_keeps_a_field_both_payloads_carry(
     assert dict(second.raw) == {"option": unquoted, "quote": None}
 
 
+def answer_chainless(http: HttpMock, symbol: str) -> None:
+    """Answer ``symbol``'s instrument lookup with a record that has no tradable chain."""
+    no_chain = instrument_page(symbol)
+    no_chain["results"][0]["tradable_chain_id"] = None
+    answer_instrument(http, symbol, json=no_chain)
+
+
 @pytest.mark.parametrize("name", FINDERS)
-def test_a_ticker_without_a_tradable_chain_fails_the_whole_call(
+def test_a_ticker_without_a_tradable_chain_is_marked_between_the_others(
     client: Client, http: HttpMock, name: str
 ):
+    filters = FINDERS[name][2]
+    aapl = [option(0), option(1)]
+    tsla = [option(2, "TSLA"), option(3, "TSLA")]
+    asked = [record["id"] for record in aapl + tsla]
     answer_instrument(http)
-    answer_search(http, page(option(0)), **FINDERS[name][2])
-    no_chain = instrument_page("MSFT")
-    no_chain["results"][0]["tradable_chain_id"] = None
-    answer_instrument(http, "MSFT", json=no_chain)
+    answer_search(http, page(*aapl), **filters)
+    answer_chainless(http, "MSFT")
+    answer_instrument(http, "TSLA")
+    answer_search(http, page(*tsla), "TSLA", **filters)
+    # Entries in reverse order, each with its own ask, so a quote paired with another
+    # ticker's option shows.
+    answer_market_data(
+        http,
+        asked,
+        json=batch(*(entry(i, ask_price=f"{n}.00") for n, i in reversed(list(enumerate(asked))))),
+    )
 
-    with pytest.raises(NoTradableChainError):
-        find(client, name, ["AAPL", "MSFT"])
+    results = find(client, name, ["AAPL", "msft ", "TSLA"])
 
-    assert market_data_requests(http) == []
+    assert ids_of(results) == [asked[0], asked[1], None, asked[2], asked[3]]
+    assert results[2] == NoTradableChain("MSFT")
+    quoted = [r for r in results if isinstance(r, QuotedOption)]
+    assert [r.quote.instrument_id if r.quote else None for r in quoted] == asked
+    assert [str(r.quote.ask_price) if r.quote else None for r in quoted] == [
+        "0.00",
+        "1.00",
+        "2.00",
+        "3.00",
+    ]
+    assert market_data_requests(http) == [[instrument_url(i) for i in asked]]
+    assert search_request("MSFT", **filters) not in sent(http)
+
+
+@pytest.mark.parametrize("name", FINDERS)
+def test_an_unknown_and_a_chainless_ticker_each_keep_their_place(
+    client: Client, http: HttpMock, name: str
+):
+    filters = FINDERS[name][2]
+    aapl, tsla = option(0), option(1, "TSLA")
+    answer_instrument(http)
+    answer_search(http, page(aapl), **filters)
+    answer_instrument(http, "ZZZZ", json=page())
+    answer_chainless(http, "MSFT")
+    answer_instrument(http, "TSLA")
+    answer_search(http, page(tsla), "TSLA", **filters)
+    answer_market_data(http, [aapl["id"], tsla["id"]])
+
+    results = find(client, name, ["AAPL", "ZZZZ", "MSFT", "TSLA"])
+
+    assert ids_of(results) == [aapl["id"], None, None, tsla["id"]]
+    assert results[1:3] == [UnknownSymbol("ZZZZ"), NoTradableChain("MSFT")]
+
+
+@pytest.mark.parametrize("name", FINDERS)
+def test_a_lone_chainless_ticker_gives_its_marker_and_no_market_data_request(
+    client: Client, http: HttpMock, name: str
+):
+    answer_chainless(http, "MSFT")
+
+    results = find(client, name, "MSFT")
+
+    assert results == [NoTradableChain("MSFT")]
+    assert sent(http) == [instrument_request("MSFT")]
 
 
 def test_a_failed_later_search_page_fails_the_whole_call(client: Client, http: HttpMock):

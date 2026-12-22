@@ -40,6 +40,7 @@ from tests.accounts.holdings.support import (
     synthetic_record,
 )
 from tests.conftest import HttpMock
+from tests.market_data.lookups.quotes_support import LATEST_PRICE_RULE
 from tests.support import REMOVED, edited
 
 pytestmark = pytest.mark.unit
@@ -526,7 +527,7 @@ def test_a_quote_without_a_trade_price_leaves_that_holding_unpriced(client: Clie
     assert result[second["symbol"]].price == Decimal("3.00")
 
 
-def test_without_an_overnight_trade_the_extended_hours_trade_is_the_price(
+def test_without_an_overnight_trade_the_last_trade_beats_the_untimed_extended_hours_trade(
     client: Client, http: HttpMock
 ):
     record = by_state("active")[0]
@@ -538,7 +539,17 @@ def test_without_an_overnight_trade_the_extended_hours_trade_is_the_price(
     )
     answer_one(http, [record], quotes=[quote])
 
-    assert client.build_holdings()[record["symbol"]].price == Decimal("2.00")
+    assert client.build_holdings()[record["symbol"]].price == Decimal("1.00")
+
+
+@pytest.mark.parametrize(("trades", "expected"), LATEST_PRICE_RULE)
+def test_the_holdings_price_follows_the_latest_price_rule(
+    client: Client, http: HttpMock, trades: Record, expected: str
+):
+    record = by_state("active")[0]
+    answer_one(http, [record], quotes=[edited(quote_for(record), **trades)])
+
+    assert client.build_holdings()[record["symbol"]].price == Decimal(expected)
 
 
 # An inactive instrument held in B, across every account

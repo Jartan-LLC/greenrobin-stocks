@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from workflow_text import MissingSectionError, find_line
+from workflow_text import MissingSectionError, find_line, job_block, top_block
 
 pytestmark = pytest.mark.unit
 
@@ -36,6 +36,7 @@ RELEASING = ROOT / "RELEASING.md"
 GOING_PUBLIC = ROOT / "GOING_PUBLIC.md"
 SCAFFOLD = ROOT / "docs" / "scaffold.md"
 RELEASE_YML = ROOT / ".github" / "workflows" / "release.yml"
+CI_YML = ROOT / ".github" / "workflows" / "ci.yml"
 OUTLINE = [
     "# Releasing",
     "## Cut a release",
@@ -316,6 +317,33 @@ def test_releasing_keeps_its_outline() -> None:
 @pytest.mark.parametrize(("heading", "last"), [("## Cut a release", 8), ("## After the tag", 5)])
 def test_a_cited_section_keeps_its_steps(heading: str, last: int) -> None:
     assert section_steps(numbered(RELEASING), heading) == list(range(1, last + 1))
+
+
+def step_lines(lines: Lines, heading: str, number: int) -> list[str]:
+    """Return a `RELEASING.md` section's step ``number``, up to its next numbered step."""
+    step: list[str] = []
+    for _, line in section(lines, heading, "RELEASING.md"):
+        if match := _STEP.match(line):
+            if step:
+                break
+            if int(match.group(1)) == number:
+                step.append(line)
+        elif step:
+            step.append(line)
+    return step
+
+
+def test_step_5_runs_the_wider_legs_on_the_commit_to_tag() -> None:
+    text = "\n".join(step_lines(numbered(RELEASING), "## Cut a release", 5))
+    for wanted in ("wider_legs=true", "headSha", "Wider legs (lowest", "advisory"):
+        assert wanted in text
+
+
+def test_ci_defines_the_input_and_leg_step_5_names() -> None:
+    assert "      wider_legs:" in top_block(CI_YML.name, "on")
+    wider = job_block(CI_YML.name, "wider")
+    assert "    name: Wider legs" in wider
+    assert "          - leg: lowest" in wider
 
 
 def test_no_section_rotates_a_stored_credential() -> None:
@@ -600,3 +628,140 @@ def test_a_releasing_citation_of_cut_a_release_s_last_step_plus_one_fails() -> N
     assert unresolved_citations("RELEASING.md", planted) == [
         f"RELEASING.md:{at + 1}: step {missing}: RELEASING.md's Cut a release has no step {missing}"
     ]
+
+
+LYCHEEIGNORE = ROOT / ".lycheeignore"
+_LYCHEE_STEP = re.compile(r"GOING_PUBLIC\.md step (\d+)")
+SWITCH = "Make the repository public"
+SCAN_PHRASES = (
+    "every ref",
+    "pull request heads",
+    "unreachable objects",
+    "secret patterns",
+    "account values",
+    "outside the repository",
+    "issues and pull requests",
+)
+
+
+def own_step_texts(lines: Lines) -> dict[int, str]:
+    """Return each ``### N.`` step's text, its heading to the next heading, with spaces collapsed.
+
+    Collapsing the whitespace lets a phrase wrapped across lines be found whole.
+    """
+    steps: dict[int, list[str]] = {}
+    current: list[str] | None = None
+    fenced = False
+    for _, line in lines:
+        if line.lstrip().startswith(_FENCE):
+            fenced = not fenced
+        elif not fenced and _HEADING.match(line):
+            match = _OWN_STEP.match(line)
+            current = steps.setdefault(int(match.group(1)), []) if match else None
+        if current is not None:
+            current.append(line)
+    return {number: " ".join(" ".join(text).split()) for number, text in steps.items()}
+
+
+def steps_holding(lines: Lines, phrase: str) -> list[int]:
+    """Return the numbers of the ``### N.`` steps whose text holds ``phrase``."""
+    return [number for number, text in own_step_texts(lines).items() if phrase in text]
+
+
+def step_holding(lines: Lines, phrase: str) -> int:
+    """Return the number of the one ``### N.`` step whose text holds ``phrase``."""
+    holding = steps_holding(lines, phrase)
+    assert len(holding) == 1, f"steps holding {phrase!r}: {holding}"
+    return holding[0]
+
+
+def step_titled(lines: Lines, title: str) -> int:
+    """Return the number of the ``### N.`` step headed ``title``."""
+    titled = [
+        int(match.group(1))
+        for _, line in lines
+        if (match := _OWN_STEP.match(line)) and line[match.end() :] == title
+    ]
+    assert len(titled) == 1, f"steps titled {title!r}: {titled}"
+    return titled[0]
+
+
+def tag_step(lines: Lines) -> int:
+    """Return the first ``### N.`` step citing Cut a release step 8, the tag push.
+
+    The optional steps after the release cite it too, for who may create a tag.
+    """
+    starts = [
+        (number, int(match.group(1))) for number, line in lines if (match := _OWN_STEP.match(line))
+    ]
+    citing = [
+        max(own for start, own in starts if start <= citation.line)
+        for citation in citations("GOING_PUBLIC.md", lines)
+        if citation.target == "RELEASING.md#cut-a-release" and 8 in citation.steps
+    ]
+    assert citing, "no step cites Cut a release step 8"
+    return min(citing)
+
+
+def test_the_scan_is_the_last_step_before_the_switch() -> None:
+    lines = numbered(GOING_PUBLIC)
+    scan = own_step_texts(lines)[step_titled(lines, SWITCH) - 1]
+    assert [phrase for phrase in SCAN_PHRASES if phrase not in scan] == []
+
+
+def test_both_names_are_held_before_the_switch() -> None:
+    lines = numbered(GOING_PUBLIC)
+    hold = step_holding(lines, "https://pypi.org/pypi/greenrobin-stocks/json")
+    text = own_step_texts(lines)[hold]
+    assert "https://test.pypi.org/pypi/greenrobin-stocks/json" in text
+    assert "--publish-url https://test.pypi.org/legacy/" in text
+    assert hold < step_titled(lines, SWITCH)
+
+
+def test_testpypi_s_publisher_is_added_to_the_existing_project() -> None:
+    lines = numbered(GOING_PUBLIC)
+    publisher = step_holding(lines, "| Environment name | `testpypi` |")
+    text = own_step_texts(lines)[publisher]
+    assert publisher > step_titled(lines, SWITCH)
+    assert "https://test.pypi.org/manage/projects/" in text
+    assert "pending publisher" not in text
+    assert "PyPI Project Name" not in text
+
+
+def test_the_pages_tag_rule_comes_between_the_switch_and_the_tag() -> None:
+    lines = numbered(GOING_PUBLIC)
+    rule = step_holding(lines, "environments/github-pages/deployment-branch-policies")
+    assert step_titled(lines, SWITCH) < rule < tag_step(lines)
+
+
+def test_the_docs_site_check_falls_between_the_tag_and_the_approval() -> None:
+    lines = numbered(GOING_PUBLIC)
+    check = step_holding(lines, "external-link-check.yml")
+    assert "gh run list --workflow pages.yml --branch v4.0.0" in own_step_texts(lines)[check]
+    assert tag_step(lines) < check < step_titled(lines, "Approve the `pypi` deployment")
+
+
+def test_after_the_tag_covers_the_pages_run() -> None:
+    lines = numbered(RELEASING)
+    after = section(lines, "## After the tag", "RELEASING.md")
+    first_step = next(index for index, (_, line) in enumerate(after) if _STEP.match(line))
+    opening = " ".join(line for _, line in after[:first_step])
+    failing = " ".join(line for _, line in section(lines, "### If a run fails", "RELEASING.md"))
+    policy = [
+        sentence
+        for sentence in _SENTENCE_END.split(" ".join(line for _, line in after))
+        if "`github-pages`" in sentence
+    ]
+    assert "`pages.yml`" in opening
+    assert "three runs" in " ".join(step_lines(lines, "## After the tag", 2))
+    assert "gh workflow run pages.yml --ref main" in failing
+    assert policy
+    assert all("`main`" in sentence and "`v*`" in sentence for sentence in policy)
+
+
+def test_the_lycheeignore_comment_names_the_step_that_removes_its_patterns() -> None:
+    # The step removes the comment with the patterns, so a file without it passes.
+    cited = [int(n) for n in _LYCHEE_STEP.findall(LYCHEEIGNORE.read_text(encoding="utf-8"))]
+    # The step that deletes GOING_PUBLIC.md names the file too, among the checks it removes.
+    removing = steps_holding(numbered(GOING_PUBLIC), "`.lycheeignore`")[0]
+    assert cited in ([], [removing])

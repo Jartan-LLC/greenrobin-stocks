@@ -104,7 +104,7 @@ def test_each_leg_gets_a_row_with_no_request_per_leg(
     register_history(
         http,
         [option_order(1, legs=two_legs)],
-        [option_order(2), option_order(3, state="cancelled")],
+        [option_order(2), option_order(3, state="cancelled", processed_quantity="0.00000")],
     )
 
     rows = read_csv(client.export_completed_option_orders(tmp_path, file_name="options"))
@@ -123,13 +123,128 @@ def test_a_filled_order_without_legs_writes_no_row(client: Client, http: HttpMoc
     assert read_csv(client.export_completed_option_orders(tmp_path)) == [OPTION_HEADER]
 
 
+# A final order with fills is written whatever its state, one row per leg
+
+
+@pytest.mark.parametrize("cancel_url", [REMOVED, None, ""], ids=["absent", "null", "empty"])
+def test_a_final_cancelled_order_with_fills_is_written(
+    client: Client, http: HttpMock, tmp_path: Path, cancel_url: Any
+):
+    partial = option_order(
+        2,
+        state="cancelled",
+        cancel_url=cancel_url,
+        quantity="3.00000",
+        processed_quantity="1.00000",
+    )
+    register_history(http, [option_order(1), partial])
+
+    rows = read_csv(client.export_completed_option_orders(tmp_path, file_name="options"))
+
+    assert rows[1:] == [
+        leg_row(option_order(1), option_leg()),
+        leg_row(partial, partial["legs"][0]),
+    ]
+    assert rows[2][7] == "3.00000"
+    assert rows[2][12] == "1.00000"
+
+
+def test_a_final_order_with_fills_in_two_legs_gets_a_row_per_leg(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    two_legs = [
+        option_leg(side="buy", strike_price="10.0000", option_type="call"),
+        option_leg(side="sell", strike_price="12.5000", expiration_date="2026-02-03"),
+    ]
+    partial = option_order(
+        1, state="cancelled", legs=two_legs, quantity="2.00000", processed_quantity="1.00000"
+    )
+    register_history(http, [partial])
+
+    rows = read_csv(client.export_completed_option_orders(tmp_path, file_name="options"))
+
+    assert rows[1:] == [leg_row(partial, leg) for leg in two_legs]
+    assert [row[2:5] for row in rows[1:]] == [
+        ["10.0000", "call", "buy"],
+        ["12.5000", "put", "sell"],
+    ]
+    assert [row[12] for row in rows[1:]] == ["1.00000", "1.00000"]
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        pytest.param({"processed_quantity": "0.00000"}, id="cancelled-no-fills"),
+        pytest.param({"processed_quantity": REMOVED}, id="cancelled-quantity-absent"),
+        pytest.param({"processed_quantity": None}, id="cancelled-quantity-null"),
+        pytest.param({"processed_quantity": ""}, id="cancelled-quantity-empty"),
+        pytest.param(
+            {
+                "state": "partially_filled",
+                "cancel_url": f"{OPTION_ORDERS_URL}0e7/cancel/",
+                "processed_quantity": "1.00000",
+            },
+            id="partly-filled-still-cancellable",
+        ),
+        # A cancellable order is passed over before its quantity is read.
+        pytest.param(
+            {
+                "state": "partially_filled",
+                "cancel_url": f"{OPTION_ORDERS_URL}0e7/cancel/",
+                "processed_quantity": "x",
+            },
+            id="cancellable-quantity-unreadable",
+        ),
+    ],
+)
+def test_an_order_without_fills_or_still_cancellable_is_not_written(
+    client: Client, http: HttpMock, tmp_path: Path, overrides: dict[str, Any]
+):
+    fields: dict[str, Any] = {"state": "cancelled", "cancel_url": None, **overrides}
+    left_out = option_order(2, **fields)
+    register_history(http, [option_order(1), left_out])
+
+    rows = read_csv(client.export_completed_option_orders(tmp_path, file_name="options"))
+
+    assert [row[0] for row in rows[1:]] == ["SYN1"]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        pytest.param(
+            {"processed_quantity": "x"},
+            r"^OptionOrder\.processed_quantity: expected a decimal number$",
+            id="processed_quantity",
+        ),
+        pytest.param(
+            {"cancel_url": 5}, r"^OptionOrder\.cancel_url: expected a string$", id="cancel_url"
+        ),
+    ],
+)
+def test_a_final_order_whose_deciding_field_cant_be_read_raises_with_no_file(
+    client: Client, http: HttpMock, tmp_path: Path, overrides: dict[str, Any], message: str
+):
+    unreadable = option_order(2, state="cancelled", **overrides)
+    register_history(http, [option_order(1), unreadable])
+
+    with pytest.raises(UnreadableFieldError, match=message) as raised:
+        client.export_completed_option_orders(tmp_path, file_name="options")
+
+    assert raised.value.model == "OptionOrder"
+    assert raised.value.path == next(iter(overrides))
+    assert files_under(tmp_path) == []
+
+
 # Only the orders written are read into models
 
 
 def test_an_unreadable_order_not_written_stops_nothing(
     client: Client, http: HttpMock, tmp_path: Path
 ):
-    unreadable = option_order(2, state="cancelled", legs=[option_leg(strike_price="x")])
+    unreadable = option_order(
+        2, state="cancelled", processed_quantity="0.00000", legs=[option_leg(strike_price="x")]
+    )
     register_history(http, [option_order(1), unreadable])
 
     rows = read_csv(client.export_completed_option_orders(tmp_path, file_name="options"))
@@ -282,9 +397,10 @@ def test_two_reads_answered_with_the_same_orders_raise_with_no_file(
 def test_an_order_not_written_of_another_account_stops_nothing(
     client: Client, http: HttpMock, tmp_path: Path
 ):
-    register_history(
-        http, [option_order(1), option_order(2, state="cancelled", account_number=ACCOUNT)]
+    not_written = option_order(
+        2, state="cancelled", processed_quantity="0.00000", account_number=ACCOUNT
     )
+    register_history(http, [option_order(1), not_written])
 
     rows = read_csv(client.export_completed_option_orders(tmp_path, file_name="options"))
 

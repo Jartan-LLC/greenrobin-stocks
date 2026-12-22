@@ -40,7 +40,7 @@ class SyncMethods(SyncCore):
         """Save the keys the client holds to a private key file, replacing it whole.
 
         By default the file sits beside the session file, in the directory
-        ``session_path`` names (``~/.tokens`` by default), named
+        ``session_dir`` names (``~/.tokens`` by default), named
         ``robinhood<session_name>.crypto-api-keys.json``. The file holds both keys, so
         keep it as private as the session file: never commit it or share it. After every
         write it is ``0600``, a directory the library creates for it is ``0700``, and a
@@ -49,12 +49,14 @@ class SyncMethods(SyncCore):
         old file whole.
 
         Args:
-            path: The file to write instead, used as given: a relative path is taken from
-                the working directory, and ``~`` isn't expanded.
+            path: The file to write instead. A leading ``~`` or ``~user`` names that home
+                directory; a path still relative is taken from the working directory.
 
         Raises:
             TypeError: ``path`` isn't a ``str``, an ``os.PathLike`` giving a ``str``, or
                 ``None``; nothing is written.
+            RuntimeError: ``path`` starts with a ``~`` or ``~user`` that can't be expanded
+                (no home directory, an unknown user); nothing is written.
             CryptoApiKeysMissingError: The client holds no keys; nothing is written.
             OSError: The file couldn't be written.
         """
@@ -72,12 +74,14 @@ class SyncMethods(SyncCore):
         ``0600``, as ``save_crypto_api_keys`` leaves it.
 
         Args:
-            path: The file to read instead, used as given: a relative path is taken from
-                the working directory, and ``~`` isn't expanded.
+            path: The file to read instead. A leading ``~`` or ``~user`` names that home
+                directory; a path still relative is taken from the working directory.
 
         Raises:
             TypeError: ``path`` isn't a ``str``, an ``os.PathLike`` giving a ``str``, or
                 ``None``.
+            RuntimeError: ``path`` starts with a ``~`` or ``~user`` that can't be expanded
+                (no home directory, an unknown user); nothing is read.
             FileNotFoundError: No file is at the path.
             ValueError: The file isn't a key file this library wrote, or holds a key that
                 can't be used; the message names the file and the key, never its value.
@@ -115,7 +119,7 @@ class AsyncMethods(AsyncCore):
         """Save the keys the client holds to a private key file, replacing it whole.
 
         By default the file sits beside the session file, in the directory
-        ``session_path`` names (``~/.tokens`` by default), named
+        ``session_dir`` names (``~/.tokens`` by default), named
         ``robinhood<session_name>.crypto-api-keys.json``. The file holds both keys, so
         keep it as private as the session file: never commit it or share it. After every
         write it is ``0600``, a directory the library creates for it is ``0700``, and a
@@ -124,12 +128,14 @@ class AsyncMethods(AsyncCore):
         old file whole.
 
         Args:
-            path: The file to write instead, used as given: a relative path is taken from
-                the working directory, and ``~`` isn't expanded.
+            path: The file to write instead. A leading ``~`` or ``~user`` names that home
+                directory; a path still relative is taken from the working directory.
 
         Raises:
             TypeError: ``path`` isn't a ``str``, an ``os.PathLike`` giving a ``str``, or
                 ``None``; nothing is written.
+            RuntimeError: ``path`` starts with a ``~`` or ``~user`` that can't be expanded
+                (no home directory, an unknown user); nothing is written.
             CryptoApiKeysMissingError: The client holds no keys; nothing is written.
             OSError: The file couldn't be written.
         """
@@ -147,12 +153,14 @@ class AsyncMethods(AsyncCore):
         ``0600``, as ``save_crypto_api_keys`` leaves it.
 
         Args:
-            path: The file to read instead, used as given: a relative path is taken from
-                the working directory, and ``~`` isn't expanded.
+            path: The file to read instead. A leading ``~`` or ``~user`` names that home
+                directory; a path still relative is taken from the working directory.
 
         Raises:
             TypeError: ``path`` isn't a ``str``, an ``os.PathLike`` giving a ``str``, or
                 ``None``.
+            RuntimeError: ``path`` starts with a ``~`` or ``~user`` that can't be expanded
+                (no home directory, an unknown user); nothing is read.
             FileNotFoundError: No file is at the path.
             ValueError: The file isn't a key file this library wrote, or holds a key that
                 can't be used; the message names the file and the key, never its value.

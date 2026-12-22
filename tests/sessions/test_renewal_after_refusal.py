@@ -61,7 +61,7 @@ def session_file(session_dir: Path) -> Path:
 
 @pytest.fixture
 def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]:
-    return renewal_support.bound_clients(session_path=session_dir)
+    return renewal_support.bound_clients(session_dir=session_dir)
 
 
 @pytest.fixture(autouse=True)
@@ -176,7 +176,7 @@ def test_a_401_to_an_older_pair_adds_no_refresh_to_the_next_call(
             sessions._set_current(Session(renewed, current.kind, current.session_file))
         return http.handle(request)
 
-    sync_cls, async_cls = renewal_support.bound_clients(session_path=session_dir)
+    sync_cls, async_cls = renewal_support.bound_clients(session_dir=session_dir)
     client = build_client(
         sync_cls if kind == "Client" else async_cls, handler=handler, logged_in=False
     )

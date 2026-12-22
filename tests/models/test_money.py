@@ -188,7 +188,7 @@ def test_the_unified_account_refuses_a_currency_id_that_isnt_a_uuid(client: Clie
     http.get(UNIFIED, json={"results": [edited(first, total_equity=total_equity), second]})
 
     with pytest.raises(UnreadableFieldError) as raised:
-        client.load_phoenix_account()
+        client.load_unified_account()
 
     assert_refused(raised, "UnifiedAccount.total_equity.currency_id")
 
@@ -198,7 +198,7 @@ def test_the_unified_account_reads_a_uuid_currency_id_as_money(client: Client, h
     answer_listing(http, accounts())
     http.get(UNIFIED, json={"results": [edited(first, total_equity=dict(SENT)), second]})
 
-    account = client.load_phoenix_account()
+    account = client.load_unified_account()
 
     assert_reads(account.total_equity, SENT)
 
@@ -323,7 +323,7 @@ def migration_passage(start: str, end: str) -> str:
 @pytest.mark.parametrize(
     ("start", "end"),
     [
-        pytest.param("- `rh.load_phoenix_account()`", "\n- ", id="load_phoenix_account"),
+        pytest.param("- `rh.load_unified_account()`", "\n- ", id="load_unified_account"),
         pytest.param("### Read the portfolio history from its points", "Find:", id="history"),
     ],
 )

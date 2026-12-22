@@ -17,12 +17,13 @@ from greenrobin_stocks._banking._bank_records import names_another_account
 from tests.banking.internal_transfers import support as internal
 from tests.banking.transfers.listing import listing_page, register_listing, the_post
 from tests.banking.transfers.support import (
-    ANOTHER_ACCOUNT,
-    MAY_HAVE_BEEN_MADE,
     RELATIONSHIP_URL,
     TRANSFER_NAMES,
     TRANSFERS_URL,
+    another_account,
     form,
+    made,
+    sent_ref_id,
     transfer,
     transfer_reply,
 )
@@ -142,6 +143,6 @@ def test_a_bank_transfer_reply_naming_a_non_ascii_fold_of_the_sent_number_raises
         200,
         reply,
     )
-    assert str(error) == ANOTHER_ACCOUNT
-    assert str(error).endswith(MAY_HAVE_BEEN_MADE)
+    assert str(error) == another_account(sent_ref_id(http))
+    assert str(error).endswith(made(sent_ref_id(http)))
     assert form(the_post(http))["account_id"] == FOLDABLE_NUMBER

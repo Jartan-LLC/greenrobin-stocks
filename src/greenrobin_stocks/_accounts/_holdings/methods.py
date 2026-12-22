@@ -34,7 +34,7 @@ class SyncMethods(SyncCore):
         Args:
             account_number: The account's number, or ``None`` for the default account.
             with_dividends: Whether to read the account's dividends, for each holding's
-                ``dividend_rate``, ``total_dividend`` and ``amount_paid_to_date``.
+                ``dividend_rate``, ``first_dividend_amount`` and ``amount_paid_to_date``.
 
         Returns:
             The holdings keyed by symbol, in position order, one per open position; a holding
@@ -44,7 +44,8 @@ class SyncMethods(SyncCore):
         Raises:
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            TypeError: ``account_number`` isn't a ``str``.
+            TypeError: ``account_number`` isn't a ``str``, or ``with_dividends`` isn't a
+                ``bool`` (``0`` and ``1`` included); nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
                 the listed accounts, or matches two of them only when letter case is ignored.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
@@ -89,7 +90,8 @@ class SyncMethods(SyncCore):
 
         Args:
             with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,
-                ``total_dividend`` and ``amount_paid_to_date`` from its own account's dividends.
+                ``first_dividend_amount`` and ``amount_paid_to_date`` from its own account's
+                dividends.
 
         Returns:
             Every account's holdings, each account's in position order, accounts in listing
@@ -97,6 +99,8 @@ class SyncMethods(SyncCore):
             holds an open position.
 
         Raises:
+            TypeError: ``with_dividends`` isn't a ``bool`` (``0`` and ``1`` included); nothing
+                is sent.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; or an answer doesn't match what was asked one to one, or two of one
                 account's open positions name one instrument, or a position or a portfolio read for
@@ -138,7 +142,7 @@ class AsyncMethods(AsyncCore):
         Args:
             account_number: The account's number, or ``None`` for the default account.
             with_dividends: Whether to read the account's dividends, for each holding's
-                ``dividend_rate``, ``total_dividend`` and ``amount_paid_to_date``.
+                ``dividend_rate``, ``first_dividend_amount`` and ``amount_paid_to_date``.
 
         Returns:
             The holdings keyed by symbol, in position order, one per open position; a holding
@@ -148,7 +152,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            TypeError: ``account_number`` isn't a ``str``.
+            TypeError: ``account_number`` isn't a ``str``, or ``with_dividends`` isn't a
+                ``bool`` (``0`` and ``1`` included); nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
                 the listed accounts, or matches two of them only when letter case is ignored.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
@@ -193,7 +198,8 @@ class AsyncMethods(AsyncCore):
 
         Args:
             with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,
-                ``total_dividend`` and ``amount_paid_to_date`` from its own account's dividends.
+                ``first_dividend_amount`` and ``amount_paid_to_date`` from its own account's
+                dividends.
 
         Returns:
             Every account's holdings, each account's in position order, accounts in listing
@@ -201,6 +207,8 @@ class AsyncMethods(AsyncCore):
             holds an open position.
 
         Raises:
+            TypeError: ``with_dividends`` isn't a ``bool`` (``0`` and ``1`` included); nothing
+                is sent.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; or an answer doesn't match what was asked one to one, or two of one
                 account's open positions name one instrument, or a position or a portfolio read for

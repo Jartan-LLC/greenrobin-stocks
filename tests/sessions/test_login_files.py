@@ -58,7 +58,7 @@ def session_dir(tmp_path: Path, session_levels: tuple[str, ...] | None) -> Path:
 
 @pytest.fixture
 def settings() -> dict[str, Any]:
-    """Constructor settings beside ``session_path``; a case parametrizes it to change them."""
+    """Constructor settings beside ``session_dir``; a case parametrizes it to change them."""
     return {}
 
 
@@ -67,7 +67,7 @@ def harness_clients(
     tmp_path: Path, session_levels: tuple[str, ...] | None, settings: dict[str, Any]
 ) -> tuple[type[Client], type[AsyncClient]]:
     path = None if session_levels is None else tmp_path.joinpath(*session_levels)
-    return support.clients_with(session_path=path, **settings)
+    return support.clients_with(session_dir=path, **settings)
 
 
 @pytest.fixture
@@ -165,7 +165,7 @@ def test_an_existing_directory_keeps_its_mode(
 
 @posix_modes
 @pytest.mark.parametrize("session_levels", [None])
-def test_without_a_session_path_the_file_is_in_home_tokens(
+def test_without_a_session_dir_the_file_is_in_home_tokens(
     logged_out_client: GuardedClient, http: HttpMock
 ) -> None:
     home = Path(os.environ["HOME"])
@@ -191,6 +191,37 @@ def test_the_login_writes_the_session_file_on_every_os(
     record = codec.decode(session_file.read_bytes())
     assert record is not None
     assert record.access_token == PLANTED_ACCESS_TOKEN
+
+
+# A session directory that names an existing file builds; storing on, login raises OSError
+
+
+@pytest.fixture
+def file_in_the_directory_s_place(session_dir: Path) -> bytes:
+    """A file where the session directory goes, made before the case's client is built."""
+    data = b"synthetic"
+    session_dir.write_bytes(data)
+    return data
+
+
+def test_a_session_directory_naming_a_file_builds_and_login_raises_sending_nothing(
+    file_in_the_directory_s_place: bytes,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_dir: Path,
+) -> None:
+    # GIVEN a client built with its session directory naming an existing file (the file fixture
+    # comes first among the case's arguments, so the file exists before the client is built)
+    http.post(TOKEN_URL, json=token_answer())
+
+    # WHEN it logs in with storing on, THEN the session file's lock can't be made
+    with pytest.raises(OSError):  # noqa: PT011 -- the OS picks the subclass
+        logged_out_client.login(USERNAME, PLANTED_PASSWORD)
+
+    # AND nothing was sent, the file is as it was, and the client is logged out
+    assert http.calls == []
+    assert session_dir.read_bytes() == file_in_the_directory_s_place
+    assert not logged_out_client.get_login_state().logged_in
 
 
 # Storing off leaves an existing file as it was and writes none

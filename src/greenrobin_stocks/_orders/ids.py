@@ -5,9 +5,13 @@ cancel check a caller's order id with :func:`check_order_id` before it goes into
 Every cancel-all judges an open order's id with :func:`is_order_id`, which raises nothing, in the
 shared run's ``_orders.cancel_all.sort_open_orders``, so no area's model decides what reaches a
 cancel's path.
+
+The stock, option and app crypto order methods and the bank deposit and withdrawal resolve the
+``ref_id`` their POST carries with :func:`check_ref_id`, before their first request.
 """
 
 import re
+import uuid
 
 # The characters an order id may hold, which keep it one path segment; the order ids Robinhood
 # has been seen to send are UUIDs, which fit. Anything else could end the id's path segment
@@ -61,5 +65,45 @@ def check_order_id(value: object) -> str:
         raise TypeError(msg)
     if not is_order_id(value):
         msg = "order_id must be one or more ASCII letters, digits or '-'"
+        raise ValueError(msg)
+    return value
+
+
+def check_ref_id(value: object) -> str:
+    """Resolve the ``ref_id`` an order's or a bank transfer's POST carries.
+
+    The caller's id must be a UUID written as ``str(uuid.uuid4())`` writes one: lower case,
+    with hyphens, nothing around it. ``None`` draws a fresh UUID4. Neither message holds the
+    value.
+
+    Args:
+        value: The caller's ``ref_id``, or ``None``.
+
+    Returns:
+        ``value``, unchanged, or a fresh UUID4 for ``None``.
+
+    Raises:
+        TypeError: ``value`` is neither ``None`` nor a ``str``.
+        ValueError: ``value`` is empty or isn't a UUID in lower case with hyphens, such as one
+            in upper case, without hyphens, in braces or with a ``urn:uuid:`` prefix.
+
+    >>> check_ref_id("1b4e28ba-2fa1-41d2-883f-0016d3cca427")
+    '1b4e28ba-2fa1-41d2-883f-0016d3cca427'
+    >>> check_ref_id("1B4E28BA-2FA1-41D2-883F-0016D3CCA427")
+    Traceback (most recent call last):
+    ...
+    ValueError: ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it
+    """
+    if value is None:
+        return str(uuid.uuid4())
+    if not isinstance(value, str):
+        msg = f"ref_id must be a str or None, not {type(value).__name__}"
+        raise TypeError(msg)
+    try:
+        canonical = str(uuid.UUID(value)) == value
+    except ValueError:
+        canonical = False
+    if not canonical:
+        msg = "ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it"
         raise ValueError(msg)
     return value

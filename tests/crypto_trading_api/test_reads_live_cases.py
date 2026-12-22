@@ -347,7 +347,7 @@ def refused_client(http: HttpMock, tmp_path: Path, clock: FakeClock) -> Client:
         reads.ESTIMATED_PRICE_PATH,
     ):
         http.get(OFFICIAL_HOST + path, status=401, body=REFUSED_TEXT)
-    base, _ = clients_in(session_path=str(tmp_path / "tokens"))
+    base, _ = clients_in(session_dir=str(tmp_path / "tokens"))
 
     class GuardedClient(base):
         def set_crypto_api_keys(self, api_key: str, private_key: str) -> None:

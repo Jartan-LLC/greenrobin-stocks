@@ -152,9 +152,9 @@ def test_a_relative_path_is_taken_from_the_working_directory(
     monkeypatch.chdir(tmp_path)
     logged_out_client.set_crypto_api_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
 
-    logged_out_client.save_crypto_api_keys(path="~/keys.json")
+    logged_out_client.save_crypto_api_keys(path="keys/keys.json")
 
-    assert saved(tmp_path / "~" / "keys.json") == file_of(FAKE_API_KEY, FAKE_PRIVATE_KEY)
+    assert saved(tmp_path / "keys" / "keys.json") == file_of(FAKE_API_KEY, FAKE_PRIVATE_KEY)
 
 
 @pytest.mark.parametrize(
@@ -272,7 +272,7 @@ def test_a_failed_write_leaves_the_old_file_whole_and_no_other(
 def test_a_file_saved_by_either_kind_loads_on_the_other(
     logged_out_client: Client, harness_run: HarnessRun, key_dir: Path, before: str
 ):
-    sync_cls, async_cls = clients_in(session_path=str(key_dir))
+    sync_cls, async_cls = clients_in(session_dir=str(key_dir))
     other = async_cls() if harness_run.kind == "Client" else sync_cls()
     try:
         finish(other.set_crypto_api_keys(OTHER_API_KEY, OTHER_PRIVATE_KEY))

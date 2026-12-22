@@ -11,10 +11,15 @@ A paginated read follows every ``next`` link and returns every page's results, o
 symbols go in requests of at most ``SYMBOLS_PER_REQUEST``, one after another, the ``symbol`` key
 repeated once per symbol in each path's query. Each request's results come back matched by their
 ``symbol`` field against the symbols it sent, and the call returns them in the order asked, one
-an answer leaves out marked ``UnknownSymbol`` in its place; a failure of any request raises for
-the whole call. Robinhood refuses the whole request for a symbol it doesn't list, and best bid/ask
-also for one it doesn't quote, rather than leave it out; the mark is there in case an answer
-leaves a symbol out anyway.
+an answer leaves out marked ``UnknownSymbol`` in its place.
+
+Robinhood refuses the whole request for a symbol it doesn't list, and best bid/ask also for one it
+doesn't quote, rather than leave it out: a 400 validation error on ``symbol``
+(``refuses_the_symbol``). The two public symbol reads then search that request (``_search``):
+each unknown symbol gets an ``UnknownSymbol`` entry and the others are read, every search request
+a signed GET of some of the refused request's symbols. Any other failure of any request, the
+search's included, raises for the whole call. ``trading_pairs_for_normalized_symbols``, the order
+path's pair read, doesn't search: it raises the 400.
 
 A list read raises ``UnexpectedResponseError`` for a page or answer with no ``results`` list, a
 ``next`` link off the official host or back to a page already read, or results it can't match to
@@ -24,11 +29,11 @@ reads a missing field as ``None``. ``_estimated_price`` also raises ``Incomplete
 for an estimate with no ``symbol``, ``side`` or ``quantity``. ``read_account_number`` reads the
 account answer itself, without a model, and checks its number, as its docstring says.
 
-``read_account_number`` and ``trading_pairs_for_normalized_symbols``, which other modules
-import, are in no ``__all__``.
+``read_account_number``, ``trading_pairs_for_normalized_symbols`` and ``refuses_the_symbol``,
+which other modules import, are in no ``__all__``.
 """
 
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from decimal import Decimal
 from typing import Literal, TypeAlias, TypeVar, cast, get_args
 from urllib.parse import urlencode
@@ -53,9 +58,16 @@ from greenrobin_stocks._market_data import (
 )
 from greenrobin_stocks._models.base import Model, build
 from greenrobin_stocks._orders.choices import check_choice
-from greenrobin_stocks._request import IncompleteResponseError, JSONValue, UnexpectedResponseError
+from greenrobin_stocks._request import (
+    IncompleteResponseError,
+    JSONValue,
+    RequestRefusedError,
+    UnexpectedResponseError,
+)
 
 _M = TypeVar("_M", bound=Model)
+# One request of a symbol read: its entries, matched to the symbols it sent, in their order.
+_Request: TypeAlias = Callable[[ClientState, Sequence[str]], Routine[list[_M | UnknownSymbol]]]
 
 ACCOUNT_PATH = "/api/v1/crypto/trading/accounts/"
 TRADING_PAIRS_PATH = "/api/v1/crypto/trading/trading_pairs/"
@@ -65,6 +77,10 @@ HOLDINGS_PATH = "/api/v2/crypto/trading/holdings/"
 SYMBOLS_PER_REQUEST = 100
 BEST_BID_ASK_PATH = "/api/v1/crypto/marketdata/best_bid_ask/"
 ESTIMATED_PRICE_PATH = "/api/v1/crypto/marketdata/estimated_price/"
+
+_BAD_REQUEST = 400
+# How best bid/ask's refusal names the symbol it refuses (the facts' answer).
+_INVALID_SYMBOL = "Invalid symbol: "
 
 # The single sides of the book an estimated price is asked for; v1's "both" isn't one.
 EstimateSide: TypeAlias = Literal["bid", "ask"]
@@ -122,6 +138,154 @@ def _by_symbol(
     return [found[symbol] if symbol in found else UnknownSymbol(symbol) for symbol in symbols]
 
 
+def _errors_on_symbol(error: RequestRefusedError) -> list[dict[str, object]]:
+    """The items of a 400 validation error's ``errors`` on ``symbol``; ``[]`` for any other."""
+    body = error.body
+    if error.status != _BAD_REQUEST or not isinstance(body, dict):
+        return []
+    report = cast("dict[str, object]", body)
+    errors = report.get("errors")
+    if report.get("type") != "validation_error" or not isinstance(errors, list):
+        return []
+    items = [
+        cast("dict[str, object]", item)
+        for item in cast("list[object]", errors)
+        if isinstance(item, dict)
+    ]
+    return [item for item in items if item.get("attr") == "symbol"]
+
+
+def refuses_the_symbol(error: RequestRefusedError) -> bool:
+    """Say whether a refusal is Robinhood's 400 validation error on the ``symbol`` sent.
+
+    Only the error's ``type`` and ``attr`` are read: Robinhood refuses a whole request this way
+    when a symbol it sent is unknown, and the pair read's detail doesn't say which.
+    """
+    return bool(_errors_on_symbol(error))
+
+
+def _named_symbol(error: RequestRefusedError, sent: Sequence[str]) -> str | None:
+    """The symbol best bid/ask's refusal names, when it is one ``sent``; else ``None``.
+
+    The detail is only compared with the symbols sent, so no other value of it is used.
+    """
+    refused = {_INVALID_SYMBOL + symbol: symbol for symbol in sent}
+    for item in _errors_on_symbol(error):
+        detail = item.get("detail")
+        if isinstance(detail, str) and detail in refused:
+            return refused[detail]
+    return None
+
+
+def _attempt(
+    read: _Request[_M], state: ClientState, symbols: Sequence[str]
+) -> Routine[list[_M | UnknownSymbol] | RequestRefusedError]:
+    """Send one request; return its refusal on ``symbol`` instead of raising it."""
+    try:
+        return (yield from read(state, symbols))
+    except RequestRefusedError as error:
+        if not refuses_the_symbol(error):
+            raise
+        return error
+
+
+def _find_one(
+    read: _Request[_M],
+    state: ClientState,
+    failing: Sequence[str],
+    entries: dict[str, _M | UnknownSymbol],
+) -> Routine[int]:
+    """Return the index of an unknown symbol in ``failing``, a request refused on ``symbol``.
+
+    Sends the first half of the symbols still in doubt, rounded up: refused, the unknown one is
+    in it; answered, its entries go in ``entries`` and the unknown one is in the other half,
+    which isn't sent. The last symbol in doubt is the unknown one.
+    """
+    start, end = 0, len(failing)
+    while end - start > 1:
+        middle = start + (end - start + 1) // 2
+        half = failing[start:middle]
+        answer = yield from _attempt(read, state, half)
+        if isinstance(answer, RequestRefusedError):
+            end = middle
+        else:
+            entries.update(zip(half, answer, strict=True))
+            start = middle
+    return start
+
+
+def _search(
+    read: _Request[_M],
+    state: ClientState,
+    refused: Sequence[str],
+    error: RequestRefusedError,
+    *,
+    names_the_symbol: bool,
+) -> Routine[dict[str, _M | UnknownSymbol]]:
+    """Read a request Robinhood refused on ``symbol``, giving each unknown symbol its entry.
+
+    An unknown symbol is the one the refusal names, when ``names_the_symbol`` and it names one
+    the request sent, or else the one ``_find_one`` finds. The symbols left (the others named, or
+    those after the one found) are sent again as one request, and a refusal of it on ``symbol``
+    is searched in turn. Any other refusal raises.
+
+    Returns:
+        Each symbol of ``refused`` mapped to its entry.
+    """
+    entries: dict[str, _M | UnknownSymbol] = {}
+    pending, refusal = refused, error
+    while True:
+        named = _named_symbol(refusal, pending) if names_the_symbol else None
+        if named is None:
+            index = yield from _find_one(read, state, pending, entries)
+            unknown, rest = pending[index], pending[index + 1 :]
+        else:
+            unknown, rest = named, [symbol for symbol in pending if symbol != named]
+        entries[unknown] = UnknownSymbol(unknown)
+        if not rest:
+            return entries
+        answer = yield from _attempt(read, state, rest)
+        if not isinstance(answer, RequestRefusedError):
+            entries.update(zip(rest, answer, strict=True))
+            return entries
+        pending, refusal = rest, answer
+
+
+def _read_symbols(
+    read: _Request[_M], state: ClientState, symbols: Sequence[str], *, names_the_symbol: bool
+) -> Routine[list[_M | UnknownSymbol]]:
+    """Read ``symbols`` in requests of at most ``SYMBOLS_PER_REQUEST``, searching a refused one."""
+    entries: list[_M | UnknownSymbol] = []
+    for chunk in _chunks(symbols):
+        answer = yield from _attempt(read, state, chunk)
+        if isinstance(answer, RequestRefusedError):
+            found = yield from _search(
+                read, state, chunk, answer, names_the_symbol=names_the_symbol
+            )
+            answer = [found[symbol] for symbol in chunk]
+        entries += answer
+    return entries
+
+
+def _pairs_request(
+    state: ClientState, symbols: Sequence[str]
+) -> Routine[list[CryptoApiTradingPair | UnknownSymbol]]:
+    """Read the pairs of ``symbols`` in one request, with its pages, matched in their order."""
+    path = f"{TRADING_PAIRS_PATH}?{_symbols_query(symbols)}"
+    items = yield from signed_pages(state, path)
+    return _by_symbol(symbols, items, CryptoApiTradingPair, path=TRADING_PAIRS_PATH, body=items)
+
+
+def _bid_ask_request(
+    state: ClientState, symbols: Sequence[str]
+) -> Routine[list[CryptoApiBidAsk | UnknownSymbol]]:
+    """Read the best bid and ask of ``symbols`` in one request, matched in their order."""
+    path = f"{BEST_BID_ASK_PATH}?{_symbols_query(symbols)}"
+    answer = yield from signed_request(state, "GET", path)
+    results = _results(answer, BEST_BID_ASK_PATH)
+    return _by_symbol(symbols, results, CryptoApiBidAsk, path=BEST_BID_ASK_PATH, body=answer)
+
+
 def trading_pairs_for_normalized_symbols(
     state: ClientState, symbols: Sequence[str]
 ) -> Routine[list[CryptoApiTradingPair | UnknownSymbol]]:
@@ -147,9 +311,7 @@ def trading_pairs_for_normalized_symbols(
     """
     pairs: list[CryptoApiTradingPair | UnknownSymbol] = []
     for chunk in _chunks(symbols):
-        path = f"{TRADING_PAIRS_PATH}?{_symbols_query(chunk)}"
-        items = yield from signed_pages(state, path)
-        pairs += _by_symbol(chunk, items, CryptoApiTradingPair, path=TRADING_PAIRS_PATH, body=items)
+        pairs += yield from _pairs_request(state, chunk)
     return pairs
 
 
@@ -192,7 +354,7 @@ def _trading_pairs_by_symbols(
     state: ClientState, input_symbols: object
 ) -> Routine[list[CryptoApiTradingPair | UnknownSymbol]]:
     symbols = normalize_symbols(input_symbols)
-    return (yield from trading_pairs_for_normalized_symbols(state, symbols))
+    return (yield from _read_symbols(_pairs_request, state, symbols, names_the_symbol=False))
 
 
 def _holdings(state: ClientState) -> Routine[list[CryptoApiHolding]]:
@@ -204,13 +366,8 @@ def _holdings(state: ClientState) -> Routine[list[CryptoApiHolding]]:
 def _best_bid_ask(
     state: ClientState, input_symbols: object
 ) -> Routine[list[CryptoApiBidAsk | UnknownSymbol]]:
-    quotes: list[CryptoApiBidAsk | UnknownSymbol] = []
-    for chunk in _chunks(normalize_symbols(input_symbols)):
-        path = f"{BEST_BID_ASK_PATH}?{_symbols_query(chunk)}"
-        answer = yield from signed_request(state, "GET", path)
-        results = _results(answer, BEST_BID_ASK_PATH)
-        quotes += _by_symbol(chunk, results, CryptoApiBidAsk, path=BEST_BID_ASK_PATH, body=answer)
-    return quotes
+    symbols = normalize_symbols(input_symbols)
+    return (yield from _read_symbols(_bid_ask_request, state, symbols, names_the_symbol=True))
 
 
 def _same_quantity(estimate: CryptoApiEstimatedPrice, quantity: Decimal) -> bool:
@@ -313,21 +470,27 @@ class SyncMethods(SyncCore):
         symbols go in requests of at most 100, one after another, each with all its pages,
         and the pairs come back in the order asked.
 
+        Robinhood refuses a whole request for a symbol it doesn't list, with a 400 validation
+        error on ``symbol`` that doesn't say which. The read then asks again for half of the
+        symbols in doubt until one is left, which it doesn't list, and asks once more for the
+        symbols after it. One such symbol costs at most log2 of the request's size, rounded
+        up, plus one more requests. Each search request is a signed GET retried as any other.
+
         Args:
             input_symbols: One pair symbol, or an iterable of them.
 
         Returns:
             One entry per distinct symbol, in the order first asked: its pair, or
-            ``UnknownSymbol`` when Robinhood's answer leaves it out. ``[]``, with nothing
-            sent, for an empty iterable.
+            ``UnknownSymbol`` for a symbol Robinhood doesn't list or its answer leaves out.
+            ``[]``, with nothing sent, for an empty iterable.
 
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused a page with another status, such as 400 for a
-                symbol it doesn't list.
+            RequestRefusedError: Robinhood refused a page with another status, or with a 400
+                that isn't a validation error on ``symbol``; no entries are returned.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host or repeats a page; or a result isn't
                 an object, or names no symbol, one its request didn't send, or one twice.
@@ -373,21 +536,27 @@ class SyncMethods(SyncCore):
         symbols go in requests of at most 100, one after another, and the prices come back in
         the order asked.
 
+        Robinhood refuses a whole request for a symbol it doesn't list, with a 400 validation
+        error on ``symbol`` naming it. The read then asks again for the other symbols, once
+        per symbol refused; a refusal that names no symbol sent is searched as the trading
+        pairs read searches one. Each such request is a signed GET retried as any other.
+
         Args:
             input_symbols: One pair symbol, such as ``"BTC-USD"``, or an iterable of them.
 
         Returns:
             One entry per distinct symbol, in the order first asked: its prices, or
-            ``UnknownSymbol`` when Robinhood's answer leaves it out. ``[]``, with nothing
-            sent, for an empty iterable.
+            ``UnknownSymbol`` for a symbol Robinhood refuses or its answer leaves out.
+            Robinhood refuses a listed pair it won't quote the same way, so that pair gets
+            ``UnknownSymbol`` too. ``[]``, with nothing sent, for an empty iterable.
 
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused a request with another status, such as 400
-                for a symbol it doesn't list or won't quote.
+            RequestRefusedError: Robinhood refused a request with another status, or with a
+                400 that isn't a validation error on ``symbol``; no entries are returned.
             UnexpectedResponseError: An answer isn't JSON or has no ``results`` list, or a
                 result isn't an object, or names no symbol, one its request didn't send, or
                 one twice; ``status`` is ``None`` unless the answer isn't JSON.
@@ -490,21 +659,27 @@ class AsyncMethods(AsyncCore):
         symbols go in requests of at most 100, one after another, each with all its pages,
         and the pairs come back in the order asked.
 
+        Robinhood refuses a whole request for a symbol it doesn't list, with a 400 validation
+        error on ``symbol`` that doesn't say which. The read then asks again for half of the
+        symbols in doubt until one is left, which it doesn't list, and asks once more for the
+        symbols after it. One such symbol costs at most log2 of the request's size, rounded
+        up, plus one more requests. Each search request is a signed GET retried as any other.
+
         Args:
             input_symbols: One pair symbol, or an iterable of them.
 
         Returns:
             One entry per distinct symbol, in the order first asked: its pair, or
-            ``UnknownSymbol`` when Robinhood's answer leaves it out. ``[]``, with nothing
-            sent, for an empty iterable.
+            ``UnknownSymbol`` for a symbol Robinhood doesn't list or its answer leaves out.
+            ``[]``, with nothing sent, for an empty iterable.
 
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused a page with another status, such as 400 for a
-                symbol it doesn't list.
+            RequestRefusedError: Robinhood refused a page with another status, or with a 400
+                that isn't a validation error on ``symbol``; no entries are returned.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host or repeats a page; or a result isn't
                 an object, or names no symbol, one its request didn't send, or one twice.
@@ -550,21 +725,27 @@ class AsyncMethods(AsyncCore):
         symbols go in requests of at most 100, one after another, and the prices come back in
         the order asked.
 
+        Robinhood refuses a whole request for a symbol it doesn't list, with a 400 validation
+        error on ``symbol`` naming it. The read then asks again for the other symbols, once
+        per symbol refused; a refusal that names no symbol sent is searched as the trading
+        pairs read searches one. Each such request is a signed GET retried as any other.
+
         Args:
             input_symbols: One pair symbol, such as ``"BTC-USD"``, or an iterable of them.
 
         Returns:
             One entry per distinct symbol, in the order first asked: its prices, or
-            ``UnknownSymbol`` when Robinhood's answer leaves it out. ``[]``, with nothing
-            sent, for an empty iterable.
+            ``UnknownSymbol`` for a symbol Robinhood refuses or its answer leaves out.
+            Robinhood refuses a listed pair it won't quote the same way, so that pair gets
+            ``UnknownSymbol`` too. ``[]``, with nothing sent, for an empty iterable.
 
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused a request with another status, such as 400
-                for a symbol it doesn't list or won't quote.
+            RequestRefusedError: Robinhood refused a request with another status, or with a
+                400 that isn't a validation error on ``symbol``; no entries are returned.
             UnexpectedResponseError: An answer isn't JSON or has no ``results`` list, or a
                 result isn't an object, or names no symbol, one its request didn't send, or
                 one twice; ``status`` is ``None`` unless the answer isn't JSON.

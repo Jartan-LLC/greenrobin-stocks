@@ -40,12 +40,12 @@ CLASSES = [Client, AsyncClient]
 SIGNATURES: dict[str, tuple[list[str], list[str], object]] = {
     "deposit_funds_to_robinhood_account": (
         ["ach_relationship", "amount"],
-        ["account_number"],
+        ["account_number", "ref_id"],
         BankTransfer,
     ),
     "withdraw_funds_to_bank_account": (
         ["ach_relationship", "amount"],
-        ["account_number"],
+        ["account_number", "ref_id"],
         BankTransfer,
     ),
     "unlink_bank_account": (["bank_id"], [], BankAccount | None),
@@ -55,6 +55,7 @@ ANNOTATIONS = {
     "amount": Decimal | str | int,
     "bank_id": str,
     "account_number": str | None,
+    "ref_id": str | None,
 }
 
 TRANSFER_PHRASES = [

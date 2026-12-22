@@ -246,7 +246,7 @@ class SyncMethods(SyncCore):
     """The unified account method on ``Client``."""
 
     @requires_login
-    def load_phoenix_account(self, *, account_number: str | None = None) -> UnifiedAccount:
+    def load_unified_account(self, *, account_number: str | None = None) -> UnifiedAccount:
         """Read one account's unified record from Robinhood's bonfire host.
 
         The record holds the account's buying power, the cash held for orders and other
@@ -285,7 +285,7 @@ class AsyncMethods(AsyncCore):
     """The unified account method on ``AsyncClient``, as coroutines."""
 
     @requires_login
-    async def load_phoenix_account(self, *, account_number: str | None = None) -> UnifiedAccount:
+    async def load_unified_account(self, *, account_number: str | None = None) -> UnifiedAccount:
         """Read one account's unified record from Robinhood's bonfire host.
 
         The record holds the account's buying power, the cash held for orders and other

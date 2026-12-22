@@ -88,7 +88,7 @@ def make_client(
 
     An ``AsyncClient`` built here is driven one call at a time, each on a new event loop.
     """
-    sync_cls, async_cls = bound_clients(session_path=session_dir)
+    sync_cls, async_cls = bound_clients(session_dir=session_dir)
     built: list[Client | AsyncClient] = []
 
     def make(handler: Handler) -> Client | AsyncClient:
@@ -116,7 +116,7 @@ def file_pair(session_file: Path) -> tuple[str | None, str | None]:
 def sync_clients(
     session_dir: Path, clock: FakeClock, handler: Handler
 ) -> tuple[GuardedClient, GuardedClient]:
-    cls = bound_clients(session_path=session_dir)[0]
+    cls = bound_clients(session_dir=session_dir)[0]
     first, second = (
         build_client(cls, handler=handler, logged_in=False, clock=clock) for _ in range(2)
     )
@@ -128,7 +128,7 @@ def sync_clients(
 async def async_clients(
     session_dir: Path, clock: FakeClock, handler: AsyncHandler
 ) -> tuple[AsyncGuardedClient, AsyncGuardedClient]:
-    clients = tuple(async_guarded_client(handler, session_path=session_dir) for _ in range(2))
+    clients = tuple(async_guarded_client(handler, session_dir=session_dir) for _ in range(2))
     for client in clients:
         client._state.set_clock(clock)
         await client.login()
@@ -338,7 +338,7 @@ def test_other_tasks_run_while_an_async_refresh_waits_on_the_token_endpoint(
                 await release.wait()
             return endpoint.handle(request)
 
-        client = async_guarded_client(gated, session_path=session_dir)
+        client = async_guarded_client(gated, session_dir=session_dir)
         try:
             await client.login()
 
@@ -369,12 +369,12 @@ def test_other_tasks_run_while_an_async_refresh_waits_on_a_held_session_file(
     # a clock whose waits yield to the loop
     endpoint = TokenEndpoint()
     holder = build_client(
-        bound_clients(session_path=session_dir)[0], handler=endpoint.handle, logged_in=False
+        bound_clients(session_dir=session_dir)[0], handler=endpoint.handle, logged_in=False
     )
     clock = support.YieldingClock()
 
     async def main() -> tuple[int, bool, object]:
-        client = async_guarded_client(endpoint.handle_async, session_path=session_dir)
+        client = async_guarded_client(endpoint.handle_async, session_dir=session_dir)
         client._state.set_clock(clock)
         try:
             await client.login()

@@ -55,7 +55,8 @@ included, are not public methods.
 
 Every parameter name matches the pattern of N-1.
 
-**Applies to:** every parameter of every public method and of `__init__`.
+**Applies to:** every parameter, other than a private one (named with a leading underscore), of
+every public method and of `__init__`.
 
 **Reason:** PEP 8's style for arguments.
 
@@ -79,6 +80,7 @@ A new method or parameter takes the name existing ones give the same thing:
 | A strike, on a read | `strike_price` |
 | A strike, on an option order | `strike` |
 | A directory to save under | `dir_path` |
+| A client-wide setting, given to the constructor | its subject: `session_dir`, the directory the session file is kept in; `dir_path` would read as where a method saves its output |
 | A file name to save as | `file_name` |
 | Others | `account_number`, `expiration_date`, `option_type`, `time_in_force`, `market_hours` |
 
@@ -91,6 +93,14 @@ day; N-3 keeps it, since it comes from 3.4.16 and renaming it would cost every c
 `download_document` and `download_all_documents` took 3.4.16's `dirpath` and `name`, where the
 CSV exports take `dir_path` and `file_name` for the same things. `dirpath` is a style no other
 name uses, so the downloads take the exports' two names.
+
+Three methods are renamed, with no alias, because their 3.4.16 names had a meaning the methods
+don't have (the migration guide's "Functions" list gives each old name).
+`get_notification_devices` returns the devices registered for push notifications, where its old
+name said notifications. `load_unified_account` reads the bonfire host's unified account, where
+its old name named the phoenix host, which no longer answers. `build_account_summary` returns one
+account's `AccountSummary`, where its old name said a user profile. The verbs are their
+siblings': `load_` reads a Robinhood record, and `build_` assembles one from several reads.
 
 **Applies to:** the method names, parameter names and dictionary-argument keys of `Client` and
 `AsyncClient`.
@@ -618,11 +628,9 @@ raises when one of them matches nothing. For a symbol:
 - A method that takes `input_symbols` (instruments, quotes, fundamentals and the like) instead
   returns one entry per symbol, in the order asked, even for one ticker. For a symbol Robinhood
   doesn't know, that entry is an `UnknownSymbol` naming the symbol, so none goes missing
-  silently. The official Crypto Trading API's symbol reads are an exception: Robinhood refuses
-  the whole request for a symbol it doesn't list, so `get_crypto_api_trading_pairs_by_symbols`
-  and `get_crypto_api_best_bid_ask` raise `RequestRefusedError` rather than give an
-  `UnknownSymbol` entry, and `get_crypto_api_estimated_price` raises `RequestRefusedError`
-  naming no symbol.
+  silently. The official Crypto Trading API's `get_crypto_api_estimated_price`, which takes one
+  symbol, is an exception: Robinhood refuses the request for a pair it doesn't list, so it raises
+  `RequestRefusedError` naming no symbol.
 - `get_latest_price` likewise puts a `NoPrice` entry, which names the symbol and the field, in
   place of a symbol Robinhood knows whose quote has no value for the price it reads.
 - Either entry stands for one symbol only: a request failure (an HTTP error or a malformed
@@ -667,10 +675,10 @@ apart:
   again, look for what it did, such as an order's client_order_id in get_all_crypto_api_orders(),
   or a cancelled order's state through get_crypto_api_order_info(); whether those reads see an
   order placed through v2 is unchecked live, as the Limitations page says, so look in the
-  Robinhood app too." A single cancel of a stock, option, app crypto or futures order carries
-  "The cancel may have been accepted, so read the order back before cancelling it again."; the
-  cancels a cancel-all sends carry none, since its run counts each failed cancel, and the official
-  Crypto Trading API's cancel carries none either. Each of these POSTs, and the one that unlinks a
+  Robinhood app too." A single cancel of a stock, option, app crypto, futures or official Crypto
+  Trading API order carries "The cancel may have been accepted, so read the order back before
+  cancelling it again."; the cancels a cancel-all sends carry none, since its run counts each
+  failed cancel. Each of these POSTs, and the one that unlinks a
   bank account, carries its note after exactly the failures
   [When an order may have been placed](error-handling.md#when-an-order-may-have-been-placed)
   lists, by status, as ones Robinhood may have acted on; a POST never sent carries none.
@@ -756,9 +764,10 @@ check, as a quote's `instrument_id` does into `get_futures_contract_by_id`.
 ### M-3 Amounts and prices are Decimal, counts and sizes int
 
 A number field is a `Decimal` where Robinhood's value can hold a fraction: amounts and prices,
-and the quantities, rates and averages that can be fractional, crypto's volumes among them. It
-is an `int` where the value is a whole number: a count, a bid or ask size, a stock or option
-volume, a year. No field is a `float`.
+and the quantities, rates and averages that can be fractional, crypto's volumes among them, and
+a watchlist item's volume, since the item may not be a stock. It is an `int` where the value is
+a whole number: a count, a bid or ask size, a volume that only a stock or an option has, such
+as `get_fundamentals`', a year. No field is a `float`.
 
 **Applies to:** every number field of every exported model.
 

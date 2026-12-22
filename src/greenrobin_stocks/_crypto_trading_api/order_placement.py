@@ -16,7 +16,7 @@ only when it agrees with the body sent on every field both hold (``order_echo``)
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import ClassVar, Final, cast
+from typing import ClassVar, Final
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
@@ -42,7 +42,10 @@ from greenrobin_stocks._crypto_trading_api.order_vocabulary import (
     TIMES_IN_FORCE,
 )
 from greenrobin_stocks._crypto_trading_api.read_models import CryptoApiTradingPair
-from greenrobin_stocks._crypto_trading_api.reads import trading_pairs_for_normalized_symbols
+from greenrobin_stocks._crypto_trading_api.reads import (
+    refuses_the_symbol,
+    trading_pairs_for_normalized_symbols,
+)
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._crypto_trading_api.signed import signed_exchange
 from greenrobin_stocks._inputs.numeric_input import plain_decimal
@@ -53,7 +56,6 @@ from greenrobin_stocks._request import JSONValue, RequestRefusedError
 from greenrobin_stocks._request.entries import Answer, reply_record, unreadable_reply
 
 AMOUNT_FORMS = ("quantity", "price")
-_BAD_REQUEST = 400
 
 
 def new_client_order_id() -> str:
@@ -168,27 +170,6 @@ def _check_increment(  # noqa: PLR0913 -- the symbol twice: as given, for the er
         raise ValueError(msg)
 
 
-def _refuses_the_symbol(error: RequestRefusedError) -> bool:
-    """Say whether a refusal is Robinhood's 400 validation error on the ``symbol`` sent.
-
-    Only the error's ``type`` and ``attr`` are read: the pair read's detail doesn't name the
-    symbol, and with one symbol sent, an error on ``symbol`` can only be about that one.
-    """
-    body = error.body
-    if error.status != _BAD_REQUEST or not isinstance(body, dict):
-        return False
-    report = cast("dict[str, object]", body)
-    errors = report.get("errors")
-    return (
-        report.get("type") == "validation_error"
-        and isinstance(errors, list)
-        and any(
-            isinstance(item, dict) and cast("dict[str, object]", item).get("attr") == "symbol"
-            for item in cast("list[object]", errors)
-        )
-    )
-
-
 def _read_pair(
     state: ClientState, checked_symbol: str, symbol: object
 ) -> Routine[CryptoApiTradingPair]:
@@ -203,15 +184,15 @@ def _read_pair(
     try:
         (pair,) = yield from trading_pairs_for_normalized_symbols(state, [checked_symbol])
     except RequestRefusedError as error:
-        if not _refuses_the_symbol(error):
+        if not refuses_the_symbol(error):
             raise
         refused = error
     else:
         if isinstance(pair, UnknownSymbol):
-            raise UnknownCryptoPairError(symbol=str(symbol), noun="symbol")
+            raise UnknownCryptoPairError(symbol=str(symbol), _noun="symbol")
         return pair
     # Raised once the handler has exited, so it chains the refusal alone.
-    raise UnknownCryptoPairError(symbol=str(symbol), noun="symbol") from refused
+    raise UnknownCryptoPairError(symbol=str(symbol), _noun="symbol") from refused
 
 
 def _placed_order(answer: Answer, sent: dict[str, JSONValue]) -> CryptoApiOrder:

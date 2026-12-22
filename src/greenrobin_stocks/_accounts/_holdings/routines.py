@@ -68,7 +68,8 @@ def holdings_of_account(
     Raises:
         DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
             several and marks none or several as the default.
-        TypeError: ``account_number`` isn't a ``str``.
+        TypeError: ``account_number`` isn't a ``str``, or ``with_dividends`` isn't a ``bool``
+            (``0`` and ``1`` included); nothing is sent.
         ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent; or
             it isn't one of the listed accounts, or matches two of them only when letter
             case is ignored.
@@ -84,6 +85,7 @@ def holdings_of_account(
             letters and digits; or, with ``with_dividends``, a paid or reinvested dividend has
             no amount, or a dividend isn't a JSON object or its ``account`` isn't text.
     """
+    _check_bool("with_dividends", with_dividends)
     chosen = yield from read_chosen_account(state, account_number)
     number, listed = chosen.number, chosen.listed
     positions = yield from _open_positions(state, number, listed=listed)
@@ -110,6 +112,8 @@ def holdings_of_every_account(
         no open position in any.
 
     Raises:
+        TypeError: ``with_dividends`` isn't a ``bool`` (``0`` and ``1`` included); nothing is
+            sent.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
             hosts; or an answer doesn't match what was asked one to one, or two of one
             account's open positions name one instrument, or a position or a portfolio read for
@@ -121,6 +125,7 @@ def holdings_of_every_account(
             ``with_dividends``, a paid or reinvested dividend has no amount, or a dividend isn't
             a JSON object or its ``account`` isn't text.
     """
+    _check_bool("with_dividends", with_dividends)
     accounts = yield from list_accounts(state)
     # asked_account_number skips a listed number that isn't ASCII letters and digits;
     # account_number_of refuses that account below, after the accounts listed before it.
@@ -139,6 +144,13 @@ def holdings_of_every_account(
         return []
     assembled = yield from _assembled(state, placed, with_dividends, listed=listed)
     return [one for _, one in assembled]
+
+
+def _check_bool(name: str, value: object) -> None:
+    """Refuse a ``value`` that isn't a ``bool``, ``0`` and ``1`` included, naming ``name``."""
+    if not isinstance(value, bool):
+        msg = f"{name} must be a bool, not {type(value).__name__}"
+        raise TypeError(msg)
 
 
 def _open_positions(

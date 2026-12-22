@@ -74,7 +74,7 @@ class MockClients:
             transport=httpx2.MockTransport(self.http.handle), follow_redirects=True, timeout=None
         )
         self._opened.append(http_client)
-        client = Client(session_path=path, http_client=http_client)
+        client = Client(session_dir=path, http_client=http_client)
         client._state.set_clock(FakeClock())
         return client
 
@@ -169,7 +169,7 @@ def test_setup_replaces_the_session_with_a_full_login(
     # AND: the live login then accepts the stored session
     http.reset()
     http.get(wire.CHECK_URL, query=wire.CHECK_PARAMS, json={"next": None, "results": []})
-    with Client(session_path=session_file.parent) as live:
+    with Client(session_dir=session_file.parent) as live:
         log_in(live)
         assert live.get_login_state().logged_in
 

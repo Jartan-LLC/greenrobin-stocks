@@ -70,7 +70,7 @@ ACCOUNT_READS = (
     "get_dividends",
     "get_total_dividends",
 )
-METHODS = (*PROFILES, *ACCOUNT_READS, "get_dividends_by_instrument", "build_user_profile")
+METHODS = (*PROFILES, *ACCOUNT_READS, "get_dividends_by_instrument", "build_account_summary")
 # Each records method, in its order on the clients, with the topic module holding the routine
 # it runs and that routine's name.
 TOPIC_ROUTINES: dict[str, tuple[str, str]] = {
@@ -83,13 +83,13 @@ TOPIC_ROUTINES: dict[str, tuple[str, str]] = {
     "get_dividends": ("dividends", "account_dividends"),
     "get_total_dividends": ("dividends", "account_dividend_total"),
     "get_dividends_by_instrument": ("dividends", "instrument_summary"),
-    "build_user_profile": ("summary", "account_summary"),
+    "build_account_summary": ("summary", "account_summary"),
     "get_day_trades": ("day_trades", "read_day_trades"),
     "get_margin_calls": ("margin_calls", "read_margin_calls"),
     "get_tax_lots": ("tax_lots", "read_open_lots"),
     "get_selected_tax_lots": ("tax_lots", "read_order_lots"),
     "get_closed_tax_lots": ("tax_lots", "read_order_lots"),
-    "load_phoenix_account": ("unified_account", "read_unified_account"),
+    "load_unified_account": ("unified_account", "read_unified_account"),
 }
 TOPICS = list(dict.fromkeys(topic for topic, _ in TOPIC_ROUTINES.values()))
 # Each method's call with its required arguments, for the login guard.
@@ -220,7 +220,7 @@ def test_the_profiles_take_no_argument(name: str):
     assert list(inspect.signature(getattr(Client, name)).parameters) == ["self"]
 
 
-@pytest.mark.parametrize("name", [*ACCOUNT_READS, "build_user_profile"])
+@pytest.mark.parametrize("name", [*ACCOUNT_READS, "build_account_summary"])
 def test_the_account_number_is_keyword_only_and_defaults_to_none(name: str):
     parameters = inspect.signature(getattr(Client, name)).parameters
 
@@ -236,8 +236,8 @@ def test_the_collection_reads_take_a_number_or_a_sequence_of_them(name: str):
     assert parameters["account_number"].annotation == str | Sequence[str] | None
 
 
-def test_build_user_profile_takes_one_number():
-    parameters = inspect.signature(Client.build_user_profile).parameters
+def test_build_account_summary_takes_one_number():
+    parameters = inspect.signature(Client.build_account_summary).parameters
 
     assert parameters["account_number"].annotation == str | None
 
@@ -264,7 +264,7 @@ def test_each_collection_read_states_the_shared_texts(cls: type, name: str):
         ("get_dividends", "or a dividend is of an account not asked for, or names none."),
         ("get_total_dividends", "or a dividend is of an account not asked for, or names none."),
         (
-            "build_user_profile",
+            "build_account_summary",
             "UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's "
             "hosts, or the portfolio or a dividend is of another account, or names none.",
         ),
@@ -288,7 +288,7 @@ def test_each_read_names_a_record_of_an_account_not_asked_for(cls: type, name: s
             ),
         ),
         (
-            "build_user_profile",
+            "build_account_summary",
             (
                 "a dividend isn't a JSON object or its ``account`` isn't text",
                 "or a paid or reinvested dividend has no amount",
@@ -322,7 +322,7 @@ def test_the_return_annotations():
 
     assert hints["get_total_dividends"] is Decimal
     assert hints["get_dividends_by_instrument"] == DividendSummary | None
-    assert hints["build_user_profile"] is AccountSummary
+    assert hints["build_account_summary"] is AccountSummary
 
 
 def test_the_instrument_summary_takes_its_two_arguments_by_position():
@@ -347,7 +347,7 @@ RAISES: dict[str, set[str]] = {
         "ValueError",
         "UnreadableFieldError",
     },
-    "build_user_profile": {
+    "build_account_summary": {
         *READ,
         "TypeError",
         "ValueError",

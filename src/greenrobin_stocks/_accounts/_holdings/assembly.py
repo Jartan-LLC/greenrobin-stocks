@@ -298,6 +298,6 @@ def _dividend_figures(
         return {}
     return {
         "dividend_rate": summary.dividend_rate,
-        "total_dividend": summary.total_dividend,
+        "first_dividend_amount": summary.first_dividend_amount,
         "amount_paid_to_date": summary.amount_paid_to_date,
     }

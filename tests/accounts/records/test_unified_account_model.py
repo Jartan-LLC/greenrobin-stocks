@@ -3,7 +3,7 @@
 ``RECORDED_PATHS`` holds the paths and JSON types recorded from live bonfire ``accounts/unified/``
 answers, copied once: the models must declare exactly its paths but the null-only ones, each
 typed by its recorded JSON type, a decimal string as a ``Decimal``. The edge cases run through
-``load_phoenix_account`` on both clients.
+``load_unified_account`` on both clients.
 """
 
 import datetime
@@ -164,7 +164,7 @@ def test_each_model_declares_exactly_its_recorded_paths_but_the_null_only_in_rec
     for name, kind in wanted.items():
         expected = expected_annotation(name, kind)
         if prefix is None and name == "account_number":
-            # The one field load_phoenix_account guarantees: it builds only the item naming
+            # The one field load_unified_account guarantees: it builds only the item naming
             # the account asked, so the field is typed without None.
             expected = str
         assert hints[name] == expected, name
@@ -210,7 +210,7 @@ def test_each_declared_field_reads_its_fixture_value(client: Client, http: HttpM
     answer_listing(http, accounts())
     http.get(UNIFIED, json={"results": unified_items()})
 
-    account = client.load_phoenix_account()
+    account = client.load_unified_account()
 
     for path, kind in RECORDED_PATHS.items():
         parent, _, name = path.rpartition(".")
@@ -253,7 +253,7 @@ def test_the_fields_the_captures_disagree_on_read_none_when_null_or_absent(
     answer_listing(http, accounts())
     http.get(UNIFIED, json={"results": unified_items()})
 
-    account = client.load_phoenix_account(account_number=SECOND)
+    account = client.load_unified_account(account_number=SECOND)
 
     assert "sbloc_enabled" not in account.raw
     for name in DISAGREED:
@@ -266,11 +266,11 @@ def test_the_fields_the_captures_disagree_on_read_none_when_null_or_absent(
 
 
 def read_with(client: Client, http: HttpMock, **fields: object) -> UnifiedAccount:
-    """``load_phoenix_account()`` answered with the default's item edited by ``fields``."""
+    """``load_unified_account()`` answered with the default's item edited by ``fields``."""
     first, second = unified_items()
     answer_listing(http, accounts())
     http.get(UNIFIED, json={"results": [edited(first, **fields), second]})
-    return client.load_phoenix_account()
+    return client.load_unified_account()
 
 
 def test_a_money_object_missing_a_field_reads_it_as_none_and_the_rest_as_sent(

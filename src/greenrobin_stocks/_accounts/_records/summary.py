@@ -1,4 +1,4 @@
-"""The user profile summary of one account: its equity, cash and dividend total.
+"""The summary of one account: its equity, cash and dividend total.
 
 It also holds the method of both clients that reads the summary.
 """
@@ -83,7 +83,7 @@ class SyncMethods(SyncCore):
     """The account-summary method on ``Client``."""
 
     @requires_login
-    def build_user_profile(self, *, account_number: str | None = None) -> AccountSummary:
+    def build_account_summary(self, *, account_number: str | None = None) -> AccountSummary:
         """Summarize one account: its equity, cash and dividend total.
 
         Args:
@@ -117,7 +117,7 @@ class AsyncMethods(AsyncCore):
     """The account-summary method on ``AsyncClient``, as coroutines."""
 
     @requires_login
-    async def build_user_profile(self, *, account_number: str | None = None) -> AccountSummary:
+    async def build_account_summary(self, *, account_number: str | None = None) -> AccountSummary:
         """Summarize one account: its equity, cash and dividend total.
 
         Args:

@@ -99,7 +99,7 @@ def test_record_and_session_are_frozen(tmp_path: Path):
 
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_the_current_session_is_replaced_whole(cls: type[AnyClient], tmp_path: Path):
-    client = cls(session_path=tmp_path)
+    client = cls(session_dir=tmp_path)
     close(client)
     state = client._state.get(SessionState)
     first = Session(record=RECORD, kind=LoginKind.FULL, session_file=tmp_path)
@@ -118,7 +118,7 @@ def test_the_current_session_is_replaced_whole(cls: type[AnyClient], tmp_path: P
 
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_two_clients_have_independent_session_states(cls: type[AnyClient], tmp_path: Path):
-    one, two = cls(session_path=tmp_path), cls(session_path=tmp_path)
+    one, two = cls(session_dir=tmp_path), cls(session_dir=tmp_path)
     close(one)
     close(two)
     first, second = one._state.get(SessionState), two._state.get(SessionState)

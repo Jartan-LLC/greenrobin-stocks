@@ -63,8 +63,9 @@ NUMBER_FIELDS = [
     "one_day_percent_change",
     "one_day_rolling_dollar_change",
     "one_day_rolling_percent_change",
+    "volume",
 ]
-COUNT_FIELDS = ["volume", "open_positions"]
+COUNT_FIELDS = ["open_positions"]
 
 
 def items_request(list_id: str) -> str:
@@ -105,10 +106,45 @@ def test_the_committed_items_read_as_models(client: Client, http: HttpMock):
     first = result[0]
     assert first.weight == Decimal("1.55555")
     assert first.price == Decimal("1.0")
+    assert type(first.volume) is Decimal
     assert first.volume == 1
     assert first.open_positions == 1
     assert first.holdings is False
     assert first.object_type == "instrument"
+
+
+# A fractional volume reads with every digit, so an item that isn't a stock can't fail the list
+
+
+def test_a_fractional_volume_reads_as_its_decimal(client: Client, http: HttpMock):
+    register_lists(http, [watchlist(LIST_1, "Tech")])
+    register_items(http, LIST_1, [item(ITEM_1, volume="123.45")])
+
+    (only,) = client.get_watchlist_by_name("Tech")
+
+    assert type(only.volume) is Decimal
+    assert only.volume == Decimal("123.45")
+
+
+def test_a_list_mixing_a_fractional_pair_with_the_committed_stocks_reads_whole(
+    client: Client, http: HttpMock
+):
+    lists = load("get_all_watchlists")
+    stocks = load("get_watchlist_by_name", 2)["results"]
+    (list_id,) = {entry["list_id"] for entry in stocks}
+    (name,) = [w["display_name"] for w in lists["results"] if w["id"] == list_id]
+    pair = item(ITEM_3, list_id, object_type="currency_pair", symbol="BTC-USD", volume=0.12345678)
+    http.get(LISTS_URL, query={}, json=lists)
+    http.get(ITEMS_URL, query={"list_id": list_id}, json={"next": None, "results": [*stocks, pair]})
+
+    result = client.get_watchlist_by_name(name)
+
+    assert [i.raw for i in result] == [*stocks, pair]
+    *read_stocks, read_pair = result
+    assert read_pair.object_type == "currency_pair"
+    assert read_pair.volume == Decimal("0.12345678")
+    assert {i.object_type for i in read_stocks} == {"instrument"}
+    assert all(type(i.volume) is Decimal and i.volume == 1 for i in read_stocks)
 
 
 def test_an_items_open_price_and_total_return_stay_in_raw_named_in_the_docstring():
@@ -180,7 +216,7 @@ def test_an_item_with_only_its_ids_reads(client: Client, http: HttpMock):
 @pytest.mark.parametrize(
     ("override", "field"),
     [
-        pytest.param({"volume": 1.5}, "volume", id="volume"),
+        pytest.param({"volume": "a lot"}, "volume", id="volume"),
         pytest.param({"price": "a lot"}, "price", id="price"),
     ],
 )

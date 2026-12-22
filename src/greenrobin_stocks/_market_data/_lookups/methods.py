@@ -278,11 +278,12 @@ class SyncMethods(SyncCore):
     ) -> list[Decimal | UnknownSymbol | NoPrice]:
         """Read the latest price of several symbols, with one quotes request per 500 symbols.
 
-        By default each price is a last trade price: ``last_non_reg_trade_price`` when present
-        and the quote's times show it is later than ``last_trade_price`` (or there is no
-        ``last_trade_price``), else ``last_extended_hours_trade_price`` when present, else
-        ``last_trade_price``. With ``include_extended_hours=False`` it is
-        ``last_trade_price``; with ``price_type`` it is that price. A symbol whose quote has
+        By default each price is a last trade price: ``last_non_reg_trade_price`` when the
+        quote's times show it is later than ``last_trade_price``, else ``last_trade_price``;
+        with no ``last_trade_price``, ``last_non_reg_trade_price``, with or without a time;
+        and only when the quote has neither, ``last_extended_hours_trade_price``, which carries
+        no time. With ``include_extended_hours=False`` it is ``last_trade_price``; with
+        ``price_type`` it is that price. A symbol whose quote has
         no value for that price gets a ``NoPrice`` entry, and the others keep their prices.
 
         Args:
@@ -299,8 +300,9 @@ class SyncMethods(SyncCore):
         Raises:
             ValueError: ``price_type`` is a ``str`` other than the values accepted, or a
                 symbol is empty after trimming or holds a comma.
-            TypeError: ``input_symbols`` or an item of it isn't a ``str``, or ``price_type``
-                is neither ``None`` nor a ``str``.
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``, ``price_type``
+                is neither ``None`` nor a ``str``, or ``include_extended_hours`` isn't a
+                ``bool`` (``0`` and ``1`` included).
             UnexpectedResponseError: A request's quotes don't match its symbols one to one.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -570,11 +572,12 @@ class AsyncMethods(AsyncCore):
     ) -> list[Decimal | UnknownSymbol | NoPrice]:
         """Read the latest price of several symbols, with one quotes request per 500 symbols.
 
-        By default each price is a last trade price: ``last_non_reg_trade_price`` when present
-        and the quote's times show it is later than ``last_trade_price`` (or there is no
-        ``last_trade_price``), else ``last_extended_hours_trade_price`` when present, else
-        ``last_trade_price``. With ``include_extended_hours=False`` it is
-        ``last_trade_price``; with ``price_type`` it is that price. A symbol whose quote has
+        By default each price is a last trade price: ``last_non_reg_trade_price`` when the
+        quote's times show it is later than ``last_trade_price``, else ``last_trade_price``;
+        with no ``last_trade_price``, ``last_non_reg_trade_price``, with or without a time;
+        and only when the quote has neither, ``last_extended_hours_trade_price``, which carries
+        no time. With ``include_extended_hours=False`` it is ``last_trade_price``; with
+        ``price_type`` it is that price. A symbol whose quote has
         no value for that price gets a ``NoPrice`` entry, and the others keep their prices.
 
         Args:
@@ -591,8 +594,9 @@ class AsyncMethods(AsyncCore):
         Raises:
             ValueError: ``price_type`` is a ``str`` other than the values accepted, or a
                 symbol is empty after trimming or holds a comma.
-            TypeError: ``input_symbols`` or an item of it isn't a ``str``, or ``price_type``
-                is neither ``None`` nor a ``str``.
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``, ``price_type``
+                is neither ``None`` nor a ``str``, or ``include_extended_hours`` isn't a
+                ``bool`` (``0`` and ``1`` included).
             UnexpectedResponseError: A request's quotes don't match its symbols one to one.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.

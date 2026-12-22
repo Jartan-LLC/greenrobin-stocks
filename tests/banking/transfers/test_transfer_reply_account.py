@@ -21,12 +21,13 @@ from tests.banking.transfers.listing import (
     the_post,
 )
 from tests.banking.transfers.support import (
-    ANOTHER_ACCOUNT,
     RELATIONSHIP_URL,
     TRANSFER_NAMES,
     TRANSFERS_URL,
+    another_account,
     form,
     notes,
+    sent_ref_id,
     transfer,
     transfer_reply,
 )
@@ -94,7 +95,7 @@ def test_a_reply_naming_another_account_raises_saying_the_transfer_may_have_been
         200,
         reply,
     )
-    assert str(error) == ANOTHER_ACCOUNT
+    assert str(error) == another_account(sent_ref_id(http))
     assert OTHER_INDIVIDUAL_NUMBER not in str(error)
     assert INDIVIDUAL_NUMBER not in str(error)
     assert error.__cause__ is None
@@ -123,7 +124,7 @@ def test_an_account_value_that_isnt_a_string_raises_as_another_account(
         send(client, http, name, reply)
 
     assert (raised.value.status, raised.value.body) == (200, reply)
-    assert str(raised.value) == ANOTHER_ACCOUNT
+    assert str(raised.value) == another_account(sent_ref_id(http))
     the_post(http)
 
 

@@ -39,7 +39,7 @@ NAMES = (
     "refresh_token",
     "scope",
     "expires_in",
-    "session_path",
+    "session_dir",
     "session_name",
     "store_session",
     "FullLoginRequiredError",

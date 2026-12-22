@@ -10,6 +10,7 @@ from collections.abc import Callable
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbols
 from greenrobin_stocks._options._lookups import (
+    NoTradableChainError,
     OptionFilters,
     OptionInstrument,
     check_filters,
@@ -19,7 +20,7 @@ from greenrobin_stocks._options._lookups import (
     search_symbol,
 )
 from greenrobin_stocks._options._quotes.batch import quotes_by_ticker
-from greenrobin_stocks._options._quotes.models import QuotedOption
+from greenrobin_stocks._options._quotes.models import NoTradableChain, QuotedOption
 from greenrobin_stocks._request import IncompleteResponseError
 
 
@@ -29,7 +30,7 @@ def find_quoted(
     filters: OptionFilters,
     *,
     keep: Callable[[QuotedOption], bool] | None = None,
-) -> Routine[list[QuotedOption | UnknownSymbol]]:
+) -> Routine[list[QuotedOption | UnknownSymbol | NoTradableChain]]:
     """Search each symbol's tradable options, then read their market data in batches.
 
     Args:
@@ -43,11 +44,12 @@ def find_quoted(
 
     Returns:
         Each symbol's results in search order, symbol by symbol; an ``UnknownSymbol`` in
-        the place of a symbol Robinhood doesn't know. A result's ``quote`` is ``None``
-        when its market-data entry is ``null``, as ``quotes_for_options`` matches it.
+        the place of a symbol Robinhood doesn't know, and a ``NoTradableChain`` in the
+        place of one with no tradable chain, for which no chain, option or market-data
+        request is sent. A result's ``quote`` is ``None`` when its market-data entry is
+        ``null``, as ``quotes_for_options`` matches it.
 
     Raises:
-        NoTradableChainError: A symbol has no tradable chain; no market data is read.
         UnexpectedResponseError: An answer isn't the shape the call reads, such as a
             market-data answer without a ``results`` list.
         IncompleteResponseError: An option the search keeps has no ``id``; also as
@@ -56,14 +58,14 @@ def find_quoted(
         UnreadableFieldError: A record can't be read.
         RequestFailedError: A request failed.
     """
-    searched: list[list[tuple[OptionInstrument, str]] | UnknownSymbol] = []
+    searched: list[list[tuple[OptionInstrument, str]] | UnknownSymbol | NoTradableChain] = []
     for symbol in symbols:
         found = yield from _search(state, symbol, filters)
         searched.append(found)
     grouped = yield from quotes_by_ticker(state, searched)
-    results: list[QuotedOption | UnknownSymbol] = []
+    results: list[QuotedOption | UnknownSymbol | NoTradableChain] = []
     for group in grouped:
-        if isinstance(group, UnknownSymbol):
+        if isinstance(group, UnknownSymbol | NoTradableChain):
             results.append(group)
             continue
         quoted = [QuotedOption(option, quote) for option, quote in group]
@@ -73,9 +75,15 @@ def find_quoted(
 
 def _search(
     state: ClientState, symbol: str, filters: OptionFilters
-) -> Routine[list[tuple[OptionInstrument, str]] | UnknownSymbol]:
+) -> Routine[list[tuple[OptionInstrument, str]] | UnknownSymbol | NoTradableChain]:
     """One symbol's options, each with its id, to read market data for, or its marker."""
-    options = yield from marker_if_unknown(symbol, search_symbol(state, symbol, filters))
+    try:
+        options = yield from marker_if_unknown(symbol, search_symbol(state, symbol, filters))
+    except NoTradableChainError:
+        options = None
+    if options is None:
+        # Built outside the handler, so no later exception carries the lookup's as context.
+        return NoTradableChain(symbol)
     if isinstance(options, UnknownSymbol):
         return options
     with_ids: list[tuple[OptionInstrument, str]] = []
@@ -88,7 +96,7 @@ def _search(
 
 def options_by_expiration(
     state: ClientState, input_symbols: object, expiration_date: object, option_type: object
-) -> Routine[list[QuotedOption | UnknownSymbol]]:
+) -> Routine[list[QuotedOption | UnknownSymbol | NoTradableChain]]:
     """Find each ticker's options of one expiration date, with their market data.
 
     Raises what ``find_quoted`` raises, and the input errors below.
@@ -117,7 +125,7 @@ def options_by_expiration(
 
 def options_by_strike(
     state: ClientState, input_symbols: object, strike_price: object, option_type: object
-) -> Routine[list[QuotedOption | UnknownSymbol]]:
+) -> Routine[list[QuotedOption | UnknownSymbol | NoTradableChain]]:
     """Find each ticker's options of one strike, with their market data.
 
     Raises what ``find_quoted`` raises, and the input errors below.
@@ -150,7 +158,7 @@ def options_by_expiration_and_strike(
     expiration_date: object,
     strike_price: object,
     option_type: object,
-) -> Routine[list[QuotedOption | UnknownSymbol]]:
+) -> Routine[list[QuotedOption | UnknownSymbol | NoTradableChain]]:
     """Find each ticker's options of one expiration date and strike, with their market data.
 
     Raises what ``find_quoted`` raises, and the input errors below.

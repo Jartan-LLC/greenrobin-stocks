@@ -179,7 +179,7 @@ instrument_id = rh.get_stock_quote_by_symbol("AAPL").instrument_id
 
 Pass `login`'s `expiresIn`, `scope`, `store_session`, `pickle_path` and `pickle_name` to
 `greenrobin_stocks.Client(...)`, or to `AsyncClient`, as `expires_in`, `scope`, `store_session`,
-`session_path` and `session_name`. A setting of the wrong type raises `TypeError`, and an unusable
+`session_dir` and `session_name`. A setting of the wrong type raises `TypeError`, and an unusable
 value `ValueError`, when the client is built.
 
 Find:
@@ -205,13 +205,13 @@ rh = greenrobin_stocks.Client(
     expires_in=3600,
     scope="internal",
     store_session=True,
-    session_path="/home/me/robinhood-sessions",
+    session_dir="/home/me/robinhood-sessions",
     session_name="-work",
 )
 rh.login("<username>", "<password>")
 ```
 
-- **The session file is JSON.** It is `robinhood<session_name>.session.json` in `session_path`
+- **The session file is JSON.** It is `robinhood<session_name>.session.json` in `session_dir`
   (`~/.tokens` by default), readable only by you. An old `robinhood*.pickle` file is ignored, so
   the first login after upgrading is a full one, with the app approval or SMS code; delete the
   old file afterwards.
@@ -221,13 +221,13 @@ rh.login("<username>", "<password>")
   session file that group or others can read, or that you don't own, logs a WARNING naming the
   file and `chmod 600`, and still loads it. A `pickle_name` holding `/`, `..` or the system's
   path separator (`\` on Windows) passed on as `session_name` raises `ValueError` when the
-  client is built: keep the directory in `session_path`.
+  client is built: keep the directory in `session_dir`.
 - **One session file per account.** 3.4.0 reused a stored session whatever username `login` was
   given. In 4.0.0 the file records the username of the full login that wrote it, and `login`
   given a username raises `SessionUsernameMismatchError` before sending anything when the file
   records another username (compared without regard to case or surrounding spaces) or none, such
   as a file `login_with_tokens` wrote. Where your code logs in to several accounts, give each
-  account's client its own `session_name` or `session_path`.
+  account's client its own `session_name` or `session_dir`.
   [SessionUsernameMismatchError](error-handling.md#sessionusernamemismatcherror) lists every
   case that raises it.
 - **New session errors.** With storing on, a session file, lock file or directory that can't be
@@ -237,6 +237,12 @@ rh.login("<username>", "<password>")
   `Retry-After` asks, at least 60 seconds and at most 900 seconds (15 minutes).
   [The session file](authentication.md#the-session-file) and
   [Renewal during use](authentication.md#renewal-during-use) give the details.
+- **A leading `~` is the home directory.** In 3.4.0 a `pickle_path` starting with `~`, such as
+  `"~/.tokens"`, named a directory called `~` in the working directory. `session_dir` expands a
+  leading `~` or `~user` to that home directory, and one that can't be expanded raises
+  `RuntimeError` when the client is built. A session file under the old `./~` directory is not
+  read, so the first login after upgrading is a full one. That old file holds the account's
+  tokens: delete it.
 
 ### Log in without mfa_code
 
@@ -372,8 +378,9 @@ payload = quote.raw
 ### Use Decimal numbers and int counts as they are
 
 Drop the `float(...)` and `int(...)` conversions of values you read: every number in a result is
-an exact `decimal.Decimal`, and every count, such as a volume, an `int`. A field Robinhood leaves
-out is `None`, so check for it before doing arithmetic.
+an exact `decimal.Decimal`, and every count an `int`. A stock's or an option's volume, such as
+`get_fundamentals`', is an `int`; a watchlist item's volume is a `Decimal`, since the item may
+not be a stock. A field Robinhood leaves out is `None`, so check for it before doing arithmetic.
 
 Find:
 
@@ -552,6 +559,17 @@ orders = rh.find_stock_orders(symbol="AAPL", quantity="1")
 - **Option strikes.** The `strike` of a single-leg option order or of a spread leg must be
   greater than zero: a strike at or below zero raises `ValueError` naming it, `strike` or
   `spread[i].strike`, before any request.
+- **Option read strikes.** The `strike_price` of `find_tradable_options`,
+  `get_option_instrument_data`, `get_option_market_data`, `get_option_historicals` and the
+  `find_options_by_*` methods taking one must be greater than zero: one at or below zero raises
+  `ValueError` naming `strike_price`, before any request.
+- **Profit bounds.** `profit_floor` and `profit_ceiling` of
+  `find_options_by_specific_profitability` are fractions from 0 to 1, as the `OptionQuote`
+  chances are: write `0.2`, not `20`. A bound outside that range raises `ValueError` naming it,
+  before any request.
+- **Flags.** `with_dividends` of `build_holdings` and `build_all_holdings`, and
+  `include_extended_hours` of `get_latest_price`, take a `bool` only: another value, `0`, `1`,
+  `"false"` and `None` included, raises `TypeError` before any request.
 
 ### Pass options by keyword
 
@@ -685,17 +703,24 @@ buying_power = rh.load_account_profile().buying_power
 - `percent_change` and `intraday_percent_change` are `None` instead of `0.00` when
   `average_buy_price`, or the average price paid today, is `0`: a position with no shares bought
   today has no `intraday_percent_change`, so check for `None` before comparing either.
-- `build_user_profile` measures the same one account.
+- `build_account_summary`, 3.4.0's `build_user_profile`, measures the same one account.
 - `get_total_dividends` counts paid and reinvested dividends only.
 - `get_dividends_by_instrument(instrument, dividend_data)` takes the `Dividend` models
   `rh.get_dividends()` returns and sends no request. `instrument` is the instrument URL a
   dividend names (`Dividend.instrument`), checked first: a symbol such as `"AAPL"` or another URL
   raises `ValueError`, and a value that isn't a `str` raises `TypeError`.
 - The investment profile's net-worth and income ranges are text, as Robinhood sends them.
-- `rh.load_phoenix_account()` reads Robinhood's bonfire host instead of phoenix.robinhood.com,
-  which no longer answers, and returns one account's `UnifiedAccount` (the default account's, or
-  `account_number=`'s) instead of the answer's dictionaries; amounts are `Money` models whose
-  `amount` is a `Decimal`.
+- `rh.load_unified_account()`, 3.4.0's `load_phoenix_account`, reads Robinhood's bonfire host
+  instead of phoenix.robinhood.com, which no longer answers, and returns one account's
+  `UnifiedAccount` (the default account's, or `account_number=`'s) instead of the answer's
+  dictionaries; amounts are `Money` models whose `amount` is a `Decimal`.
+- The `total_dividend` key of `build_holdings(with_dividends=True)` and
+  `get_dividends_by_instrument` is now `first_dividend_amount`, on `StockHolding` and
+  `DividendSummary`: it holds the amount of the stock's first listed dividend, not a total. The
+  total of the paid and reinvested dividends is `amount_paid_to_date`.
+- `StockHolding.price`, like `get_latest_price` by default, takes
+  `last_extended_hours_trade_price`, which carries no time, only when the quote has no last trade
+  and no non-regular-hours trade. 3.4.0 took it whenever it was present, over a later last trade.
 
 ### Read the portfolio history from its points
 
@@ -1348,11 +1373,19 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dir_path="sta
   refuses one, a CSV or PDF you can write raises `PermissionError` and keeps its content, where
   3.4.0 rewrote it: save to a folder where you can create files. A directory, a FIFO or another
   file that isn't a regular file at the path raises an `OSError` and is left as it was.
+- **Option rows and fees.** The option CSV writes every order with fills that can no longer be
+  cancelled, whatever its `state`, such as one cancelled after part of it filled: one row per leg,
+  each with the order's `processed_quantity`. 3.4.0 wrote `filled` orders only. A cancelled stock
+  order's `fees` is on its first fill row and `0` on each later one, where 3.4.0 repeated the
+  order's fee on every fill row: to total the fees, sum the column. A crypto order's `fees` is `0.0` when Robinhood sends an
+  empty list, where 3.4.0 wrote `[]`; a list that isn't empty raises `UnreadableFieldError`, and no
+  file is written.
 
 ## Renamed and removed names
 
 ### Functions
 
+- `build_user_profile`: renamed to `build_account_summary`.
 - `filter_data`: removed; read the attribute of the model a method returns instead, such as
   `rh.get_stock_quote_by_symbol("AAPL").ask_price`, since `info=` is gone with it.
   [Reason](api-convention.md#name-filter-data).
@@ -1362,11 +1395,13 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dir_path="sta
 - `get_currency_pairs`: removed; use `rh.get_crypto_currency_pairs()` instead, which reads the same
   pairs as `CryptoCurrencyPair` models.
 - `get_latest_notification`: removed; nothing replaces it. Its endpoint answers 404.
-  `rh.get_notifications()` reads other data: the devices registered for push notifications.
+  `rh.get_notification_devices()` reads other data: the devices registered for push
+  notifications.
 - `get_market_options`: removed; use `rh.get_all_option_orders()` instead, which reads the same
   data as `OptionOrder` models: despite its name, it read the account's option orders. 3.4.0 sent
   no account filter; `get_all_option_orders()` reads the default account's, so pass the accounts
   as a list to read them all.
+- `get_notifications`: renamed to `get_notification_devices`.
 - `get_output`: removed; nothing replaces it. Messages go to the `greenrobin_stocks` logger:
   configure Python's `logging` instead, as [Configure logging instead of
   set_output](#configure-logging-instead-of-set_output) shows.
@@ -1375,6 +1410,7 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dir_path="sta
 - `get_top_movers`: removed; nothing replaces it. Robinhood's midlands/tags endpoint it read
   answers 404; `rh.get_top_movers_sp500(direction)` reads other data: the S&P 500 movers.
 - `get_wire_transfers`: removed; nothing replaces it. Its endpoint answers 404.
+- `load_phoenix_account`: renamed to `load_unified_account`.
 - `request_delete`: removed; nothing public replaces it. Call the client method for what you
   deleted; a failed request raises with Robinhood's status and body.
   [Reason](api-convention.md#name-request-delete).
@@ -1656,8 +1692,8 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dir_path="sta
   [Log in without mfa_code](#log-in-without-mfa_code).
 - `login`, argument `pickle_name`: removed; pass it as `session_name` to the client instead:
   `greenrobin_stocks.Client(session_name="-work")`.
-- `login`, argument `pickle_path`: removed; pass the directory as `session_path` to the client
-  instead: `greenrobin_stocks.Client(session_path="/home/me/robinhood-sessions")`.
+- `login`, argument `pickle_path`: removed; pass the directory as `session_dir` to the client
+  instead: `greenrobin_stocks.Client(session_dir="/home/me/robinhood-sessions")`.
 - `login`, argument `scope`: removed; pass `scope` to the client instead:
   `greenrobin_stocks.Client(scope="internal")`.
 - `login`, argument `store_session`: removed; pass `store_session` to the client instead:

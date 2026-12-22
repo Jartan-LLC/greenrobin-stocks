@@ -33,7 +33,6 @@ from tests.banking.transfers.listing import (
     the_post,
 )
 from tests.banking.transfers.support import (
-    MAY_HAVE_BEEN_MADE,
     RELATIONSHIP_URL,
     SENT_FAILURES,
     TRANSFER_NAMES,
@@ -43,7 +42,10 @@ from tests.banking.transfers.support import (
     assert_not_sent_again,
     cancel_once_sent,
     form,
+    made,
+    made_note,
     notes,
+    sent_ref_id,
     transfer,
     transfer_reply,
 )
@@ -120,8 +122,6 @@ def test_a_server_error_or_rate_limit_raises_after_one_post_without_waiting(  # 
 # made. A 4xx refusal other than a 408 or 409, a failure before the connection was made, and a
 # failure of another request carry none.
 
-MADE_NOTE = "The transfer may have been made: read the bank transfers before trying again."
-
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_a_timed_out_transfer_raises_the_request_paths_exception_with_no_status_body_or_chain(
@@ -142,7 +142,7 @@ def test_a_timed_out_transfer_raises_the_request_paths_exception_with_no_status_
     )
     assert str(error) == f"Timed out: POST {TRANSFERS_URL}: ReadTimeout"
     assert error.args == (str(error),)
-    assert error.__notes__ == [MADE_NOTE]
+    assert error.__notes__ == [made_note(sent_ref_id(http))]
     assert error.__cause__ is None
     assert error.__context__ is None
     assert_one_post(http)
@@ -169,7 +169,7 @@ def test_a_failure_after_the_post_was_sent_says_the_transfer_may_have_been_made(
         transfer(client, name, RELATIONSHIP_URL, "100")
 
     assert type(raised.value) is kind
-    assert notes(raised.value) == [MADE_NOTE]
+    assert notes(raised.value) == [made_note(sent_ref_id(http))]
     assert "may have been made" not in str(raised.value)
     assert (raised.value.method, raised.value.url) == ("POST", TRANSFERS_URL)
     assert raised.value.__cause__ is None
@@ -249,7 +249,7 @@ def assert_unreadable_reply(
     )
     assert str(error) == (
         f"Unexpected answer: POST {TRANSFERS_URL}, status 201: the reply can't be read "
-        f"as a BankTransfer ({reason}); {MAY_HAVE_BEEN_MADE}"
+        f"as a BankTransfer ({reason}); {made(sent_ref_id(http))}"
     )
     assert_one_post(http)
 

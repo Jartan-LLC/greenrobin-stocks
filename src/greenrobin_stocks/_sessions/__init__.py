@@ -36,18 +36,20 @@ __all__ = [
 ]
 
 CLIENT_DOC = """\
-The session file is ``<session_path>/robinhood<session_name>.session.json``. Its settings are
+The session file is ``<session_dir>/robinhood<session_name>.session.json``. Its settings are
 checked when the client is built: a setting of the wrong type raises ``TypeError``, and an
 ``expires_in`` below 1 raises ``ValueError``, each naming the setting.
 
-``session_path`` is a ``str`` or an ``os.PathLike`` giving a ``str``. ``None`` or ``""``, the
+``session_dir`` is a ``str`` or an ``os.PathLike`` giving a ``str``. ``None`` or ``""``, the
 default, means ``~/.tokens``, read from the home directory when the client is built; where
 there is no home directory, building the client raises ``RuntimeError``, so pass
-``session_path``, even with ``store_session=False``. A relative ``session_path`` is resolved
+``session_dir``, even with ``store_session=False``. A relative ``session_dir`` is resolved
 against the working directory once, when the client is built, so a later change of directory
-moves nothing; ``~`` is not expanded. Keep the directory writable by you only: a session file
-found there that another user owns is used, with only a WARNING, so another user who can write
-there could plant one holding their own tokens. ``session_name``, a ``str``, is added to the
+moves nothing. A leading ``~`` or ``~user`` names that home directory, expanded when the client
+is built; one that can't be expanded (no home directory, an unknown user) raises
+``RuntimeError``. Keep the directory writable by you only: a session file found there that
+another user owns is used, with only a WARNING, so another user who can write there could plant
+one holding their own tokens. ``session_name``, a ``str``, is added to the
 file's name to keep several sessions apart, such as one for each account; ``""`` by default.
 One holding ``/``, ``..`` or the system's path separator (``\\`` on Windows) raises
 ``ValueError``, since it would name a file elsewhere.
@@ -80,7 +82,7 @@ class SessionConstructArgs(TypedDict):
     as its default. The hook's body reads them as ``settings[...]``.
     """
 
-    session_path: str | os.PathLike[str] | None
+    session_dir: str | os.PathLike[str] | None
     session_name: str
     store_session: bool
     expires_in: int
@@ -439,6 +441,7 @@ def construct(state: ClientState, **settings: Unpack[SessionConstructArgs]) -> N
         ValueError: A setting is outside the range ``CLIENT_DOC`` states, or ``session_name``
             holds ``/``, ``..`` or the system's path separator (``\`` on Windows); the
             message names it.
-        RuntimeError: ``session_path`` names no directory and there is no home directory.
+        RuntimeError: ``session_dir`` names no directory and there is no home directory,
+            or starts with a ``~`` or ``~user`` that can't be expanded.
     """
     state.register(SessionState(settings=resolve_settings(settings)))

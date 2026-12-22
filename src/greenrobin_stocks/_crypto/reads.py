@@ -242,7 +242,7 @@ def _matching_items(state: ClientState, name: PairName) -> Routine[list[JSONValu
         return matches
     matches = [item for item in matches if _listed_quote_code(item) == name.quote_code]
     if not matches:
-        raise UnknownCryptoPairError(symbol=name.text, noun="symbol")
+        raise UnknownCryptoPairError(symbol=name.text, _noun="symbol")
     return matches
 
 

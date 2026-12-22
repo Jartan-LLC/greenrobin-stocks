@@ -54,6 +54,12 @@ def _check_price_type(price_type: object) -> PriceType | None:
     raise ValueError(msg)
 
 
+def _check_bool(name: str, value: object) -> None:
+    if not isinstance(value, bool):
+        msg = f"{name} must be a bool, not {type(value).__name__}"
+        raise TypeError(msg)
+
+
 def _build_quote(_symbol: str, item: Mapping[str, Any]) -> StockQuote:
     return build(StockQuote, item)
 
@@ -97,17 +103,19 @@ def _picked_price(
     # The price the rule picks, or a record of the field it read when that field has no
     # value. Each non-regular branch is taken only when its price is present: the first
     # because _non_regular_trade_is_later checks it (hence the cast), the second by its own
-    # check. So the record only ever names the asked field or the last trade.
+    # check. So the record only ever names the asked field or the last trade. The
+    # extended-hours price carries no time, so nothing shows it is newer than another trade:
+    # it is the last resort, reached only with neither a last trade nor a non-regular one.
     if asked is not None:
         price = quote.ask_price if asked == "ask_price" else quote.bid_price
         return _MissingPrice(asked) if price is None else price
     if include_extended_hours and _non_regular_trade_is_later(quote):
         return cast("Decimal", quote.last_non_reg_trade_price)
+    if quote.last_trade_price is not None:
+        return quote.last_trade_price
     if include_extended_hours and quote.last_extended_hours_trade_price is not None:
         return quote.last_extended_hours_trade_price
-    if quote.last_trade_price is None:
-        return _MissingPrice("last_trade_price")
-    return quote.last_trade_price
+    return _MissingPrice("last_trade_price")
 
 
 def select_price(
@@ -120,7 +128,8 @@ def select_price(
 
     ``get_latest_price`` states the rule, and marks a missing price with ``NoPrice``; this
     raises instead, for a caller that needs the price. The quote gives no time for
-    ``last_extended_hours_trade_price``, so the rule never compares it.
+    ``last_extended_hours_trade_price``, so the rule never compares it: it takes that price
+    only as a last resort, when the quote has neither a last trade nor a non-regular trade.
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError, StockQuote
@@ -298,6 +307,7 @@ def latest_prices(
 ) -> Routine[list[Decimal | UnknownSymbol | NoPrice]]:
     """``get_latest_price``: quotes in batches of ``QUOTES_BATCH``; unknowns and gaps marked."""
     asked = _check_price_type(price_type)
+    _check_bool("include_extended_hours", include_extended_hours)
     symbols = normalize_symbols(input_symbols)
 
     def price_of(symbol: str, item: Mapping[str, Any]) -> Decimal | NoPrice:

@@ -89,7 +89,7 @@ def test_a_user_profile_of_an_account_with_no_dividend_totals_a_decimal_zero(
     http.get(f"{PORTFOLIOS}{FIRST}/", json=portfolio(FIRST))
     answer_pages(http, DIVIDENDS, [], account_numbers=FIRST)
 
-    summary = client.build_user_profile()
+    summary = client.build_account_summary()
 
     assert type(summary.dividend_total) is Decimal
     assert summary.dividend_total == 0
