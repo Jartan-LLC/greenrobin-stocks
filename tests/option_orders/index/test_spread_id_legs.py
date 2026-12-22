@@ -34,12 +34,14 @@ from tests.option_orders.index.payloads import (
     LEG_0,
     LISTING,
     SPX_CHAIN,
+    SPX_SPREAD_CHAIN_READS,
     SPXW_CALL,
     SPXW_CALL_2,
     SPXW_CHAIN,
     Option,
     account_reads,
     answer_by_id,
+    answer_chains,
     answer_index,
     answer_placement,
     answer_two_chains,
@@ -59,8 +61,10 @@ from tests.option_orders.index.payloads import (
     two_chain_lookup,
 )
 from tests.option_orders.spreads.support import (
+    API,
     INSTRUMENT_READ,
     INSTRUMENTS,
+    chain_record,
     found_option,
     instrument_page,
 )
@@ -68,6 +72,7 @@ from tests.option_orders.spreads.support import (
 pytestmark = pytest.mark.unit
 
 AAPL_CALL_2 = Option("AAPL call 210", AAPL_CHAIN, "AAPL", "210")
+AAPL_CHAIN_URL = f"{API}/options/chains/{AAPL_CHAIN}/"
 
 
 def answer_aapl_instrument(http: HttpMock) -> None:
@@ -77,6 +82,11 @@ def answer_aapl_instrument(http: HttpMock) -> None:
     http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=instruments)
 
 
+def answer_aapl_chain(http: HttpMock) -> None:
+    """Answer the read of ``AAPL_CHAIN``, the spread's chain step's second request."""
+    http.get(AAPL_CHAIN_URL, query={}, json={**chain_record(), "id": AAPL_CHAIN})
+
+
 def unlisted(index: int, chain_symbol: str, symbol: str) -> str:
     return f"spread[{index}] names an option of {chain_symbol!r}, which is not on a chain {symbol!r} lists"
 
@@ -84,10 +94,12 @@ def unlisted(index: int, chain_symbol: str, symbol: str) -> str:
 # Through the spread methods
 
 
-def test_two_spxw_id_legs_on_spx_are_accepted_after_one_index_read(client: Client, http: HttpMock):
+def test_two_spxw_id_legs_on_spx_are_accepted_after_the_id_legs_index_read(
+    client: Client, http: HttpMock
+):
     answer_by_id(http, SPXW_CALL)
     answer_by_id(http, SPXW_CALL_2)
-    answer_index(http, "SPX", [SPX_CHAIN, SPXW_CHAIN])
+    answer_chains(http, "SPX", [(SPX_CHAIN, "SPX"), (SPXW_CHAIN, "SPXW")])
     answer_placement(http)
 
     client.order_option_spread(
@@ -98,6 +110,7 @@ def test_two_spxw_id_legs_on_spx_are_accepted_after_one_index_read(client: Clien
         by_id_read(SPXW_CALL),
         by_id_read(SPXW_CALL_2),
         index_read("SPX"),
+        *SPX_SPREAD_CHAIN_READS,
         LISTING,
         order_post(spread_body([("buy", SPXW_CALL), ("sell", SPXW_CALL_2)])),
     ]
@@ -116,6 +129,7 @@ def test_a_contract_leg_then_an_id_leg_add_one_index_read(client: Client, http: 
         *two_chain_lookup(LEG_0),
         by_id_read(SPXW_CALL_2),
         index_read("SPX"),
+        *SPX_SPREAD_CHAIN_READS,
         LISTING,
         order_post(spread_body([("buy", FOUND_0), ("sell", SPXW_CALL_2)])),
     ]
@@ -144,6 +158,7 @@ def test_an_aapl_spread_with_id_legs_sends_no_index_read(client: Client, http: H
     answer_by_id(http, AAPL_CALL)
     answer_by_id(http, AAPL_CALL_2)
     answer_aapl_instrument(http)
+    answer_aapl_chain(http)
     answer_placement(http)
 
     client.order_option_spread(
@@ -154,6 +169,8 @@ def test_an_aapl_spread_with_id_legs_sends_no_index_read(client: Client, http: H
         by_id_read(AAPL_CALL),
         by_id_read(AAPL_CALL_2),
         INSTRUMENT_READ,
+        INSTRUMENT_READ,
+        ("GET", AAPL_CHAIN_URL, {}, None),
         LISTING,
         order_post(spread_body([("buy", AAPL_CALL), ("sell", AAPL_CALL_2)])),
     ]

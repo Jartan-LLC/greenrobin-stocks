@@ -12,7 +12,7 @@ from tests.option_orders.index.payloads import (
     SPXW_CALL_2,
     SPXW_CHAIN,
     answer_by_id,
-    answer_index,
+    answer_chains,
     answer_placement,
     id_leg,
 )
@@ -25,7 +25,7 @@ def test_an_index_spread_with_an_id_leg_logs_nothing_of_the_slot_s_own(
 ):
     answer_by_id(http, SPXW_CALL)
     answer_by_id(http, SPXW_CALL_2)
-    answer_index(http, "SPX", [SPX_CHAIN, SPXW_CHAIN])
+    answer_chains(http, "SPX", [(SPX_CHAIN, "SPX"), (SPXW_CHAIN, "SPXW")])
     answer_placement(http)
     caplog.set_level(logging.DEBUG)
 

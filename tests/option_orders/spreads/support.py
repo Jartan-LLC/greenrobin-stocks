@@ -20,7 +20,7 @@ from greenrobin_stocks._accounts._selection.operations import LISTING_PARAMS
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options import FoundOption
 from tests.conftest import HttpMock
-from tests.shared_fixtures import read_fixture
+from tests.shared_fixtures import read_fixture, shared_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -35,6 +35,7 @@ DEFAULT, SECOND, THIRD = NUMBERS = ("900000001", "900000002", "900000003")
 ACCOUNT_URLS = tuple(f"{ACCOUNTS_URL}{number}/" for number in NUMBERS)
 
 CHAIN_ID = "a50bba50-4c31-5da0-93db-f4b4d3781d5c"
+CHAIN_URL = f"{API}/options/chains/{CHAIN_ID}/"
 EXPIRATION = "2026-01-02"
 # The captured option: AAPL, 2026-01-02, strike 122.5555, a call.
 OPTION_ID = "58ed3651-0ef6-5622-97ba-9152a88f9150"
@@ -170,9 +171,19 @@ def contract_query(strike: str) -> dict[str, str]:
     }
 
 
+def chain_record() -> dict[str, Any]:
+    """The captured AAPL chain record, its ``min_ticks_multileg`` 0.05 at every price."""
+    return shared_fixture("option_chain_aapl.json")
+
+
 def answer_instrument(http: HttpMock) -> None:
-    """Answer the AAPL instrument read; one registration serves every contract leg."""
+    """Answer the AAPL instrument read and its chain's read.
+
+    One registration serves every contract leg and the spread's chain step, which reads the
+    instrument again, then the chain.
+    """
     http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=instrument_page())
+    http.get(CHAIN_URL, query={}, json=chain_record())
 
 
 def answer_search(http: HttpMock, strike: str, **reply: Any) -> None:
@@ -208,7 +219,7 @@ def answer_post(http: HttpMock, number: str | None = None, **reply: Any) -> None
 
 
 def answer_spread(http: HttpMock, number: str | None = None) -> None:
-    """Answer the whole base spread: both contract lookups, the listing, the POST.
+    """Answer the whole base spread: both contract lookups, the chain, the listing, the POST.
 
     Without ``number`` the listing has the default listed last; with it, the copied order,
     where the second account is neither the first listed nor the default.
@@ -239,6 +250,8 @@ def requests(http: HttpMock) -> list[Sent]:
 
 INSTRUMENT_READ: Sent = ("GET", INSTRUMENTS, {"symbol": "AAPL"}, None)
 LISTING: Sent = ("GET", ACCOUNTS_URL, dict(LISTING_PARAMS), None)
+# A stock spread's chain step, after the legs' lookups: the instrument again, then its chain.
+CHAIN_READS: list[Sent] = [INSTRUMENT_READ, ("GET", CHAIN_URL, {}, None)]
 
 
 def search(strike: str) -> Sent:

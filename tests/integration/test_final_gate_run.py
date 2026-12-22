@@ -61,6 +61,7 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_GATE_NUMBER,
     FINAL_GATE_OPTION_ID,
     FINAL_GATE_REASON,
+    FINAL_GATE_REFUSED_KEYS,
     FINAL_GATE_RESTING_KEYS,
     FINAL_GATE_SESSION_DIR,
     FINAL_GATE_SPREAD_KEYS,
@@ -113,8 +114,13 @@ CONTROL_SPREAD = "SPX debit spread on the tick"
 OFF_TICK_SPREAD = "SPX debit spread off the tick"
 XSP_SPREAD = "XSP debit spread"
 SCHEDULE_SPREAD = "SPX debit spread at $3.05"
-OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *FINAL_GATE_XSP_KEYS)
-"""The orders of those steps a default run places, a round trip's buy and sell apart."""
+OWN_ORDER_KEYS = tuple(
+    key
+    for key in (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *FINAL_GATE_XSP_KEYS)
+    if key not in FINAL_GATE_REFUSED_KEYS
+)
+"""The orders of those steps a default run places, a round trip's buy and sell apart: the
+library refuses the off-tick spread before sending."""
 RESTED = "rested, cancel confirmed"
 XSP_RESTED = "rested (state confirmed), cancel confirmed"
 """An XSP order's line: it names the state word the re-read before its cancel found."""
@@ -1200,7 +1206,8 @@ def test_the_xsp_buy_is_the_first_xsp_order_on_half_the_bid_with_its_cost_multip
     assert first["trigger"] == "immediate"
     screen = ran.lines[ran.lines.index("step: XSP buy limit") :]
     assert "most it can cost: 6.000000" in screen[: screen.index(SCREEN_CLOSE)]
-    xsp_ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *FINAL_GATE_XSP_KEYS)]
+    placed_keys = [key for key in FINAL_GATE_XSP_KEYS if key not in FINAL_GATE_REFUSED_KEYS]
+    xsp_ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *placed_keys)]
     assert cancelled_ids(http)[-len(xsp_ids) :] == xsp_ids
     assert ran.code == 0
 

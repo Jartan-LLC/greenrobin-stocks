@@ -1272,6 +1272,49 @@
   },
   {
     "method": "GET",
+    "url": "https://api.robinhood.com/options/chains/c3c3c3c3-0000-4000-8000-000000000012/",
+    "json": {
+      "id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "symbol": "TSLA",
+      "can_open_position": true,
+      "cash_component": null,
+      "expiration_dates": [
+        "2026-12-18"
+      ],
+      "trade_value_multiplier": "100.0000",
+      "underlying_instruments": [
+        {
+          "id": "e6e6e6e6-0000-4000-8000-000000000012",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000012/",
+          "quantity": 100
+        }
+      ],
+      "min_ticks": {
+        "above_tick": "0.05",
+        "below_tick": "0.01",
+        "cutoff_price": "3.00"
+      },
+      "min_ticks_multileg": {
+        "above_tick": "0.05",
+        "below_tick": "0.05",
+        "cutoff_price": "0.00"
+      },
+      "late_close_state": "disabled",
+      "extended_hours_state": "disabled",
+      "underlyings": [
+        {
+          "type": "equity",
+          "id": "a1a1a1a1-0000-4000-8000-000000000012",
+          "quantity": 100,
+          "symbol": "TSLA"
+        }
+      ],
+      "settle_on_open": false,
+      "sellout_time_to_expiration": 1
+    }
+  },
+  {
+    "method": "GET",
     "url": "https://api.robinhood.com/instruments/",
     "query": {
       "symbol": "NVDA"

@@ -18,7 +18,7 @@ TAX_LOT_ORDER_FORM_VERSION: Final = 7
 
 
 def sell_tax_lots(
-    state: ClientState, sale: TaxLotSale, account_number: str | None
+    state: ClientState, sale: TaxLotSale, account_number: str | None, *, ref_id: str
 ) -> Routine[StockOrder]:
     """Sell a checked sale's lots with one POST.
 
@@ -26,12 +26,17 @@ def sell_tax_lots(
         state: The client's state.
         sale: The checked sale.
         account_number: The account to act on, or ``None`` for the default account.
+        ref_id: The order's ``ref_id``, already checked, which the POST carries.
 
     Returns:
         The order Robinhood answered with.
     """
     body = yield from prepare_order(
-        state, sale.spec, account_number, order_form_version=TAX_LOT_ORDER_FORM_VERSION
+        state,
+        sale.spec,
+        account_number,
+        ref_id=ref_id,
+        order_form_version=TAX_LOT_ORDER_FORM_VERSION,
     )
     body.update(lot_fields(sale))
-    return (yield from send_order(state, body))
+    return (yield from send_order(state, body, ref_id=ref_id))

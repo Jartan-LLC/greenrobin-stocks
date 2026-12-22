@@ -16,6 +16,7 @@ from tests.conftest import HttpMock, posts
 from tests.option_orders.spreads.support import (
     ACCOUNT_URLS,
     ACCOUNTS_URL,
+    CHAIN_READS,
     CONTRACT_LOOKUPS,
     INSTRUMENT_READ,
     LISTING,
@@ -74,7 +75,7 @@ def test_a_spread_sends_each_legs_lookup_the_listing_and_one_post(client: Client
     result = spread(client)
 
     sent, _ = set_apart(requests(http))
-    assert sent == [*CONTRACT_LOOKUPS, LISTING, order_post(expected_body())]
+    assert sent == [*CONTRACT_LOOKUPS, *CHAIN_READS, LISTING, order_post(expected_body())]
     assert isinstance(result, OptionOrder)
     assert result.raw == order_answer()
 
@@ -89,6 +90,7 @@ def test_a_given_account_number_is_matched_on_the_listing_and_sent_in_the_query(
     sent, _ = set_apart(requests(http))
     assert sent == [
         *CONTRACT_LOOKUPS,
+        *CHAIN_READS,
         LISTING,
         order_post(expected_body(account=ACCOUNT_URLS[1]), SECOND),
     ]
@@ -107,6 +109,7 @@ def test_a_given_number_in_another_letter_case_is_sent_in_the_listings_spelling(
     sent, _ = set_apart(requests(http))
     assert sent == [
         *CONTRACT_LOOKUPS,
+        *CHAIN_READS,
         LISTING,
         order_post(expected_body(account=f"{ACCOUNTS_URL}5QR00002/"), "5QR00002"),
     ]
@@ -141,7 +144,12 @@ def test_each_other_branch_sends_its_direction(
     getattr(client, name)(*args, spread=contract_legs(), **keywords)
 
     sent, _ = set_apart(requests(http))
-    assert sent == [*CONTRACT_LOOKUPS, LISTING, order_post(expected_body(direction=direction))]
+    assert sent == [
+        *CONTRACT_LOOKUPS,
+        *CHAIN_READS,
+        LISTING,
+        order_post(expected_body(direction=direction)),
+    ]
 
 
 def test_a_ratio_quantity_of_two_is_sent_as_the_json_integer_two(client: Client, http: HttpMock):
@@ -210,6 +218,7 @@ def test_legs_by_id_send_the_two_by_id_reads_the_instrument_read_and_the_same_bo
         by_id_read(OPTION_ID),
         by_id_read(SECOND_ID),
         INSTRUMENT_READ,
+        *CHAIN_READS,
         LISTING,
         order_post(expected_body()),
     ]
@@ -231,25 +240,26 @@ def test_mixed_legs_send_a_contract_lookup_a_by_id_read_the_instrument_read_and_
         search(STRIKE),
         by_id_read(SECOND_ID),
         INSTRUMENT_READ,
+        *CHAIN_READS,
         LISTING,
         order_post(expected_body()),
     ]
 
 
-# A net price below 3.00 off the legs' tick
+# A net price below 3.00 off the chain's multi-leg tick
 
 
 @pytest.mark.parametrize("price", ["0.37", "0.370"])
-def test_a_net_price_off_the_legs_tick_is_refused_after_the_lookups(
+def test_a_net_price_off_the_chains_multileg_tick_is_refused_after_the_chain_reads(
     client: Client, http: HttpMock, price: str
 ):
     answer_spread(http)
 
-    refusal = f"price is {price}, not a multiple of the legs' coarsest tick 0.05 for net prices below 3.00"
+    refusal = f"price is {price}, not a multiple of the chain's multi-leg tick 0.05"
     with pytest.raises(ValueError, match=f"^{re.escape(refusal)}$"):
         client.order_option_credit_spread("aapl", 2, price, spread=contract_legs())
 
-    assert requests(http) == CONTRACT_LOOKUPS
+    assert requests(http) == [*CONTRACT_LOOKUPS, *CHAIN_READS]
 
 
 def test_no_request_or_leg_is_the_bare_instruments_list_or_holds_none(

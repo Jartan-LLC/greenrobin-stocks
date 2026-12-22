@@ -2,7 +2,9 @@
 
 :data:`SPREAD_RULES` holds each spread step's rules in one table: what it sends and which of
 its ends answer its question. The spread section (``spread_section.py``) places each debit
-spread by its rule, and the run cancels it and decides a stop. This module reads a placed spread
+spread by its rule, and the run cancels it and decides a stop; a spread the library is expected to
+refuse is called with no order request let out (:data:`LIBRARY_REFUSED`). This module reads a
+placed spread
 up to its cancel (:func:`watch_spread`), re-reads an option order through its waiting states
 (:func:`read_while`, which the XSP orders use too), words how the spread ended
 (:class:`Spread`), and says whether that line answers the step's question (:func:`answers`, and
@@ -66,6 +68,11 @@ TICK_REASON: Final = "min tick"
 Robinhood refused the off-tick spread's POST with ``detail: Price does not satisfy the min
 tick value.`` in a live run on 2026-12-08 whose on-tick control, on the same legs, rested with
 its price kept. A reason worded otherwise leaves the question open."""
+MULTILEG_REASON: Final = "not a multiple of the chain's multi-leg tick"
+"""What the library's ``ValueError`` says when it refuses a spread's net price at 3.00 and above
+off the multi-leg tick of a chain its legs sit on."""
+LIBRARY_REFUSED: Final = "raised before sending, ValueError, no order sent"
+"""The line of a spread the library refused, as expected, before any order request."""
 
 
 class SpreadLegs(enum.Enum):
@@ -112,6 +119,9 @@ class SpreadRule:
         refusal_by_reason: Whether a refusal of its POST (``refusals.is_refusal``) answers it
             when the reason names the tick (:func:`refusal_answers`).
         order: Where it stands to the control: alone, the control, or after it.
+        library_refuses: Whether the library is expected to refuse it before any order request,
+            with a ``ValueError`` naming the multi-leg tick (:func:`library_refused`): it is
+            called with no order request let out, and that refusal is its answer.
     """
 
     symbol: str
@@ -121,6 +131,7 @@ class SpreadRule:
     rest_answers: frozenset[PriceKept]
     refusal_by_reason: bool = False
     order: SpreadOrder = SpreadOrder.ALONE
+    library_refuses: bool = False
 
 
 SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
@@ -137,9 +148,9 @@ SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
         SpreadLegs.SCHEDULE,
         off_tick_step_price,
         OFF_TICK_COST_CAP,
-        rest_answers=_PRICED_REST,
-        refusal_by_reason=True,
+        rest_answers=frozenset(),
         order=SpreadOrder.AFTER_CONTROL,
+        library_refuses=True,
     ),
     XSP_DEBIT_SPREAD: SpreadRule(
         XSP_SYMBOL, SpreadLegs.XSP, ticked_spread_price, COST_CAP, rest_answers=frozenset(PriceKept)
@@ -158,12 +169,13 @@ SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
 
 The XSP spread asks whether a spread rests, and SPX's on-tick control whether it rests with its
 price kept; the off-tick spread and the spread at $3.05 run only once the control did. The
-off-tick spread asks whether Robinhood takes a net price off every tick (#151), and the spread at
-$3.05 whether it holds a net price to the multi-leg tick or the legs'. Both send on the same two
-legs, which aren't the control's, with a debit of up to ``OFF_TICK_COST_CAP`` and
-``SCHEDULE_COST_CAP``, so a rejection with no reason could be for the legs or the debit: only a
-rest whose price was read answers either, or a refusal of its POST whose reason names the
-tick."""
+off-tick spread asks whether the library refuses a net price at 3.00 and above off the chain's
+multi-leg tick before sending it, as Robinhood refuses such a price (#151): only the library's
+``ValueError`` naming that tick answers it. The spread at $3.05 asks whether Robinhood holds a net
+price to the multi-leg tick or the legs'. It sends on the off-tick spread's two legs, which aren't
+the control's, with a debit of up to ``SCHEDULE_COST_CAP``, so a rejection with no reason could
+be for the legs or the debit: only a rest whose price was read answers it, or a refusal of its
+POST whose reason names the tick."""
 
 
 class SpreadEnd(enum.Enum):
@@ -214,6 +226,19 @@ def refusal_answers(step: Step, exc: BaseException) -> bool:
     if not SPREAD_RULES[step].refusal_by_reason or not isinstance(exc, RequestRefusedError):
         return False
     return TICK_REASON in reason_text(exc.body).casefold()
+
+
+def library_refused(exc: BaseException) -> bool:
+    """Whether a spread call raised the library's refusal of a net price off the multi-leg tick.
+
+    Args:
+        exc: What the call raised.
+
+    Returns:
+        ``True`` for a ``ValueError`` itself, not a subclass, whose message contains
+        :data:`MULTILEG_REASON`.
+    """
+    return type(exc) is ValueError and MULTILEG_REASON in str(exc)
 
 
 def answers(step: Step, end: SpreadEnd, kept: PriceKept | None) -> bool:

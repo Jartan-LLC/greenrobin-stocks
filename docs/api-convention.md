@@ -633,7 +633,10 @@ raises when one of them matches nothing. For a symbol:
   `RequestRefusedError` naming no symbol.
 - `get_latest_price` likewise puts a `NoPrice` entry, which names the symbol and the field, in
   place of a symbol Robinhood knows whose quote has no value for the price it reads.
-- Either entry stands for one symbol only: a request failure (an HTTP error or a malformed
+- The `find_options_by_*` methods, which search several tickers, put a `NoTradableChain` entry,
+  which names the ticker, in place of a ticker with no tradable option chain, and return the
+  other tickers' results.
+- Each entry stands for one symbol only: a request failure (an HTTP error or a malformed
   response) still raises for the whole call (R-6).
 - A call whose result arrives over time raises for an unknown symbol before the stream is
   opened (R-7).
@@ -668,9 +671,15 @@ apart:
   API's POSTs, `post_crypto_api_raw` included, are never resent).
 - When the POST that places an order fails after it may have reached Robinhood, the exception
   carries the note "The order may have been placed, so read the open orders and the recent order
-  history before placing it again." A bank transfer's POST carries "The transfer may have been made: read the
-  bank transfers before trying again." A transfer between accounts carries "The transfer may have
-  been made: read get_unified_transfers() before trying again." A POST sent with
+  history before placing it again; its ref_id is {ref_id}." A bank deposit's or withdrawal's POST
+  carries "The transfer may have been made: read the bank transfers before trying again; its
+  ref_id is {ref_id}." `{ref_id}` stands for the `ref_id` the POST was sent with: the caller's
+  `ref_id` argument, or the one the library drew. The error's `ref_id` attribute holds that id,
+  and so does an `UnexpectedResponseError` for an order's or a bank transfer's success reply that
+  can't be read, whose message ends with the same clause. On every other error, those carrying
+  one of the notes below included, `ref_id` is `None`. A transfer between accounts carries
+  "The transfer may have been made: read get_unified_transfers() before trying again." A POST
+  sent with
   `post_crypto_api_raw` carries "Robinhood may have acted on this request: before sending it
   again, look for what it did, such as an order's client_order_id in get_all_crypto_api_orders(),
   or a cancelled order's state through get_crypto_api_order_info(); whether those reads see an
@@ -687,7 +696,10 @@ apart:
 - After a timeout or one of these failures, a caller reads the open orders and the recent
   order history before placing the order again, the order, read back, before cancelling it
   again, the bank transfers before making the transfer again, `get_unified_transfers()` before making a transfer between accounts again,
-  or the linked bank accounts before unlinking again.
+  or the linked bank accounts before unlinking again. An order or a bank transfer is looked up
+  there by the error's `ref_id`. Whether Robinhood deduplicates a resent or reused `ref_id` is
+  unknown, so don't rely on it: sending the same `ref_id` again may place the order or make the
+  transfer a second time.
 - The official Crypto Trading API's order methods, `order_crypto_api_*`, carry no note: a
   failure once their POST was sent or tried raises a `CryptoApiOrderSentError` subclass, whose
   `client_order_id` names the order to look for before placing it again.

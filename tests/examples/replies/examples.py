@@ -4,25 +4,34 @@ A task's two blocks, ``<task>-client`` and ``<task>-async``, send the same reque
 registration answers the token POST of ``login("username")``, whose password prompt the runner
 answers, then its task's requests in order. Every value is made up or comes from a scrubbed
 fixture: the suite's synthetic token answer, the holdings and stock order tests' fixtures, a
-made-up order id and a made-up refusal reason. The official Crypto
+made-up order id and a made-up refusal reason. The option tasks answer with the option order
+tests' fixtures (``tests/option_orders/spreads/support.py``) and the shared AAPL chain, the
+captured option record copied into calls of made-up ids and strikes; the app crypto task with
+``tests/crypto/support.py``'s synthetic DOGE pair and order. The official Crypto
 Trading API's tasks log in to nothing: each writes the fake keys from
 ``tests/crypto_trading_api/support.py`` where ``load_crypto_api_keys()`` reads by default, under
-the test's home, then answers its signed GETs. The quote stream task scripts the stream's server
-end with the stream tests' synthetic messages.
+the test's home, then answers its signed requests, the order task with
+``tests/crypto_trading_api/orders_support.py``'s synthetic pair, account and order. The quote
+stream task scripts the stream's server end with the stream tests' synthetic messages.
 """
 
 import json
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from greenrobin_stocks._crypto_trading_api.keyfile import KEY_FILE_FORMAT, KEY_FILE_VERSION
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.accounts.holdings import support as holdings
 from tests.conftest import HttpMock
+from tests.crypto import support as crypto
+from tests.crypto_trading_api import orders_support as api_orders
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY
 from tests.examples.runner import Registration
 from tests.harness import ScriptedStream
+from tests.option_orders.spreads import support as spreads
 from tests.sessions.support import TOKEN_URL, token_answer
+from tests.shared_fixtures import shared_fixture
 from tests.stock_orders.cancels.support import ORDERS_URL, cancel_answer, cancel_url
 from tests.stock_orders.placement.support import (
     QUOTES,
@@ -46,6 +55,15 @@ STREAM_UPDATES = (
 )
 PAIRS_URL = OFFICIAL_HOST + "/api/v2/crypto/trading/trading_pairs/"
 BID_ASK_URL = OFFICIAL_HOST + "/api/v2/crypto/marketdata/best_bid_ask/"
+# The AAPL calls the option tasks name, all on the captured AAPL chain: made-up ids by strike.
+EXPIRATION = "2027-01-15"
+CALL_IDS = {
+    "240": "0c240000-0000-4000-8000-000000000240",
+    "250": "0c250000-0000-4000-8000-000000000250",
+    "260": "0c260000-0000-4000-8000-000000000260",
+}
+CHAIN_URL = f"{spreads.API}/options/chains/{spreads.CHAIN_ID}/"
+ORDER_FAILURE = {"detail": "Made-up failure."}
 
 
 def answer_login(http: HttpMock) -> None:
@@ -146,6 +164,76 @@ def answer_signed_send(http: HttpMock, stream: ScriptedStream) -> None:
     http.get(BID_ASK_URL, query={"symbol": "BTC-USD"}, json=answer)
 
 
+def aapl_call(strike: str) -> dict[str, Any]:
+    """The captured AAPL option record, copied into the call of ``strike`` expiring EXPIRATION."""
+    record = spreads.option_record()
+    option_id = CALL_IDS[strike]
+    record.update(
+        id=option_id,
+        url=f"{spreads.OPTION_INSTRUMENTS}{option_id}/",
+        expiration_date=EXPIRATION,
+        original_expiration_date=EXPIRATION,
+        expiration_datetime=f"{EXPIRATION}T16:00:00-05:00",
+        strike_price=f"{strike}.0000",
+        formatted_strike_price=f"${strike}",
+    )
+    return record
+
+
+def answer_call_search(http: HttpMock, strike: str) -> None:
+    """Answer every search for the AAPL call of ``strike`` expiring EXPIRATION."""
+    query = {**spreads.contract_query(strike), "expiration_dates": EXPIRATION}
+    page = {"next": None, "previous": None, "results": [aapl_call(strike)]}
+    http.get(spreads.OPTION_INSTRUMENTS, query=query, json=page)
+
+
+def answer_option_limit(http: HttpMock, stream: ScriptedStream) -> None:
+    """Answer the 250 call's lookup, then ``order_buy_option_limit`` of it, the order accepted."""
+    answer_login(http)
+    spreads.answer_instrument(http)
+    answer_call_search(http, "250")
+    spreads.answer_listing(http)
+    spreads.answer_post(http)
+
+
+def answer_option_spread(http: HttpMock, stream: ScriptedStream) -> None:
+    """Answer the 250 call's lookup, then the butterfly at 3.50, the order accepted.
+
+    The spread reads its legs (the 240 and 260 calls by contract, the 250 call by id), the
+    instrument for the id leg's chain, then, at 3.00 or above, the chain for its multi-leg tick.
+    """
+    answer_login(http)
+    spreads.answer_instrument(http)
+    for strike in CALL_IDS:
+        answer_call_search(http, strike)
+    http.get(f"{spreads.OPTION_INSTRUMENTS}{CALL_IDS['250']}/", query={}, json=aapl_call("250"))
+    http.get(CHAIN_URL, query={}, json=shared_fixture("option_chain_aapl.json"))
+    spreads.answer_listing(http)
+    spreads.answer_post(http)
+
+
+def answer_crypto_order(http: HttpMock, stream: ScriptedStream) -> None:
+    """Answer ``order_buy_crypto_limit("DOGE", "100", "0.15")``, the order accepted."""
+    answer_login(http)
+    crypto.register_order_reads(http)
+    reply = crypto.order_reply(price="0.150000000000000000", quantity="100.000000000000000000")
+    http.post(crypto.ORDERS_URL, json=reply)
+
+
+def answer_crypto_api_order(http: HttpMock, stream: ScriptedStream) -> None:
+    """Answer the official order with a 500, so it may have been placed, then the orders read.
+
+    The orders listed hold no order with the program's ``client_order_id``, which it draws
+    at random.
+    """
+    write_fake_keys()
+    api_orders.serve_pair(http)
+    http.post(api_orders.PLACEMENT_URL, status=500, json=ORDER_FAILURE)
+    api_orders.serve_account(http)
+    query = {**api_orders.ON_ACCOUNT, "symbol": api_orders.SYMBOL}
+    http.get(api_orders.ORDERS_URL, query=query, json=api_orders.page([api_orders.order()]))
+
+
 TASKS: Mapping[str, Registration] = {
     "holdings": answer_holdings,
     "quotes": answer_quotes,
@@ -154,8 +242,12 @@ TASKS: Mapping[str, Registration] = {
     "order-lookup": answer_lookup,
     "cancel": answer_cancel,
     "refusal": answer_refusal,
+    "option-limit": answer_option_limit,
+    "option-spread": answer_option_spread,
+    "crypto-order": answer_crypto_order,
     "crypto-api-raw": answer_raw_pages,
     "signed-request": answer_signed_send,
+    "crypto-api-order": answer_crypto_api_order,
 }
 
 REPLIES: Mapping[str, Registration] = {

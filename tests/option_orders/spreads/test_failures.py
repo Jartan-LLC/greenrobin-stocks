@@ -28,8 +28,9 @@ from tests.option_orders.placement.support import (
     NO_BODY,
     NO_ID,
     NOT_AN_OBJECT,
-    PLACED_NOTE,
-    PLACED_OUTCOME,
+    placed_note,
+    placed_outcome,
+    sent_ref_id,
 )
 from tests.option_orders.spreads.support import (
     ACCOUNT_URLS,
@@ -137,7 +138,7 @@ def test_a_post_that_fails_after_it_was_sent_notes_the_order_may_have_been_place
         place(client, name)
 
     assert type(raised.value) is kind
-    assert raised.value.__notes__ == [PLACED_NOTE]
+    assert raised.value.__notes__ == [placed_note(sent_ref_id(http))]
     assert len(posts(http)) == 1
 
 
@@ -212,7 +213,9 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_after_one_post
 
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, status, body)
-    assert str(error).endswith(f"the reply can't be read as an order ({reason}); {PLACED_OUTCOME}")
+    assert str(error).endswith(
+        f"the reply can't be read as an order ({reason}); {placed_outcome(sent_ref_id(http))}"
+    )
     if reason not in {NO_ID, NO_BODY}:
         assert type(error.__cause__) is UnreadableFieldError
     assert len(posts(http)) == 1
@@ -285,4 +288,4 @@ def test_every_request_of_a_spread_is_served_by_the_suite_mock(client: Client, h
     place(client, "order_option_spread")
 
     assert http.unmatched() == []
-    assert len(http.calls) == 6
+    assert len(http.calls) == 8

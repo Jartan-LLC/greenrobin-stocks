@@ -4,7 +4,7 @@ unreadable reply and a 401 on its POST.
 On both clients, each case answers the reads and fails the one POST; the method raises the
 request path's exception, sends that POST once and waits for no retry. A failure of the POST
 after it was sent, except a 4xx refusal other than 408 or 409, carries the note that the order
-may have been placed.
+may have been placed, naming the ref_id the POST carried.
 Each runs inside the leak check with the listing's account numbers and URLs planted, so neither
 the exception nor any record carries one. A 401 is the one exception: once the session is
 renewed, the POST is sent once more with the same body, and a second 401 is refused.
@@ -43,6 +43,7 @@ from tests.stock_orders.placement.support import (
     answer_quote,
     call_ids,
     order_answer,
+    posted,
     rejection,
     requests,
 )
@@ -95,10 +96,19 @@ PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
     "before placing it again"
 )
-PLACED_NOTE = (
-    "The order may have been placed, so read the open orders and the recent order history "
-    "before placing it again."
-)
+
+
+def placed_outcome(http: HttpMock) -> str:
+    """``PLACED_OUTCOME`` naming the ``ref_id`` the one POST carried."""
+    return f"{PLACED_OUTCOME}; its ref_id is {posted(http)['ref_id']}"
+
+
+def placed_note(http: HttpMock) -> str:
+    """The note a failure of the one POST carries, naming the ``ref_id`` it carried."""
+    outcome = placed_outcome(http)
+    return f"{outcome[:1].upper()}{outcome[1:]}."
+
+
 # Failures of the POST after it was sent, each with the kind it raises.
 SENT_FAILURES = [
     pytest.param({"status": 408, "json": {"detail": "synthetic"}}, RequestRefusedError, id="408"),
@@ -219,7 +229,7 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error) == (
         f"Unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
-        f"({reason}); {PLACED_OUTCOME}"
+        f"({reason}); {placed_outcome(http)}"
     )
     assert requests(http) == PLACEMENT_REQUESTS
     assert harness_run.clock.waits == []
@@ -241,7 +251,7 @@ def test_a_post_that_fails_after_it_was_sent_notes_the_order_may_have_been_place
         place(client, call)
 
     assert type(raised.value) is kind
-    assert notes(raised.value) == [PLACED_NOTE]
+    assert notes(raised.value) == [placed_note(http)]
     assert requests(http) == PLACEMENT_REQUESTS
 
 

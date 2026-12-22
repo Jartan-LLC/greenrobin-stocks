@@ -4,7 +4,7 @@ reply and a 401.
 On both clients and for each branch kind, each case answers the reads and fails the one POST; the
 method raises the request path's exception, sends that POST once and waits for no retry. A failure
 of the POST after it was sent, except a 4xx refusal other than a 408 or 409, carries the note that
-the order may have been placed. Each runs inside the leak check with the listing's account numbers,
+the order may have been placed, naming the ref_id the POST carried. Each runs inside the leak check with the listing's account numbers,
 their URLs and the lot ids planted, so neither the exception nor any record carries one. A 401 is
 the one exception: once the session is renewed, the POST is sent once more with the same body, and a
 second 401 is refused.
@@ -39,6 +39,7 @@ from tests.stock_orders.tax_lots.support import (
     WHOLE_LOTS,
     answer_sale,
     order_answer,
+    posted,
     rejection,
     requests,
 )
@@ -55,10 +56,23 @@ REFUSALS = [
 ]
 # Each asks for a short wait, which a GET would take and retry; an order POST never does.
 RETRY_LATER = [pytest.param(429, id="429"), pytest.param(503, id="503")]
-PLACED_NOTE = (
-    "The order may have been placed, so read the open orders and the recent order history "
-    "before placing it again."
+PLACED_OUTCOME = (
+    "the order may have been placed, so read the open orders and the recent order history "
+    "before placing it again"
 )
+
+
+def placed_outcome(http: HttpMock) -> str:
+    """``PLACED_OUTCOME`` naming the ``ref_id`` the one POST carried."""
+    return f"{PLACED_OUTCOME}; its ref_id is {posted(http)['ref_id']}"
+
+
+def placed_note(http: HttpMock) -> str:
+    """The note a failure of the one POST carries, naming the ``ref_id`` it carried."""
+    outcome = placed_outcome(http)
+    return f"{outcome[:1].upper()}{outcome[1:]}."
+
+
 # Failures of the POST after it was sent, each with the kind it raises.
 SENT_FAILURES = [
     pytest.param({"status": 502, "body": "synthetic gateway page"}, RequestRefusedError, id="502"),
@@ -145,7 +159,7 @@ def test_a_post_that_fails_after_it_was_sent_notes_the_order_may_have_been_place
         client.order_sell_tax_lot(SYMBOL, **arguments)
 
     assert type(raised.value) is kind
-    assert raised.value.__notes__ == [PLACED_NOTE]
+    assert raised.value.__notes__ == [placed_note(http)]
     assert requests(http) == SALE_REQUESTS
 
 
@@ -221,10 +235,7 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
 
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
-    assert str(error).endswith(
-        "; the order may have been placed, so read the open orders and the recent order history "
-        "before placing it again"
-    )
+    assert str(error).endswith(f"; {placed_outcome(http)}")
     assert requests(http) == SALE_REQUESTS
     assert harness_run.clock.waits == []
 

@@ -69,10 +69,10 @@ XSP_ORDERS = (
 )
 SPREADS = (
     "SPX debit spread on the tick",
-    "SPX debit spread off the tick",
     "XSP debit spread",
     "SPX debit spread at $3.05",
 )
+"""The spreads the library sends; it refuses the one off the tick before sending."""
 FILLED = "filled"
 STOCK_STEPS = [step.name for step in STEPS if step.section is GateSection.STOCK_ORDERS]
 
@@ -292,6 +292,7 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         "crypto API order states": "canceled 6; outside the five known: none",
         **dict.fromkeys(XSP_ORDERS, XSP_RESTED),
         **dict.fromkeys(SPREADS, f"{XSP_RESTED}, price kept: yes"),
+        "SPX debit spread off the tick": "raised before sending, ValueError, no order sent",
         **FINAL_GATE_READ_OUTCOMES,
     }
     for step in STEPS:

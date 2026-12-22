@@ -21,13 +21,14 @@ The steps that ask Robinhood whether it takes a form (a price with trailing zero
 quantity ``"1.0"``) take its refusal (``refusals.refuses_the_request``) as their answer: the
 step line and the reason line record it, and the run goes on. The debit spreads (SPX's on-tick
 control, then SPX's off-tick spread, then XSP's, then SPX's spread at $3.05 on the off-tick
-spread's legs; those two the orders allowed to cost more than ``COST_CAP``, up to
+spread's legs; those two the steps allowed to cost more than ``COST_CAP``, up to
 ``OFF_TICK_COST_CAP`` and ``SCHEDULE_COST_CAP``) are the spread section's
 (``spread_section.py``), each by its rule in ``spreads.SPREAD_RULES``; the run gives it the
 approval, the cancel and the stops. A rejected, failed or cancelled spread is a line,
 not a stop, as is a refusal of its POST (``refusals.is_refusal``), and a line that doesn't answer
 the step's question (``spreads.answers``, or ``spreads.refusal_answers`` for a refused POST) leaves
-it open (:attr:`Ran.UNANSWERED`).
+it open (:attr:`Ran.UNANSWERED`). The off-tick spread is called with the gate refusing every
+order request, and the library's refusal (``spreads.library_refused``) is its line.
 A read-only option check places nothing: one that fails prints its failure and the run goes on.
 
 Every read and order that takes an account number gets the gate account's, apart from the
@@ -475,7 +476,12 @@ class _Run:
                 xsp=picks.xsp,
             ),
             SpreadSection(
-                desk, client=client, clock=clock, legs=picks.spread_legs, multilegs=picks.multilegs
+                desk,
+                client=client,
+                gate=gate,
+                clock=clock,
+                legs=picks.spread_legs,
+                multilegs=picks.multilegs,
             ),
             CryptoSection(desk, client=client, gate=gate, pair=picks.pair),
             CryptoTradingApiSection(desk, client=client, gate=gate, clock=clock, pair=picks.pair),

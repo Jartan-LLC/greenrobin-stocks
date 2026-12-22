@@ -2,13 +2,15 @@
 
 Each method checks its arguments with the stage-1 builder ``trailing_order`` before any routine
 exists, so a refusal sends nothing on either client: on ``Client`` it is raised when the method is
-called, on ``AsyncClient`` when the coroutine is awaited. Then the method runs ``place_order``.
-The two mixins hold the same methods with the same docstrings, and nothing else.
+called, on ``AsyncClient`` when the coroutine is awaited. Then the method resolves ``ref_id`` with
+``check_ref_id``, which refuses one the same way, and runs ``place_order`` with it. The two mixins
+hold the same methods with the same docstrings, and nothing else.
 """
 
 from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._orders.ids import check_ref_id
 from greenrobin_stocks._stock_orders._history import StockOrder
 from greenrobin_stocks._stock_orders._placement.checks import trailing_order
 from greenrobin_stocks._stock_orders._placement.pipeline import place_order
@@ -28,6 +30,7 @@ class SyncMethods(SyncCore):
         account_number: str | None = None,
         time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
+        ref_id: str | None = None,
     ) -> StockOrder:
         """Buy shares with a stop price that trails the price.
 
@@ -52,6 +55,10 @@ class SyncMethods(SyncCore):
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a
+                fresh one. An error after which the order may have been placed holds it as
+                ``ref_id`` and in its note or message.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -59,10 +66,12 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
+                number, a choice such as ``time_in_force`` that isn't a ``str``, or a ``ref_id``
+                that is neither a ``str`` nor ``None``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, or a rounded stop price not above the last trade
-                price, as a trail under one increment can make it; no order is sent.
+                price, as a trail under one increment can make it; no order is sent. A ``ref_id``
+                that isn't a UUID in lower case with hyphens raises it too; nothing is sent.
                 ``account_number`` isn't one of the listed accounts, or matches two of them only
                 when letter case is ignored; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
@@ -73,15 +82,20 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed. The order's POST is never resent after a timeout,
                 a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
-                such as a 5xx, a read or write timeout or a dropped connection, carries the note
-                "The order may have been placed, so read the open orders and the recent order
-                history before placing it again." A 4xx refusal other than a 408 or 409 carries
-                none, and a reply that can't be read as an order ends its message with the same
-                advice. The recent order history is ``get_all_stock_orders``, called with the
-                ``account_number`` the order was placed with; an order that filled is no longer
+                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
+                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
+                write timeout or a dropped connection, carries the note "The order may have been
+                placed, so read the open orders and the recent order history before placing it
+                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
+                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
+                an order ends its message with the same advice, naming the ``ref_id``, and holds it
+                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
+                the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``.
+                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
+                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
+                placing it again: don't rely on Robinhood deduplicating a resent or reused
+                ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -103,7 +117,9 @@ class SyncMethods(SyncCore):
             time_in_force=time_in_force,
             market_hours=market_hours,
         )
-        return self._run(place_order(self._state, spec, account_number))
+        return self._run(
+            place_order(self._state, spec, account_number, ref_id=check_ref_id(ref_id))
+        )
 
     @requires_login
     def order_sell_trailing_stop(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-2, A-4)
@@ -116,6 +132,7 @@ class SyncMethods(SyncCore):
         account_number: str | None = None,
         time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
+        ref_id: str | None = None,
     ) -> StockOrder:
         """Sell shares with a stop price that trails the price.
 
@@ -139,6 +156,10 @@ class SyncMethods(SyncCore):
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a
+                fresh one. An error after which the order may have been placed holds it as
+                ``ref_id`` and in its note or message.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -146,12 +167,14 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
+                number, a choice such as ``time_in_force`` that isn't a ``str``, or a ``ref_id``
+                that is neither a ``str`` nor ``None``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, a stop price at or below zero, or a rounded stop
                 price not below the last trade price, as a trail under one increment can make it; no
-                order is sent. ``account_number`` isn't one of the listed accounts, or matches two
-                of them only when letter case is ignored; no order is sent.
+                order is sent. A ``ref_id`` that isn't a UUID in lower case with hyphens raises it
+                too; nothing is sent. ``account_number`` isn't one of the listed accounts, or
+                matches two of them only when letter case is ignored; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -160,15 +183,20 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed. The order's POST is never resent after a timeout,
                 a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
-                such as a 5xx, a read or write timeout or a dropped connection, carries the note
-                "The order may have been placed, so read the open orders and the recent order
-                history before placing it again." A 4xx refusal other than a 408 or 409 carries
-                none, and a reply that can't be read as an order ends its message with the same
-                advice. The recent order history is ``get_all_stock_orders``, called with the
-                ``account_number`` the order was placed with; an order that filled is no longer
+                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
+                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
+                write timeout or a dropped connection, carries the note "The order may have been
+                placed, so read the open orders and the recent order history before placing it
+                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
+                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
+                an order ends its message with the same advice, naming the ``ref_id``, and holds it
+                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
+                the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``.
+                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
+                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
+                placing it again: don't rely on Robinhood deduplicating a resent or reused
+                ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -190,7 +218,9 @@ class SyncMethods(SyncCore):
             time_in_force=time_in_force,
             market_hours=market_hours,
         )
-        return self._run(place_order(self._state, spec, account_number))
+        return self._run(
+            place_order(self._state, spec, account_number, ref_id=check_ref_id(ref_id))
+        )
 
     @requires_login
     def order_trailing_stop(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-2, A-4)
@@ -204,6 +234,7 @@ class SyncMethods(SyncCore):
         account_number: str | None = None,
         time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
+        ref_id: str | None = None,
     ) -> StockOrder:
         """Buy or sell shares with a stop price that trails the price.
 
@@ -230,6 +261,10 @@ class SyncMethods(SyncCore):
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a
+                fresh one. An error after which the order may have been placed holds it as
+                ``ref_id`` and in its note or message.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -237,13 +272,15 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
+                number, a choice such as ``time_in_force`` that isn't a ``str``, or a ``ref_id``
+                that is neither a ``str`` nor ``None``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, a sell's stop price at or below zero, or a rounded
                 stop price not below the last trade price for a sell or above it for a buy, as a
-                trail under one increment can make it; no order is sent. ``account_number`` isn't
-                one of the listed accounts, or matches two of them only when letter case is ignored;
-                no order is sent.
+                trail under one increment can make it; no order is sent. A ``ref_id`` that isn't a
+                UUID in lower case with hyphens raises it too; nothing is sent. ``account_number``
+                isn't one of the listed accounts, or matches two of them only when letter case is
+                ignored; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -252,15 +289,20 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed. The order's POST is never resent after a timeout,
                 a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
-                such as a 5xx, a read or write timeout or a dropped connection, carries the note
-                "The order may have been placed, so read the open orders and the recent order
-                history before placing it again." A 4xx refusal other than a 408 or 409 carries
-                none, and a reply that can't be read as an order ends its message with the same
-                advice. The recent order history is ``get_all_stock_orders``, called with the
-                ``account_number`` the order was placed with; an order that filled is no longer
+                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
+                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
+                write timeout or a dropped connection, carries the note "The order may have been
+                placed, so read the open orders and the recent order history before placing it
+                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
+                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
+                an order ends its message with the same advice, naming the ``ref_id``, and holds it
+                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
+                the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``.
+                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
+                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
+                placing it again: don't rely on Robinhood deduplicating a resent or reused
+                ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -282,7 +324,9 @@ class SyncMethods(SyncCore):
             time_in_force=time_in_force,
             market_hours=market_hours,
         )
-        return self._run(place_order(self._state, spec, account_number))
+        return self._run(
+            place_order(self._state, spec, account_number, ref_id=check_ref_id(ref_id))
+        )
 
 
 class AsyncMethods(AsyncCore):
@@ -299,6 +343,7 @@ class AsyncMethods(AsyncCore):
         account_number: str | None = None,
         time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
+        ref_id: str | None = None,
     ) -> StockOrder:
         """Buy shares with a stop price that trails the price.
 
@@ -323,6 +368,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a
+                fresh one. An error after which the order may have been placed holds it as
+                ``ref_id`` and in its note or message.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -330,10 +379,12 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
+                number, a choice such as ``time_in_force`` that isn't a ``str``, or a ``ref_id``
+                that is neither a ``str`` nor ``None``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, or a rounded stop price not above the last trade
-                price, as a trail under one increment can make it; no order is sent.
+                price, as a trail under one increment can make it; no order is sent. A ``ref_id``
+                that isn't a UUID in lower case with hyphens raises it too; nothing is sent.
                 ``account_number`` isn't one of the listed accounts, or matches two of them only
                 when letter case is ignored; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
@@ -344,15 +395,20 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed. The order's POST is never resent after a timeout,
                 a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
-                such as a 5xx, a read or write timeout or a dropped connection, carries the note
-                "The order may have been placed, so read the open orders and the recent order
-                history before placing it again." A 4xx refusal other than a 408 or 409 carries
-                none, and a reply that can't be read as an order ends its message with the same
-                advice. The recent order history is ``get_all_stock_orders``, called with the
-                ``account_number`` the order was placed with; an order that filled is no longer
+                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
+                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
+                write timeout or a dropped connection, carries the note "The order may have been
+                placed, so read the open orders and the recent order history before placing it
+                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
+                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
+                an order ends its message with the same advice, naming the ``ref_id``, and holds it
+                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
+                the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``.
+                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
+                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
+                placing it again: don't rely on Robinhood deduplicating a resent or reused
+                ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -374,7 +430,9 @@ class AsyncMethods(AsyncCore):
             time_in_force=time_in_force,
             market_hours=market_hours,
         )
-        return await self._run(place_order(self._state, spec, account_number))
+        return await self._run(
+            place_order(self._state, spec, account_number, ref_id=check_ref_id(ref_id))
+        )
 
     @requires_login
     async def order_sell_trailing_stop(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-2, A-4)
@@ -387,6 +445,7 @@ class AsyncMethods(AsyncCore):
         account_number: str | None = None,
         time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
+        ref_id: str | None = None,
     ) -> StockOrder:
         """Sell shares with a stop price that trails the price.
 
@@ -410,6 +469,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a
+                fresh one. An error after which the order may have been placed holds it as
+                ``ref_id`` and in its note or message.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -417,12 +480,14 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
+                number, a choice such as ``time_in_force`` that isn't a ``str``, or a ``ref_id``
+                that is neither a ``str`` nor ``None``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, a stop price at or below zero, or a rounded stop
                 price not below the last trade price, as a trail under one increment can make it; no
-                order is sent. ``account_number`` isn't one of the listed accounts, or matches two
-                of them only when letter case is ignored; no order is sent.
+                order is sent. A ``ref_id`` that isn't a UUID in lower case with hyphens raises it
+                too; nothing is sent. ``account_number`` isn't one of the listed accounts, or
+                matches two of them only when letter case is ignored; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -431,15 +496,20 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed. The order's POST is never resent after a timeout,
                 a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
-                such as a 5xx, a read or write timeout or a dropped connection, carries the note
-                "The order may have been placed, so read the open orders and the recent order
-                history before placing it again." A 4xx refusal other than a 408 or 409 carries
-                none, and a reply that can't be read as an order ends its message with the same
-                advice. The recent order history is ``get_all_stock_orders``, called with the
-                ``account_number`` the order was placed with; an order that filled is no longer
+                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
+                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
+                write timeout or a dropped connection, carries the note "The order may have been
+                placed, so read the open orders and the recent order history before placing it
+                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
+                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
+                an order ends its message with the same advice, naming the ``ref_id``, and holds it
+                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
+                the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``.
+                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
+                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
+                placing it again: don't rely on Robinhood deduplicating a resent or reused
+                ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -461,7 +531,9 @@ class AsyncMethods(AsyncCore):
             time_in_force=time_in_force,
             market_hours=market_hours,
         )
-        return await self._run(place_order(self._state, spec, account_number))
+        return await self._run(
+            place_order(self._state, spec, account_number, ref_id=check_ref_id(ref_id))
+        )
 
     @requires_login
     async def order_trailing_stop(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-2, A-4)
@@ -475,6 +547,7 @@ class AsyncMethods(AsyncCore):
         account_number: str | None = None,
         time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
+        ref_id: str | None = None,
     ) -> StockOrder:
         """Buy or sell shares with a stop price that trails the price.
 
@@ -501,6 +574,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default, sends a
+                fresh one. An error after which the order may have been placed holds it as
+                ``ref_id`` and in its note or message.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -508,13 +585,15 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
+                number, a choice such as ``time_in_force`` that isn't a ``str``, or a ``ref_id``
+                that is neither a ``str`` nor ``None``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, a sell's stop price at or below zero, or a rounded
                 stop price not below the last trade price for a sell or above it for a buy, as a
-                trail under one increment can make it; no order is sent. ``account_number`` isn't
-                one of the listed accounts, or matches two of them only when letter case is ignored;
-                no order is sent.
+                trail under one increment can make it; no order is sent. A ``ref_id`` that isn't a
+                UUID in lower case with hyphens raises it too; nothing is sent. ``account_number``
+                isn't one of the listed accounts, or matches two of them only when letter case is
+                ignored; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -523,15 +602,20 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed. The order's POST is never resent after a timeout,
                 a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. A failure of the POST after it was sent,
-                such as a 5xx, a read or write timeout or a dropped connection, carries the note
-                "The order may have been placed, so read the open orders and the recent order
-                history before placing it again." A 4xx refusal other than a 408 or 409 carries
-                none, and a reply that can't be read as an order ends its message with the same
-                advice. The recent order history is ``get_all_stock_orders``, called with the
-                ``account_number`` the order was placed with; an order that filled is no longer
+                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
+                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
+                write timeout or a dropped connection, carries the note "The order may have been
+                placed, so read the open orders and the recent order history before placing it
+                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
+                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
+                an order ends its message with the same advice, naming the ``ref_id``, and holds it
+                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
+                the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``.
+                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
+                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
+                placing it again: don't rely on Robinhood deduplicating a resent or reused
+                ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -553,4 +637,6 @@ class AsyncMethods(AsyncCore):
             time_in_force=time_in_force,
             market_hours=market_hours,
         )
-        return await self._run(place_order(self._state, spec, account_number))
+        return await self._run(
+            place_order(self._state, spec, account_number, ref_id=check_ref_id(ref_id))
+        )

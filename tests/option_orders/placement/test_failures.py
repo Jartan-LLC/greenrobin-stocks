@@ -39,8 +39,6 @@ from tests.option_orders.placement.support import (
     NOT_AN_OBJECT,
     NUMBERS,
     ORDERS_URL,
-    PLACED_NOTE,
-    PLACED_OUTCOME,
     PRICE_METHODS,
     SECOND,
     answer_listing,
@@ -53,7 +51,10 @@ from tests.option_orders.placement.support import (
     order_answer,
     order_post,
     place,
+    placed_note,
+    placed_outcome,
     requests,
+    sent_ref_id,
 )
 from tests.request.leak_check import leak_check
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
@@ -180,7 +181,7 @@ def test_a_post_that_fails_after_it_was_sent_notes_the_order_may_have_been_place
         call(client, name)
 
     assert type(raised.value) is kind
-    assert raised.value.__notes__ == [PLACED_NOTE]
+    assert raised.value.__notes__ == [placed_note(sent_ref_id(http))]
     one_post(http, name)
 
 
@@ -195,7 +196,7 @@ def test_a_post_to_a_given_account_that_fails_after_it_was_sent_carries_the_note
     with pytest.raises(RequestRefusedError) as raised, leak_check(*PLANTED):
         place(client, name, account_number=SECOND)
 
-    assert raised.value.__notes__ == [PLACED_NOTE]
+    assert raised.value.__notes__ == [placed_note(sent_ref_id(http))]
     assert requests(http)[-1][2] == {"account_numbers": SECOND}
 
 
@@ -258,7 +259,7 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_after_one_post
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, body)
     assert str(error) == (
         f"Unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
-        f"({reason}); {PLACED_OUTCOME}"
+        f"({reason}); {placed_outcome(sent_ref_id(http))}"
     )
     if reason not in {NO_ID, NO_BODY}:
         assert type(error.__cause__) is UnreadableFieldError

@@ -329,10 +329,6 @@ TARGETS: tuple[Target, ...] = (
     resting("XSP debit spread", (f"{XSP_RESTED[0]}, price kept: ",)),
     resting("SPX debit spread on the tick", (f"{XSP_RESTED[0]}, price kept: yes",)),
     resting(
-        "SPX debit spread off the tick",
-        (f"{XSP_RESTED[0]}, price kept: yes", f"{XSP_RESTED[0]}, price kept: no"),
-    ),
-    resting(
         "SPX debit spread at $3.05",
         (f"{XSP_RESTED[0]}, price kept: yes", f"{XSP_RESTED[0]}, price kept: no"),
     ),
@@ -427,6 +423,13 @@ NO_MONEY: Mapping[str, Reviewed] = {
     "option orders account filter": Reviewed(0, 0, "blank: ", READS),
     "no crypto account check": Reviewed(
         1, 0, "raised before sending", "the gate refuses the order request its screen shows"
+    ),
+    "SPX debit spread off the tick": Reviewed(
+        1,
+        0,
+        "raised before sending",
+        "the library refuses its net price off the multi-leg tick before any order request, "
+        "and the gate refuses the order request its screen shows",
     ),
     "crypto API state filter reads": Reviewed(0, 0, "open: lists it", READS),
     "crypto API cancel": Reviewed(
@@ -584,7 +587,8 @@ class Prompts:
             if self.fault.answer is KeyboardInterrupt:
                 raise KeyboardInterrupt
             return "no\n"
-        self.approvals += 1
+        if name not in NO_MONEY:
+            self.approvals += 1
         return f"{APPROVAL_WORD}\n"
 
 
@@ -707,16 +711,19 @@ CELLS = [
 def check_approval(cell: Cell, target: Target, fault: Fault) -> None:
     """Rule 1: the target's request leaves on its own approval, at most once."""
     assert cell.injector.target_sent == (0 if fault.point is Point.PROMPT else 1)
-    # Every screen in these sections asks about one money request, which the gate lets out once
+    # Every screen in these sections but a step's on NO_MONEY asks about one money request,
+    # which the gate lets out once
     assert cell.injector.money_sent == cell.prompts.approvals
     assert cell.injector.struck or fault.point in {Point.NONE, Point.PROMPT}
     if fault.point is Point.NONE:
-        # Every screen the section shows, and every money request it sends, is a target's: a
-        # further one on a targeted step, or one on any other step, would have no cells
+        # Every screen the section shows is a target's or a step's reviewed on NO_MONEY, and
+        # every money request it sends is a target's: a further one on a targeted step, or one
+        # on any other step, would have no cells
+        reviewed = {step: NO_MONEY[step].screens for step in NO_MONEY}
         assert cell.prompts.shown == {
-            step: SCREENS[step] for step in cell.prompts.shown if step in SCREENS
+            step: SCREENS.get(step, reviewed.get(step)) for step in cell.prompts.shown
         }
-        assert set(cell.prompts.shown) <= set(SCREENS)
+        assert set(cell.prompts.shown) <= set(SCREENS) | set(NO_MONEY)
         assert set(cell.injector.money_by_step) <= set(SCREENS)
         # A refusal check shows once on the transfer scenario and lets out no request
         if target.family is Family.TRANSFERS:
@@ -990,7 +997,6 @@ COSTS: tuple[Cost, ...] = (
     Cost(by_request("crypto round trip buy"), Decimal(1)),
     Cost(by_request("XSP debit spread"), schedules=(CENT_SCHEDULE,) * 3),
     Cost(by_request("SPX debit spread on the tick"), schedules=SPX_SCHEDULES),
-    Cost(by_request("SPX debit spread off the tick"), schedules=SPX_SCHEDULES),
     Cost(by_request("SPX debit spread at $3.05"), schedules=SPX_SCHEDULES),
     Cost(by_request("limit 1"), Decimal(1), read=api_limit, funds=Funds.BUYING_POWER),
     *(
@@ -1202,17 +1208,14 @@ SEND_CAPS: tuple[SendCap, ...] = (
         "2000.2",
         at_send=True,
     ),
-    *(
-        SendCap(
-            by_request(name),
-            Decimal("310.00"),
-            {},
-            FINAL_GATE_SPX_DEEP_IDS,
-            "100",
-            "100.0032",
-            at_send=True,
-        )
-        for name in ("SPX debit spread off the tick", "SPX debit spread at $3.05")
+    SendCap(
+        by_request("SPX debit spread at $3.05"),
+        Decimal("310.00"),
+        {},
+        FINAL_GATE_SPX_DEEP_IDS,
+        "100",
+        "100.0032",
+        at_send=True,
     ),
 )
 """Each buy capped at its send, at the cap and just over it; ``test_final_gate_spreads.py``
@@ -1362,7 +1365,6 @@ NEAR_MARKET: Mapping[str, Callable[[pytest.MonkeyPatch, str], None]] = {
         (
             "XSP debit spread",
             "SPX debit spread on the tick",
-            "SPX debit spread off the tick",
             "SPX debit spread at $3.05",
         ),
         spread_priced_near,

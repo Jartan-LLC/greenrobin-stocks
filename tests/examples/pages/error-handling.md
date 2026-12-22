@@ -1,7 +1,9 @@
 <!-- markdownlint-disable-next-line MD041 -->
 This page lists each exception greenrobin-stocks raises: when it is raised and what to do.
 The entry of each exception the library exports links its reference entry, which lists the
-exception's attributes and message.
+exception's attributes and message. Python's own exceptions that the library raises are under
+[Values refused before sending](#values-refused-before-sending) and
+[Built-in exceptions](#built-in-exceptions).
 [Troubleshooting](project:troubleshooting.md) starts from a symptom instead.
 
 Two rules hold for every method. An argument the library refuses raises before anything is sent; a
@@ -18,6 +20,11 @@ pages raises and returns nothing, never the pages it got.
 | [`QuoteStreamError`](#quotestreamerror) | A quote stream that ended without you stopping it. |
 | [`CryptoApiOrderSentError`](#cryptoapiordersenterror) | Every failure once an official Crypto Trading API order's POST was sent or tried. |
 | [`TypeError`, `ValueError`](#values-refused-before-sending) | An argument the library refuses. These are built-in and derive from none of the above. |
+| [`OSError`](#oserror), with [`FileNotFoundError`](#filenotfounderror), [`PermissionError`](#permissionerror) and [`IsADirectoryError`](#isadirectoryerror) | A file or directory the library can't use: the session file, a key file, an export or a download. Built-in; `except OSError` catches all four. |
+| [`EOFError`](#eoferror) | A login that asks on standard input when nothing is there, as in a scheduled job. Built-in. |
+| [`RuntimeError`](#runtimeerror) | A client or a key file path that needs a home directory the library can't find. Built-in. |
+| [`UnicodeEncodeError`](#unicodeencodeerror) | An order export whose data from Robinhood can't be written as UTF-8. Built-in; it derives from `ValueError`, so a `ValueError` handler catches it too. |
+| [`AttributeError`](#attributeerror), [`StopIteration`](#stopiteration), [`StopAsyncIteration`](#stopasynciteration) | Not failures to handle: `Fundamentals.symbol` read on a model your code built, and the end of a closed quote stream. Built-in. |
 
 Two exceptions about Robinhood's data are not a `RequestFailedError`:
 [`IncompleteResponseError`](#incompleteresponseerror), for a record that lacks a field the call
@@ -34,8 +41,8 @@ raised, unless it is an httpx2 timeout, transport, redirect or decoding error: f
 
 A request that changes something, such as an order or a bank transfer, may have reached
 Robinhood even though the call raised. The library sends such a POST, PATCH or DELETE once; only
-a 401 to a logged-in client sends it again, once, with the same body (an order's `ref_id`
-included) and the session's current tokens. A failure never sends it again. Once such a request
+a 401 to a logged-in client sends it again, once, with the same body (the `ref_id` of an order or
+a bank transfer included, yours or the library's) and the session's current tokens. A failure never sends it again. Once such a request
 was sent, a call may have acted after:
 
 - [`RequestTimeoutError`](#requesttimeouterror) or [`ConnectionFailedError`](#connectionfailederror)
@@ -61,6 +68,37 @@ in one of these ways, the exception says it may have acted. When the success rep
 read as the order or the transfer, the exception's message says so. Any other such failure, such as
 a timeout, a 5xx or a body that isn't JSON, says so in a note in `__notes__`, printed with the
 traceback.
+
+Each stock, option and app crypto order method, and
+[`deposit_funds_to_robinhood_account`](project:#greenrobin_stocks.Client.deposit_funds_to_robinhood_account)
+and [`withdraw_funds_to_bank_account`](project:#greenrobin_stocks.Client.withdraw_funds_to_bank_account),
+takes a keyword-only `ref_id`: a UUID in lower case with hyphens, as `str(uuid.uuid4())` writes it.
+The POST carries yours, or a fresh one the library draws when you pass none. After one of the
+failures above, the exception's `ref_id` holds the id sent, and its note or message ends with it.
+An order's note reads "The order may have been placed, so read the open orders and the recent
+order history before placing it again; its ref_id is {ref_id}." and a deposit's or withdrawal's
+"The transfer may have been made: read the bank transfers before trying again; its ref_id is
+{ref_id}.", with the id in place of `{ref_id}`. On every other exception, `ref_id` is `None`.
+
+Look an order up by that id: a stock order with
+[`find_stock_orders(ref_id=...)`](project:#greenrobin_stocks.Client.find_stock_orders), an option
+order as the `OptionOrder` with that `ref_id` among
+[`get_all_option_orders()`](project:#greenrobin_stocks.Client.get_all_option_orders), and an app
+crypto order as the `CryptoOrder` with that `ref_id` among
+[`get_all_crypto_orders()`](project:#greenrobin_stocks.Client.get_all_crypto_orders). Whether
+Robinhood deduplicates a resent or reused `ref_id` is unknown, so don't rely on it: look the order
+or transfer up by its `ref_id` before sending it again, even with the same `ref_id`.
+
+For a bank deposit or withdrawal, find it in
+[`get_bank_transfers()`](project:#greenrobin_stocks.Client.get_bank_transfers) before calling
+again:
+
+1. Keep the record whose `ref_id` is the exception's `ref_id`. If there is one, it is the transfer.
+2. If none has it, keep the records whose `ach_relationship` is the call's, whose `direction` is the
+   one the call sent (`"deposit"` or `"withdraw"`), and whose `amount` is the call's.
+3. Of those, keep the ones whose `created_at` is no earlier than five minutes before the failed
+   call began. The five minutes allow for a difference between your clock and Robinhood's.
+4. The newest record left is the transfer. Call again only when no record is left.
 
 For a transfer between your accounts made with
 [`transfer_funds_between_accounts`](project:#greenrobin_stocks.Client.transfer_funds_between_accounts),
@@ -131,7 +169,10 @@ purpose, without catching errors from your own code. It doesn't catch `TypeError
 below. Catch it to handle every request failure in one place.
 
 It carries `method`, the redacted `url`, `status` and `body`; `status` and `body` are `None` when
-Robinhood didn't answer. Read Robinhood's answer from `body`. The message never holds the
+Robinhood didn't answer. Its `ref_id` holds the `ref_id` an order's or a bank transfer's POST was
+sent with, on an exception after which that order may have been placed or that transfer made, and
+is `None` on every other
+([When an order may have been placed](#when-an-order-may-have-been-placed)). Read Robinhood's answer from `body`. The message never holds the
 response body, a header value or a query value, so it is safe to log
 ([Never logged](project:logging.md#never-logged)).
 
@@ -380,7 +421,10 @@ send raises `ValueError` instead, as every number does when no account is listed
 
 [`NoTradableChainError`](project:#greenrobin_stocks.NoTradableChainError) derives from
 `GreenrobinStocksError`. The symbol has no tradable option chain, so no option of it can be
-looked up; no chain or option request was sent. `symbol` holds the symbol as sent.
+looked up. No chain request was sent, and no account was read and no order sent; a spread may
+already have read the options its legs name by `option_id`. `symbol` holds the symbol as sent.
+The `find_options_by_*` methods don't raise it for one of their tickers: they put a
+`NoTradableChain` entry in its place and return the other tickers' results.
 
 ### OptionNotFoundError
 
@@ -681,6 +725,110 @@ anything is sent, except for a check that needs Robinhood's data, such as the ac
 option's tick, which raises before the request it guards. Fix the value the message names and call
 again. Each method's `Raises:` section lists its cases, as
 [`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit)'s does.
+
+An order export's [`UnicodeEncodeError`](#unicodeencodeerror) is a `ValueError` too, but it is
+about a value Robinhood sent, not one you passed.
+
+## Built-in exceptions
+
+These are Python's own exceptions, so `except GreenrobinStocksError` doesn't catch them.
+`TypeError` and `ValueError` are under
+[Values refused before sending](#values-refused-before-sending).
+
+### OSError
+
+The built-in `OSError`, which doesn't derive from `GreenrobinStocksError`. The library raises it
+for a file or directory it can't use:
+
+- With `store_session` on, a session file, lock file or directory that can't be read, created or
+  locked, such as a `session_dir` that names a file. [`login`](project:#greenrobin_stocks.Client.login),
+  [`refresh_token`](project:#greenrobin_stocks.Client.refresh_token) and any call whose session is
+  due for renewal raise it before Robinhood issues or rotates any token;
+  [When the file can't be used](project:authentication.md#when-the-file-cant-be-used) says what
+  each leaves behind.
+- A key file that [`save_crypto_api_keys`](project:#greenrobin_stocks.Client.save_crypto_api_keys)
+  can't write or [`load_crypto_api_keys`](project:#greenrobin_stocks.Client.load_crypto_api_keys)
+  can't read.
+- An order export, such as
+  [`export_completed_stock_orders`](project:#greenrobin_stocks.Client.export_completed_stock_orders),
+  whose path names a directory, a FIFO or another file that isn't a regular file, or a file you
+  can't write, raised before any request; or whose file couldn't be written.
+- A download, by [`download_document`](project:#greenrobin_stocks.Client.download_document) or
+  [`download_all_documents`](project:#greenrobin_stocks.Client.download_all_documents), whose
+  directory or file couldn't be written, or whose path names a directory, a FIFO or another file
+  that isn't a regular file, which is left as it was.
+
+Fix the path or the permission the error names and call again. `FileNotFoundError`,
+`PermissionError` and `IsADirectoryError` derive from it, so `except OSError` catches them too.
+
+### FileNotFoundError
+
+The built-in `FileNotFoundError`, which derives from `OSError`, so `except OSError` catches it.
+`load_crypto_api_keys` raises it when no file is at the path. An order export raises it when
+`dir_path`, or a folder named in `file_name`, doesn't exist or isn't a directory; nothing is
+created. Create the folder, or give the key file's path, and call again.
+
+### PermissionError
+
+The built-in `PermissionError`, which derives from `OSError`, so `except OSError` catches it. It
+is raised for a file or directory you can't read or write: an order export's file, checked before
+any request; a download's directory or file; the session file, its lock file or their directory;
+a key file. Give yourself access to the path, or use another one, and call again.
+
+### IsADirectoryError
+
+The built-in `IsADirectoryError`, which derives from `OSError`, so `except OSError` catches it.
+An order export or a download whose file's path names a directory raises it; the directory is
+left as it was, and an export raises it before any request. Choose a file name that no directory
+has.
+
+### EOFError
+
+The built-in `EOFError`, which doesn't derive from `GreenrobinStocksError`.
+[`login`](project:#greenrobin_stocks.Client.login) raises it when standard input ends while it
+asks for the username, the password or a code, as it does at once in a job with nothing on
+standard input; the client stays logged out. Log in once yourself, then let the job log in from
+the stored session, as
+[Refreshing from a scheduled job](project:authentication.md#refreshing-from-a-scheduled-job)
+shows.
+
+### RuntimeError
+
+The built-in `RuntimeError`, which doesn't derive from `GreenrobinStocksError`. Building a
+[`Client`](project:#greenrobin_stocks.Client) or an
+[`AsyncClient`](project:#greenrobin_stocks.AsyncClient) raises it when `session_dir` is left at its
+default, `~/.tokens`, and there is no home directory, or when `session_dir` starts with a `~` or
+`~user` that can't be expanded; nothing is written. `save_crypto_api_keys` and
+`load_crypto_api_keys` raise it for a `path` that starts with such a `~` or `~user`, before
+reading or writing. Pass an absolute `session_dir` or `path` and try again.
+
+### UnicodeEncodeError
+
+The built-in `UnicodeEncodeError`, which derives from `ValueError`, so `except ValueError`
+catches it. An order export raises it when a value Robinhood sent, such as a lone surrogate,
+can't be written as UTF-8; no file is written, and one already at the path is left untouched.
+The value is Robinhood's, not an argument you passed.
+
+### AttributeError
+
+The built-in `AttributeError`, which doesn't derive from `GreenrobinStocksError`. Reading
+[`Fundamentals.symbol`](project:#greenrobin_stocks.Fundamentals.symbol) raises it on a
+`Fundamentals` your code built: a client method sets the symbol on each model it returns. Read
+the symbol only from a model a client method returned.
+
+### StopIteration
+
+The built-in `StopIteration`, which doesn't derive from `GreenrobinStocksError`. `next()` on a
+[`QuoteStream`](project:#greenrobin_stocks.QuoteStream) that is closed raises it, which is how a
+`for` loop over the stream ends. It is not a failure: a stream that ends without you stopping it
+raises [`QuoteStreamEndedError`](#quotestreamendederror) instead.
+
+### StopAsyncIteration
+
+The built-in `StopAsyncIteration`, which doesn't derive from `GreenrobinStocksError`. It is
+`StopIteration`'s counterpart for an
+[`AsyncQuoteStream`](project:#greenrobin_stocks.AsyncQuoteStream): `anext()` on a closed one
+raises it, which is how an `async for` loop over the stream ends.
 
 ## Removed names
 

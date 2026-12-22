@@ -112,10 +112,11 @@ or below the user's value threshold without asking. Its default time in force is
   and no quantity or price, and Robinhood sizes the order. An app crypto order by dollar amount
   sends a quantity worked out from the amount and rounded up to the pair's step, on sells too; one
   on the Crypto Trading API sends the amount.
-- A spread's net price below $3.00 off the coarsest of its legs' ticks is refused before it is
-  sent; at or above $3.00 it is checked for whole cents only
+- A spread's net price below $3.00 off the multi-leg tick of a chain its legs sit on is refused
+  before it is sent; at or above $3.00 one off the multi-leg tick of a chain its legs sit on is
+  too, with whole cents the rule where no chain gives that tick
   ([issue 151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)).
-- No spread order has yet been accepted in a live check
+- An SPX debit spread was accepted in a live check
   ([Limitations](project:limitations.md#option-spread-orders)).
 - An order or spread leg that opens a position on an option that isn't active, or whose
   `tradability` isn't `"tradable"`, is refused before it is sent. A close on such an option is

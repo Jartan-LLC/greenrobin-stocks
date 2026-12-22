@@ -33,6 +33,7 @@ def tail() -> list[tuple[str, object, object]]:
         ("account_number", KEYWORD, None),
         ("time_in_force", KEYWORD, "gfd"),
         ("market_hours", KEYWORD, "regular_hours"),
+        ("ref_id", KEYWORD, None),
     ]
 
 
@@ -127,6 +128,7 @@ def test_each_methods_annotations_resolve_to_the_contracts_types(cls: type, name
     assert hints.pop("return") is StockOrder
     assert hints.pop("symbol") is str
     assert hints.pop("account_number") == (str | None)
+    assert hints.pop("ref_id") == (str | None)
     for parameter, hint in hints.items():
         if parameter in NUMBER_PARAMETERS:
             optional = name == "order" and parameter in ("limit_price", "stop_price")

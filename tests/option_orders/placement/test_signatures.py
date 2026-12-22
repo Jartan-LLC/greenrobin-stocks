@@ -48,7 +48,11 @@ def contract() -> list[Row]:
 
 
 def tail(time_in_force: str) -> list[Row]:
-    return [("account_number", KEYWORD, None), ("time_in_force", KEYWORD, time_in_force)]
+    return [
+        ("account_number", KEYWORD, None),
+        ("time_in_force", KEYWORD, time_in_force),
+        ("ref_id", KEYWORD, None),
+    ]
 
 
 CHOICES = ("quantity", "position_effect")
@@ -118,6 +122,7 @@ def test_each_methods_annotations_are_the_contracts_types(cls: type, name: str):
 
     assert hints.pop("return") is OptionOrder
     assert hints.pop("account_number") == (str | None)
+    assert hints.pop("ref_id") == (str | None)
     for parameter, hint in hints.items():
         if parameter in NUMBER_PARAMETERS:
             assert hint == NUMBER, parameter

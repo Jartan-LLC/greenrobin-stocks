@@ -289,16 +289,34 @@ AFTER_THE_POST = (
     "After the POST, a reply that can't be read as an order, or holds no order id, raises it "
     "too, and the order may have been placed: see ``RequestFailedError``."
 )
-# A failure of the POST after it was sent carries this note; an unreadable reply to the POST
-# ends its message with the outcome.
+# A failure of the POST after it was sent carries the note naming the ref_id sent; an unreadable
+# reply to the POST ends its message with the outcome naming it.
 PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
     "before placing it again"
 )
-PLACED_NOTE = f"{PLACED_OUTCOME[:1].upper()}{PLACED_OUTCOME[1:]}."
+
+
+def placed_outcome(ref_id: str) -> str:
+    """The may-have-been-placed outcome naming ``ref_id``."""
+    return f"{PLACED_OUTCOME}; its ref_id is {ref_id}"
+
+
+def placed_note(ref_id: str) -> str:
+    """The may-have-been-placed note naming ``ref_id``."""
+    outcome = placed_outcome(ref_id)
+    return f"{outcome[:1].upper()}{outcome[1:]}."
+
+
+def sent_ref_id(http: HttpMock) -> str:
+    """The ``ref_id`` of the last POST ``http`` received."""
+    (*_, post) = (call for call in http.calls if call.request.method == "POST")
+    return json.loads(post.request.content)["ref_id"]
+
+
 # The RequestFailedError entry's may-have-been-placed warning, with where to look.
 MAY_HAVE_BEEN_PLACED = [
-    f'carries the note "{PLACED_NOTE}"',
+    f'carries the note "{placed_note("<ref_id>")}"',
     "The recent order history is ``get_all_option_orders``, called with the ``account_number`` "
     "the order was placed with; an order that filled is no longer open, so the open orders "
     "alone won't show it.",

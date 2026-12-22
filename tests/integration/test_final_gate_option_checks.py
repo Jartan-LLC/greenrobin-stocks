@@ -3,8 +3,8 @@
 The read-only checks find options with their market data across a batch, check a finder's
 results, read an index chain and read the order list's ``account_numbers`` filter. The XSP
 orders after the buy limit by option id are the buy limit by contract, the buy limit with the
-quantity ``"1.0"``, the stop-limit buy and the debit spread; the spread off the tick skips on
-the default legs. Every run takes ``final_gate_setup``'s collaborators and
+quantity ``"1.0"``, the stop-limit buy and the debit spread; the SPX spreads, the one off the
+tick that the library refuses included, are ``test_final_gate_spreads.py``'s. Every run takes ``final_gate_setup``'s collaborators and
 ``final_gate_scenario``'s answers, as the run core's tests do; each test asserts its own
 steps' lines only.
 """
@@ -30,6 +30,7 @@ from tests.integration.final_gate.output import SCREEN_CLOSE
 from tests.integration.final_gate.picks import LEG_WHY
 from tests.integration.final_gate.run import FAILED_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import (
+    TOO_NEAR,
     PriceSide,
     Quote,
     Session,
@@ -52,6 +53,7 @@ from tests.integration.final_gate.steps import (
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_READ_OUTCOMES,
+    FINAL_GATE_REFUSED_KEYS,
     FINAL_GATE_SPX_MULTILEG,
     FINAL_GATE_XSP_CHAIN_ID,
     FINAL_GATE_XSP_EXPIRATION,
@@ -351,7 +353,8 @@ def test_the_later_xsp_orders_each_rest_through_its_screen_and_are_cancelled_at_
         note = HELD_NOTE if name == SPREAD else "it is cancelled at once after it rests"
         assert note in screen, name
         assert len(sent[name]) == 1, name
-    ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *FINAL_GATE_XSP_KEYS)]
+    placed_keys = [key for key in FINAL_GATE_XSP_KEYS if key not in FINAL_GATE_REFUSED_KEYS]
+    ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *placed_keys)]
     assert cancelled_ids(http)[-len(ids) :] == ids
     assert ran.code == 0
 
@@ -408,17 +411,40 @@ def test_the_debit_spread_buys_one_leg_sells_the_other_at_half_the_spreads_bid(
     assert (body["direction"], body["price"]) == ("debit", "0.03")
 
 
-def test_the_debit_spreads_most_cost_counts_a_re_price_to_its_chains_multi_leg_tick(
+def test_the_debit_spread_is_priced_on_its_chains_coarser_multi_leg_tick(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
+    # GIVEN legs on a cent and a chain whose multi-leg tick is five cents, and a spread bid of
+    # 0.27 less 0.05, half of which floors to 0.13 in cents
+    quotes = {FINAL_GATE_XSP_ID: ("0.32", "0.39"), FINAL_GATE_XSP_SPREAD_ID: ("0.03", "0.05")}
+
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        xsp_multileg=FINAL_GATE_SPX_MULTILEG,
+        option_quotes=quotes,
+    )
+
+    # THEN the price floors to the multi-leg tick, which the library holds it to, and its most
+    # cost counts no re-price above it
+    (body,) = option_orders(http)[SPREAD]
+    assert body["price"] == "0.10"
+    assert "most it can cost: 10.000000" in ran.screen(SPREAD)
+
+
+def test_a_debit_spread_whose_far_price_floors_to_zero_on_its_multi_leg_tick_is_skipped(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # GIVEN the spread's far price 0.03, under the chain's five-cent multi-leg tick
     ran = start(final_gate_setup, final_gate_scenario, xsp_multileg=FINAL_GATE_SPX_MULTILEG)
 
-    (body,) = option_orders(http)[SPREAD]
-    assert body["price"] == "0.03"
-    # Robinhood may re-price 0.03 up to the multi-leg tick of 0.05
-    assert "most it can cost: 5.000000" in ran.screen(SPREAD)
+    assert ran.outcome(SPREAD) == f"skipped, {TOO_NEAR}"
+    assert not ran.screened(SPREAD)
+    assert SPREAD not in option_orders(http)
 
 
 def test_a_spread_priced_where_a_schedule_gives_no_tick_is_skipped_at_its_send(

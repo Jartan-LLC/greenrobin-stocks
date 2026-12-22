@@ -4,6 +4,7 @@ The page's canonical text ships in the sdist under ``tests/examples/pages/``. It
 one the example runner holds for the whole run, and ``tests/examples/error_handling.py``'s
 checks read it. Each entry must name a direct base of its class, so re-parenting a class fails
 until the page follows, and an exception a later change exports fails until it has an entry.
+Every built-in the page lists has an entry and a row in "Which exception to catch".
 The ``DefaultAccountError`` entry is held to the bank transfers' sentence on which error a
 given number raises first. Each check is also shown to report a planted breach, and only it.
 """
@@ -11,11 +12,13 @@ given number raises first. Each check is also shown to report a planted breach, 
 import greenrobin_stocks
 from tests.banking.transfers.support import CHECKED_FIRST
 from tests.examples.error_handling import (
+    NOT_EXPORTED,
     PAGE_PATH,
     entries,
     exported_exceptions,
     headings,
     planted,
+    section,
     stated_bases,
     unheld_attributes,
     unknown_headings,
@@ -34,6 +37,20 @@ def test_every_exported_exception_has_an_entry() -> None:
     missing = exported_exceptions() - headings(PAGE)
 
     assert not missing, f"no heading on {PAGE_PATH} for: {', '.join(sorted(missing))}"
+
+
+def test_every_built_in_the_page_lists_has_an_entry() -> None:
+    missing = NOT_EXPORTED.keys() - headings(PAGE)
+
+    assert not missing, f"no heading on {PAGE_PATH} for: {', '.join(sorted(missing))}"
+
+
+def test_every_built_in_has_a_row_in_which_exception_to_catch() -> None:
+    table = section(PAGE, "Which exception to catch")
+
+    missing = [name for name in NOT_EXPORTED if f"`{name}`" not in table]
+
+    assert not missing, f"no row in 'Which exception to catch' for: {', '.join(missing)}"
 
 
 def test_every_entry_names_a_direct_base_of_its_class() -> None:

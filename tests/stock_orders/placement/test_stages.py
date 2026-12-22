@@ -40,7 +40,7 @@ from greenrobin_stocks._stock_orders._placement.pipeline import (
     prepare_order,
     send_order,
 )
-from tests.conftest import UUID, HttpMock, posts
+from tests.conftest import HttpMock, posts
 from tests.harness import HarnessRun, run_routine
 from tests.stock_orders.placement.support import (
     DEFAULT_URL,
@@ -108,14 +108,6 @@ def limit_buy_body(run: HarnessRun, ref_id: str) -> dict[str, Any]:
     }
 
 
-def drawn_ref_id(body: dict[str, JSONValue]) -> str:
-    """The ``ref_id`` ``prepare_order`` drew for ``body``, checked to be a random UUID."""
-    ref_id = body["ref_id"]
-    assert isinstance(ref_id, str)
-    assert UUID.match(ref_id)
-    return ref_id
-
-
 @pytest.mark.parametrize("name", sorted(CONTRACT))
 def test_each_contract_name_is_one_object_from_the_sub_package_and_its_module(name: str):
     assert getattr(_placement, name) is getattr(CONTRACT[name], name)
@@ -144,9 +136,9 @@ def test_prepare_order_reads_the_account_instrument_and_quote_in_order_and_posts
     answer_instrument(http)
     answer_quote(http)
 
-    body = run_routine(client, prepare_order(client._state, limit_buy(), None))
+    body = run_routine(client, prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
 
-    assert json.dumps(body) == json.dumps(limit_buy_body(harness_run, drawn_ref_id(body)))
+    assert json.dumps(body) == json.dumps(limit_buy_body(harness_run, REF_ID))
     assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
     assert posts(http) == []
 
@@ -158,12 +150,12 @@ def test_prepare_order_returns_a_new_body_on_each_call(
     answer_instrument(http)
     answer_quote(http)
 
-    first = run_routine(client, prepare_order(client._state, limit_buy(), None))
+    first = run_routine(client, prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
     first["tax_lots"] = []
     first["quantity"] = "1"
-    second = run_routine(client, prepare_order(client._state, limit_buy(), None))
+    second = run_routine(client, prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
 
-    assert second == limit_buy_body(harness_run, drawn_ref_id(second))
+    assert second == limit_buy_body(harness_run, REF_ID)
     assert second is not first
 
 
@@ -173,7 +165,7 @@ def test_send_order_sends_the_body_with_one_post_and_reads_the_answer(
     body: dict[str, JSONValue] = {"symbol": SYMBOL, "quantity": "1"}
     answer_post(http)
 
-    order = run_routine(client, send_order(client._state, body))
+    order = run_routine(client, send_order(client._state, body, ref_id=REF_ID))
 
     assert isinstance(order, StockOrder)
     assert order.raw == order_answer()
@@ -184,12 +176,12 @@ def test_send_order_sends_the_body_with_one_post_and_reads_the_answer(
 def test_place_order_prepares_then_sends(client: Client, http: HttpMock, harness_run: HarnessRun):
     answer_placement(http)
 
-    order = run_routine(client, place_order(client._state, limit_buy(), None))
+    order = run_routine(client, place_order(client._state, limit_buy(), None, ref_id=REF_ID))
 
     sent = posted(http)
     assert order.raw == order_answer()
     assert requests(http) == PLACEMENT_REQUESTS
-    assert sent == limit_buy_body(harness_run, sent["ref_id"])
+    assert sent == limit_buy_body(harness_run, REF_ID)
 
 
 def test_build_body_gives_equal_bodies_for_one_spec_reads_and_ref_id():
@@ -327,7 +319,7 @@ def test_every_order_spec_type_prepares_its_kinds_body(
     answer_instrument(http)
     answer_quote(http)
 
-    body = run_routine(client, prepare_order(client._state, spec, None))
+    body = run_routine(client, prepare_order(client._state, spec, None, ref_id=REF_ID))
 
     assert (body["symbol"], body["side"], body["type"], body["trigger"]) == (
         SYMBOL,
@@ -377,9 +369,9 @@ def test_a_spec_built_directly_for_a_total_prepares_the_matching_market_sells_bo
 
     sent = posted(http)
 
-    body = run_routine(client, prepare_order(client._state, total, None))
+    body = run_routine(client, prepare_order(client._state, total, None, ref_id=REF_ID))
 
-    assert body == {**sent, "ref_id": drawn_ref_id(body)}
+    assert body == {**sent, "ref_id": REF_ID}
     assert body["order_form_version"] == 4
 
 

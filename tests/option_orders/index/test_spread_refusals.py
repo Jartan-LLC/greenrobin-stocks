@@ -1,9 +1,10 @@
 """Index spread refusals: ambiguity across chains, the net price, and the spread leg rules.
 
 On both clients: a contract leg two chains of SPX list raises ``AmbiguousOptionError``; a
-net price below 3.00 off the legs' tick is refused after their lookups; every spread refusal
-family, one representative case each, holds on ``"SPX"`` and sends nothing, the ``indexes/``
-read included.
+net price off the multi-leg tick of a chain the legs sit on is refused after the chain reads,
+before the account read and the POST, at any price; every spread refusal family, one
+representative case each, holds on ``"SPX"`` and sends nothing, the ``indexes/`` read
+included.
 """
 
 from typing import Any
@@ -17,6 +18,7 @@ from tests.option_orders.index.payloads import (
     LEG_1,
     LISTING,
     SPX_SPREAD_BODY_LEGS,
+    SPX_SPREAD_CHAIN_READS,
     SPX_SPREAD_LOOKUPS,
     SPXW_CALL,
     account_reads,
@@ -50,7 +52,7 @@ def test_a_contract_leg_two_chains_list_raises_ambiguous_with_no_order(
     assert order_posts(http) == []
 
 
-def test_a_net_price_off_the_legs_ticks_is_refused_after_the_lookups(
+def test_a_net_price_off_the_chains_multileg_tick_is_refused_after_the_chain_reads(
     client: Client, http: HttpMock
 ):
     answer_spx_contract_legs(http)
@@ -58,16 +60,14 @@ def test_a_net_price_off_the_legs_ticks_is_refused_after_the_lookups(
 
     with pytest.raises(
         ValueError,
-        match=exactly(
-            "price is 0.37, not a multiple of the legs' coarsest tick 0.05 for net prices below 3.00"
-        ),
+        match=exactly("price is 0.37, not a multiple of the chain's multi-leg tick 0.05"),
     ):
         client.order_option_spread("SPX", 2, "debit", "0.37", spread=spx_contract_legs())
 
-    assert requests(http) == SPX_SPREAD_LOOKUPS
+    assert requests(http) == [*SPX_SPREAD_LOOKUPS, *SPX_SPREAD_CHAIN_READS]
 
 
-def test_a_net_price_on_the_legs_ticks_is_sent(client: Client, http: HttpMock):
+def test_a_net_price_on_the_chains_multileg_tick_is_sent(client: Client, http: HttpMock):
     answer_spx_contract_legs(http)
     answer_placement(http)
 
@@ -75,6 +75,7 @@ def test_a_net_price_on_the_legs_ticks_is_sent(client: Client, http: HttpMock):
 
     assert requests(http) == [
         *SPX_SPREAD_LOOKUPS,
+        *SPX_SPREAD_CHAIN_READS,
         LISTING,
         order_post(spread_body(SPX_SPREAD_BODY_LEGS, price="0.35")),
     ]

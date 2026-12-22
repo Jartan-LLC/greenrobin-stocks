@@ -25,6 +25,7 @@ from greenrobin_stocks._accounts._selection.operations import LISTING_PARAMS
 from tests.conftest import HttpMock, posts
 from tests.option_orders.spreads.support import (
     ACCOUNTS_URL,
+    CHAIN_READS,
     CONTRACT_LOOKUPS,
     INSTRUMENT_READ,
     INSTRUMENTS,
@@ -93,7 +94,7 @@ def test_no_single_default_raises_and_sends_no_order(
     with pytest.raises(DefaultAccountError):
         spread(client)
 
-    assert requests(http) == [*CONTRACT_LOOKUPS, LISTING]
+    assert requests(http) == [*CONTRACT_LOOKUPS, *CHAIN_READS, LISTING]
     assert posts(http) == []
 
 
@@ -110,7 +111,7 @@ def test_an_unlisted_number_raises_value_error_after_the_listing_and_sends_no_or
     assert str(raised.value) == (
         "account_number isn't one of the accounts Robinhood lists for this login"
     )
-    assert requests(http) == [*CONTRACT_LOOKUPS, LISTING]
+    assert requests(http) == [*CONTRACT_LOOKUPS, *CHAIN_READS, LISTING]
     assert posts(http) == []
 
 
@@ -125,7 +126,7 @@ def test_a_malformed_listing_page_raises_after_the_listing_and_sends_no_order(
     with pytest.raises(UnexpectedResponseError):
         spread(client, account_number=given)
 
-    assert requests(http) == [*CONTRACT_LOOKUPS, LISTING]
+    assert requests(http) == [*CONTRACT_LOOKUPS, *CHAIN_READS, LISTING]
     assert posts(http) == []
 
 
