@@ -59,7 +59,7 @@ async def cancel_while_prompting(
         sent.append(request)
         return httpx2.Response(500)
 
-    client = async_guarded_client(refuse, session_path=session_dir)
+    client = async_guarded_client(refuse, session_dir=session_dir)
     deadline = asyncio.timeout(None)
 
     async def login() -> None:

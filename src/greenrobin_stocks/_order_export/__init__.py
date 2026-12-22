@@ -50,9 +50,10 @@ class SyncMethods(SyncCore):
         ``average_price`` and ``account_number``. Account by account, in the order given, and each
         account's orders in history order, a ``filled`` order with no ``cancel`` gets one row
         (``date`` is its ``last_transaction_at``), and a ``cancelled`` order gets one row per fill
-        (the fill's ``timestamp``, ``quantity`` and ``price``, the order's ``fees``); no other order
-        is written. Each cell but the last is the value as Robinhood sent it; a field it left out or
-        sent as ``null`` is an empty cell. The last cell, ``account_number``, is the account the
+        (the fill's ``timestamp``, ``quantity`` and ``price``; the order's ``fees`` on the first
+        fill's row and ``0`` on each later one, so the column sums to the orders' fees); no other
+        order is written. Each cell but those ``0`` fees and the last is the value as Robinhood
+        sent it; a field it left out or sent as ``null`` is an empty cell. The last cell, ``account_number``, is the account the
         order's ``account`` URL names, as the account listing spells it, whatever letter case the
         order uses. It is never empty: an order it writes that names no account raises before the
         file is written.
@@ -127,9 +128,11 @@ class SyncMethods(SyncCore):
         ``side``, ``order_created_at``, ``direction``, ``order_quantity``, ``order_type``,
         ``opening_strategy``, ``closing_strategy``, ``price``, ``processed_quantity`` and
         ``account_number``. Account by account, in the order given, and each account's orders in
-        history order, each ``filled`` order gets one row per leg, in leg order: the leg's own
-        expiry, strike, type and side, and the order's other values. No other order is written. Each
-        cell but the last is the value as Robinhood sent it; a field it left out or sent as ``null``
+        history order, each order that is ``filled``, or that has fills and can no longer be
+        cancelled whatever its ``state`` (no ``cancel_url`` and a ``processed_quantity`` above 0,
+        such as an order cancelled after part of it filled), gets one row per leg, in leg order:
+        the leg's own expiry, strike, type and side, and the order's other values, its
+        ``processed_quantity`` among them. No other order is written. Each cell but the last is the value as Robinhood sent it; a field it left out or sent as ``null``
         is an empty cell. The last cell, ``account_number``, is the order's ``account_number``, as
         the account listing spells it, whatever letter case the order uses. It is never empty: an
         order it writes that names no account raises before the file is written.
@@ -167,8 +170,10 @@ class SyncMethods(SyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An order's ``state`` isn't text, or a ``filled`` order holds a
-                value a field can't read; or a listed entry isn't a JSON object, or, without
+            UnreadableFieldError: An order's ``state`` isn't text; or one that isn't ``filled``
+                has a ``cancel_url`` that isn't text or, with no ``cancel_url``, a
+                ``processed_quantity`` that isn't a decimal number; or an order the export writes
+                holds a value a field can't read; or a listed entry isn't a JSON object, or, without
                 ``account_number``, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
@@ -197,10 +202,10 @@ class SyncMethods(SyncCore):
         ``quantity`` and ``average_price``. Each ``filled`` order with no ``cancel_url``,
         in history order, gets one row: ``symbol`` is its pair's asset code followed by
         its quote code (``BTCUSD``), ``date`` its ``last_transaction_at``, and ``fees``
-        ``0.0`` when Robinhood sent no ``fees`` field. No other order is written. Each
-        other cell is the value as Robinhood sent it, written as Python's ``str`` writes
-        it, so an empty ``fees`` list reads ``[]``; any other field Robinhood left out, and any
-        field sent as ``null``, is an empty cell. Robinhood keeps the orders placed
+        ``0.0`` when Robinhood sent no ``fees`` field or an empty list. No other order is
+        written. Each other cell is the value as Robinhood sent it, written as Python's ``str``
+        writes it; any other field Robinhood left out, and any field sent as ``null``, is an
+        empty cell. Robinhood keeps the orders placed
         through the official Crypto Trading API (the ``crypto_api`` methods, such as
         ``order_crypto_api_limit``) in the same order history, so they are written by
         the same rule.
@@ -235,7 +240,7 @@ class SyncMethods(SyncCore):
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
             UnreadableFieldError: An order's ``state`` or ``cancel_url`` isn't text, a
                 pair's ``id`` can't be read, or an order written or its pair holds a value
-                a field can't read.
+                a field can't read, or an order written has a ``fees`` list that isn't empty.
             IncompleteResponseError: An order has no ``currency_pair_id``.
             UnknownCryptoPairError: No pair has an order's ``currency_pair_id``, or its
                 pair lacks an asset or quote code.
@@ -268,9 +273,10 @@ class AsyncMethods(AsyncCore):
         ``average_price`` and ``account_number``. Account by account, in the order given, and each
         account's orders in history order, a ``filled`` order with no ``cancel`` gets one row
         (``date`` is its ``last_transaction_at``), and a ``cancelled`` order gets one row per fill
-        (the fill's ``timestamp``, ``quantity`` and ``price``, the order's ``fees``); no other order
-        is written. Each cell but the last is the value as Robinhood sent it; a field it left out or
-        sent as ``null`` is an empty cell. The last cell, ``account_number``, is the account the
+        (the fill's ``timestamp``, ``quantity`` and ``price``; the order's ``fees`` on the first
+        fill's row and ``0`` on each later one, so the column sums to the orders' fees); no other
+        order is written. Each cell but those ``0`` fees and the last is the value as Robinhood
+        sent it; a field it left out or sent as ``null`` is an empty cell. The last cell, ``account_number``, is the account the
         order's ``account`` URL names, as the account listing spells it, whatever letter case the
         order uses. It is never empty: an order it writes that names no account raises before the
         file is written.
@@ -345,9 +351,11 @@ class AsyncMethods(AsyncCore):
         ``side``, ``order_created_at``, ``direction``, ``order_quantity``, ``order_type``,
         ``opening_strategy``, ``closing_strategy``, ``price``, ``processed_quantity`` and
         ``account_number``. Account by account, in the order given, and each account's orders in
-        history order, each ``filled`` order gets one row per leg, in leg order: the leg's own
-        expiry, strike, type and side, and the order's other values. No other order is written. Each
-        cell but the last is the value as Robinhood sent it; a field it left out or sent as ``null``
+        history order, each order that is ``filled``, or that has fills and can no longer be
+        cancelled whatever its ``state`` (no ``cancel_url`` and a ``processed_quantity`` above 0,
+        such as an order cancelled after part of it filled), gets one row per leg, in leg order:
+        the leg's own expiry, strike, type and side, and the order's other values, its
+        ``processed_quantity`` among them. No other order is written. Each cell but the last is the value as Robinhood sent it; a field it left out or sent as ``null``
         is an empty cell. The last cell, ``account_number``, is the order's ``account_number``, as
         the account listing spells it, whatever letter case the order uses. It is never empty: an
         order it writes that names no account raises before the file is written.
@@ -385,8 +393,10 @@ class AsyncMethods(AsyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An order's ``state`` isn't text, or a ``filled`` order holds a
-                value a field can't read; or a listed entry isn't a JSON object, or, without
+            UnreadableFieldError: An order's ``state`` isn't text; or one that isn't ``filled``
+                has a ``cancel_url`` that isn't text or, with no ``cancel_url``, a
+                ``processed_quantity`` that isn't a decimal number; or an order the export writes
+                holds a value a field can't read; or a listed entry isn't a JSON object, or, without
                 ``account_number``, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
@@ -415,10 +425,10 @@ class AsyncMethods(AsyncCore):
         ``quantity`` and ``average_price``. Each ``filled`` order with no ``cancel_url``,
         in history order, gets one row: ``symbol`` is its pair's asset code followed by
         its quote code (``BTCUSD``), ``date`` its ``last_transaction_at``, and ``fees``
-        ``0.0`` when Robinhood sent no ``fees`` field. No other order is written. Each
-        other cell is the value as Robinhood sent it, written as Python's ``str`` writes
-        it, so an empty ``fees`` list reads ``[]``; any other field Robinhood left out, and any
-        field sent as ``null``, is an empty cell. Robinhood keeps the orders placed
+        ``0.0`` when Robinhood sent no ``fees`` field or an empty list. No other order is
+        written. Each other cell is the value as Robinhood sent it, written as Python's ``str``
+        writes it; any other field Robinhood left out, and any field sent as ``null``, is an
+        empty cell. Robinhood keeps the orders placed
         through the official Crypto Trading API (the ``crypto_api`` methods, such as
         ``order_crypto_api_limit``) in the same order history, so they are written by
         the same rule.
@@ -453,7 +463,7 @@ class AsyncMethods(AsyncCore):
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
             UnreadableFieldError: An order's ``state`` or ``cancel_url`` isn't text, a
                 pair's ``id`` can't be read, or an order written or its pair holds a value
-                a field can't read.
+                a field can't read, or an order written has a ``fees`` list that isn't empty.
             IncompleteResponseError: An order has no ``currency_pair_id``.
             UnknownCryptoPairError: No pair has an order's ``currency_pair_id``, or its
                 pair lacks an asset or quote code.

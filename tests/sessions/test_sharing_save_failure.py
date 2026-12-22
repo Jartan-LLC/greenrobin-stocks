@@ -59,7 +59,7 @@ def sharers(
     """The endpoint and two clients of one kind, logged in from the shared file."""
     endpoint = TokenEndpoint()
     support.write_session_file(session_file, support.saved_record(issued_at=None, expires_in=None))
-    sync_class, async_class = bound_clients(session_path=session_dir)
+    sync_class, async_class = bound_clients(session_dir=session_dir)
     client_class = sync_class if request.param == "Client" else async_class
     clients = [
         build_client(client_class, handler=endpoint.handle, logged_in=False) for _ in range(2)

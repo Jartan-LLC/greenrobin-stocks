@@ -207,6 +207,25 @@ def test_a_refused_number_raises_and_sends_nothing(
     assert http.calls == []
 
 
+@pytest.mark.parametrize("method", ["build_holdings", "build_all_holdings"])
+@pytest.mark.parametrize(
+    ("value", "type_name"),
+    [
+        pytest.param("false", "str", id="str"),
+        pytest.param(0, "int", id="zero"),
+        pytest.param(1, "int", id="one"),
+        pytest.param(None, "NoneType", id="none"),
+    ],
+)
+def test_a_with_dividends_that_isnt_a_bool_is_refused_before_any_request(
+    client: Client, http: HttpMock, method: str, value: object, type_name: str
+):
+    with pytest.raises(TypeError, match=rf"^with_dividends must be a bool, not {type_name}$"):
+        getattr(client, method)(with_dividends=value)
+
+    assert http.calls == []
+
+
 # The default is resolved once; every figure is that account's
 
 

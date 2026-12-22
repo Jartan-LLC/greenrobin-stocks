@@ -1,9 +1,10 @@
 """Replies for the examples page: one registration per task, for its Client and AsyncClient blocks.
 
 A task's two blocks, ``<task>-client`` and ``<task>-async``, send the same requests. Each
-registration answers the password login's token POST, then its task's requests in order. Every value is
-made up or comes from a scrubbed fixture: the suite's synthetic token answer, the holdings and
-stock order tests' fixtures, a made-up order id and a made-up refusal reason. The official Crypto
+registration answers the token POST of ``login("username")``, whose password prompt the runner
+answers, then its task's requests in order. Every value is made up or comes from a scrubbed
+fixture: the suite's synthetic token answer, the holdings and stock order tests' fixtures, a
+made-up order id and a made-up refusal reason. The official Crypto
 Trading API's tasks log in to nothing: each writes the fake keys from
 ``tests/crypto_trading_api/support.py`` where ``load_crypto_api_keys()`` reads by default, under
 the test's home, then answers its signed GETs. The quote stream task scripts the stream's server
@@ -48,7 +49,7 @@ BID_ASK_URL = OFFICIAL_HOST + "/api/v2/crypto/marketdata/best_bid_ask/"
 
 
 def answer_login(http: HttpMock) -> None:
-    """Answer ``login("username", "password")``."""
+    """Answer ``login("username")``; the runner answers its password prompt."""
     http.post(TOKEN_URL, json=token_answer())
 
 

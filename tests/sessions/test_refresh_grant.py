@@ -82,7 +82,7 @@ def session_file(session_dir: Path) -> Path:
 @pytest.fixture
 def settings(session_dir: Path) -> dict[str, Any]:
     """The constructor settings; a case parametrizes ``extra`` to add to them."""
-    return {"session_path": session_dir, "expires_in": CLIENT_EXPIRES_IN, "scope": CLIENT_SCOPE}
+    return {"session_dir": session_dir, "expires_in": CLIENT_EXPIRES_IN, "scope": CLIENT_SCOPE}
 
 
 @pytest.fixture

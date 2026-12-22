@@ -128,6 +128,19 @@ def withdrawals(http: HttpMock) -> list[httpx2.Request]:
     ]
 
 
+MAY_HAVE_BEEN_MADE = "the transfer may have been made"
+"""The library's clause, in a transfer error's message, that ends with the ref_id sent."""
+
+
+def with_ref_id(outcome: str, posted: httpx2.Request) -> str:
+    """``outcome`` with the ref_id ``posted`` sent, where the library's message names it."""
+    head = outcome.removesuffix(f"; {CHECK_HISTORY}")
+    assert MAY_HAVE_BEEN_MADE in head
+    assert head != outcome
+    ref_id = dict(parse_qsl(posted.content.decode()))["ref_id"]
+    return f"{head}; its ref_id is {ref_id}; {CHECK_HISTORY}"
+
+
 def test_an_approved_withdrawal_is_sent_once_from_the_gate_account_and_read_back(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
@@ -248,10 +261,11 @@ def test_a_failed_withdrawal_is_sent_once_and_never_counts_as_run(  # noqa: PLR0
     ended = run_ended(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
 
     ran = FinalGateRun(setup, ended.code)
-    assert ran.outcome(DEFAULT_ROW) == outcome
-    following = ran.outside[ran.outside.index(f"{DEFAULT_ROW}: {outcome}") + 1 :]
+    (sent,) = withdrawals(http)
+    expected = with_ref_id(outcome, sent) if MAY_HAVE_BEEN_MADE in outcome else outcome
+    assert ran.outcome(DEFAULT_ROW) == expected
+    following = ran.outside[ran.outside.index(f"{DEFAULT_ROW}: {expected}") + 1 :]
     assert following[:1] == ([reason] if reason else [f"{INTERNAL_TRANSFER.name}: declined"])
-    assert len(withdrawals(http)) == 1
     assert ended.code == 0
     # A refusal doesn't count as run: the run sheet's $1 withdrawal entry says why.
     assert DEFAULT_ROW in ended.not_run
@@ -312,12 +326,12 @@ def test_a_withdrawal_the_library_refuses_for_naming_another_account_stops_the_r
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply=reply)
 
+    (sent,) = withdrawals(http)
     assert ran.outside[-2:] == [
-        f"{NAME}: {FINAL_GATE_ELSEWHERE_REFUSED}",
+        f"{NAME}: {with_ref_id(FINAL_GATE_ELSEWHERE_REFUSED, sent)}",
         f"stopped at {NAME}: {OTHER_ACCOUNT}",
     ]
     assert ran.outcome(INTERNAL_TRANSFER.name) is None
-    assert len(withdrawals(http)) == 1
     assert ran.code == FAILED_EXIT
 
 
@@ -434,12 +448,13 @@ def test_a_withdrawal_answered_with_an_empty_body_is_unconfirmed(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply="")
 
-    assert ran.outcome(NAME) == (
+    (sent,) = withdrawals(http)
+    assert ran.outcome(NAME) == with_ref_id(
         "unconfirmed, UnexpectedResponseError, status 201, the reply can't be read as a "
         "BankTransfer (it has no body); the transfer may have been made: read the bank "
-        f"transfers before trying again; {CHECK_HISTORY}"
+        f"transfers before trying again; {CHECK_HISTORY}",
+        sent,
     )
-    assert len(withdrawals(http)) == 1
 
 
 def test_a_full_login_needed_at_the_withdrawal_stops_with_the_setup_message(
@@ -611,12 +626,12 @@ def test_a_default_account_withdrawal_recorded_against_another_account_stops_the
         withdrawal_reply={"account_id": OTHER.number},
     )
 
+    (sent,) = withdrawals(http)
     assert ran.outside[-2:] == [
-        f"{DEFAULT_ROW}: {FINAL_GATE_ELSEWHERE_REFUSED}",
+        f"{DEFAULT_ROW}: {with_ref_id(FINAL_GATE_ELSEWHERE_REFUSED, sent)}",
         f"stopped at {DEFAULT_ROW}: {OTHER_ACCOUNT}",
     ]
     assert ran.outcome(INTERNAL_TRANSFER.name) is None
-    assert len(withdrawals(http)) == 1
     assert ran.code == FAILED_EXIT
 
 

@@ -58,7 +58,7 @@ def keep_alive_age() -> object:
 
 @pytest.fixture
 def settings(session_dir: Path, store_session: bool, keep_alive_age: object) -> dict[str, Any]:
-    chosen = {"session_path": session_dir, "store_session": store_session}
+    chosen = {"session_dir": session_dir, "store_session": store_session}
     if keep_alive_age == "default":
         return chosen
     return {**chosen, "keep_alive_age": keep_alive_age}

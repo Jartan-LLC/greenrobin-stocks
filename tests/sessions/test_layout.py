@@ -116,7 +116,7 @@ def settings_with(tmp_path: Path, keep_alive_age: object) -> SessionConstructArg
     return cast(
         "SessionConstructArgs",
         {
-            "session_path": tmp_path,
+            "session_dir": tmp_path,
             "session_name": "",
             "store_session": True,
             "expires_in": 86400,
@@ -134,7 +134,7 @@ def test_the_settings_refuse_a_bad_keep_alive_age_as_building_a_client_does(
     cls: type[AnyClient], tmp_path: Path, value: object
 ):
     with pytest.raises((TypeError, ValueError)) as built_error:
-        cls(session_path=tmp_path, keep_alive_age=value)  # pyright: ignore[reportArgumentType] -- the refused value under test
+        cls(session_dir=tmp_path, keep_alive_age=value)  # pyright: ignore[reportArgumentType] -- the refused value under test
 
     with pytest.raises(type(built_error.value)) as resolved_error:
         resolve_settings(settings_with(tmp_path, value))

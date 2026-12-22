@@ -1,4 +1,4 @@
-"""The option market-data model, and a finder result pairing an option with its quote."""
+"""The option market-data model, a finder result with its quote, and the chainless marker."""
 
 import datetime
 from collections.abc import Mapping
@@ -53,8 +53,10 @@ class OptionQuote(Model):
         theta: The theta.
         vega: The vega.
         implied_volatility: The implied volatility.
-        chance_of_profit_long: The chance of profit of a long position.
-        chance_of_profit_short: The chance of profit of a short position.
+        chance_of_profit_long: The chance of profit of a long position, a fraction from 0
+            to 1.
+        chance_of_profit_short: The chance of profit of a short position, a fraction from 0
+            to 1.
         ask_size: The number of contracts at the ask.
         bid_size: The number of contracts at the bid.
         last_trade_size: The number of contracts in the last trade.
@@ -121,3 +123,19 @@ class QuotedOption:
         # deepcopy.
         quoted = None if self.quote is None else self.quote.raw
         return MappingProxyType({"option": self.option.raw, "quote": quoted})
+
+
+@dataclass(frozen=True)
+class NoTradableChain:
+    """A ticker with no tradable option chain, in the place of its results.
+
+    The multi-ticker finders, such as ``find_options_by_expiration``, give this marker for
+    such a ticker, as they give ``UnknownSymbol`` for a ticker Robinhood doesn't know, and
+    return the other tickers' results around it. Keep the results with
+    ``isinstance(entry, QuotedOption)``.
+
+    Attributes:
+        symbol: The symbol as it was sent: trimmed and upper-cased.
+    """
+
+    symbol: str

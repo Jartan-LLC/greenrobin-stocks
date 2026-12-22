@@ -67,7 +67,7 @@ def client(http: HttpMock, session_dir: Path) -> Iterator[Client]:
     http_client = httpx2.Client(
         transport=httpx2.MockTransport(http.handle), follow_redirects=True, timeout=None
     )
-    built = Client(session_path=session_dir, http_client=http_client)
+    built = Client(session_dir=session_dir, http_client=http_client)
     built._state.set_clock(FakeClock())
     try:
         yield built

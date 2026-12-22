@@ -315,7 +315,7 @@ def test_the_offline_plugin_guards_the_network_the_live_login_and_env_then_undoe
             setup_session.run_setup(
                 Path(os.devnull),
                 tmp_path / "s.json",
-                lambda path: Client(session_path=path),
+                lambda path: Client(session_dir=path),
                 sys.stdout,
             )
         with pytest.raises(offline.OfflineGuardError), httpx2.Client() as http_client:

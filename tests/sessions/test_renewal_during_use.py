@@ -73,7 +73,7 @@ def session_file(session_dir: Path) -> Path:
 
 @pytest.fixture
 def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]:
-    return renewal_support.bound_clients(session_path=session_dir)
+    return renewal_support.bound_clients(session_dir=session_dir)
 
 
 @pytest.fixture(autouse=True)
@@ -328,7 +328,7 @@ def test_a_401_to_an_older_token_than_the_current_one_resends_with_no_refresh(
             sessions._set_current(Session(renewed, current.kind, current.session_file))
         return http.handle(request)
 
-    sync_cls, async_cls = renewal_support.bound_clients(session_path=session_dir)
+    sync_cls, async_cls = renewal_support.bound_clients(session_dir=session_dir)
     client = build_client(
         sync_cls if kind == "Client" else async_cls, handler=handler, logged_in=False
     )
@@ -379,7 +379,7 @@ def test_other_tasks_run_while_an_async_renewal_waits_on_the_token_endpoint(
             order.append("other task ran")
             released.set()
 
-        client = renewal_support.async_guarded_client(handler, session_path=session_dir)
+        client = renewal_support.async_guarded_client(handler, session_dir=session_dir)
         try:
             await client.login_with_tokens(
                 refresh_token=PLANTED_REFRESH_TOKEN, device_token=PLANTED_DEVICE_TOKEN
@@ -417,7 +417,7 @@ def test_only_the_client_whose_token_expired_sends_a_refresh(
 ) -> None:
     def make(name: str) -> tuple[GuardedClient, HttpMock, FakeClock]:
         settings: dict[str, Any] = (
-            {"session_path": tmp_path / name}
+            {"session_dir": tmp_path / name}
             if storing == "separate-files"
             else {"store_session": False}
         )
@@ -452,7 +452,7 @@ def test_only_the_client_whose_token_expired_sends_a_refresh(
 
 SLOT_METHODS = {"login", "login_with_tokens", "logout", "get_login_state", "refresh_token"}
 SESSION_SETTINGS = {
-    "session_path",
+    "session_dir",
     "session_name",
     "store_session",
     "expires_in",

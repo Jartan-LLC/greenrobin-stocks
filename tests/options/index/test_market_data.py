@@ -12,6 +12,7 @@ import pytest
 from greenrobin_stocks import (
     AmbiguousOptionError,
     Client,
+    NoTradableChain,
     NoTradableChainError,
     OptionNotFoundError,
     OptionQuote,
@@ -36,6 +37,7 @@ from tests.options.index.payloads import (
     answer_index,
     answer_search,
     index_record,
+    index_request,
     market_entry,
     option_record,
     page,
@@ -162,6 +164,32 @@ def answer_two_matches(http: HttpMock) -> None:
     answer_spx(
         http, [option_record(CHAIN_A, "SPX", "A call")], [option_record(CHAIN_B, "SPXW", "B call")]
     )
+
+
+def test_a_chainless_index_is_marked_between_the_others_in_a_finder(client: Client, http: HttpMock):
+    aapl = option_record(AAPL_CHAIN_ID, "AAPL", "AAPL call")
+    xsp = option_record(CHAIN_C, "XSP", "XSP call")
+    answer_aapl(http, aapl, **CONTRACT_FILTERS)
+    answer_no_chains(http)
+    answer_chains(http, "XSP", [(CHAIN_C, "XSP")])
+    answer_search(http, CHAIN_C, "XSP", xsp, **CONTRACT_FILTERS)
+    answer_market_data(http, xsp["id"], aapl["id"])
+
+    found = client.find_options_by_expiration_and_strike(
+        ["AAPL", "SPX", "XSP"], CONTRACT[0], CONTRACT[1], option_type=CONTRACT[2]
+    )
+
+    first, marker, last = found
+    assert marker == NoTradableChain("SPX")
+    assert isinstance(first, QuotedOption)
+    assert isinstance(last, QuotedOption)
+    assert [(q.option.id, getattr(q.quote, "instrument_id", None)) for q in (first, last)] == [
+        (aapl["id"], aapl["id"]),
+        (xsp["id"], xsp["id"]),
+    ]
+    assert market_data_requests(http) == [[url_of(aapl), url_of(xsp)]]
+    # The chainless index costs its record read only: the next request is XSP's.
+    assert sent(http)[2:4] == [index_request("SPX"), index_request("XSP")]
 
 
 WHOLE_CALL_FAILURES: dict[str, tuple[Callable[[HttpMock], None], type[Exception]]] = {

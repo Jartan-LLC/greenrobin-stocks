@@ -174,7 +174,7 @@ def test_a_refused_request_raises_for_the_whole_call(client: Client, http: HttpM
 
 
 # Robinhood refuses the whole request, as it answers live, for a symbol it doesn't list or
-# won't quote
+# won't quote, naming it; that symbol gets an entry and the others are asked again
 
 
 @pytest.mark.parametrize(
@@ -184,14 +184,19 @@ def test_a_refused_request_raises_for_the_whole_call(client: Client, http: HttpM
         pytest.param(["BTC-USD", "DAI-USD"], "Invalid symbol: DAI-USD", id="untradable"),
     ],
 )
-def test_a_symbol_robinhood_refuses_refuses_the_whole_request(
+def test_a_symbol_robinhood_refuses_gets_an_entry_and_the_others_are_asked_again(
     client: Client, http: HttpMock, symbols: list[str], detail: str
 ):
     body = {"type": "validation_error", "errors": [{"attr": "symbol", "detail": detail}]}
     http.get(BID_ASK, query={"symbol": symbols}, status=400, json=body)
+    http.get(BID_ASK, query={"symbol": "BTC-USD"}, json={"results": [quote("BTC-USD")]})
 
-    with pytest.raises(RequestRefusedError) as raised:
-        keyed(client).get_crypto_api_best_bid_ask(symbols)
+    btc, refused = keyed(client).get_crypto_api_best_bid_ask(symbols)
 
-    assert (raised.value.status, raised.value.body) == (400, body)
-    assert len(http.calls) == 1
+    assert isinstance(btc, CryptoApiBidAsk)
+    assert btc.symbol == "BTC-USD"
+    assert refused == UnknownSymbol(symbols[1])
+    assert [c.request.url.raw_path.decode() for c in http.calls] == [
+        f"{BEST_BID_ASK_PATH}?symbol=BTC-USD&symbol={symbols[1]}",
+        f"{BEST_BID_ASK_PATH}?symbol=BTC-USD",
+    ]

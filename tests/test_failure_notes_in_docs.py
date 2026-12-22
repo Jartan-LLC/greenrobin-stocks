@@ -13,7 +13,7 @@ import pytest
 from greenrobin_stocks._banking._internal_transfers import routine as internal_transfers
 from greenrobin_stocks._banking._transfers.routines import TRANSFER_OUTCOME
 from greenrobin_stocks._crypto_trading_api.raw_requests import _RAW_POST_OUTCOME
-from greenrobin_stocks._request.entries import PLACED_OUTCOME
+from greenrobin_stocks._request.entries import CANCEL_OUTCOME, PLACED_OUTCOME
 
 pytestmark = pytest.mark.unit
 
@@ -27,8 +27,9 @@ QUOTED = {
         TRANSFER_OUTCOME,
         internal_transfers.OUTCOME,
         _RAW_POST_OUTCOME,
+        CANCEL_OUTCOME,
     ),
-    ERROR_GUIDE: (_RAW_POST_OUTCOME,),
+    ERROR_GUIDE: (_RAW_POST_OUTCOME, CANCEL_OUTCOME),
 }
 
 

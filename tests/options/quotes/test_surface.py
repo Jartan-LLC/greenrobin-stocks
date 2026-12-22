@@ -11,6 +11,7 @@ import pytest
 from greenrobin_stocks import (
     AsyncClient,
     Client,
+    NoTradableChain,
     OptionQuote,
     ProfitabilityKeywords,
     QuotedOption,
@@ -19,6 +20,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._market_data import Symbols
 from greenrobin_stocks._options import _quotes
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import entries
 
 pytestmark = pytest.mark.unit
 
@@ -27,7 +29,7 @@ KEYWORD = Parameter.KEYWORD_ONLY
 STRIKE = Decimal | str | int
 OPTION_TYPE = Literal["call", "put"]
 REQUIRED = Parameter.empty
-FINDS = list[QuotedOption | UnknownSymbol]
+FINDS = list[QuotedOption | UnknownSymbol | NoTradableChain]
 # Each method's parameters after self, as (name, kind, default, annotation), and its result.
 METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
     "get_option_market_data_by_id": ([("option_id", POSITIONAL, REQUIRED, str)], OptionQuote),
@@ -105,7 +107,22 @@ def test_each_method_has_the_contract_parameters_and_result(name: str):
     assert signature.return_annotation == result
 
 
-@pytest.mark.parametrize("cls", [OptionQuote, QuotedOption, ProfitabilityKeywords])
+@pytest.mark.parametrize("name", [name for name, (_, result) in METHODS.items() if result == FINDS])
+def test_each_finder_names_the_chainless_marker_and_no_longer_raises_for_it(name: str):
+    method = getattr(Client, name)
+
+    doc = inspect.getdoc(method) or ""
+    returns = doc[doc.index("Returns:") : doc.index("Raises:")]
+
+    assert "NoTradableChainError" not in entries(method)
+    assert "``NoTradableChain``" in returns
+
+
+def test_the_contract_read_still_raises_for_a_ticker_without_a_chain():
+    assert "NoTradableChainError" in entries(Client.get_option_market_data)
+
+
+@pytest.mark.parametrize("cls", [OptionQuote, QuotedOption, NoTradableChain, ProfitabilityKeywords])
 def test_each_export_is_documented(cls: type):
     assert inspect.getdoc(cls)
 

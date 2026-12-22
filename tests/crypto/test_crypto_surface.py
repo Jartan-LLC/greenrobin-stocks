@@ -293,5 +293,16 @@ def test_the_exception_takes_exactly_one_value(arguments: dict[str, Any]):
         UnknownCryptoPairError(**arguments)
 
 
+def test_the_exception_offers_only_symbol_and_crypto_id():
+    parameters = inspect.signature(UnknownCryptoPairError).parameters
+
+    public = [name for name in parameters if not name.startswith("_")]
+
+    assert public == ["symbol", "crypto_id"]
+    assert {parameters[name].kind for name in public} == {inspect.Parameter.KEYWORD_ONLY}
+    with pytest.raises(TypeError, match=r"unexpected keyword argument 'noun'"):
+        UnknownCryptoPairError(symbol="DOGE-USD", noun="symbol")  # pyright: ignore[reportCallIssue]
+
+
 def test_the_exception_derives_from_the_base_only():
     assert UnknownCryptoPairError.__bases__ == (GreenrobinStocksError,)

@@ -2,22 +2,26 @@
 
 Each cell but a stock or crypto order's symbol, which the caller supplies, is read from a
 model's ``.raw``, the payload as Robinhood sent it, and is ``str()`` of the value: a string as
-received (``0.00000000``, never ``0E-8``), and a list, such as a crypto order's ``fees``, in
-Python's notation (``[]``), except the stock and option CSVs' last column, ``account_number``:
-the account a stock order's ``account`` URL or an option order's ``account_number`` names, as
-the account listing spells it, which the caller supplies. A field that is absent or ``null`` is
-an empty cell, as ``csv.writer`` writes ``None``, except a crypto order's absent ``fees``, which
-is ``0.0``.
-Which orders are written is decided on an order record's ``state`` and cancel link alone, read
-by the order model's rules (``read_field``) before the order is built, so an order the export
-leaves out is never built, and one whose ``state`` or cancel link can't be read raises rather
-than drop out. Every function is pure.
+received (``0.00000000``, never ``0E-8``), except the stock and option CSVs' last column,
+``account_number``: the account a stock order's ``account`` URL or an option order's
+``account_number`` names, as the account listing spells it, which the caller supplies. A field
+that is absent or ``null`` is an empty cell, as ``csv.writer`` writes ``None``. Two cells
+differ: a cancelled stock order's fill rows after the first have the ``fees`` cell ``0``, so the
+order's fee is written once, and a crypto order's ``fees``, absent or an empty list, is ``0.0``;
+a non-empty list raises.
+Which orders are written is decided on fields of an order record read by the order model's
+rules (``read_field``) before the order is built: its ``state`` and cancel link, and, for an
+option order that isn't filled, its ``processed_quantity``. So an order the export leaves out is
+never built, and one whose deciding field can't be read raises rather than drop out. Every
+function is pure.
 """
 
 from collections.abc import Mapping
-from typing import Any, Literal
+from decimal import Decimal
+from typing import Any, Literal, cast
 
 from greenrobin_stocks._crypto import CryptoOrder
+from greenrobin_stocks._models.base import UnreadableFieldError
 from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._option_orders import OptionOrder
 from greenrobin_stocks._request import JSONValue
@@ -51,9 +55,13 @@ OPTION_COLUMNS = (
 )
 CRYPTO_COLUMNS = ("symbol", "date", "order_type", "side", "fees", "quantity", "average_price")
 
-# The fees cell of a crypto order whose payload has no fees key, as 3.4.16 writes it, so the
-# cell matches a 3.x export's.
+# The fees cell of a crypto order with no fee: no fees key, as 3.4.16 writes it, so the cell
+# matches a 3.x export's, or the empty list Robinhood sends, so "no fee" has one spelling.
 MISSING_CRYPTO_FEES = "0.0"
+# The fees cell of a cancelled stock order's fill rows after the first: the order's fee is on
+# its first row alone, so the column sums to the orders' fees. ``0`` is how Robinhood writes a
+# zero fee.
+LATER_FILL_FEES = "0"
 
 
 def _cell(value: object) -> str:
@@ -89,12 +97,24 @@ def stock_kind(item: JSONValue) -> StockKind | None:
 
 
 def is_written_option(item: JSONValue) -> bool:
-    """Whether the option export writes an order record: its state is ``filled``.
+    """Whether the option export writes an order record: it is ``filled``, or final with fills.
+
+    Final with fills means it has no ``cancel_url`` (Robinhood no longer lets the caller cancel
+    it) and a ``processed_quantity`` above 0, whatever its ``state``. The fields are read in
+    that order, and each only when the one before leaves the answer open: a ``filled`` record
+    reads nothing more, and a cancellable one has its quantity left unread.
 
     Raises:
-        UnreadableFieldError: ``item`` isn't an object, or its ``state`` isn't text.
+        UnreadableFieldError: ``item`` isn't an object, or its ``state`` isn't text, or, for a
+            record that isn't ``filled``, its ``cancel_url`` isn't text or, with no
+            ``cancel_url``, its ``processed_quantity`` isn't a decimal number.
     """
-    return read_field(OptionOrder, item, "state") == "filled"
+    if read_field(OptionOrder, item, "state") == "filled":
+        return True
+    if read_field(OptionOrder, item, "cancel_url") is not None:
+        return False
+    processed = cast("Decimal | None", read_field(OptionOrder, item, "processed_quantity"))
+    return processed is not None and processed > 0
 
 
 def is_written_crypto(item: JSONValue) -> bool:
@@ -114,8 +134,9 @@ def stock_rows(order: StockOrder, kind: StockKind) -> list[list[str]]:
 
     ``kind`` is what :func:`stock_kind` decided. A ``"filled"`` order is one row. A
     ``"cancelled"`` order is one row per fill, which takes the fill's own ``timestamp``,
-    ``quantity`` and ``price``, and the order's ``type``, ``side`` and ``fees``; with no fill it
-    has none, and isn't written.
+    ``quantity`` and ``price``, and the order's ``type`` and ``side``; the first fill's row
+    takes the order's ``fees``, and each later one ``0``, so the order's fee is written once.
+    With no fill it has no row, and isn't written.
     """
     raw = order.raw
     if kind == "filled":
@@ -125,10 +146,11 @@ def stock_rows(order: StockOrder, kind: StockKind) -> list[list[str]]:
     return [
         [
             _cell(execution.raw.get("timestamp")),
-            *_cells(raw, "type", "side", "fees"),
+            *_cells(raw, "type", "side"),
+            _cell(raw.get("fees")) if index == 0 else LATER_FILL_FEES,
             *_cells(execution.raw, "quantity", "price"),
         ]
-        for execution in order.executions or []
+        for index, execution in enumerate(order.executions or [])
     ]
 
 
@@ -159,12 +181,25 @@ def option_rows(order: OptionOrder) -> list[list[str]]:
 
 
 def crypto_row(order: CryptoOrder, symbol: str) -> list[str]:
-    """Return a written crypto order's row; its fees are ``0.0`` when the payload has no fees key."""
+    """Return a written crypto order's row.
+
+    Its fees are ``0.0`` when the payload has no fees key or an empty list.
+
+    Raises:
+        UnreadableFieldError: The order's ``fees`` is a list that isn't empty, whose shape no
+            recorded order shows; the message names no value.
+    """
     raw = order.raw
-    fees = _cell(raw["fees"]) if "fees" in raw else MISSING_CRYPTO_FEES
+    fees = raw.get("fees", [])
+    if fees == []:
+        fees_cell = MISSING_CRYPTO_FEES
+    elif isinstance(fees, list):
+        raise UnreadableFieldError(model="CryptoOrder", path="fees", expected="an empty list")
+    else:
+        fees_cell = _cell(fees)
     return [
         symbol,
         *_cells(raw, "last_transaction_at", "type", "side"),
-        fees,
+        fees_cell,
         *_cells(raw, "quantity", "average_price"),
     ]

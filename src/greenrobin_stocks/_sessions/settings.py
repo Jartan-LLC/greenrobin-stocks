@@ -50,9 +50,10 @@ def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
         ValueError: A setting is outside the range ``CLIENT_DOC`` states, or ``session_name``
             holds ``/``, ``..`` or the system's path separator (``\`` on Windows); the
             message names it.
-        RuntimeError: ``session_path`` names no directory and there is no home directory.
+        RuntimeError: ``session_dir`` names no directory and there is no home directory,
+            or starts with a ``~`` or ``~user`` that can't be expanded.
     """
-    session_file = _directory(settings["session_path"]) / _file_name(settings["session_name"])
+    session_file = _directory(settings["session_dir"]) / _file_name(settings["session_name"])
     return SessionSettings(
         session_file=session_file,
         store_session=_store_session(settings["store_session"]),
@@ -75,16 +76,18 @@ def _directory(value: object) -> Path:
     elif isinstance(value, os.PathLike):
         directory = os.fspath(cast("os.PathLike[str] | os.PathLike[bytes]", value))
         if not isinstance(directory, str):
-            raise _refuse("session_path", expected, directory)
+            raise _refuse("session_dir", expected, directory)
     else:
-        raise _refuse("session_path", expected, value)
+        raise _refuse("session_dir", expected, value)
     if directory == "":
         return Path.home() / ".tokens"
-    path = Path(directory)
+    # A leading ``~`` is expanded, as callers mean: taken literally it named a ``./~`` directory.
+    # ``expanduser`` raises ``RuntimeError`` for one it can't expand, before anything is written.
+    path = Path(directory).expanduser()
     if path.is_absolute():
         return path
-    # Joined to the working directory and normalized, ``~`` not expanded, as 3.4.16 did, so a
-    # relative path a 3.x caller passes names the same directory.
+    # Joined to the working directory and normalized, as 3.4.16 did, so a relative path a 3.x
+    # caller passes names the same directory.
     return Path(os.path.normpath(Path.cwd() / path))
 
 

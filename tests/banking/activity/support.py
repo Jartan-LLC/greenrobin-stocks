@@ -40,7 +40,7 @@ READS: list[tuple[str, str, type[Model]]] = [
     ("get_margin_interest", MARGIN_INTEREST_URL, MarginInterestCharge),
     ("get_subscription_fees", SUBSCRIPTION_FEES_URL, SubscriptionFee),
     ("get_referrals", REFERRALS_URL, Referral),
-    ("get_notifications", NOTIFICATION_DEVICES_URL, NotificationDevice),
+    ("get_notification_devices", NOTIFICATION_DEVICES_URL, NotificationDevice),
 ]
 READ_NAMES = [name for name, _, _ in READS]
 

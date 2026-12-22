@@ -124,13 +124,16 @@ class DividendSummary(Model):
     Attributes:
         dividend_rate: The ``rate`` of the stock's first dividend in the list, whatever
             its state.
-        total_dividend: The ``amount`` of that same dividend.
+        first_dividend_amount: The ``amount`` of that same dividend: one dividend's amount,
+            not a total, which is ``amount_paid_to_date``. "First" is by the list's order: for
+            ``get_dividends()``'s list, the order Robinhood lists the dividends in, which
+            Robinhood doesn't guarantee, so the first isn't always the latest.
         amount_paid_to_date: The exact sum of the stock's paid and reinvested amounts;
             pending, voided and other dividends are left out, and nothing is rounded.
     """
 
     dividend_rate: Decimal | None = number_field()
-    total_dividend: Decimal | None = number_field()
+    first_dividend_amount: Decimal | None = number_field()
     amount_paid_to_date: Decimal = guaranteed(number_field())
 
 
@@ -215,7 +218,7 @@ def summarize_dividends(instrument: str, dividends: Sequence[Dividend]) -> Divid
         DividendSummary,
         {
             "dividend_rate": first.rate,
-            "total_dividend": first.amount,
+            "first_dividend_amount": first.amount,
             "amount_paid_to_date": total_dividends(matching),
         },
     )

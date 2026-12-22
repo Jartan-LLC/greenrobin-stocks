@@ -1,6 +1,6 @@
 """The slot's clients keep their files under the test's temporary directory.
 
-``harness_clients`` builds the harness's clients with ``session_path`` set to a directory
+``harness_clients`` builds the harness's clients with ``session_dir`` set to a directory
 under ``tmp_path``, so every key file a case saves by default lands there. A case that
 needs the default place, or another session name, parametrizes ``harness_clients``
 itself.
@@ -23,4 +23,4 @@ def key_dir(tmp_path: Path) -> Path:
 @pytest.fixture
 def harness_clients(key_dir: Path) -> tuple[type[Client], type[AsyncClient]]:
     """The client pair, each with its session directory at ``key_dir``."""
-    return clients_in(session_path=str(key_dir))
+    return clients_in(session_dir=str(key_dir))

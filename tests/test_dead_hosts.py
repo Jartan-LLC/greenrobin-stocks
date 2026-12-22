@@ -1,7 +1,7 @@
 """No 4.0.0 code reaches phoenix's dead host.
 
 Phoenix's host is dead. Bonfire's ``accounts/unified`` endpoint, its replacement (issue 51),
-is what ``load_phoenix_account`` reads, so it isn't listed here.
+is what ``load_unified_account`` reads, so it isn't listed here.
 
 The scan reads every ``.py`` file under the package whose first path component below it
 starts with ``_``: the package root, ``_clients.py`` and every slot.

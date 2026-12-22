@@ -78,7 +78,7 @@ def session_file(session_dir: Path) -> Path:
 @pytest.fixture
 def settings(session_dir: Path) -> dict[str, Any]:
     """The constructor settings; a case parametrizes it to turn storing off."""
-    return {"session_path": session_dir}
+    return {"session_dir": session_dir}
 
 
 @pytest.fixture

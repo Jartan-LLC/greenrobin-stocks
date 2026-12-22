@@ -34,7 +34,7 @@ def session_file(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def harness_clients(session_file: Path) -> tuple[type[Client], type[AsyncClient]]:
-    return support.clients_with(session_path=session_file.parent)
+    return support.clients_with(session_dir=session_file.parent)
 
 
 def write_saved_file(session_file: Path) -> None:

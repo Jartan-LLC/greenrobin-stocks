@@ -8,6 +8,7 @@ files the project has.
 
 import asyncio
 import contextlib
+import getpass
 import importlib
 import logging
 import sys
@@ -22,7 +23,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks._core import RemovedNameError
-from tests.conftest import HttpMock
+from tests.conftest import HttpMock, posts
 from tests.examples import runner
 from tests.examples.runner import (
     Block,
@@ -42,6 +43,7 @@ from tests.examples.runner import (
     walk_files,
 )
 from tests.harness import ScriptedStream
+from tests.sessions.support import TOKEN_URL, token_answer
 
 FENCE = "```"
 
@@ -297,6 +299,34 @@ def test_run_block_registers_the_blocks_replies_before_running_it(
     run_block(Block("tests/examples/pages/runner-synthetic.md", 1, "first", text), http)
 
     assert [str(call.request.url) for call in http.calls] == [url]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "import greenrobin_stocks\n"
+        "with greenrobin_stocks.Client() as rh:\n"
+        "    rh.login('username')\n",
+        "import asyncio\n"
+        "import greenrobin_stocks\n"
+        "async def main():\n"
+        "    async with greenrobin_stocks.AsyncClient() as rh:\n"
+        "        await rh.login('username')\n"
+        "asyncio.run(main())\n",
+    ],
+    ids=["Client", "AsyncClient"],
+)
+def test_a_block_logging_in_with_the_username_only_is_answered_the_made_up_password(
+    http: HttpMock, text: str
+) -> None:
+    http.post(TOKEN_URL, json=token_answer())
+    prompt = getpass.getpass
+
+    run_block(Block("tests/examples/pages/runner-synthetic.md", 1, None, text), http)
+
+    [(_, _, body)] = posts(http)
+    assert body["password"] == runner.PROMPTED_PASSWORD
+    assert getpass.getpass is prompt
 
 
 def test_a_raising_block_raises_and_its_traceback_names_the_file_and_block(http: HttpMock) -> None:

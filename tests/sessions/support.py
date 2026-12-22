@@ -14,6 +14,7 @@ import os
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, TypeVar
 
 import pytest
@@ -46,6 +47,7 @@ PROMPT_STATUS_URL = wire.prompt_status_url(CHALLENGE_ID)
 SMS_RESPOND_URL = wire.challenge_respond_url(SMS_CHALLENGE_ID)
 
 USERNAME = "user-Hb4Tc2"
+SYNTHETIC_USER = "synthetic-user"  # a user ``user_home_at`` gives a home
 PLANTED_GR_TOKEN = "grt-Pz3Ka9"  # noqa: S105 -- synthetic
 TOKEN_URL = wire.TOKEN_URL
 GUARDED_URL = f"{wire.API}/synthetic-guarded/"
@@ -335,3 +337,24 @@ async def _awaited(awaitable: Any) -> Any:
 
 NOT_POSITIVE_OR_FINITE: list[object] = [0, 0.0, -1, -5, -0.5, math.nan, math.inf, -math.inf]
 NOT_A_NUMBER: list[object] = [True, False, "x", "1h", b"1", [1], Decimal(1)]
+
+
+def user_home_at(monkeypatch: pytest.MonkeyPatch, user_home: Path | None) -> None:
+    """Make ``SYNTHETIC_USER``'s home ``user_home``; with ``None``, no user is known."""
+
+    def getpwnam(name: str) -> SimpleNamespace:
+        if user_home is None or name != SYNTHETIC_USER:
+            raise KeyError(name)
+        return SimpleNamespace(pw_dir=str(user_home))
+
+    # A string target: ``pwd`` exists only on POSIX, where the cases using this run.
+    monkeypatch.setattr("pwd.getpwnam", getpwnam)
+
+
+def no_home_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every home lookup fail, as where there is no home directory: ``~`` stays as given."""
+
+    def expanduser(path: str) -> str:
+        return path
+
+    monkeypatch.setattr(os.path, "expanduser", expanduser)

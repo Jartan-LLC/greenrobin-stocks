@@ -1,11 +1,13 @@
 """Every single cancel's failure carries the cancel note once its POST may have been taken.
 
 ``cancel_stock_order``, ``cancel_crypto_order`` and ``cancel_futures_order`` send their POST
-through ``_orders.cancels.noted_cancel``, as ``cancel_option_order`` does: a 5xx, a 3xx redirect
-left unfollowed, a timeout, a dropped connection, a 408 or a 409 after sending carries the note
-that the cancel may have been accepted, after exactly one POST. Any other 4xx refusal, or a
-failure before the POST was sent, carries none. An unreadable success reply ends its message
-with the same outcome and carries no second, duplicate note.
+through ``_orders.cancels.noted_cancel``, as ``cancel_option_order`` does, and
+``cancel_crypto_api_order`` through its own noted send step: a 5xx, a 3xx redirect left
+unfollowed, a timeout, a dropped connection, a 408 or a 409 after sending carries the note that
+the cancel may have been accepted, after exactly one POST. Any other 4xx refusal, the official
+API's 401 included, or a failure before the POST was sent, carries none. An unreadable success
+reply ends its message with the same outcome and carries no second, duplicate note.
+Cancel-all's cancels carry none in any area, since the run counts their failures.
 """
 
 from collections.abc import Callable
@@ -15,8 +17,10 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import (
+    CancelAllError,
     Client,
     ConnectionFailedError,
+    CryptoApiKeysRefusedError,
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
@@ -24,6 +28,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._request.entries import CANCEL_OUTCOME
 from tests.conftest import HttpMock, posts
 from tests.crypto import support as crypto
+from tests.crypto_trading_api import orders_support as api
 from tests.futures.fixtures.futures_cancels import cancel_url as futures_cancel_url
 from tests.futures.fixtures.futures_payloads import (
     ACCOUNTS_URL as FUTURES_ACCOUNTS_URL,
@@ -58,6 +63,21 @@ def _futures_account_first(http: HttpMock) -> None:
     http.get(FUTURES_ACCOUNTS_URL, json=futures_page(futures_account()))
 
 
+def _api_cancel_url(order_id: str) -> str:
+    return f"{api.ORDERS_URL}{order_id}/cancel/"
+
+
+def _api_reads_first(http: HttpMock) -> None:
+    """Answer the account read and the order read the official cancel sends before its POST."""
+    api.serve_account(http)
+    http.get(f"{api.ORDERS_URL}{api.ORDER_ID}/", query=api.ON_ACCOUNT, json=api.order())
+
+
+API_CANCEL = Cancel(
+    _api_cancel_url(api.ORDER_ID),
+    _api_reads_first,
+    lambda client: api.keyed(client).cancel_crypto_api_order(api.ORDER_ID),
+)
 CANCELS = [
     pytest.param(
         Cancel(
@@ -83,6 +103,7 @@ CANCELS = [
         ),
         id="futures",
     ),
+    pytest.param(API_CANCEL, id="api"),
 ]
 # Failures of the POST once it was sent, each with the kind it raises.
 SENT_FAILURES = [
@@ -172,3 +193,56 @@ def test_an_unreadable_success_reply_ends_with_the_outcome_and_carries_no_note(
     assert str(raised.value).endswith(f"; {CANCEL_OUTCOME}")
     assert not hasattr(raised.value, "__notes__")
     assert post_urls(http) == [cancel.url]
+
+
+def test_the_official_cancel_answered_401_carries_no_note(client: Client, http: HttpMock):
+    _api_reads_first(http)
+    http.post(API_CANCEL.url, status=401, body="Synthetic: the API key wasn't found.")
+
+    with pytest.raises(CryptoApiKeysRefusedError) as raised:
+        API_CANCEL.call(client)
+
+    assert raised.value.status == 401
+    assert not hasattr(raised.value, "__notes__")
+    assert post_urls(http) == [API_CANCEL.url]
+
+
+def test_the_official_cancels_non_json_success_reply_has_no_note_and_its_cause_has_the_note(
+    client: Client, http: HttpMock
+):
+    _api_reads_first(http)
+    http.post(
+        API_CANCEL.url,
+        body="<html><body>Synthetic maintenance</body></html>",
+        headers={"Content-Type": "text/html"},
+    )
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        API_CANCEL.call(client)
+
+    assert str(raised.value).endswith(f"; {CANCEL_OUTCOME}")
+    assert not hasattr(raised.value, "__notes__")
+    assert isinstance(raised.value.__cause__, UnexpectedResponseError)
+    assert raised.value.__cause__.__notes__ == [CANCEL_NOTE]
+    assert post_urls(http) == [API_CANCEL.url]
+
+
+def test_the_official_cancel_alls_failed_cancel_carries_no_note(client: Client, http: HttpMock):
+    api.serve_account(http)
+    http.get(
+        api.ORDERS_URL,
+        query=api.ON_ACCOUNT,
+        json=api.page([api.order(id="A"), api.order(id="B")]),
+    )
+    http.post(_api_cancel_url("A"), status=500, body="synthetic server error")
+    http.post(_api_cancel_url("B"), json="synthetic")
+
+    with pytest.raises(CancelAllError) as raised:
+        api.keyed(client).cancel_all_crypto_api_orders()
+
+    assert (raised.value.cancelled_ids, raised.value.failed_ids) == (("B",), ("A",))
+    cause = raised.value.__cause__
+    assert isinstance(cause, RequestRefusedError)
+    assert cause.status == 500
+    assert not hasattr(cause, "__notes__")
+    assert post_urls(http) == [_api_cancel_url("A"), _api_cancel_url("B")]

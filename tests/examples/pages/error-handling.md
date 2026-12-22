@@ -89,9 +89,10 @@ An order refused with any other 4xx status was not placed;
 
 A single cancel, from [`cancel_stock_order`](project:#greenrobin_stocks.Client.cancel_stock_order),
 [`cancel_option_order`](project:#greenrobin_stocks.Client.cancel_option_order),
-[`cancel_crypto_order`](project:#greenrobin_stocks.Client.cancel_crypto_order) or
-[`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), may have been
-accepted after the same failures. Its exception then carries the note "The cancel may have been
+[`cancel_crypto_order`](project:#greenrobin_stocks.Client.cancel_crypto_order),
+[`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order) or
+[`cancel_crypto_api_order`](project:#greenrobin_stocks.Client.cancel_crypto_api_order), may have
+been accepted after the same failures. Its exception then carries the note "The cancel may have been
 accepted, so read the order back before cancelling it again.", and an `UnexpectedResponseError` for
 a success reply it can't read ends its message with the same words, with no note. Read the order
 back before cancelling it again. The cancels a cancel-all sends carry no note: its
@@ -307,7 +308,7 @@ file.
 
 Give each account its own session file. A token login that runs beside clients logged in with a
 username needs its own file too: build its client with a different `session_name` or
-`session_path`.
+`session_dir`.
 
 ### VerificationTimeoutError
 

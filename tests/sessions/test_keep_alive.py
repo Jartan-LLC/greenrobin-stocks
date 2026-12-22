@@ -102,8 +102,8 @@ def harness_clients(
     session_dir: Path, keep_alive_age: object
 ) -> tuple[type[Client], type[AsyncClient]]:
     if keep_alive_age == "default":
-        return renewal_support.bound_clients(session_path=session_dir)
-    return renewal_support.bound_clients(session_path=session_dir, keep_alive_age=keep_alive_age)
+        return renewal_support.bound_clients(session_dir=session_dir)
+    return renewal_support.bound_clients(session_dir=session_dir, keep_alive_age=keep_alive_age)
 
 
 @pytest.fixture(autouse=True)
@@ -565,7 +565,7 @@ def test_of_two_clients_only_the_one_with_the_shorter_age_refreshes(
         mock, clock = HttpMock(), FakeClock()
         session_dir = tmp_path / str(age)
         sync_cls, async_cls = renewal_support.bound_clients(
-            session_path=session_dir, keep_alive_age=age
+            session_dir=session_dir, keep_alive_age=age
         )
         built = build_client(
             sync_cls if kind == "Client" else async_cls,

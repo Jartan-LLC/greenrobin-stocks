@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal, TypeAlias, get_args
 
-from greenrobin_stocks._inputs.numeric_input import check_number
+from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
 from greenrobin_stocks._inputs.time_input import check_day
 
 OptionType: TypeAlias = Literal["call", "put"]
@@ -100,6 +100,14 @@ def refuse_none(value: object, argument: str) -> object:
     return value
 
 
+def _strike(value: object) -> Decimal:
+    strike = check_number(value, "strike_price")
+    if strike <= 0:
+        msg = f"strike_price must be greater than zero, not {plain_decimal(strike)}"
+        raise ValueError(msg)
+    return strike
+
+
 def _option_type(value: object) -> str:
     if not isinstance(value, str):
         msg = f"option_type must be a str, 'call' or 'put', not {type(value).__name__}"
@@ -121,7 +129,8 @@ def check_filters(
 
     Args:
         expiration_date: A ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``, or ``None``.
-        strike_price: A ``Decimal``, ``str`` or integral number, or ``None``.
+        strike_price: A ``Decimal``, ``str`` or integral number greater than zero, or
+            ``None``.
         option_type: ``"call"`` or ``"put"`` in any case, with any surrounding space, or
             ``None``.
 
@@ -131,11 +140,12 @@ def check_filters(
     Raises:
         TypeError: A filter of a type its rule refuses, a ``datetime`` expiration date
             or a ``float`` or ``bool`` strike included; the message names it.
-        ValueError: A filter its rule can't read; the message names it.
+        ValueError: A filter its rule can't read, or a ``strike_price`` at or below zero;
+            the message names it.
     """
     return OptionFilters(
         None if expiration_date is None else check_day(expiration_date, "expiration_date"),
-        None if strike_price is None else check_number(strike_price, "strike_price"),
+        None if strike_price is None else _strike(strike_price),
         None if option_type is None else _option_type(option_type),
     )
 
@@ -147,7 +157,7 @@ def check_contract(
 
     Args:
         expiration_date: A ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
-        strike_price: A ``Decimal``, ``str`` or integral number.
+        strike_price: A ``Decimal``, ``str`` or integral number greater than zero.
         option_type: ``"call"`` or ``"put"`` in any case, with any surrounding space.
 
     Returns:
@@ -156,10 +166,11 @@ def check_contract(
     Raises:
         TypeError: A field of a type its rule refuses, ``None`` and a ``datetime``
             expiration date included; the message names it.
-        ValueError: A field its rule can't read; the message names it.
+        ValueError: A field its rule can't read, or a ``strike_price`` at or below zero;
+            the message names it.
     """
     return CheckedContract(
         check_day(expiration_date, "expiration_date"),
-        check_number(strike_price, "strike_price"),
+        _strike(strike_price),
         _option_type(option_type),
     )

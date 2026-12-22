@@ -22,7 +22,9 @@ class RequestFailedError(GreenrobinStocksError):
     is renewed. A method whose Raises section gives a note adds it to ``__notes__`` when its POST
     fails after it was sent in a way Robinhood may have acted on, which the error guide's "When
     an order may have been placed" section states by status; a POST never sent gets none. The
-    note is printed with the traceback, not in the message.
+    note is printed with the traceback, not in the message. An order's or a bank transfer's error
+    that carries such a note, or ends its message with what Robinhood may have done, also holds
+    the ``ref_id`` that POST was sent with, in the note or message and in ``ref_id``.
 
     Attributes:
         method: The request's method, upper-case, such as ``"GET"``.
@@ -34,9 +36,13 @@ class RequestFailedError(GreenrobinStocksError):
         body: The answer's body: the decoded JSON when it is JSON, else its text, ``""``
             when empty, except ``None`` for an empty success reply that can't be read as its
             record; ``None`` without an answer.
+        ref_id: The ``ref_id`` an order's or a bank transfer's POST was sent with, on an
+            error after which that order may have been placed or that transfer made; the id
+            is also in its note or message. ``None`` on every other error.
     """
 
     _phrase: ClassVar[str] = "Request failed"
+    ref_id: str | None = None
     # Kept off the public attributes: set by ``mark_unsent``, read by ``unsent``.
     _unsent: bool = False
 

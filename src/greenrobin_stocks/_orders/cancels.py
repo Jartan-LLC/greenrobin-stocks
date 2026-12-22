@@ -2,9 +2,12 @@
 
 The stock, option, app-crypto and futures single cancels send their POST and read its reply
 with :func:`noted_cancel`, so a failure Robinhood may have acted on carries the cancel note in
-every area. Cancel-all's cancels send bare, since the run counts their failures, and read
-their reply with :func:`cancel_reply`. Each area passes its own reader, which builds its order
-and refuses a reply that holds no order with an id.
+every area. The official Crypto Trading API's single cancel adds the same note through
+``noting_outcome`` in its own send step, since it reads its reply its own way. Cancel-all's
+cancels, the official API's included, send bare, since the run counts their failures, and read
+their reply with :func:`cancel_reply` or, on the official API, that same send step. Each area
+passes its own reader, which builds its order and refuses a reply that holds no order with an
+id.
 """
 
 from typing import Protocol, TypeVar

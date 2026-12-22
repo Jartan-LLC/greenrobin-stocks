@@ -42,7 +42,8 @@ The `wider` job runs macOS and Windows on the highest supported Python and the l
 dependencies on the lowest, without the coverage floor or the docs group, so the tests that
 build pages with Sphinx skip there too. It runs only when asked for because it costs more
 minutes than the other jobs, macOS above all. It stays out of `check`'s `needs`, so asking for
-the wider legs never changes a run's `check` result.
+the wider legs never changes a run's `check` result. `RELEASING.md`'s Cut a release step 5
+asks for the wider legs on each commit to tag, and requires the `lowest` leg to pass.
 
 These workflows run outside the `check` gate:
 
@@ -54,8 +55,9 @@ These workflows run outside the `check` gate:
 - `scorecard.yml` runs the OpenSSF Scorecard on pushes to `main`, weekly and when branch
   protection changes, and publishes the score the README badge shows. It skips the analysis
   while the repository is private.
-- `pages.yml` builds the docs site on pushes to `main` and deploys it to GitHub Pages. It
-  skips both while the repository is private.
+- `pages.yml` builds the docs site from the highest full-release `v*` tag and deploys it to
+  GitHub Pages, on a `v*` tag push or a manual run, never from `main`. A docs-only fix
+  reaches the site with the next release tag. It skips both while the repository is private.
 - `dependabot-automerge.yml` approves each Dependabot PR for a minor or patch update and
   turns on GitHub's auto-merge for it, as a squash merge. The auto-merge step fails while
   the repository's settings disallow auto-merge; the PR then waits for a manual merge.
@@ -72,7 +74,9 @@ minute. Two levers cut those minutes:
 
 ## Publishing
 
-A `v*` tag runs both workflows below, and a manual run starts `publish-pypi.yml`.
+A `v*` tag runs both workflows below and `pages.yml`, and a manual run starts
+`publish-pypi.yml`. `pages.yml` deploys the docs site from the highest full-release `v*` tag,
+so a pre-release or lower tag deploys the highest full release's site again.
 `RELEASING.md`, at the repository root, says how to cut a release and rehearse one.
 
 `publish-pypi.yml` publishes the wheel and sdist by trusted publishing, with no stored

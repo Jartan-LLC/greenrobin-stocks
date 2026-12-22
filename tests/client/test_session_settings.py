@@ -28,7 +28,7 @@ CLIENTS = [greenrobin_stocks.Client, greenrobin_stocks.AsyncClient]
 # Name, annotation and default of each parameter after http_client.
 AFTER_HTTP_CLIENT: list[tuple[str, object, object]] = [
     ("timeout", float, OMITTED),
-    ("session_path", str | os.PathLike[str] | None, None),
+    ("session_dir", str | os.PathLike[str] | None, None),
     ("session_name", str, ""),
     ("store_session", bool, True),
     ("expires_in", int, 86400),
@@ -111,7 +111,7 @@ def test_each_passed_setting_reaches_the_hook_as_the_same_object(
     cls: ClientClass, sessions_hook: HookCalls
 ):
     passed: dict[str, object] = {
-        "session_path": pathlib.Path("synthetic", "sessions"),
+        "session_dir": pathlib.Path("synthetic", "sessions"),
         "session_name": "-".join(["synthetic", "name"]),
         "store_session": False,
         "expires_in": 10**12,
@@ -133,7 +133,7 @@ def test_a_wrong_typed_setting_reaches_the_hook_unchecked_and_is_not_stored(
     cls: ClientClass, sessions_hook: HookCalls
 ):
     wrong: dict[str, object] = {
-        "session_path": 42,
+        "session_dir": 42,
         "session_name": ["not", "a", "str"],
         "store_session": "yes",
         "expires_in": "soon",

@@ -37,13 +37,28 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 TRANSFERS_URL = f"{API}/ach/transfers/"
 
-# The outcome that ends a failure's message once the POST is sent, and the whole message for a
-# 200 reply naming another account.
+# The outcome a failure's note or message holds once the POST is sent, before the ref_id sent.
 MAY_HAVE_BEEN_MADE = "the transfer may have been made: read the bank transfers before trying again"
-ANOTHER_ACCOUNT = (
-    f"Unexpected answer: POST {TRANSFERS_URL}, status 200: the reply can't be read as a "
-    f"BankTransfer (it names an account other than the one asked for); {MAY_HAVE_BEEN_MADE}"
-)
+
+
+def made(ref_id: str) -> str:
+    """The outcome naming the ``ref_id`` sent, which ends a failure's message."""
+    return f"{MAY_HAVE_BEEN_MADE}; its ref_id is {ref_id}"
+
+
+def made_note(ref_id: str) -> str:
+    """The note a failure Robinhood may have acted on carries, naming the ``ref_id`` sent."""
+    outcome = made(ref_id)
+    return f"{outcome[:1].upper()}{outcome[1:]}."
+
+
+def another_account(ref_id: str) -> str:
+    """The whole message of a 200 reply naming another account, for the ``ref_id`` sent."""
+    return (
+        f"Unexpected answer: POST {TRANSFERS_URL}, status 200: the reply can't be read as a "
+        f"BankTransfer (it names an account other than the one asked for); {made(ref_id)}"
+    )
+
 
 # A synthetic ref_id for transfer replies.
 REPLY_REF_ID = "77777777-7777-4777-8777-777777777777"
@@ -147,6 +162,12 @@ def form(call: Call) -> dict[str, str]:
     body = sent(call)[2]
     assert isinstance(body, dict)
     return cast("dict[str, str]", body)
+
+
+def sent_ref_id(http: HttpMock) -> str:
+    """The ``ref_id`` the transfer's POST sent, the same on a 401 resend."""
+    (ref_id,) = {form(call)["ref_id"] for call in http.calls if call.request.method == "POST"}
+    return ref_id
 
 
 def only_call(http: HttpMock) -> Call:

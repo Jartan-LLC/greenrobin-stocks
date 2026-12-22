@@ -44,7 +44,7 @@ Step = Callable[[ClientState], None]
 
 @pytest.fixture
 def harness_clients(tmp_path: Path) -> tuple[type[Client], type[AsyncClient]]:
-    return renewal_support.bound_clients(session_path=tmp_path / "sessions")
+    return renewal_support.bound_clients(session_dir=tmp_path / "sessions")
 
 
 def log_in(client: GuardedClient) -> SessionRecord:

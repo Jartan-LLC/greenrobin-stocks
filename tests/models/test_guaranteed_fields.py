@@ -179,7 +179,7 @@ AUDIT = (
         UnifiedAccount,
         ("account_number",),
         _one(
-            "load_phoenix_account",
+            "load_unified_account",
             "tests/accounts/records/test_unified_account.py"
             "::test_an_item_with_no_number_is_another_accounts",
         ),
@@ -324,7 +324,7 @@ AUDIT = (
         AccountSummary,
         ("dividend_total",),
         _one(
-            "build_user_profile",
+            "build_account_summary",
             f"{PATHS_TESTS}::test_a_user_profile_of_an_account_with_no_dividend_totals_a_decimal_zero",
         ),
     ),

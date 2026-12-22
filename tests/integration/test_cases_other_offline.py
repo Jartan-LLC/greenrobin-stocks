@@ -69,7 +69,7 @@ EXPECTED: dict[str, Expected] = {
             "get_card_transactions",
             "get_interest_payments",
             "get_margin_interest",
-            "get_notifications",
+            "get_notification_devices",
             "get_referrals",
             "get_stock_loan_payments",
             "get_subscription_fees",

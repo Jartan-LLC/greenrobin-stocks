@@ -17,7 +17,7 @@ CASES = (
     ReadCase("get_card_transactions", lambda ctx: ctx.client.get_card_transactions()),
     ReadCase("get_interest_payments", lambda ctx: ctx.client.get_interest_payments()),
     ReadCase("get_margin_interest", lambda ctx: ctx.client.get_margin_interest()),
-    ReadCase("get_notifications", lambda ctx: ctx.client.get_notifications()),
+    ReadCase("get_notification_devices", lambda ctx: ctx.client.get_notification_devices()),
     ReadCase("get_referrals", lambda ctx: ctx.client.get_referrals()),
     ReadCase("get_stock_loan_payments", lambda ctx: ctx.client.get_stock_loan_payments()),
     ReadCase("get_subscription_fees", lambda ctx: ctx.client.get_subscription_fees()),

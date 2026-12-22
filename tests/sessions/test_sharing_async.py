@@ -77,7 +77,7 @@ def run_clients(
 
     async def main() -> _T:
         clients = [
-            async_guarded_client(endpoint.handle_async, session_path=session_dir)
+            async_guarded_client(endpoint.handle_async, session_dir=session_dir)
             for _ in range(count)
         ]
         try:
@@ -253,12 +253,12 @@ def test_other_tasks_run_while_an_async_call_waits_on_the_held_session_file(
     endpoint = TokenEndpoint()
     write_session(session_file)
     holder = build_client(
-        bound_clients(session_path=session_dir)[0], handler=endpoint.handle, logged_in=False
+        bound_clients(session_dir=session_dir)[0], handler=endpoint.handle, logged_in=False
     )
     clock = support.YieldingClock()
 
     async def main() -> tuple[int, bool, object]:
-        client = async_guarded_client(endpoint.handle_async, session_path=session_dir)
+        client = async_guarded_client(endpoint.handle_async, session_dir=session_dir)
         client._state.set_clock(clock)
         try:
             await client.login()

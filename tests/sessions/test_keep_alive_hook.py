@@ -56,7 +56,7 @@ def session_dir(tmp_path: Path) -> Path:
 def harness_clients(
     session_dir: Path, keep_alive_age: float | None
 ) -> tuple[type[Client], type[AsyncClient]]:
-    return renewal_support.bound_clients(session_path=session_dir, keep_alive_age=keep_alive_age)
+    return renewal_support.bound_clients(session_dir=session_dir, keep_alive_age=keep_alive_age)
 
 
 def log_in(

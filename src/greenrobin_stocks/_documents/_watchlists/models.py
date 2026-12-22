@@ -72,7 +72,7 @@ class WatchlistItem(Model):
         one_day_percent_change: The day's change, as a percentage.
         one_day_rolling_dollar_change: The change over the last day, in dollars.
         one_day_rolling_percent_change: The change over the last day, as a percentage.
-        volume: The day's volume.
+        volume: The day's volume. It may be fractional for an item that isn't a stock.
         open_positions: How many open positions the login holds in it.
         holdings: Whether the login holds it.
     """
@@ -102,7 +102,7 @@ class WatchlistItem(Model):
     one_day_percent_change: Decimal | None = number_field()
     one_day_rolling_dollar_change: Decimal | None = number_field()
     one_day_rolling_percent_change: Decimal | None = number_field()
-    volume: int | None = count_field()
+    volume: Decimal | None = number_field()
     open_positions: int | None = count_field()
     holdings: bool | None = boolean_field()
 

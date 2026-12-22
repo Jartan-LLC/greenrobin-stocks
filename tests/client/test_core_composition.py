@@ -191,7 +191,7 @@ def test_construct_runs_each_slot_hook_once_in_the_tuples_order_with_its_setting
     settings = {name: given for name, _, given in calls}
     assert settings.pop(stand_ins[_request].__name__) == {"timeout": 5, "max_retries": 3}
     assert settings.pop(stand_ins[_sessions].__name__) == {
-        "session_path": None,
+        "session_dir": None,
         "session_name": "x",
         "store_session": True,
         "expires_in": 86400,

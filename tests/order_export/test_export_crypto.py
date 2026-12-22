@@ -124,28 +124,45 @@ def test_fees_null_or_empty_is_an_empty_cell(
     assert row[6] == ""
 
 
-# A fees list, as Robinhood sends it, is written as Python's str writes it; no fee element
-# has been recorded, so the one-element list is synthetic
+# No fee is 0.0, whether Robinhood sends an empty fees list or no fees key
 
 
-@pytest.mark.parametrize(
-    ("fees", "cell"),
-    [
-        pytest.param([], "[]", id="empty"),
-        pytest.param(
-            [{"synthetic_key": "synthetic value"}],
-            "[{'synthetic_key': 'synthetic value'}]",
-            id="one-synthetic-element",
-        ),
-    ],
-)
-def test_a_fees_list_is_written_as_python_writes_it(
-    client: Client, http: HttpMock, tmp_path: Path, fees: list[Any], cell: str
-):
+@pytest.mark.parametrize("fees", [[], REMOVED], ids=["empty-list", "absent"])
+def test_no_fee_is_written_as_zero(client: Client, http: HttpMock, tmp_path: Path, fees: Any):
     register_history(http, [crypto_order(1, fees=fees)])
     register_pairs(http, btc_pair())
 
-    assert export(client, tmp_path)[1][4] == cell
+    assert export(client, tmp_path)[1][4] == "0.0"
+
+
+# A fees list that isn't empty raises before the write; no fee element has been recorded, so
+# the one-element list is synthetic
+
+
+@pytest.mark.parametrize("existing", [False, True], ids=["new", "existing"])
+def test_a_fees_list_that_isnt_empty_raises_naming_no_value(
+    client: Client, http: HttpMock, tmp_path: Path, existing: bool
+):
+    register_history(
+        http, [crypto_order(1), crypto_order(2, fees=[{"synthetic_key": "synthetic value"}])]
+    )
+    register_pairs(http, btc_pair())
+    target = tmp_path / "crypto.csv"
+    if existing:
+        target.write_bytes(b"kept,as,it,was\r\n")
+
+    with pytest.raises(
+        UnreadableFieldError, match=r"^CryptoOrder\.fees: expected an empty list$"
+    ) as raised:
+        export(client, tmp_path)
+
+    assert raised.value.model == "CryptoOrder"
+    assert raised.value.path == "fees"
+    assert "synthetic" not in str(raised.value)
+    if existing:
+        assert target.read_bytes() == b"kept,as,it,was\r\n"
+    else:
+        assert files_under(tmp_path) == []
 
 
 # The history pages and one pairs read, nothing per order

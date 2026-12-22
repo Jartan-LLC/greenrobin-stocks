@@ -119,6 +119,8 @@ def _check_method_name(judged: _Judged) -> Iterator[_Violation]:
 
 def _check_parameter_names(judged: _Judged) -> Iterator[_Violation]:
     for parameter in judged.parameters:
+        if parameter.name.startswith("_"):
+            continue
         if not _SNAKE_CASE.fullmatch(parameter.name):
             yield _Violation(_Part.PARAMETER_NAME, parameter.name, "is not snake_case")
 

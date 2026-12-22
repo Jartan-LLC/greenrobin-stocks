@@ -13,14 +13,15 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import AsyncClient, BankTransfer, Client, UnexpectedResponseError
-from greenrobin_stocks._banking._transfers.routines import TRANSFER_OUTCOME
 from tests.banking.transfers.listing import register_listing, the_post
 from tests.banking.transfers.support import (
     RELATIONSHIP_ID,
     RELATIONSHIP_URL,
     TRANSFER_NAMES,
     TRANSFERS_URL,
+    made,
     only_call,
+    sent_ref_id,
     transfer,
     unlink_url,
 )
@@ -38,11 +39,11 @@ NO_BODY = [
 ]
 
 
-def unreadable(status: int, reason: str) -> str:
+def unreadable(status: int, reason: str, ref_id: str) -> str:
     """The message of a transfer reply ``reason`` makes unreadable, answered ``status``."""
     return (
         f"Unexpected answer: POST {TRANSFERS_URL}, status {status}: the reply can't be read "
-        f"as a BankTransfer ({reason}); {TRANSFER_OUTCOME}"
+        f"as a BankTransfer ({reason}); {made(ref_id)}"
     )
 
 
@@ -71,8 +72,8 @@ def test_a_transfer_answered_with_no_body_raises_saying_it_may_have_been_made(
         transfer(client, name, RELATIONSHIP_URL, "100")
 
     error = raised.value
-    assert str(error) == unreadable(status, "it has no body")
-    assert str(error).endswith(TRANSFER_OUTCOME)
+    assert str(error) == unreadable(status, "it has no body", sent_ref_id(http))
+    assert str(error).endswith(made(sent_ref_id(http)))
     assert (error.method, error.url, error.status, error.body) == (
         "POST",
         TRANSFERS_URL,
@@ -91,7 +92,7 @@ def test_a_transfer_answered_with_an_empty_object_raises_saying_it_has_no_id(
     with pytest.raises(UnexpectedResponseError) as raised:
         transfer(client, name, RELATIONSHIP_URL, "100")
 
-    assert str(raised.value) == unreadable(201, "it has no id")
+    assert str(raised.value) == unreadable(201, "it has no id", sent_ref_id(http))
     assert raised.value.body == {}
     the_post(http)
 

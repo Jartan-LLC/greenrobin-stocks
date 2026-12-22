@@ -14,12 +14,13 @@ import pytest
 from greenrobin_stocks import BankTransfer, Client, UnexpectedResponseError
 from tests.banking.transfers.listing import INDIVIDUAL_NUMBER, register_listing, the_post
 from tests.banking.transfers.support import (
-    ANOTHER_ACCOUNT,
     RELATIONSHIP_URL,
     TRANSFER_NAMES,
     TRANSFERS_URL,
+    another_account,
     form,
     notes,
+    sent_ref_id,
     transfer,
     transfer_reply,
 )
@@ -65,7 +66,7 @@ def test_a_reply_whose_account_segment_fails_the_rule_raises_saying_the_transfer
         200,
         reply,
     )
-    assert str(error) == ANOTHER_ACCOUNT
+    assert str(error) == another_account(sent_ref_id(http))
     assert INDIVIDUAL_NUMBER not in str(error)
     assert notes(error) == []
     assert form(the_post(http))["account_id"] == INDIVIDUAL_NUMBER

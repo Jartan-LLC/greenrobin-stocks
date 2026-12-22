@@ -33,7 +33,7 @@ CHECKOUT_ROOT: Final = Path(__file__).resolve().parents[2]
 
 
 def default_session_file() -> Path:
-    """Give the session file a client built without ``session_path`` reads and stores.
+    """Give the session file a client built without ``session_dir`` reads and stores.
 
     Written out: the library builds the default path only inside ``resolve_settings``, from
     all the session settings, so no library name gives the path alone. The home directory is
@@ -114,7 +114,7 @@ def main() -> int:
     return run_setup(
         CHECKOUT_ROOT / ".env",
         default_session_file(),
-        lambda path: Client(session_path=path),
+        lambda path: Client(session_dir=path),
         sys.stdout,
     )
 

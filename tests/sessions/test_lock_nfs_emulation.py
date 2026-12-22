@@ -138,7 +138,7 @@ def renew_on_a_guarded_call(
     """Log an ``AsyncGuardedClient`` in from the file, expire it, and make its guarded call."""
 
     async def main() -> object:
-        client = async_guarded_client(handler, session_path=session_dir)
+        client = async_guarded_client(handler, session_dir=session_dir)
         clock = LockWaitClock(on_lock_wait)
         client._state.set_clock(clock)
         try:
@@ -159,7 +159,7 @@ def test_a_second_client_of_the_process_waits_while_the_first_holds_the_file(
     # lets the Client release it
     endpoint = TokenEndpoint()
     holder = build_client(
-        bound_clients(session_path=session_dir)[0], handler=endpoint.handle, logged_in=False
+        bound_clients(session_dir=session_dir)[0], handler=endpoint.handle, logged_in=False
     )
     held = support.run_on(holder, lambda _: locking.locked(session_file))
     seen_while_waiting: list[bool] = []
@@ -198,7 +198,7 @@ def test_a_turn_ending_leaves_the_lock_free_for_the_next_client_of_the_process(
     # and released them
     endpoint = TokenEndpoint()
     first = build_client(
-        bound_clients(session_path=session_dir)[0], handler=endpoint.handle, logged_in=False
+        bound_clients(session_dir=session_dir)[0], handler=endpoint.handle, logged_in=False
     )
     try:
         assert support.run_on(first, lambda _: probing_under_lock(session_file)) is False
@@ -233,7 +233,7 @@ def test_a_slow_open_of_one_lock_file_holds_up_no_other_files_release(
     endpoint = TokenEndpoint()
     holder, waiter = (
         build_client(
-            bound_clients(session_path=tmp_path)[0], handler=endpoint.handle, logged_in=False
+            bound_clients(session_dir=tmp_path)[0], handler=endpoint.handle, logged_in=False
         )
         for _ in range(2)
     )

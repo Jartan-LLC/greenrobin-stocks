@@ -128,9 +128,9 @@ def _selected_tax_lots(ctx: CaseContext) -> object:
 
 
 CASES = (
+    ReadCase("build_account_summary", lambda ctx: ctx.client.build_account_summary()),
     ReadCase("build_all_holdings", lambda ctx: ctx.client.build_all_holdings()),
     ReadCase("build_holdings", lambda ctx: ctx.client.build_holdings()),
-    ReadCase("build_user_profile", lambda ctx: ctx.client.build_user_profile()),
     ReadCase("get_all_accounts", lambda ctx: ctx.client.get_all_accounts()),
     ReadCase("get_all_positions", lambda ctx: ctx.client.get_all_positions()),
     ReadCase("get_day_trades", lambda ctx: ctx.client.get_day_trades()),
@@ -142,9 +142,9 @@ CASES = (
     ReadCase("load_account_profile", lambda ctx: ctx.client.load_account_profile()),
     ReadCase("load_basic_profile", lambda ctx: ctx.client.load_basic_profile()),
     ReadCase("load_investment_profile", lambda ctx: ctx.client.load_investment_profile()),
-    ReadCase("load_phoenix_account", lambda ctx: ctx.client.load_phoenix_account()),
     ReadCase("load_portfolio_profile", lambda ctx: ctx.client.load_portfolio_profile()),
     ReadCase("load_security_profile", lambda ctx: ctx.client.load_security_profile()),
+    ReadCase("load_unified_account", lambda ctx: ctx.client.load_unified_account()),
     ReadCase("load_user_profile", lambda ctx: ctx.client.load_user_profile()),
     ReadCase("get_tax_lots", _tax_lots, source="build_holdings"),
     ReadCase("get_dividends_by_instrument", _dividends_by_instrument, source="get_dividends"),

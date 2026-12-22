@@ -88,5 +88,5 @@ class SessionUsernameMismatchError(GreenrobinStocksError):
         self.session_file = session_file
         super().__init__(
             f"The session file {session_file} holds a session that isn't this username's: give "
-            "each account its own session file, with a different session_name or session_path"
+            "each account its own session file, with a different session_name or session_dir"
         )

@@ -1,4 +1,4 @@
-"""The user profile summary of one account, resolved once.
+"""The summary of one account, resolved once.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent, in order.
@@ -77,7 +77,7 @@ def test_the_default_listed_last_is_summarized_from_its_own_figures(client: Clie
     answer_portfolio(http, FIRST, json=record)
     answer_dividends(http, FIRST, firsts())
 
-    summary = client.build_user_profile()
+    summary = client.build_account_summary()
 
     assert isinstance(summary, AccountSummary)
     assert sent(http) == [LISTING_REQUEST, portfolio_request(FIRST), dividends_request(FIRST)]
@@ -96,7 +96,7 @@ def test_another_accounts_unreadable_listing_entry_doesnt_stop_the_summary(
     answer_portfolio(http, FIRST, json=portfolio(FIRST))
     answer_dividends(http, FIRST, firsts())
 
-    summary = client.build_user_profile()
+    summary = client.build_account_summary()
 
     assert summary.dividend_total == Decimal("0.11")
     assert sent(http) == [LISTING_REQUEST, portfolio_request(FIRST), dividends_request(FIRST)]
@@ -113,7 +113,7 @@ def test_a_dividend_of_another_account_raises_in_the_summary(
     answer_dividends(http, FIRST, [first, stray, second])
 
     with pytest.raises(UnexpectedResponseError) as raised:
-        client.build_user_profile()
+        client.build_account_summary()
 
     assert str(raised.value) == NOT_ASKED
     assert raised.value.body == stray
@@ -127,7 +127,7 @@ def test_a_dividend_spelling_the_number_in_another_letter_case_counts_in_the_sum
     answer_portfolio(http, LETTERED, json=portfolio(LETTERED))
     answer_dividends(http, LETTERED, [own])
 
-    summary = client.build_user_profile(account_number=LETTERED)
+    summary = client.build_account_summary(account_number=LETTERED)
 
     assert summary.dividend_total == Decimal("0.05")
     assert sent(http) == [
@@ -147,7 +147,7 @@ def test_a_dividend_of_the_account_listed_in_the_other_letter_case_raises_in_the
     answer_dividends(http, LETTERED, [stray])
 
     with pytest.raises(UnexpectedResponseError) as raised:
-        client.build_user_profile(account_number=LETTERED)
+        client.build_account_summary(account_number=LETTERED)
 
     assert str(raised.value) == NOT_ASKED
     assert raised.value.body == stray
@@ -160,7 +160,7 @@ def test_the_accounts_own_unreadable_dividend_raises(client: Client, http: HttpM
     answer_dividends(http, FIRST, [first, edited(second, paid_at="yesterday")])
 
     with pytest.raises(UnreadableFieldError) as raised:
-        client.build_user_profile()
+        client.build_account_summary()
 
     assert str(raised.value) == "Dividend.paid_at: expected a timestamp with a time zone"
 
@@ -173,7 +173,7 @@ def test_an_unattributable_dividend_raises_in_the_summary(client: Client, http: 
     answer_dividends(http, FIRST, [first, second, stray])
 
     with pytest.raises(UnexpectedResponseError) as raised:
-        client.build_user_profile()
+        client.build_account_summary()
 
     assert str(raised.value) == (
         "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't "
@@ -187,7 +187,7 @@ def test_the_cash_is_unrounded_and_every_figure_a_decimal(client: Client, http: 
     answer_portfolio(http, FIRST, json=portfolio(FIRST))
     answer_dividends(http, FIRST, firsts())
 
-    summary = client.build_user_profile()
+    summary = client.build_account_summary()
 
     assert account(FIRST)["portfolio_cash"] == "122.5555"
     assert str(summary.cash) == "122.5555"
@@ -203,7 +203,7 @@ def test_the_raw_holds_the_figures_as_written(client: Client, http: HttpMock):
     answer_portfolio(http, FIRST, json=portfolio(FIRST))
     answer_dividends(http, FIRST, firsts())
 
-    summary = client.build_user_profile()
+    summary = client.build_account_summary()
 
     assert summary.raw == {
         "equity": portfolio(FIRST)["equity"],
@@ -223,7 +223,7 @@ def test_a_given_number_is_summarized_from_its_listing_entry_portfolio_and_divid
     answer_portfolio(http, SECOND, json={**portfolio(SECOND), "equity": "7.25"})
     answer_dividends(http, SECOND, two_account_dividends()[2:])
 
-    summary = client.build_user_profile(account_number=SECOND)
+    summary = client.build_account_summary(account_number=SECOND)
 
     assert sent(http) == [
         LISTING_REQUEST,
@@ -243,7 +243,7 @@ def test_an_account_without_a_url_is_summarized(client: Client, http: HttpMock, 
     answer_portfolio(http, FIRST, json=portfolio(FIRST))
     answer_dividends(http, FIRST, firsts())
 
-    summary = client.build_user_profile(account_number=FIRST if given else None)
+    summary = client.build_account_summary(account_number=FIRST if given else None)
 
     assert sent(http) == [
         LISTING_REQUEST,
@@ -269,7 +269,7 @@ def test_an_undeterminable_default_raises_with_no_portfolio_or_dividend_request(
     answer_listing(http, listed)
 
     with pytest.raises(DefaultAccountError):
-        client.build_user_profile()
+        client.build_account_summary()
 
     assert sent(http) == [LISTING_REQUEST]
 
@@ -286,7 +286,7 @@ def test_a_refused_number_raises_and_sends_nothing(
     client: Client, http: HttpMock, value: Any, error: type[Exception]
 ):
     with pytest.raises(error, match=r"^account_number must be "):
-        client.build_user_profile(account_number=value)
+        client.build_account_summary(account_number=value)
 
     assert http.calls == []
 
@@ -297,7 +297,7 @@ def test_an_unlisted_number_raises_value_error_with_no_portfolio_or_dividend_req
     answer_listing(http, accounts())
 
     with pytest.raises(ValueError, match=r"^account_number isn't one of the accounts") as raised:
-        client.build_user_profile(account_number="900000009")
+        client.build_account_summary(account_number="900000009")
 
     assert "900000009" not in str(raised.value)
     assert sent(http) == [LISTING_REQUEST]
@@ -307,7 +307,7 @@ def test_a_failed_listing_request_raises_with_nothing_after(client: Client, http
     http.get(ACCOUNTS, query=LISTING_QUERY, status=500, json={})
 
     with pytest.raises(RequestRefusedError):
-        client.build_user_profile(account_number=SECOND)
+        client.build_account_summary(account_number=SECOND)
 
     assert sent(http) == [LISTING_REQUEST]
 
@@ -317,7 +317,7 @@ def test_a_failed_portfolio_request_raises_with_no_dividend_request(client: Clie
     answer_portfolio(http, FIRST, status=500, json={})
 
     with pytest.raises(RequestRefusedError):
-        client.build_user_profile()
+        client.build_account_summary()
 
     assert sent(http) == [LISTING_REQUEST, portfolio_request(FIRST)]
 
@@ -328,6 +328,6 @@ def test_a_failed_dividend_request_raises(client: Client, http: HttpMock):
     http.get(DIVIDENDS, status=500, json={})
 
     with pytest.raises(RequestRefusedError):
-        client.build_user_profile()
+        client.build_account_summary()
 
     assert sent(http) == [LISTING_REQUEST, portfolio_request(FIRST), dividends_request(FIRST)]

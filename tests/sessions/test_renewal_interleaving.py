@@ -164,7 +164,7 @@ def test_a_logout_during_a_renewal_stays_logged_out_and_the_file_gets_the_new_pa
     session_dir = tmp_path / "sessions"
 
     # WHEN the client logs out while the refresh is held
-    client = interleave(kind, held, {"session_path": session_dir}, "logout")
+    client = interleave(kind, held, {"session_dir": session_dir}, "logout")
 
     # THEN the client stays logged out, with no session and no Authorization header, and
     # the file holds the pair Robinhood rotated to, which a later login can use
@@ -182,7 +182,7 @@ def test_a_token_login_during_a_renewal_keeps_the_new_login_s_pair(
 ) -> None:
     # GIVEN a client storing nothing, whose renewal's refresh Robinhood accepts, once released
     held = HeldRefresh(accept=True)
-    settings = {"session_path": tmp_path / "sessions", "store_session": False}
+    settings = {"session_dir": tmp_path / "sessions", "store_session": False}
 
     # WHEN the client logs in from other tokens while the refresh is held
     client = interleave(kind, held, settings, "login_with_tokens", **OTHER_TOKENS)
@@ -204,7 +204,7 @@ def test_a_logout_during_a_refused_renewal_leaves_no_session_marked_dead(
 ) -> None:
     # GIVEN a client storing nothing, whose renewal's refresh Robinhood refuses, once released
     held = HeldRefresh(accept=False)
-    settings = {"session_path": tmp_path / "sessions", "store_session": False}
+    settings = {"session_dir": tmp_path / "sessions", "store_session": False}
 
     # WHEN the client logs out while the refresh is held
     client = interleave(kind, held, settings, "logout")
@@ -231,7 +231,7 @@ def test_a_renewal_overtaken_by_a_logout_or_login_logs_no_renewal(
     # GIVEN a client storing nothing, whose renewal's refresh Robinhood accepts, once released
     # (a storing login would wait for the renewal's lock to save, so it couldn't overtake it)
     held = HeldRefresh(accept=True)
-    settings = {"session_path": tmp_path / "sessions", "store_session": False}
+    settings = {"session_dir": tmp_path / "sessions", "store_session": False}
 
     # WHEN the client logs out, or in from other tokens, while the refresh is held
     with caplog.at_level(logging.INFO, logger=RENEWAL_LOGGER):
@@ -354,7 +354,7 @@ def test_a_login_started_during_another_waits_for_it_and_its_failure_leaves_the_
     write_session_file(session_dir / "robinhood.session.json", saved_record(access_token=None))
 
     # WHEN the second login starts on the same client while the first one's refresh is held
-    client, first, second = two_logins(kind, held, {"session_path": session_dir})
+    client, first, second = two_logins(kind, held, {"session_dir": session_dir})
 
     # THEN the first login succeeded, the second raised, and the client is left as the
     # failed second login leaves it: logged out, with no session and no Authorization header

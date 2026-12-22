@@ -1,9 +1,10 @@
 <!-- markdownlint-disable-next-line MD041 -->
 Each example is a whole program for one common task, first on `Client`, then on
 `AsyncClient`, whose methods have the same names and arguments and are awaited inside a
-coroutine run by `asyncio.run`. Replace `"username"` and `"password"` with your Robinhood login;
+coroutine run by `asyncio.run`. Replace `"username"` with your Robinhood username: `login` then
+asks for your password without echoing what you type.
 [Logging in](project:authentication.md#logging-in) says what happens when Robinhood asks you to
-approve it.
+approve the login.
 
 The examples that place or cancel an order act on your account: there is no sandbox
 ([Limitations](project:limitations.md#no-sandbox)).
@@ -23,7 +24,7 @@ computes a holding from the position, its instrument, its quote and its account'
 from greenrobin_stocks import Client
 
 with Client() as rh:
-    rh.login("username", "password")
+    rh.login("username")
     for symbol, holding in rh.build_holdings().items():
         print(symbol, holding.quantity, holding.equity)
 ```
@@ -36,7 +37,7 @@ from greenrobin_stocks import AsyncClient
 
 async def main() -> None:
     async with AsyncClient() as rh:
-        await rh.login("username", "password")
+        await rh.login("username")
         for symbol, holding in (await rh.build_holdings()).items():
             print(symbol, holding.quantity, holding.equity)
 
@@ -56,7 +57,7 @@ doesn't name, read through [`.raw`](project:#greenrobin_stocks.StockQuote.raw).
 from greenrobin_stocks import Client, StockQuote
 
 with Client() as rh:
-    rh.login("username", "password")
+    rh.login("username")
     for quote in rh.get_quotes(["AAPL", "MSFT"]):
         if isinstance(quote, StockQuote):
             print(quote.symbol, quote.last_trade_price, quote.raw["last_trade_price_source"])
@@ -72,7 +73,7 @@ from greenrobin_stocks import AsyncClient, StockQuote
 
 async def main() -> None:
     async with AsyncClient() as rh:
-        await rh.login("username", "password")
+        await rh.login("username")
         for quote in await rh.get_quotes(["AAPL", "MSFT"]):
             if isinstance(quote, StockQuote):
                 print(quote.symbol, quote.last_trade_price, quote.raw["last_trade_price_source"])
@@ -96,7 +97,7 @@ client would.
 from greenrobin_stocks import Client
 
 with Client() as rh:
-    rh.login("username", "password")
+    rh.login("username")
     with rh.stream_quotes(["AAPL", "MSFT"]) as quotes:
         for count, update in enumerate(quotes, start=1):
             print(update.symbol, update.bid_price, update.ask_price)
@@ -112,7 +113,7 @@ from greenrobin_stocks import AsyncClient
 
 async def main() -> None:
     async with AsyncClient() as rh:
-        await rh.login("username", "password")
+        await rh.login("username")
         async with await rh.stream_quotes(["AAPL", "MSFT"]) as quotes:
             count = 0
             async for update in quotes:
@@ -138,7 +139,7 @@ it later.
 from greenrobin_stocks import Client
 
 with Client() as rh:
-    rh.login("username", "password")
+    rh.login("username")
     order = rh.order_buy_limit("AAPL", 1, "150.00")
     print(order.id, order.state, order.order_form_version)
 ```
@@ -151,7 +152,7 @@ from greenrobin_stocks import AsyncClient
 
 async def main() -> None:
     async with AsyncClient() as rh:
-        await rh.login("username", "password")
+        await rh.login("username")
         order = await rh.order_buy_limit("AAPL", 1, "150.00")
         print(order.id, order.state, order.order_form_version)
 
@@ -170,7 +171,7 @@ filled so far ([`get_stock_order_info`](project:#greenrobin_stocks.Client.get_st
 from greenrobin_stocks import Client
 
 with Client() as rh:
-    rh.login("username", "password")
+    rh.login("username")
     order = rh.get_stock_order_info("00000000-0000-4000-8000-000000000001")
     print(order.state, order.cumulative_quantity, order.is_editable)
 ```
@@ -183,7 +184,7 @@ from greenrobin_stocks import AsyncClient
 
 async def main() -> None:
     async with AsyncClient() as rh:
-        await rh.login("username", "password")
+        await rh.login("username")
         order = await rh.get_stock_order_info("00000000-0000-4000-8000-000000000001")
         print(order.state, order.cumulative_quantity, order.is_editable)
 
@@ -202,7 +203,7 @@ Robinhood sends back, when Robinhood accepts it; look the order up afterwards to
 from greenrobin_stocks import Client
 
 with Client() as rh:
-    rh.login("username", "password")
+    rh.login("username")
     print(rh.cancel_stock_order("00000000-0000-4000-8000-000000000001"))
 ```
 
@@ -214,7 +215,7 @@ from greenrobin_stocks import AsyncClient
 
 async def main() -> None:
     async with AsyncClient() as rh:
-        await rh.login("username", "password")
+        await rh.login("username")
         print(await rh.cancel_stock_order("00000000-0000-4000-8000-000000000001"))
 
 
@@ -238,7 +239,7 @@ says.
 from greenrobin_stocks import Client, RequestRefusedError
 
 with Client() as rh:
-    rh.login("username", "password")
+    rh.login("username")
     try:
         rh.order_buy_limit("AAPL", 1, "150.00")
     except RequestRefusedError as error:
@@ -253,7 +254,7 @@ from greenrobin_stocks import AsyncClient, RequestRefusedError
 
 async def main() -> None:
     async with AsyncClient() as rh:
-        await rh.login("username", "password")
+        await rh.login("username")
         try:
             await rh.order_buy_limit("AAPL", 1, "150.00")
         except RequestRefusedError as error:

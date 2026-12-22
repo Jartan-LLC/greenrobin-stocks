@@ -49,7 +49,7 @@ PLANTED = (
 
 @pytest.fixture
 def harness_clients(tmp_path: Path) -> tuple[type[Client], type[AsyncClient]]:
-    return support.clients_with(session_path=tmp_path / "sessions")
+    return support.clients_with(session_dir=tmp_path / "sessions")
 
 
 @pytest.fixture(autouse=True)

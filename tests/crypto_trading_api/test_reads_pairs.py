@@ -13,7 +13,6 @@ from greenrobin_stocks import (
     Client,
     CryptoApiTradingPair,
     RequestFailedError,
-    RequestRefusedError,
     UnexpectedResponseError,
     UnknownSymbol,
 )
@@ -288,16 +287,26 @@ def test_a_duplicate_across_pages_raises_unexpected_response(client: Client, htt
 
 
 # Robinhood refuses the whole request, as it answers live, for a symbol it doesn't list; its
-# detail (synthetic here) doesn't name the symbol
+# detail (synthetic here) doesn't name the symbol, so the read asks again for part of it
 
 
-def test_a_symbol_robinhood_doesnt_list_refuses_the_whole_request(client: Client, http: HttpMock):
+def test_a_symbol_robinhood_doesnt_list_gets_an_entry_found_by_asking_again(
+    client: Client, harness_run: HarnessRun, http: HttpMock
+):
     body = {"type": "validation_error", "errors": [{"attr": "symbol", "detail": "synthetic"}]}
     http.get(PAIRS, query={"symbol": ["BTC-USD", "ZZZQ-USD"]}, status=400, json=body)
+    http.get(PAIRS, query={"symbol": "BTC-USD"}, json=page([pair("BTC-USD")]))
 
-    with pytest.raises(RequestRefusedError) as raised:
-        keyed(client).get_crypto_api_trading_pairs_by_symbols(["BTC-USD", "ZZZQ-USD"])
+    btc, unlisted = keyed(client).get_crypto_api_trading_pairs_by_symbols(["BTC-USD", "ZZZQ-USD"])
 
-    assert type(raised.value) is RequestRefusedError
-    assert (raised.value.status, raised.value.body) == (400, body)
-    assert len(http.calls) == 1
+    assert isinstance(btc, CryptoApiTradingPair)
+    assert btc.symbol == "BTC-USD"
+    assert unlisted == UnknownSymbol("ZZZQ-USD")
+    assert_signed_gets(
+        http,
+        harness_run,
+        [
+            f"{TRADING_PAIRS_PATH}?symbol=BTC-USD&symbol=ZZZQ-USD",
+            f"{TRADING_PAIRS_PATH}?symbol=BTC-USD",
+        ],
+    )

@@ -94,7 +94,7 @@ def make_client(
 
     An ``AsyncClient`` built here is driven one call at a time, each on a new event loop.
     """
-    sync_cls, async_cls = bound_clients(session_path=session_dir, keep_alive_age=AGE)
+    sync_cls, async_cls = bound_clients(session_dir=session_dir, keep_alive_age=AGE)
     built: list[Client | AsyncClient] = []
 
     def make(handler: Handler) -> Client | AsyncClient:
@@ -122,7 +122,7 @@ def file_pair(session_file: Path) -> tuple[str | None, str | None]:
 def sync_clients(
     session_dir: Path, clock: FakeClock, handler: Handler
 ) -> tuple[GuardedClient, GuardedClient]:
-    cls = bound_clients(session_path=session_dir, keep_alive_age=AGE)[0]
+    cls = bound_clients(session_dir=session_dir, keep_alive_age=AGE)[0]
     first, second = (
         build_client(cls, handler=handler, logged_in=False, clock=clock) for _ in range(2)
     )
@@ -135,8 +135,7 @@ async def async_clients(
     session_dir: Path, clock: FakeClock, handler: AsyncHandler
 ) -> tuple[AsyncGuardedClient, AsyncGuardedClient]:
     clients = tuple(
-        async_guarded_client(handler, session_path=session_dir, keep_alive_age=AGE)
-        for _ in range(2)
+        async_guarded_client(handler, session_dir=session_dir, keep_alive_age=AGE) for _ in range(2)
     )
     for client in clients:
         client._state.set_clock(clock)
@@ -292,7 +291,7 @@ def test_other_tasks_run_while_an_async_keep_alive_refresh_waits_on_the_token_en
                 await release.wait()
             return endpoint.handle(request)
 
-        client = async_guarded_client(gated, session_path=session_dir, keep_alive_age=AGE)
+        client = async_guarded_client(gated, session_dir=session_dir, keep_alive_age=AGE)
         client._state.set_clock(clock)
         try:
             await client.login()
@@ -366,7 +365,7 @@ def test_threads_waiting_behind_a_keep_alive_refresh_answered_429_send_no_refres
             return httpx2.Response(429, json=BUSY)
         return endpoint.handle(request)
 
-    cls = bound_clients(session_path=session_dir, keep_alive_age=AGE)[0]
+    cls = bound_clients(session_dir=session_dir, keep_alive_age=AGE)[0]
     client = build_client(cls, handler=handler, logged_in=False, clock=clock)
     try:
         client.login()
@@ -408,7 +407,7 @@ def test_tasks_waiting_behind_a_keep_alive_refresh_answered_429_send_no_refresh(
         return endpoint.handle(request)
 
     async def main() -> list[object]:
-        client = async_guarded_client(handler, session_path=session_dir, keep_alive_age=AGE)
+        client = async_guarded_client(handler, session_dir=session_dir, keep_alive_age=AGE)
         client._state.set_clock(clock)
         try:
             await client.login()

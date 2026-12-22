@@ -145,7 +145,7 @@ def test_a_logout_during_refresh_token_on_another_thread_raises_login_required(
 ) -> None:
     # GIVEN a client logged in from its stored session, its refresh held at the endpoint
     gate = RefreshGate(TokenEndpoint())
-    cls = renewal_support.bound_clients(session_path=session_dir)[0]
+    cls = renewal_support.bound_clients(session_dir=session_dir)[0]
     client = build_client(cls, handler=gate.handle, logged_in=False, clock=FakeClock())
     try:
         client.login(USERNAME)
@@ -171,7 +171,7 @@ def test_a_logout_during_refresh_token_on_another_task_raises_login_required(
     gate = RefreshGate(TokenEndpoint())
 
     async def main() -> tuple[object, bool]:
-        client = async_guarded_client(gate.handle_async, session_path=session_dir)
+        client = async_guarded_client(gate.handle_async, session_dir=session_dir)
         try:
             await client.login(USERNAME)
             renewing = asyncio.ensure_future(client.refresh_token())

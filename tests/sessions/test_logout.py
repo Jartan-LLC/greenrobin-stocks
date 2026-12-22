@@ -31,7 +31,7 @@ def session_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]:
-    return support.clients_with(session_path=session_dir)
+    return support.clients_with(session_dir=session_dir)
 
 
 @pytest.fixture
@@ -87,7 +87,7 @@ def test_one_client_s_logout_leaves_another_logged_in(
     other_http = HttpMock()
     other_http.post(TOKEN_URL, json=token_answer())
     other_http.get(GUARDED_URL, json={"ok": True})
-    sync_cls, async_cls = support.clients_with(session_path=tmp_path / "other")
+    sync_cls, async_cls = support.clients_with(session_dir=tmp_path / "other")
     other = build_client(
         sync_cls if harness_run.kind == "Client" else async_cls,
         handler=other_http.handle,

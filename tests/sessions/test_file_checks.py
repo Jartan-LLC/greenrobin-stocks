@@ -47,7 +47,7 @@ def session_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]:
-    return support.clients_with(session_path=session_dir)
+    return support.clients_with(session_dir=session_dir)
 
 
 @pytest.fixture
@@ -193,14 +193,14 @@ def test_a_full_login_over_a_loose_session_file_warns_once(
 def test_a_session_name_holding_a_slash_or_two_dots_raises_value_error(
     tmp_path: Path, kind: type[Client] | type[AsyncClient], name: str
 ) -> None:
-    session_path = tmp_path / "s"
+    session_dir = tmp_path / "s"
 
     with pytest.raises(
         ValueError, match="^" + re.escape("session_name must hold no '/' and no '..'")
     ):
-        kind(session_path=session_path, session_name=name)
+        kind(session_dir=session_dir, session_name=name)
 
-    assert not session_path.exists()
+    assert not session_dir.exists()
 
 
 @pytest.mark.parametrize("name", ["a\\b", "\\x"])
@@ -212,7 +212,7 @@ def test_a_session_name_holding_the_systems_other_separator_raises_value_error(
     name: str,
 ) -> None:
     # GIVEN Windows' separators: ``\`` and the alternative ``/``
-    session_path = tmp_path / "s"
+    session_dir = tmp_path / "s"
     monkeypatch.setattr(os, "sep", "\\")
     monkeypatch.setattr(os, "altsep", "/")
 
@@ -220,14 +220,14 @@ def test_a_session_name_holding_the_systems_other_separator_raises_value_error(
         ValueError,
         match="^" + re.escape("session_name must hold no '/' and no '\\' and no '..'"),
     ):
-        kind(session_path=session_path, session_name=name)
+        kind(session_dir=session_dir, session_name=name)
 
-    assert not session_path.exists()
+    assert not session_dir.exists()
 
 
 @windows_separators_unused
 def test_a_backslash_is_part_of_the_name_where_it_separates_nothing(tmp_path: Path) -> None:
-    with Client(session_path=tmp_path, session_name="a\\b") as client:
+    with Client(session_dir=tmp_path, session_name="a\\b") as client:
         session_file = client._state.get(SessionState).settings.session_file
 
     assert session_file == tmp_path / "robinhooda\\b.session.json"
@@ -237,7 +237,7 @@ def test_a_backslash_is_part_of_the_name_where_it_separates_nothing(tmp_path: Pa
 def test_a_session_name_without_a_slash_or_two_dots_names_a_file_in_the_directory(
     tmp_path: Path, name: str
 ) -> None:
-    with Client(session_path=tmp_path, session_name=name) as client:
+    with Client(session_dir=tmp_path, session_name=name) as client:
         session_file = client._state.get(SessionState).settings.session_file
 
     assert session_file == tmp_path / f"robinhood{name}.session.json"

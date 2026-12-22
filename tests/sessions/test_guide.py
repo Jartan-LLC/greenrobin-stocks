@@ -46,7 +46,7 @@ CLIENT_NAMES: dict[str, tuple[str, ...]] = {
     "login_with_tokens": ("access_token", "refresh_token", "device_token", "token_type"),
     "logout": (),
     "get_login_state": (),
-    "__init__": ("session_path", "session_name", "store_session", "expires_in", "scope"),
+    "__init__": ("session_dir", "session_name", "store_session", "expires_in", "scope"),
 }
 # Names the page uses in code spans that are attributes of what the clients return or raise.
 ATTRIBUTES: dict[str, object] = {

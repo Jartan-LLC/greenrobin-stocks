@@ -1204,7 +1204,6 @@ MUTATIONS: tuple[Mutation, ...] = (
         "return False",
         (
             "test_final_gate_confirmation.py::test_a_dollar_transfer_without_a_readable_time_counts_as_todays[None]",
-            "test_final_gate_confirmation.py::test_a_dollar_transfer_without_a_readable_time_counts_as_todays[yesterday]",
             "test_final_gate_confirmation.py::test_a_record_falls_in_the_runs_day_by_its_creation_time[absent-counts]",
             "test_final_gate_confirmation.py::test_a_record_falls_in_the_runs_day_by_its_creation_time[unreadable-counts]",
         ),

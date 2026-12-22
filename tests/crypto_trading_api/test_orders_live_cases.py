@@ -214,7 +214,7 @@ def refused_client(http: HttpMock, tmp_path: Path, clock: FakeClock) -> Client:
     Each order read sends the account read first, so that is the request refused.
     """
     http.get(OFFICIAL_HOST + ACCOUNT_PATH, status=401, body=REFUSED_TEXT)
-    base, _ = clients_in(session_path=str(tmp_path / "tokens"))
+    base, _ = clients_in(session_dir=str(tmp_path / "tokens"))
 
     class GuardedClient(base):
         def set_crypto_api_keys(self, api_key: str, private_key: str) -> None:

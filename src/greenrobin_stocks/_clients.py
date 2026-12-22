@@ -124,7 +124,7 @@ class Client(
         http_client: httpx2.Client | None = None,
         timeout: float = OMITTED,
         max_retries: int = _request.MAX_RETRIES,
-        session_path: str | os.PathLike[str] | None = None,
+        session_dir: str | os.PathLike[str] | None = None,
         session_name: str = "",
         store_session: bool = True,
         expires_in: int = 86400,
@@ -133,7 +133,7 @@ class Client(
     ) -> None:
         r"""Build a client, not logged in.
 
-        The class docstring states the session settings, from ``session_path`` to
+        The class docstring states the session settings, from ``session_dir`` to
         ``keep_alive_age``: each one's type, default and the values it refuses.
 
         Args:
@@ -142,7 +142,7 @@ class Client(
                 client builds its own ``httpx2.Client``, which follows redirects.
             timeout: The client's request timeout, in seconds.{timeout_doc}
             max_retries: The client's retry limit.{max_retries_doc}
-            session_path: The directory the session file is kept in.
+            session_dir: The directory the session file is kept in.
             session_name: A suffix added to the session file's name, holding no ``/``, no
                 ``..`` and not the system's path separator (``\`` on Windows).
             store_session: Whether the session is stored in that file.
@@ -158,7 +158,8 @@ class Client(
                 states, a session setting outside the range the class docstring states, or
                 ``session_name`` holds ``/``, ``..`` or the system's path separator (``\``
                 on Windows); the message names it.
-            RuntimeError: ``session_path`` names no directory and there is no home directory.
+            RuntimeError: ``session_dir`` names no directory and there is no home
+                directory, or starts with a ``~`` or ``~user`` that can't be expanded.
         """
         self._state = new_sync_state(http_client)
         try:
@@ -166,7 +167,7 @@ class Client(
                 self._state,
                 timeout=timeout,
                 max_retries=max_retries,
-                session_path=session_path,
+                session_dir=session_dir,
                 session_name=session_name,
                 store_session=store_session,
                 expires_in=expires_in,
@@ -225,7 +226,7 @@ class AsyncClient(
         http_client: httpx2.AsyncClient | None = None,
         timeout: float = OMITTED,
         max_retries: int = _request.MAX_RETRIES,
-        session_path: str | os.PathLike[str] | None = None,
+        session_dir: str | os.PathLike[str] | None = None,
         session_name: str = "",
         store_session: bool = True,
         expires_in: int = 86400,
@@ -234,7 +235,7 @@ class AsyncClient(
     ) -> None:
         r"""Build a client, not logged in.
 
-        The class docstring states the session settings, from ``session_path`` to
+        The class docstring states the session settings, from ``session_dir`` to
         ``keep_alive_age``: each one's type, default and the values it refuses.
 
         Args:
@@ -243,7 +244,7 @@ class AsyncClient(
                 client builds its own ``httpx2.AsyncClient``, which follows redirects.
             timeout: The client's request timeout, in seconds.{timeout_doc}
             max_retries: The client's retry limit.{max_retries_doc}
-            session_path: The directory the session file is kept in.
+            session_dir: The directory the session file is kept in.
             session_name: A suffix added to the session file's name, holding no ``/``, no
                 ``..`` and not the system's path separator (``\`` on Windows).
             store_session: Whether the session is stored in that file.
@@ -259,7 +260,8 @@ class AsyncClient(
                 states, a session setting outside the range the class docstring states, or
                 ``session_name`` holds ``/``, ``..`` or the system's path separator (``\``
                 on Windows); the message names it.
-            RuntimeError: ``session_path`` names no directory and there is no home directory.
+            RuntimeError: ``session_dir`` names no directory and there is no home
+                directory, or starts with a ``~`` or ``~user`` that can't be expanded.
         """
         # An own httpx2.AsyncClient has opened no connection yet, so a failing hook leaves
         # nothing to close (and close() is a coroutine this constructor can't await).
@@ -268,7 +270,7 @@ class AsyncClient(
             self._state,
             timeout=timeout,
             max_retries=max_retries,
-            session_path=session_path,
+            session_dir=session_dir,
             session_name=session_name,
             store_session=store_session,
             expires_in=expires_in,

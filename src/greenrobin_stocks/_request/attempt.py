@@ -12,7 +12,7 @@ is signed. ``attempt`` ends at the final response; judging it is the caller's.
 An unsigned request's redirects are followed here, hop by hop, whatever the httpx2 client's
 own setting, so each hop is checked before it is sent: a hop that would carry a POST, PATCH
 or DELETE, with its body, to a URL ``is_robinhood_url`` rejects is the final response, and
-nothing is sent to that URL.
+nothing is sent to that URL. No hop is sent with the httpx2 client's own ``auth``.
 
 With ``signed=`` (a ``SignedMode``) a request is sent in the signed mode, which ``signing.py``
 states.
@@ -196,15 +196,16 @@ def send_following(
     the hop, carrying httpx2's own method change, body and ``Authorization`` handling. A
     redirect whose hop would carry a POST, PATCH or DELETE, with its body, to a URL
     ``is_robinhood_url`` rejects is returned as the response and its hop isn't sent, so the
-    judge refuses it as any redirect left unfollowed. Any other hop is sent as the httpx2
-    client would send it: without the client's own ``auth`` when the client follows redirects
-    itself (httpx2 runs it only for the first request), with it otherwise; and at most
-    ``client_max_redirects`` hops when the client follows redirects itself, ``MAX_HOPS``
-    otherwise.
+    judge refuses it as any redirect left unfollowed. Any other hop is sent as httpx2 sends
+    one when it follows redirects itself, whatever the client's ``follow_redirects``: the
+    client's own ``auth`` runs for the first send only, and no hop is sent with it, so a hop
+    keeps the ``Authorization`` of the send before it for the same origin and carries none to
+    another, as httpx2 decides. At most ``client_max_redirects`` hops are sent when the client
+    follows redirects itself, ``MAX_HOPS`` otherwise.
 
     Args:
         request: The request to send.
-        client_follows: The httpx2 client's ``follow_redirects``.
+        client_follows: The httpx2 client's ``follow_redirects``; it sets the hop limit only.
         client_max_redirects: The httpx2 client's ``max_redirects``.
 
     Raises:
@@ -216,9 +217,7 @@ def send_following(
         hop = response.next_request
         if hop is None or _carries_a_body_off_robinhood(hop):
             return response
-        response = yield from send_gated(
-            hop, follow_redirects=False, client_auth=not client_follows
-        )
+        response = yield from send_gated(hop, follow_redirects=False, client_auth=False)
     if response.next_request is not None:
         msg = f"exceeded the maximum of {max_hops} redirects"
         raise httpx2.TooManyRedirects(msg, request=response.next_request)

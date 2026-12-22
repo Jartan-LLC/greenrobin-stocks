@@ -25,7 +25,10 @@ class UnknownCryptoPairError(GreenrobinStocksError):
         *,
         symbol: str | None = None,
         crypto_id: str | None = None,
-        noun: Literal["asset code", "symbol"] = "asset code",
+        # The library's own raise sites pass "symbol" for a pair symbol (app crypto's
+        # "<ASSET>-<QUOTE>" form or the Crypto Trading API's); private so callers see
+        # only symbol and crypto_id.
+        _noun: Literal["asset code", "symbol"] = "asset code",
     ) -> None:
         """Build the exception for one symbol or one pair id, naming it in the message.
 
@@ -34,9 +37,6 @@ class UnknownCryptoPairError(GreenrobinStocksError):
                 matched, trimmed and upper-cased, or the Crypto Trading API's symbol as the
                 caller gave it.
             crypto_id: The pair id no pair has.
-            noun: What the message calls ``symbol``: ``"asset code"`` for an asset code app
-                crypto looked up, ``"symbol"`` for a pair symbol, app crypto's
-                ``"<ASSET>-<QUOTE>"`` form or the Crypto Trading API's.
 
         Raises:
             TypeError: Neither or both of ``symbol`` and ``crypto_id`` are given.
@@ -47,7 +47,7 @@ class UnknownCryptoPairError(GreenrobinStocksError):
         self.symbol = symbol
         self.crypto_id = crypto_id
         if symbol is not None:
-            message = f"no crypto pair has {noun} {symbol!r}"
+            message = f"no crypto pair has {_noun} {symbol!r}"
         else:
             message = f"no crypto pair has id {crypto_id!r}"
         super().__init__(message)

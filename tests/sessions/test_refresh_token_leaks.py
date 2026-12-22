@@ -50,7 +50,7 @@ def session_file(session_dir: Path) -> Path:
 
 @pytest.fixture
 def settings(session_dir: Path) -> dict[str, Any]:
-    return {"session_path": session_dir}
+    return {"session_dir": session_dir}
 
 
 @pytest.fixture
@@ -143,7 +143,7 @@ def test_taking_a_pair_another_sharer_saved_leaks_nothing(
         session_file, support.saved_record(issued_at=clock.now(), expires_in=LIFETIME)
     )
     endpoint = TokenEndpoint()
-    cls = renewal_support.bound_clients(session_path=session_dir)[0]
+    cls = renewal_support.bound_clients(session_dir=session_dir)[0]
     first, second = (
         build_client(cls, handler=endpoint.handle, logged_in=False, clock=clock) for _ in range(2)
     )

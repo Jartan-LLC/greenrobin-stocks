@@ -438,7 +438,7 @@ def run_sharer(
     ``ROTATIONS`` of them (``"rotate"``). It appends one ``SharerResult``.
     """
     client = build_client(
-        bound_clients(session_path=session_dir)[0],
+        bound_clients(session_dir=session_dir)[0],
         handler=forwarding_handler(endpoint),
         logged_in=False,
     )
@@ -476,7 +476,7 @@ def _share(client: GuardedClient, barrier: threading.Barrier, mode: Mode) -> Sha
 def log_in_by_token(session_dir: Path, pair: Pair) -> None:
     """A child process's work: a token login of ``pair`` on the shared file, sending nothing."""
     client = build_client(
-        bound_clients(session_path=session_dir)[0], handler=sends_nothing, logged_in=False
+        bound_clients(session_dir=session_dir)[0], handler=sends_nothing, logged_in=False
     )
     client._state.set_clock(SystemClock())
     try:

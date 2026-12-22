@@ -19,10 +19,12 @@ takes four steps:
 1. It configures logging, so you see the library's messages: progress, errors, and a request to
    approve the login in the Robinhood app. [Logging](project:logging.md) lists the records.
 2. It builds a `Client` in a `with` block, which closes the client's connections when the block
-   ends, and logs in with your Robinhood username and password. If Robinhood asks to verify the
-   login, approve it in the app, or enter the code it sends by SMS or email
-   ([Logging in](project:authentication.md#logging-in)). The client keeps the session in a file
-   and reuses it on the next login ([The session file](project:authentication.md#the-session-file)).
+   ends, and logs in with your Robinhood username: `login` then asks for your password without
+   echoing what you type. Never put a real password in a program you commit or share. If
+   Robinhood asks to verify the login, approve it in the app, or enter the code it sends by SMS
+   or email ([Logging in](project:authentication.md#logging-in)). The client keeps the session
+   in a file and reuses it on the next login
+   ([The session file](project:authentication.md#the-session-file)).
 3. It reads the latest price of one stock.
 4. It places a limit order to buy one share and prints the order's id and state. Optional
    arguments, such as `time_in_force`, are keyword-only.
@@ -36,7 +38,7 @@ logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
 logging.getLogger("greenrobin_stocks").setLevel(logging.INFO)
 
 with greenrobin_stocks.Client() as rh:
-    rh.login("username", "password")
+    rh.login("username")
 
     print(rh.get_latest_price("AAPL"))
 
@@ -59,7 +61,7 @@ import greenrobin_stocks
 
 async def main() -> None:
     async with greenrobin_stocks.AsyncClient() as rh:
-        await rh.login("username", "password")
+        await rh.login("username")
         print(await rh.get_latest_price("AAPL"))
         order = await rh.order_buy_limit("AAPL", 1, "150.00", time_in_force="gfd")
         print(order.id, order.state)

@@ -91,7 +91,7 @@ def _client_in(session_dir: Path) -> type[Client]:
 
     class LocalClient(Client):
         def __init__(self, **kwargs: Any) -> None:
-            super().__init__(session_path=session_dir, **kwargs)
+            super().__init__(session_dir=session_dir, **kwargs)
 
     return LocalClient
 

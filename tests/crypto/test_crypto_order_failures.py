@@ -3,7 +3,8 @@
 A timeout, a transport error, a 4xx or 5xx answer to the order's POST or a reply to it that
 can't be read as an order raises the request path's exception after exactly one POST; a failed
 pairs or quote read raises before any POST. A failure of the POST after it was sent, except a 4xx
-refusal other than a 408 or 409, carries the note that the order may have been placed. A 401 to
+refusal other than a 408 or 409, carries the note that the order may have been placed, naming
+the ``ref_id`` sent, and so does an unreadable reply's message. A 401 to
 the POST gets one resend, the same body and so the same ``ref_id``, once the session is renewed.
 Nothing is logged in place of raising, and every request is answered by the suite mock.
 """
@@ -34,7 +35,6 @@ from tests.crypto.support import (
     ORDERS_URL,
     PAGE_FAILURES,
     PAIRS_URL,
-    PLACED_NOTE,
     Branch,
     Failure,
     account,
@@ -45,6 +45,8 @@ from tests.crypto.support import (
     order_quote,
     order_reply,
     page,
+    placed_note,
+    posted_body,
     quote_url,
     register_order_reads,
     sent_requests,
@@ -54,7 +56,7 @@ from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 from tests.support import REMOVED
 
-# The outcome an unreadable reply's message ends with: PLACED_NOTE's clause.
+# The outcome an unreadable reply's message ends with, before the ref_id: placed_note's clause.
 PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
     "before placing it again"
@@ -110,7 +112,7 @@ def test_a_post_that_times_out_or_fails_is_sent_once(  # noqa: PLR0913, PLR0917 
         branch.call(client)
 
     assert re.fullmatch(rf"[A-Za-z ]+: POST {re.escape(ORDERS_URL)}: {detail}", str(caught.value))
-    assert notes(caught.value) == ([PLACED_NOTE] if note else [])
+    assert notes(caught.value) == ([placed_note(posted_body(http)["ref_id"])] if note else [])
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
     assert_not_logged_instead(caplog)
@@ -191,7 +193,7 @@ def test_a_502_to_the_post_says_the_order_may_have_been_placed(
 
     error = caught.value
     assert type(error) is RequestRefusedError
-    assert notes(error) == [PLACED_NOTE]
+    assert notes(error) == [placed_note(posted_body(http)["ref_id"])]
     assert str(error) == f"Robinhood refused: POST {ORDERS_URL}, status 502"
     assert (error.status, error.body) == (502, "synthetic gateway page")
     assert count(http, "POST", ORDERS_URL) == 1
@@ -243,7 +245,7 @@ def test_an_unreadable_reply_to_the_post_is_a_request_failure(  # noqa: PLR0913,
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error) == (
         f"Unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
-        f"({field}); {PLACED_OUTCOME}"
+        f"({field}); {PLACED_OUTCOME}; its ref_id is {posted_body(http)['ref_id']}"
     )
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
@@ -278,7 +280,7 @@ def test_a_reply_to_the_post_with_no_order_id_is_a_request_failure(
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error) == (
         f"Unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
-        f"(it has no id); {PLACED_OUTCOME}"
+        f"(it has no id); {PLACED_OUTCOME}; its ref_id is {posted_body(http)['ref_id']}"
     )
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)

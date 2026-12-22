@@ -5,14 +5,15 @@ read, the currency pairs read, the quote read for the one pair quoted in USD the
 (market orders only) and one POST of the order. Every part is its own function: the checks in
 ``order_checks``, the price and quantity computation, the body and the POST. The package
 docstring states what no part does; the POST the request path resends after a 401 carries the
-same body and so the same ``ref_id``.
+same body and so the same ``ref_id``: the one the caller gave, or one drawn by the method's
+``_orders.ids.check_ref_id`` before any request.
 No part swallows a request's exception: a failure of the POST that ``noting_outcome`` notes
-propagates with a note that the order may have been placed.
+propagates with a note that the order may have been placed, naming its ``ref_id``.
 ``orders.order_of_reply``, which reads the reply, turns one it can't read, or one with no order
-id, into a request failure, because Robinhood may have acted on the POST.
+id, into a request failure, because Robinhood may have acted on the POST; its message ends with
+that outcome and ``ref_id``. Each such error holds the ``ref_id`` as its ``ref_id`` too.
 """
 
-import uuid
 from decimal import Decimal, localcontext
 from typing import Final, Literal
 
@@ -46,7 +47,7 @@ from greenrobin_stocks._orders.increments import (
     sized_context,
 )
 from greenrobin_stocks._request import JSONValue
-from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_noting_outcome
+from greenrobin_stocks._request.entries import PLACED_OUTCOME, Answer, post_with_ref_id
 
 
 def check_quantity_step(spec: OrderSpec, terms: PairTerms) -> None:
@@ -152,8 +153,9 @@ def order_body(  # noqa: PLR0913 -- the body's keys, each passed by name
     quantity: str,
     side: Side,
     order_type: Literal["market", "limit"],
+    ref_id: str,
 ) -> dict[str, JSONValue]:
-    """Return the order's JSON body, with a fresh ``ref_id``.
+    """Return the order's JSON body, carrying ``ref_id``.
 
     Its time in force is ``TIME_IN_FORCE``, the only one ``check_order`` accepts.
     """
@@ -162,37 +164,49 @@ def order_body(  # noqa: PLR0913 -- the body's keys, each passed by name
         "currency_pair_id": pair_id,
         "price": price,
         "quantity": quantity,
-        "ref_id": str(uuid.uuid4()),
+        "ref_id": ref_id,
         "side": side,
         "time_in_force": TIME_IN_FORCE,
         "type": order_type,
     }
 
 
-def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[CryptoOrder]:
-    """POST the order and read Robinhood's reply.
+def post_order(state: ClientState, body: dict[str, JSONValue], ref_id: str) -> Routine[CryptoOrder]:
+    """POST the order, whose body carries ``ref_id``, and read Robinhood's reply.
 
     Returns:
         The order as Robinhood answered it.
 
     Raises:
         RequestFailedError: The POST failed. A failure that ``noting_outcome`` notes carries
-            ``_request.entries``' ``PLACED_OUTCOME`` as its note.
+            ``_request.entries``' ``PLACED_OUTCOME`` with ``ref_id`` as its note, and
+            ``ref_id`` as its ``ref_id``.
         UnexpectedResponseError: The reply has no body, can't be read as an order, or has no
-            order id; Robinhood may have placed it, and ``body`` holds the reply. It is a
+            order id; Robinhood may have placed it, and ``body`` holds the reply. Its message
+            ends with that outcome and ``ref_id``, which its ``ref_id`` holds. It is a
             ``RequestFailedError``, so the order methods' advice for one applies: read the
             open orders and the recent order history before placing it again.
     """
-    answer = yield from post_noting_outcome(state, ORDERS_URL, json=body, outcome=PLACED_OUTCOME)
-    return order_of_reply(answer, url=ORDERS_URL, outcome=PLACED_OUTCOME)
+
+    def read(answer: Answer, outcome: str) -> CryptoOrder:
+        return order_of_reply(answer, url=ORDERS_URL, outcome=outcome)
+
+    return (
+        yield from post_with_ref_id(
+            state, ORDERS_URL, json=body, ref_id=ref_id, outcome=PLACED_OUTCOME, reader=read
+        )
+    )
 
 
-def place_order(state: ClientState, spec: MarketOrderSpec | LimitOrderSpec) -> Routine[CryptoOrder]:
+def place_order(
+    state: ClientState, spec: MarketOrderSpec | LimitOrderSpec, ref_id: str
+) -> Routine[CryptoOrder]:
     """Place one checked crypto order: read the account, pair and (market) quote, then POST.
 
     Args:
         state: The client's state.
         spec: The order as ``check_order`` returned it; its kind decides market or limit.
+        ref_id: The ``ref_id`` the POST carries, as ``_orders.ids.check_ref_id`` resolved it.
 
     Returns:
         Robinhood's reply as a ``CryptoOrder``.
@@ -228,8 +242,9 @@ def place_order(state: ClientState, spec: MarketOrderSpec | LimitOrderSpec) -> R
         quantity=_written_quantity(quantity_sent(spec, terms, reference), spec),
         side=spec.side,
         order_type=order_type,
+        ref_id=ref_id,
     )
-    return (yield from post_order(state, body))
+    return (yield from post_order(state, body, ref_id))
 
 
 def _written_quantity(quantity: Decimal, spec: OrderSpec) -> str:

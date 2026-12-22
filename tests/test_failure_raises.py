@@ -52,9 +52,9 @@ SENDS_NOTHING = frozenset(
 )
 SENDS = frozenset(
     {
+        "build_account_summary",
         "build_all_holdings",
         "build_holdings",
-        "build_user_profile",
         "create_watchlist",
         "delete_symbols_from_watchlist",
         "delete_watchlist",
@@ -141,7 +141,7 @@ SENDS = frozenset(
         "get_name_by_symbol",
         "get_name_by_url",
         "get_news",
-        "get_notifications",
+        "get_notification_devices",
         "get_open_crypto_positions",
         "get_open_option_positions",
         "get_open_stock_positions",
@@ -177,9 +177,9 @@ SENDS = frozenset(
         "load_event_contract_profile",
         "load_futures_profile",
         "load_investment_profile",
-        "load_phoenix_account",
         "load_portfolio_profile",
         "load_security_profile",
+        "load_unified_account",
         "load_user_profile",
         "login",
         "post_symbols_to_watchlist",
@@ -478,7 +478,7 @@ def test_a_method_that_sends_nothing_names_no_request_failure(name: str) -> None
 @pytest.fixture
 def harness_clients(tmp_path: Path) -> tuple[type[Client], type[AsyncClient]]:
     # A login with tokens and a logout touch the session file, kept in the test's directory.
-    return clients_in(session_path=tmp_path)
+    return clients_in(session_dir=tmp_path)
 
 
 def _keyed(client: Client) -> None:

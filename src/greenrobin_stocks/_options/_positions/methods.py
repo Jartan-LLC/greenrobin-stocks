@@ -293,7 +293,7 @@ class SyncMethods(SyncCore):
             symbol: The ticker.
             expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
                 ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
             option_type: ``"call"`` or ``"put"``, in any case.
             interval: The width of each bar, default ``"hour"``; one of ``"5minute"``,
                 ``"10minute"``, ``"hour"``, ``"day"`` and ``"week"``, compared exactly.
@@ -312,8 +312,8 @@ class SyncMethods(SyncCore):
                 ``bool`` strike included; or a keyword the method doesn't take.
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list,
                 ``bounds="trading"`` with a ``span`` other than ``"day"``, a blank symbol or one
-                holding a comma, a malformed date, a strike that isn't a finite number, or a type
-                other than call or put.
+                holding a comma, a malformed date, a strike that isn't a finite number, a
+                ``strike_price`` at or below zero, or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches the contract.
@@ -610,7 +610,7 @@ class AsyncMethods(AsyncCore):
             symbol: The ticker.
             expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
                 ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
             option_type: ``"call"`` or ``"put"``, in any case.
             interval: The width of each bar, default ``"hour"``; one of ``"5minute"``,
                 ``"10minute"``, ``"hour"``, ``"day"`` and ``"week"``, compared exactly.
@@ -629,8 +629,8 @@ class AsyncMethods(AsyncCore):
                 ``bool`` strike included; or a keyword the method doesn't take.
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list,
                 ``bounds="trading"`` with a ``span`` other than ``"day"``, a blank symbol or one
-                holding a comma, a malformed date, a strike that isn't a finite number, or a type
-                other than call or put.
+                holding a comma, a malformed date, a strike that isn't a finite number, a
+                ``strike_price`` at or below zero, or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches the contract.
