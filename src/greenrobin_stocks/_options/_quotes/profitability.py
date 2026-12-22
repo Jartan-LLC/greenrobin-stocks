@@ -30,7 +30,8 @@ class ProfitabilityKeywords(TypedDict, total=False):
     Attributes:
         expiration_date: Only options expiring on this day, a ``datetime.date`` or a
             ``str`` written ``YYYY-MM-DD``.
-        strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+        strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater
+            than zero.
         option_type: Only ``"call"`` or only ``"put"`` options, in any case.
         type_profit: The chance compared, default ``"chance_of_profit_short"``; one of
             ``"chance_of_profit_short"`` and ``"chance_of_profit_long"``.

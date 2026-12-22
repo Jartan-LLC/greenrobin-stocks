@@ -80,9 +80,6 @@ def _search(
     try:
         options = yield from marker_if_unknown(symbol, search_symbol(state, symbol, filters))
     except NoTradableChainError:
-        options = None
-    if options is None:
-        # Built outside the handler, so no later exception carries the lookup's as context.
         return NoTradableChain(symbol)
     if isinstance(options, UnknownSymbol):
         return options

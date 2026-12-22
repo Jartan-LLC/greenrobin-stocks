@@ -96,8 +96,9 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
 
 
 # Each outcome is a lowercase clause with no full stop, the start of the note: ``noting_outcome``
-# capitalises it and adds one, and ``unreadable_reply`` puts it after a semicolon. An order's or a
-# transfer's POST extends it with ``outcome_with_ref_id``.
+# capitalises it and adds one, and ``unreadable_reply`` puts it after a semicolon. An order
+# placement's POST, and a bank deposit's or withdrawal's, extends its outcome with
+# ``outcome_with_ref_id`` through ``post_with_ref_id``.
 PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
     "before placing it again"
@@ -268,7 +269,7 @@ def post_noting_outcome(  # noqa: PLR0913 -- the request's parts a POST takes, p
         The judged answer.
 
     Raises:
-        RequestFailedError: The request path's, unchanged but for the note.
+        RequestFailedError: The request path's, as ``noting_outcome`` raises it.
         ValueError: Both ``json`` and ``data`` are given; nothing is sent.
     """
     return (

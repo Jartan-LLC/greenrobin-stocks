@@ -5,7 +5,8 @@ directly through ``run_routine`` on both drivers: for one of the five index symb
 is accepted when its option's ``chain_id`` is among the index record's ``tradable_chain_ids``,
 at the cost of one ``indexes/`` read sent only when an id leg exists; for every other symbol the
 leg's ``chain_id`` must be the instrument's ``tradable_chain_id``, after one ``instruments/``
-read and with no ``indexes/`` read.
+read and with no ``indexes/`` read. Those reads are the rule's own: a spread that passes it reads
+the index record, or the instrument, again in its chain step, before the account read.
 """
 
 from typing import Any

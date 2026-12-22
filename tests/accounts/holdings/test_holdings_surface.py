@@ -38,6 +38,7 @@ HOLDINGS = "greenrobin_stocks._accounts._holdings"
 ALLOWED = frozenset(
     {
         "greenrobin_stocks._core",
+        "greenrobin_stocks._inputs.flag_input",
         "greenrobin_stocks._models.base",
         "greenrobin_stocks._accounts._selection",
         "greenrobin_stocks._accounts._records",

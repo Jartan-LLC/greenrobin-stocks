@@ -55,10 +55,7 @@ class StockHolding(Model):
         id: The instrument's id, lower-cased: the key of a holding keyed by its id.
         quantity: The shares held.
         average_buy_price: The average price paid per share.
-        price: The latest price, by ``get_latest_price``'s rule with its defaults: the last
-            trade, unless the quote's times show a non-regular-hours trade is later; with no
-            last trade, the non-regular-hours trade; and only when the quote has neither,
-            ``last_extended_hours_trade_price``, which carries no time.
+        price: The latest price, by ``get_latest_price``'s rule with its defaults.
         equity: The holding's value: ``quantity`` times ``price``.
         equity_change: The gain or loss: ``equity`` less ``quantity`` times
             ``average_buy_price``.

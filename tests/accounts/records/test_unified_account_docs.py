@@ -37,8 +37,8 @@ def test_the_unreleased_removed_section_doesnt_name_load_phoenix_account():
     assert "`load_phoenix_account`" not in unreleased("### Removed")
 
 
-# A code span opening on the name, so the call form `load_phoenix_account(...)` counts too.
-@pytest.mark.parametrize("name", ["load_phoenix_account", "UnifiedAccount"])
+# A code span opening on the name, so the call form `load_unified_account(...)` counts too.
+@pytest.mark.parametrize("name", ["load_unified_account", "UnifiedAccount"])
 def test_the_unreleased_changed_section_names_the_read_and_its_model(name: str):
     assert re.search(rf"`{name}\b", unreleased("### Changed"))
 

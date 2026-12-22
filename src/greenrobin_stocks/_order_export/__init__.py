@@ -52,11 +52,11 @@ class SyncMethods(SyncCore):
         (``date`` is its ``last_transaction_at``), and a ``cancelled`` order gets one row per fill
         (the fill's ``timestamp``, ``quantity`` and ``price``; the order's ``fees`` on the first
         fill's row and ``0`` on each later one, so the column sums to the orders' fees); no other
-        order is written. Each cell but those ``0`` fees and the last is the value as Robinhood
-        sent it; a field it left out or sent as ``null`` is an empty cell. The last cell, ``account_number``, is the account the
-        order's ``account`` URL names, as the account listing spells it, whatever letter case the
-        order uses. It is never empty: an order it writes that names no account raises before the
-        file is written.
+        order is written. Each cell but those ``0`` fees and the last is the value as Robinhood sent
+        it; a field it left out or sent as ``null`` is an empty cell. The last cell,
+        ``account_number``, is the account the order's ``account`` URL names, as the account listing
+        spells it, whatever letter case the order uses. It is never empty: an order it writes that
+        names no account raises before the file is written.
 
         Every order and symbol is read before the file is written: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
@@ -130,12 +130,13 @@ class SyncMethods(SyncCore):
         ``account_number``. Account by account, in the order given, and each account's orders in
         history order, each order that is ``filled``, or that has fills and can no longer be
         cancelled whatever its ``state`` (no ``cancel_url`` and a ``processed_quantity`` above 0,
-        such as an order cancelled after part of it filled), gets one row per leg, in leg order:
-        the leg's own expiry, strike, type and side, and the order's other values, its
-        ``processed_quantity`` among them. No other order is written. Each cell but the last is the value as Robinhood sent it; a field it left out or sent as ``null``
-        is an empty cell. The last cell, ``account_number``, is the order's ``account_number``, as
-        the account listing spells it, whatever letter case the order uses. It is never empty: an
-        order it writes that names no account raises before the file is written.
+        such as an order cancelled after part of it filled), gets one row per leg, in leg order: the
+        leg's own expiry, strike, type and side, and the order's other values, its
+        ``processed_quantity`` among them. No other order is written. Each cell but the last is the
+        value as Robinhood sent it; a field it left out or sent as ``null`` is an empty cell. The
+        last cell, ``account_number``, is the order's ``account_number``, as the account listing
+        spells it, whatever letter case the order uses. It is never empty: an order it writes that
+        names no account raises before the file is written.
 
         Every order is read before the file is written: when a read fails, the call
         raises, no file is written, and a file already at the path is left untouched.
@@ -275,11 +276,11 @@ class AsyncMethods(AsyncCore):
         (``date`` is its ``last_transaction_at``), and a ``cancelled`` order gets one row per fill
         (the fill's ``timestamp``, ``quantity`` and ``price``; the order's ``fees`` on the first
         fill's row and ``0`` on each later one, so the column sums to the orders' fees); no other
-        order is written. Each cell but those ``0`` fees and the last is the value as Robinhood
-        sent it; a field it left out or sent as ``null`` is an empty cell. The last cell, ``account_number``, is the account the
-        order's ``account`` URL names, as the account listing spells it, whatever letter case the
-        order uses. It is never empty: an order it writes that names no account raises before the
-        file is written.
+        order is written. Each cell but those ``0`` fees and the last is the value as Robinhood sent
+        it; a field it left out or sent as ``null`` is an empty cell. The last cell,
+        ``account_number``, is the account the order's ``account`` URL names, as the account listing
+        spells it, whatever letter case the order uses. It is never empty: an order it writes that
+        names no account raises before the file is written.
 
         Every order and symbol is read before the file is written: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
@@ -353,12 +354,13 @@ class AsyncMethods(AsyncCore):
         ``account_number``. Account by account, in the order given, and each account's orders in
         history order, each order that is ``filled``, or that has fills and can no longer be
         cancelled whatever its ``state`` (no ``cancel_url`` and a ``processed_quantity`` above 0,
-        such as an order cancelled after part of it filled), gets one row per leg, in leg order:
-        the leg's own expiry, strike, type and side, and the order's other values, its
-        ``processed_quantity`` among them. No other order is written. Each cell but the last is the value as Robinhood sent it; a field it left out or sent as ``null``
-        is an empty cell. The last cell, ``account_number``, is the order's ``account_number``, as
-        the account listing spells it, whatever letter case the order uses. It is never empty: an
-        order it writes that names no account raises before the file is written.
+        such as an order cancelled after part of it filled), gets one row per leg, in leg order: the
+        leg's own expiry, strike, type and side, and the order's other values, its
+        ``processed_quantity`` among them. No other order is written. Each cell but the last is the
+        value as Robinhood sent it; a field it left out or sent as ``null`` is an empty cell. The
+        last cell, ``account_number``, is the order's ``account_number``, as the account listing
+        spells it, whatever letter case the order uses. It is never empty: an order it writes that
+        names no account raises before the file is written.
 
         Every order is read before the file is written: when a read fails, the call
         raises, no file is written, and a file already at the path is left untouched.

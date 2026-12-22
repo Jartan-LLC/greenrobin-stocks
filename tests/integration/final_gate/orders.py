@@ -693,8 +693,8 @@ class OrderDesk:
 
     def stop_with_nothing_open(self, step: Step, exc: Exception) -> NoReturn:
         """Stop the run at ``step`` on what an order call raised, with nothing left open."""
-        # The gate refuses every order request in the no-crypto-account check, so nothing can
-        # be left open.
+        # Each caller makes its order call with the gate refusing every order request, the
+        # no-crypto-account check and the off-tick spread alike, so nothing can be left open.
         raise self.record_failure(step, exc, possibly_open=False)
 
     def rest(

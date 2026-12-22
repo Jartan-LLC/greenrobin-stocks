@@ -56,7 +56,7 @@ class SyncMethods(SyncCore):
             TypeError: ``path`` isn't a ``str``, an ``os.PathLike`` giving a ``str``, or
                 ``None``; nothing is written.
             RuntimeError: ``path`` starts with a ``~`` or ``~user`` that can't be expanded
-                (no home directory, an unknown user); nothing is written.
+                (no home directory, or on POSIX an unknown user); nothing is written.
             CryptoApiKeysMissingError: The client holds no keys; nothing is written.
             OSError: The file couldn't be written.
         """
@@ -81,7 +81,7 @@ class SyncMethods(SyncCore):
             TypeError: ``path`` isn't a ``str``, an ``os.PathLike`` giving a ``str``, or
                 ``None``.
             RuntimeError: ``path`` starts with a ``~`` or ``~user`` that can't be expanded
-                (no home directory, an unknown user); nothing is read.
+                (no home directory, or on POSIX an unknown user); nothing is read.
             FileNotFoundError: No file is at the path.
             ValueError: The file isn't a key file this library wrote, or holds a key that
                 can't be used; the message names the file and the key, never its value.
@@ -135,7 +135,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``path`` isn't a ``str``, an ``os.PathLike`` giving a ``str``, or
                 ``None``; nothing is written.
             RuntimeError: ``path`` starts with a ``~`` or ``~user`` that can't be expanded
-                (no home directory, an unknown user); nothing is written.
+                (no home directory, or on POSIX an unknown user); nothing is written.
             CryptoApiKeysMissingError: The client holds no keys; nothing is written.
             OSError: The file couldn't be written.
         """
@@ -160,7 +160,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``path`` isn't a ``str``, an ``os.PathLike`` giving a ``str``, or
                 ``None``.
             RuntimeError: ``path`` starts with a ``~`` or ``~user`` that can't be expanded
-                (no home directory, an unknown user); nothing is read.
+                (no home directory, or on POSIX an unknown user); nothing is read.
             FileNotFoundError: No file is at the path.
             ValueError: The file isn't a key file this library wrote, or holds a key that
                 can't be used; the message names the file and the key, never its value.

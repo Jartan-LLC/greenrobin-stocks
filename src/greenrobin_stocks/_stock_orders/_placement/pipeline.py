@@ -94,27 +94,29 @@ def prepare_order(
     return build_body(spec, reads, ref_id=ref_id, order_form_version=order_form_version)
 
 
-def send_order(
-    state: ClientState, body: dict[str, JSONValue], *, ref_id: str
-) -> Routine[StockOrder]:
+def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockOrder]:
     """Send one order body with one POST and read Robinhood's answer.
 
     Args:
         state: The client's state.
-        body: The body to send.
-        ref_id: The ``ref_id`` ``body`` carries.
+        body: The body to send, whose ``ref_id`` is a ``str``.
 
     Returns:
         The order Robinhood answered with.
 
     Raises:
+        TypeError: ``body`` has no ``str`` ``ref_id``; nothing is sent.
         RequestFailedError: Robinhood refused the order or the POST failed. A failure that
-            ``noting_outcome`` notes carries ``PLACED_OUTCOME`` naming ``ref_id`` as its note,
-            and ``ref_id`` as its ``ref_id``.
+            ``noting_outcome`` notes carries ``PLACED_OUTCOME`` naming the body's ``ref_id`` as
+            its note, and that ``ref_id`` as its ``ref_id``.
         UnexpectedResponseError: The success reply can't be read as an order with an id.
             Robinhood may have placed the order: its message ends with that outcome, its
-            ``ref_id`` is ``ref_id``, and ``body`` holds the reply.
+            ``ref_id`` is the body's, and ``body`` holds the reply.
     """
+    # The id an error names is read from the body sent, so it can't differ from the one posted.
+    ref_id = body.get("ref_id")
+    if not isinstance(ref_id, str):
+        raise TypeError("the order body's ref_id isn't a str")
     return (
         yield from post_with_ref_id(
             state,
@@ -142,4 +144,4 @@ def place_order(
         The order Robinhood answered with.
     """
     body = yield from prepare_order(state, spec, account_number, ref_id=ref_id)
-    return (yield from send_order(state, body, ref_id=ref_id))
+    return (yield from send_order(state, body))

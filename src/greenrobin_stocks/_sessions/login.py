@@ -61,6 +61,7 @@ from pathlib import Path
 from typing import Final
 
 from greenrobin_stocks._core import ClientState, Routine, blocking, lock, wait
+from greenrobin_stocks._inputs.flag_input import check_bool
 from greenrobin_stocks._request import (
     NO_SESSION_HOOK,
     JSONValue,
@@ -195,7 +196,7 @@ def _check_options(options: LoginOptions) -> None:
     _str_or_none("username", options.username)
     _str_or_none("password", options.password)
     _str_or_none("gr_token", options.gr_token)
-    _bool("force_sms", options.force_sms)
+    check_bool("force_sms", options.force_sms)
 
 
 def _in_turn(state: ClientState, login: Routine[None]) -> Routine[None]:
@@ -350,14 +351,6 @@ def _token_commit(state: ClientState, record: SessionRecord) -> Routine[None]:
 def _caller_token(name: str, value: object) -> str | None:
     """Return a token argument as given, ``None`` for ``None`` or ``""``; other types raise."""
     return _str_or_none(name, value) or None
-
-
-def _bool(name: str, value: object) -> bool:
-    """Return ``value``, a ``bool``; another type, ``int`` included, raises ``TypeError``."""
-    if isinstance(value, bool):
-        return value
-    msg = f"{name} must be a bool, not {type(value).__name__}"
-    raise TypeError(msg)
 
 
 def _str_or_none(name: str, value: object) -> str | None:

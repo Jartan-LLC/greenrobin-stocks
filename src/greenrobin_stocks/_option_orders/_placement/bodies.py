@@ -2,10 +2,11 @@
 
 The body holds the account URL, the direction, the time in force, the legs, the order type
 and trigger, the prices given, the quantity, both override flags set to ``false`` and the
-``ref_id`` the method resolved before any request; the builder draws none. Every number the caller gave is written by ``plain_decimal`` from its checked
-value, as the caller wrote it, and never rounded; ``ratio_quantity`` is a JSON integer. The
-builder checks nothing: the caller of it has already checked every value, and chosen
-``order_type``, ``trigger`` and the prices to match.
+``ref_id`` the method resolved before any request; the builder draws none. Every number the
+caller gave is written by ``plain_decimal`` from its checked value, as the caller wrote it, and
+never rounded; ``ratio_quantity`` is a JSON integer. The builder checks nothing: the caller of
+it has already checked every value, and chosen ``order_type``, ``trigger`` and the prices to
+match.
 """
 
 from collections.abc import Sequence

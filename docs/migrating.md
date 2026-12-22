@@ -240,9 +240,10 @@ rh.login("<username>", "<password>")
 - **A leading `~` is the home directory.** In 3.4.0 a `pickle_path` starting with `~`, such as
   `"~/.tokens"`, named a directory called `~` in the working directory. `session_dir` expands a
   leading `~` or `~user` to that home directory, and one that can't be expanded raises
-  `RuntimeError` when the client is built. A session file under the old `./~` directory is not
-  read, so the first login after upgrading is a full one. That old file holds the account's
-  tokens: delete it.
+  `RuntimeError` when the client is built (no home directory, or on POSIX
+  an unknown user). A session file under the old
+  `./~` directory is not read, so the first login after upgrading is a full one. That old file
+  holds the account's tokens: delete it.
 
 ### Log in without mfa_code
 
@@ -865,9 +866,10 @@ except (
   hyphens; without one, the library draws one. The exception after which the order may
   have been placed or the transfer made holds the `ref_id` sent as its `ref_id`, and its note or
   message now ends "; its ref_id is <ref_id>". Look the order or transfer up by that `ref_id`
-  before sending it again: `find_stock_orders(ref_id=...)`, the `ref_id` of each `OptionOrder`,
-  `CryptoOrder` or `BankTransfer` read. Whether Robinhood deduplicates a resent or reused
-  `ref_id` is unknown, so don't rely on it.
+  before sending it again: `find_stock_orders(ref_id=..., account_number=...)`, or the `ref_id`
+  of each `OptionOrder` read with `get_all_option_orders(account_number=...)`, naming the account
+  the order was sent to, or of each `CryptoOrder` or `BankTransfer` read. Whether Robinhood
+  deduplicates a resent or reused `ref_id` is unknown, so don't rely on it.
 
 ### Pass gtc to keep an order open after the close
 
@@ -926,7 +928,7 @@ reports it.
 | Stock price | At most 4 decimal places below $1 and 2 from $1 up, on the instrument's tick. |
 | Stock quantity | At most 6 decimal places; a fractional quantity only on a market order in regular hours. |
 | `order_buy_fractional_by_price` and `order_sell_fractional_by_price` amount | Whole cents. |
-| Option price | The option's tick, never finer than a cent. |
+| Single-leg option price | The option's tick, never finer than a cent. |
 | Crypto price and quantity | The pair's increments. |
 
 Find:
@@ -945,12 +947,10 @@ except ValueError as error:
     print("price refused:", error)
 ```
 
-A spread's net price below $3.00 must also be a multiple of the multi-leg tick
-(`min_ticks_multileg`) of each chain its legs sit on, not of its legs' ticks, or whole cents where
-no chain gives one, where 3.4.0 sent any net price; one off it raises `ValueError` after the
-chains are read, and no order is sent. At or above $3.00 it must be a multiple of the multi-leg
-tick (`min_ticks_multileg`) of each chain its legs sit on, or whole cents where no chain gives
-one; one off it raises `ValueError` after the chains are read, and no order is sent.
+A spread's net price must be a multiple of the multi-leg tick (`min_ticks_multileg`) of each
+chain its legs sit on, at every net price, not of its legs' ticks, or whole cents
+where no chain gives one, where 3.4.0 sent any net price; one off it raises `ValueError` after the
+chains are read, and no order is sent.
 
 ### Use market_hours for stock orders outside regular hours
 
@@ -1067,7 +1067,8 @@ except CancelAllError as error:
 
 The single-leg option order methods take the symbol and quantity first, and the contract by
 keyword: `order_buy_option_limit(symbol, quantity, position_effect, price, *, expiration_date,
-strike, option_type, account_number=None, time_in_force="gfd")`. The same order holds for
+strike, option_type, account_number=None, time_in_force="gfd", ref_id=None)`. The same order
+holds for
 `order_sell_option_limit`, and, with `limit_price` and `stop_price` in place of `price`, for
 `order_buy_option_stop_limit` and `order_sell_option_stop_limit`. `option_type` is required,
 `"call"` or `"put"`; `"both"` is gone. `credit_or_debit` is gone too: the direction follows the
@@ -1186,7 +1187,7 @@ strikes = [found.option.strike_price for found in options if isinstance(found, Q
 ### Pass side after the amount to order_crypto
 
 `order_crypto(symbol, quantity_or_price, side, *, amount_in="quantity", limit_price=None,
-time_in_force="gtc")` takes `side` after the amount, so a 3.4.0 positional call fails instead of
+time_in_force="gtc", ref_id=None)` takes `side` after the amount, so a 3.4.0 positional call fails instead of
 placing another order.
 
 Find:

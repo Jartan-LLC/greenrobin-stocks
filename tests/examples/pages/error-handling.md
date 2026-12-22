@@ -78,13 +78,14 @@ failures above, the exception's `ref_id` holds the id sent, and its note or mess
 An order's note reads "The order may have been placed, so read the open orders and the recent
 order history before placing it again; its ref_id is {ref_id}." and a deposit's or withdrawal's
 "The transfer may have been made: read the bank transfers before trying again; its ref_id is
-{ref_id}.", with the id in place of `{ref_id}`. On every other exception, `ref_id` is `None`.
+{ref_id}.", with the id in place of `{ref_id}`. On every other `RequestFailedError`, `ref_id`
+is `None`, and an exception that isn't a `RequestFailedError` has no `ref_id` attribute.
 
-Look an order up by that id: a stock order with
-[`find_stock_orders(ref_id=...)`](project:#greenrobin_stocks.Client.find_stock_orders), an option
-order as the `OptionOrder` with that `ref_id` among
-[`get_all_option_orders()`](project:#greenrobin_stocks.Client.get_all_option_orders), and an app
-crypto order as the `CryptoOrder` with that `ref_id` among
+Look an order up by that id, in the account the order was sent to: a stock order with
+[`find_stock_orders(ref_id=..., account_number=...)`](project:#greenrobin_stocks.Client.find_stock_orders),
+an option order as the `OptionOrder` with that `ref_id` among
+[`get_all_option_orders(account_number=...)`](project:#greenrobin_stocks.Client.get_all_option_orders),
+and an app crypto order as the `CryptoOrder` with that `ref_id` among
 [`get_all_crypto_orders()`](project:#greenrobin_stocks.Client.get_all_crypto_orders). Whether
 Robinhood deduplicates a resent or reused `ref_id` is unknown, so don't rely on it: look the order
 or transfer up by its `ref_id` before sending it again, even with the same `ref_id`.

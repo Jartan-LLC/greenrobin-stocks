@@ -410,11 +410,20 @@ def count(http: HttpMock, method: str, url: str) -> int:
     return sent_requests(http).count((method, url))
 
 
+def posted_bodies(http: HttpMock) -> list[dict[str, Any]]:
+    """The decoded JSON body of every POST sent, in order."""
+    return [json.loads(c.request.content) for c in http.calls if c.request.method == "POST"]
+
+
 def posted_body(http: HttpMock) -> dict[str, Any]:
     """The decoded JSON body of the one POST sent; fails unless exactly one was."""
-    sent = [call for call in http.calls if call.request.method == "POST"]
-    assert len(sent) == 1
-    return json.loads(sent[0].request.content)
+    (body,) = posted_bodies(http)
+    return body
+
+
+def notes(error: BaseException) -> list[str]:
+    """The notes added to ``error``, ``[]`` when none."""
+    return getattr(error, "__notes__", [])
 
 
 @dataclass(frozen=True)

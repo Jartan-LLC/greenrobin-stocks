@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import Client, StockOrder, StockQuote, _stock_orders
+from greenrobin_stocks import Client, RequestRefusedError, StockOrder, StockQuote, _stock_orders
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._stock_orders import _placement
@@ -162,15 +162,44 @@ def test_prepare_order_returns_a_new_body_on_each_call(
 def test_send_order_sends_the_body_with_one_post_and_reads_the_answer(
     client: Client, http: HttpMock
 ):
-    body: dict[str, JSONValue] = {"symbol": SYMBOL, "quantity": "1"}
+    body: dict[str, JSONValue] = {"symbol": SYMBOL, "quantity": "1", "ref_id": REF_ID}
     answer_post(http)
 
-    order = run_routine(client, send_order(client._state, body, ref_id=REF_ID))
+    order = run_routine(client, send_order(client._state, body))
 
     assert isinstance(order, StockOrder)
     assert order.raw == order_answer()
     assert requests(http) == [POST_REQUEST]
     assert posted(http) == body
+
+
+def test_send_order_names_the_ref_id_its_body_carries_on_a_failed_post(
+    client: Client, http: HttpMock
+):
+    body: dict[str, JSONValue] = {"symbol": SYMBOL, "quantity": "1", "ref_id": REF_ID}
+    answer_post(http, status=502, body="synthetic gateway page")
+
+    with pytest.raises(RequestRefusedError) as raised:
+        run_routine(client, send_order(client._state, body))
+
+    assert raised.value.ref_id == REF_ID
+    assert requests(http) == [POST_REQUEST]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param({"symbol": SYMBOL, "quantity": "1"}, id="no-ref-id"),
+        pytest.param({"symbol": SYMBOL, "quantity": "1", "ref_id": 1}, id="int-ref-id"),
+    ],
+)
+def test_send_order_refuses_a_body_without_a_str_ref_id_before_any_request(
+    client: Client, http: HttpMock, body: dict[str, JSONValue]
+):
+    with pytest.raises(TypeError, match=r"^the order body's ref_id isn't a str$"):
+        run_routine(client, send_order(client._state, body))
+
+    assert requests(http) == []
 
 
 def test_place_order_prepares_then_sends(client: Client, http: HttpMock, harness_run: HarnessRun):

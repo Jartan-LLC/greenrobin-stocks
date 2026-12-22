@@ -76,7 +76,8 @@ class SyncMethods(SyncCore):
             symbol: The ticker.
             expiration_date: Only options expiring on this day, a ``datetime.date`` or a
                 ``str`` written ``YYYY-MM-DD``.
-            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater
+                than zero.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
@@ -247,7 +248,8 @@ class AsyncMethods(AsyncCore):
             symbol: The ticker.
             expiration_date: Only options expiring on this day, a ``datetime.date`` or a
                 ``str`` written ``YYYY-MM-DD``.
-            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater
+                than zero.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:

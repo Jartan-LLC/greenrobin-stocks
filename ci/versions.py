@@ -4,6 +4,7 @@ A tag's version may be written under PEP 440 or SemVer. A version both schemes
 accept is read as PEP 440, as PyPI reads it.
 
 `release_notes.py --prerelease` imports `is_prerelease` for `release.yml`, and
+`release_notes.py --full-release` imports `is_full_release` for `pages.yml`.
 `tests/ci/test_signature_versions.py` compares `_read`, its key included, with the
 signature check's copy, which orders releases by that key. Standard library only, so the
 workflows need nothing but the runner's ``python3``.
@@ -82,6 +83,20 @@ def is_prerelease(version: str) -> bool:
     """
     read = _read(version)
     return read is not None and read.prerelease
+
+
+def is_full_release(version: str) -> bool:
+    """Return whether ``version`` is a version under PEP 440 or SemVer and no pre-release.
+
+    Args:
+        version: The version without the tag's leading ``v``.
+
+    Returns:
+        True for a release or post-release (``1.2.0``, ``1.2.0.post1``); False for a
+        pre-release and for a string that is no version (``5-wip``).
+    """
+    read = _read(version)
+    return read is not None and not read.prerelease
 
 
 def main(argv: list[str]) -> int:

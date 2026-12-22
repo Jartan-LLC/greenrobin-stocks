@@ -42,8 +42,9 @@ The `wider` job runs macOS and Windows on the highest supported Python and the l
 dependencies on the lowest, without the coverage floor or the docs group, so the tests that
 build pages with Sphinx skip there too. It runs only when asked for because it costs more
 minutes than the other jobs, macOS above all. It stays out of `check`'s `needs`, so asking for
-the wider legs never changes a run's `check` result. `RELEASING.md`'s Cut a release step 5
-asks for the wider legs on each commit to tag, and requires the `lowest` leg to pass.
+the wider legs never changes a run's `check` result. `RELEASING.md`'s Cut a release, in the
+step that waits for CI, asks for the wider legs on each commit to tag, and requires the `lowest`
+leg to pass.
 
 These workflows run outside the `check` gate:
 

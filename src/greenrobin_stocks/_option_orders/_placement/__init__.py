@@ -77,11 +77,12 @@ option's included. With ``position_effect="close"`` the order is sent whatever t
 ``state``, for Robinhood to accept or refuse; with ``"open"``, an option whose ``state`` isn't
 ``"active"`` raises ``InactiveOptionError``.
 
-Each price of a limit or stop-limit order must be a positive whole number of cents and a
-multiple of the option's tick: of its ``below_tick`` for a price under its ``cutoff_price``,
-and of its ``above_tick`` at or above it. Where the option gives no tick for the price, a whole
-number of cents is the whole rule. The library never rounds a price: one off its tick is
-refused, and each price is sent exactly as given.
+Each price of a limit or stop-limit order must be a positive whole number of cents. A single
+leg's price must also be a multiple of the option's tick: of its ``below_tick`` for a price under
+its ``cutoff_price``, and of its ``above_tick`` at or above it. Where the option gives no tick
+for the price, a whole number of cents is the whole rule. A spread's net price follows the
+spread rule below instead. The library never rounds a price: one off its tick is refused, and
+each price is sent exactly as given.
 
 A market order is sent with no price of the library's own: no limit, collar or price is added,
 and it fills at the market price. It is good for the day by default, and ``"gtc"`` is refused

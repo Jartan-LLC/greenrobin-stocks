@@ -13,7 +13,8 @@ stdout and the reason goes to stderr; the workflow then falls back to
 generated notes.
 
 Usage: ``release_notes.py VERSION [CHANGELOG]``, or
-``release_notes.py --prerelease VERSION`` to print ``true`` or ``false``.
+``release_notes.py --prerelease VERSION`` or ``release_notes.py --full-release VERSION``
+to print ``true`` or ``false``.
 Standard library only, so the notes job needs nothing but the runner's
 ``python3``.
 """
@@ -24,7 +25,7 @@ from collections.abc import Iterable, Iterator
 from itertools import pairwise
 from pathlib import Path
 
-from versions import is_prerelease
+from versions import is_full_release, is_prerelease
 
 # A fence may sit inside a list item, so it opens at any indent outside an
 # indented code block. A backtick fence's info string can't contain a backtick
@@ -258,11 +259,11 @@ def _label(text: str) -> str:
 
 
 def main(argv: list[str]) -> int:
-    """Print the notes for a version, or whether it is a pre-release.
+    """Print the notes for a version, or whether it is a pre-release or a full release.
 
     Args:
         argv: The version, then optionally the changelog path (default
-            ``CHANGELOG.md``); or ``--prerelease`` and the version.
+            ``CHANGELOG.md``); or ``--prerelease`` or ``--full-release`` and the version.
 
     Returns:
         The exit status: 0, also when there are no notes; 2 for bad arguments.
@@ -270,6 +271,9 @@ def main(argv: list[str]) -> int:
     match argv:
         case ["--prerelease", version]:
             sys.stdout.write("true\n" if is_prerelease(version) else "false\n")
+            return 0
+        case ["--full-release", version]:
+            sys.stdout.write("true\n" if is_full_release(version) else "false\n")
             return 0
         case [version] if not version.startswith("-"):
             path = Path("CHANGELOG.md")
@@ -279,6 +283,7 @@ def main(argv: list[str]) -> int:
             sys.stderr.write(
                 "usage: release_notes.py VERSION [CHANGELOG]\n"
                 "       release_notes.py --prerelease VERSION\n"
+                "       release_notes.py --full-release VERSION\n"
             )
             return 2
     if not path.is_file():

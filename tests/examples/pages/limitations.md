@@ -216,24 +216,20 @@ price with more is refused with `ValueError`, never rounded
 
 ### Option spread prices
 
-A spread's net price must be a positive whole number of cents. At every net price it must also
-be a multiple of the chain's multi-leg tick, not of its legs' ticks: one rule, confirmed by live
-checks in both bands ([#151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)). Below
-$3.00, a live check on 2026-12-21 sent a debit spread on a chain whose options tick in 0.05 there
-and whose multi-leg tick is 0.01, priced on the multi-leg tick and off the legs' tick, and
-Robinhood accepted it at the POST, where it refuses an off-tick price. The paragraph below gives the rule as
-the 2026-12-17 check confirmed it at or above $3.00; it holds below $3.00 too, the chain reads and
-the `ValueError` included.
+A spread's net price must be a positive whole number of cents and a multiple of the multi-leg tick
+that `min_ticks_multileg` gives at that price for each chain the legs sit on, at every net price,
+not of its legs' ticks. An SPX spread whose legs are all SPXW options is held to SPXW's
+tick alone. A chain whose `min_ticks_multileg` gives no tick at that price is left out, and with
+none giving one, whole cents is the whole rule. The library refuses an off-tick price with
+`ValueError` after reading the chains and before the account read, so no order is sent.
 
-At or above $3.00 Robinhood holds the net price to the chain's multi-leg tick, the one its
-`min_ticks_multileg` gives at that price. A live check on 2026-12-17 confirmed it: of two SPX
+Live checks confirmed the rule on both sides of $3.00
+([#151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)). On 2026-12-17, of two SPX
 debit spreads on the same legs, one at 3.03 was refused with "Price does not satisfy the min tick
 value", and one at 3.05, on the chain's 0.05 multi-leg tick and off the legs' 0.10 tick, rested
-with its price kept. The net price must be a multiple of the multi-leg tick of each chain the legs
-sit on, so an SPX spread whose legs are all SPXW options is held to SPXW's tick alone. A chain
-whose `min_ticks_multileg` gives no tick at that price is left out, and with none giving one,
-whole cents is the whole rule. The library refuses an off-tick price with `ValueError` after
-reading the chains and before the account read, so no order is sent.
+with its price kept. On 2026-12-21, a debit spread below $3.00 on a chain whose options tick in
+0.05 there and whose multi-leg tick is 0.01, priced on the multi-leg tick and off the legs' tick,
+was accepted at the POST, where Robinhood refuses an off-tick price.
 
 ### Option spread orders
 

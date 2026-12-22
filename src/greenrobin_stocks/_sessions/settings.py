@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from greenrobin_stocks._inputs.flag_input import check_bool
+
 if TYPE_CHECKING:
     from greenrobin_stocks._sessions import SessionConstructArgs
 
@@ -56,7 +58,7 @@ def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
     session_file = _directory(settings["session_dir"]) / _file_name(settings["session_name"])
     return SessionSettings(
         session_file=session_file,
-        store_session=_store_session(settings["store_session"]),
+        store_session=check_bool("store_session", settings["store_session"]),
         expires_in=_expires_in(settings["expires_in"]),
         scope=_scope(settings["scope"]),
         keep_alive_age=check_keep_alive_age(settings["keep_alive_age"]),
@@ -81,7 +83,8 @@ def _directory(value: object) -> Path:
         raise _refuse("session_dir", expected, value)
     if directory == "":
         return Path.home() / ".tokens"
-    # A leading ``~`` is expanded, as callers mean: taken literally it named a ``./~`` directory.
+    # A leading ``~`` is expanded, as callers mean: taken literally, it would name a ``./~``
+    # directory in the working directory, often a checkout.
     # ``expanduser`` raises ``RuntimeError`` for one it can't expand, before anything is written.
     path = Path(directory).expanduser()
     if path.is_absolute():
@@ -101,12 +104,6 @@ def _file_name(value: object) -> str:
         msg = f"session_name must hold no {refused}: it is part of the session file's name"
         raise ValueError(msg)
     return f"robinhood{value}{SESSION_FILE_SUFFIX}"
-
-
-def _store_session(value: object) -> bool:
-    if not isinstance(value, bool):
-        raise _refuse("store_session", "a bool", value)
-    return value
 
 
 def _expires_in(value: object) -> int:

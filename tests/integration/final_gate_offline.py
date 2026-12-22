@@ -393,7 +393,8 @@ FINAL_GATE_SPREAD_KEYS = frozenset(
         "SPX debit spread at $3.05",
     }
 )
-"""The spread orders, each read through its hold before its cancel."""
+"""The spread steps' keys, each placed order read through its hold before its cancel: the
+off-tick one is also in ``FINAL_GATE_REFUSED_KEYS`` and places nothing."""
 FINAL_GATE_REFUSED_KEYS = frozenset({"SPX debit spread off the tick"})
 """The spread steps the library refuses before sending, as the run expects: each places no order,
 so no answer of its key is ever read."""
@@ -467,6 +468,18 @@ FINAL_GATE_ELSEWHERE_REFUSED = (
     f"the bank transfers before trying again; {CHECK_HISTORY}"
 )
 """A bank transfer's line when the library refuses a record naming another account."""
+FINAL_GATE_MAY_HAVE_BEEN_MADE = "the transfer may have been made"
+"""The library's clause, in a transfer error's message, that ends with the ref_id sent."""
+
+
+def with_ref_id(outcome: str, posted: httpx2.Request) -> str:
+    """``outcome`` with the ref_id ``posted`` sent, where the library's message names it."""
+    head = outcome.removesuffix(f"; {CHECK_HISTORY}")
+    assert FINAL_GATE_MAY_HAVE_BEEN_MADE in head
+    assert head != outcome
+    ref_id = dict(parse_qsl(posted.content.decode()))["ref_id"]
+    return f"{head}; its ref_id is {ref_id}; {CHECK_HISTORY}"
+
 
 _FINAL_GATE_NUMMUS = "https://nummus.robinhood.com"
 FINAL_GATE_CRYPTO_ORDERS = f"{_FINAL_GATE_NUMMUS}/orders/"

@@ -92,9 +92,10 @@ class SyncMethods(SyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -191,9 +192,10 @@ class SyncMethods(SyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -286,9 +288,10 @@ class SyncMethods(SyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -373,9 +376,10 @@ class SyncMethods(SyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -467,9 +471,10 @@ class SyncMethods(SyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -563,9 +568,10 @@ class SyncMethods(SyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -663,9 +669,10 @@ class AsyncMethods(AsyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -762,9 +769,10 @@ class AsyncMethods(AsyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -857,9 +865,10 @@ class AsyncMethods(AsyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -944,9 +953,10 @@ class AsyncMethods(AsyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -1038,9 +1048,10 @@ class AsyncMethods(AsyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -1134,9 +1145,10 @@ class AsyncMethods(AsyncCore):
                 the ``account_number`` the order was placed with; an order that filled is no longer
                 open, so the open orders alone won't show it. The open orders are
                 ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with ``find_stock_orders(ref_id=...)``, before
-                placing it again: don't rely on Robinhood deduplicating a resent or reused
-                ``ref_id``.
+                order up by its ``ref_id``, such as with
+                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
+                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
+                or reused ``ref_id``.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply

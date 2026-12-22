@@ -54,7 +54,8 @@ ID_NOTE = (
     f"before placing it again; its ref_id is {REF_ID}."
 )
 
-# Each method with a valid call: the 12 single-leg methods' and a two-leg spread by contract.
+# Each method with a valid call: every single-leg method's, and each spread method with a two-leg
+# spread by contract.
 _SPREAD_LEADING: dict[str, tuple[object, ...]] = {
     "order_option_spread": ("aapl", 2, "debit", "0.35"),
     "order_option_credit_spread": ("aapl", 2, "0.35"),

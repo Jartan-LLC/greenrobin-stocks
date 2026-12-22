@@ -126,6 +126,9 @@ def test_runs_on_v_tags_and_by_hand_only() -> None:
         pytest.param(["v4.1.0", "v4.0.1"], "v4.1.0", "push", "v4.0.1", id="lower tag pushed"),
         pytest.param(["weekly", "vnext", "v4.0.0"], "v4.0.0", "push", "v4.0.0", id="non-version"),
         pytest.param(
+            ["v4.0.0", "v5-wip", "v4-docs"], "v4.0.0", "push", "v5-wip", id="v-digit non-version"
+        ),
+        pytest.param(
             ["v4.0.0", "v4.1.0", "v4.2.0-rc.1"],
             "v4.1.0",
             "workflow_dispatch",
@@ -150,7 +153,10 @@ def test_reads_every_page_of_the_tag_list(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "tags",
-    [pytest.param([], id="no tags"), pytest.param(["v4.0.0-rc.1", "vnext"], id="no full release")],
+    [
+        pytest.param([], id="no tags"),
+        pytest.param(["v4.0.0-rc.1", "vnext", "v5-wip"], id="no full release"),
+    ],
 )
 def test_no_full_release_deploys_nothing(tmp_path: Path, tags: list[str]) -> None:
     resolved = resolve(tmp_path, tags)

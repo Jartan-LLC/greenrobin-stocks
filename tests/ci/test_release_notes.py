@@ -401,6 +401,28 @@ def test_prerelease_is_reported(version: str, expected: str) -> None:
     assert result.stdout == f"{expected}\n"
 
 
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        pytest.param("1.2.0", "true", id="release"),
+        pytest.param("1.2.0.post1", "true", id="pep440 post"),
+        pytest.param("1.2.0+build.5", "true", id="build metadata"),
+        pytest.param("1.2.0-rc.1", "false", id="semver rc"),
+        pytest.param("1.2.0.dev3", "false", id="pep440 dev"),
+        pytest.param("5-wip", "false", id="no version"),
+        pytest.param("next", "false", id="no digit"),
+    ],
+)
+def test_full_release_is_reported(version: str, expected: str) -> None:
+    result = subprocess.run(  # noqa: S603 -- fixed interpreter and script, test-owned arguments
+        [sys.executable, str(SCRIPT), "--full-release", version],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout == f"{expected}\n"
+
+
 @pytest.mark.parametrize("version", ["1.2.0-rc.1", "1.2.0rc1", "1.2.0"])
 def test_tag_matches_only_its_own_heading(tmp_path: Path, version: str) -> None:
     changelog = """\
@@ -459,7 +481,9 @@ def test_changelog_defaults_to_the_working_directory(tmp_path: Path) -> None:
     assert result.stdout == "- Entry.\n"
 
 
-@pytest.mark.parametrize("args", [[], ["1.2.0", "CHANGELOG.md", "extra"], ["--prerelease"]])
+@pytest.mark.parametrize(
+    "args", [[], ["1.2.0", "CHANGELOG.md", "extra"], ["--prerelease"], ["--full-release"]]
+)
 def test_bad_arguments_exit_2_with_usage(args: list[str]) -> None:
     result = subprocess.run(  # noqa: S603 -- fixed interpreter and script, test-owned arguments
         [sys.executable, str(SCRIPT), *args], capture_output=True, text=True, check=False
@@ -468,6 +492,7 @@ def test_bad_arguments_exit_2_with_usage(args: list[str]) -> None:
     assert result.stderr == (
         "usage: release_notes.py VERSION [CHANGELOG]\n"
         "       release_notes.py --prerelease VERSION\n"
+        "       release_notes.py --full-release VERSION\n"
     )
     assert result.stdout == ""
 

@@ -2,11 +2,10 @@
 
 :data:`SPREAD_RULES` holds each spread step's rules in one table: what it sends and which of
 its ends answer its question. The spread section (``spread_section.py``) places each debit
-spread by its rule, and the run cancels it and decides a stop; a spread the library is expected to
-refuse is called with no order request let out (:data:`LIBRARY_REFUSED`). This module reads a
-placed spread
-up to its cancel (:func:`watch_spread`), re-reads an option order through its waiting states
-(:func:`read_while`, which the XSP orders use too), words how the spread ended
+spread by its rule, and the run cancels it and decides a stop; a spread the library is expected
+to refuse is called with no order request let out (:data:`LIBRARY_REFUSED`). This module reads a
+placed spread up to its cancel (:func:`watch_spread`), re-reads an option order through its
+waiting states (:func:`read_while`, which the XSP orders use too), words how the spread ended
 (:class:`Spread`), and says whether that line answers the step's question (:func:`answers`, and
 :func:`refusal_answers` for a refusal of the POST).
 """
@@ -69,8 +68,8 @@ Robinhood refused the off-tick spread's POST with ``detail: Price does not satis
 tick value.`` in a live run on 2026-12-08 whose on-tick control, on the same legs, rested with
 its price kept. A reason worded otherwise leaves the question open."""
 MULTILEG_REASON: Final = "not a multiple of the chain's multi-leg tick"
-"""What the library's ``ValueError`` says when it refuses a spread's net price at 3.00 and above
-off the multi-leg tick of a chain its legs sit on."""
+"""What the library's ``ValueError`` says when it refuses a spread's net price off the multi-leg
+tick of a chain its legs sit on, which it does at any price."""
 LIBRARY_REFUSED: Final = "raised before sending, ValueError, no order sent"
 """The line of a spread the library refused, as expected, before any order request."""
 
@@ -169,9 +168,9 @@ SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
 
 The XSP spread asks whether a spread rests, and SPX's on-tick control whether it rests with its
 price kept; the off-tick spread and the spread at $3.05 run only once the control did. The
-off-tick spread asks whether the library refuses a net price at 3.00 and above off the chain's
-multi-leg tick before sending it, as Robinhood refuses such a price (#151): only the library's
-``ValueError`` naming that tick answers it. The spread at $3.05 asks whether Robinhood holds a net
+off-tick spread asks whether the library refuses a net price off the chain's multi-leg tick
+before sending it, as Robinhood refuses such a price (#151): only the library's ``ValueError``
+naming that tick answers it. The spread at $3.05 asks whether Robinhood holds a net
 price to the multi-leg tick or the legs'. It sends on the off-tick spread's two legs, which aren't
 the control's, with a debit of up to ``SCHEDULE_COST_CAP``, so a rejection with no reason could
 be for the legs or the debit: only a rest whose price was read answers it, or a refusal of its

@@ -37,6 +37,7 @@ from tests.integration.final_gate.output import error_kind
 from tests.integration.report import counted
 
 UNKNOWN_SYMBOL: Final = "symbol unknown"
+NO_TRADABLE_CHAIN: Final = "no tradable chain"
 FEWER_THAN_TWO: Final = "skipped, fewer than two accounts"
 
 
@@ -90,7 +91,7 @@ def market_data_batches(client: Client, contract: Contract) -> str:
     Returns:
         ``<n> options in <b> market-data requests``, ``b`` the batches the library sends,
         then ``, batch size not crossed`` when ``n`` fits in one batch; ``symbol unknown``
-        when Robinhood doesn't know the symbol.
+        when Robinhood doesn't know the symbol; ``no tradable chain`` when the symbol has none.
     """
     found = client.find_options_by_expiration(
         contract.symbol,
@@ -98,8 +99,8 @@ def market_data_batches(client: Client, contract: Contract) -> str:
         option_type=contract.option_type,
     )
     options = _quoted(found)
-    if options is None:
-        return UNKNOWN_SYMBOL
+    if isinstance(options, str):
+        return options
     batches = -(-len(options) // MARKET_DATA_BATCH)
     requests = counted(batches, "market-data request", "market-data requests")
     outcome = f"{counted(len(options), 'option', 'options')} in {requests}"
@@ -117,7 +118,7 @@ def finder_by_strike(client: Client, contract: Contract) -> str:
 
     Returns:
         ``<n> options, <k> off the strike or type``; ``symbol unknown`` when Robinhood
-        doesn't know the symbol.
+        doesn't know the symbol; ``no tradable chain`` when the symbol has none.
     """
     found = client.find_options_by_strike(
         contract.symbol,
@@ -125,8 +126,8 @@ def finder_by_strike(client: Client, contract: Contract) -> str:
         option_type=contract.option_type,
     )
     options = _quoted(found)
-    if options is None:
-        return UNKNOWN_SYMBOL
+    if isinstance(options, str):
+        return options
     off = sum(
         1
         for result in options
@@ -212,6 +213,9 @@ def _part(read: Callable[[], str]) -> str:
 
 def _quoted(
     found: Sequence[QuotedOption | UnknownSymbol | NoTradableChain],
-) -> list[QuotedOption] | None:
-    options = [result for result in found if isinstance(result, QuotedOption)]
-    return None if len(options) != len(found) else options
+) -> list[QuotedOption] | str:
+    if any(isinstance(result, UnknownSymbol) for result in found):
+        return UNKNOWN_SYMBOL
+    if any(isinstance(result, NoTradableChain) for result in found):
+        return NO_TRADABLE_CHAIN
+    return [result for result in found if isinstance(result, QuotedOption)]

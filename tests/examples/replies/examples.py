@@ -200,7 +200,7 @@ def answer_option_spread(http: HttpMock, stream: ScriptedStream) -> None:
     """Answer the 250 call's lookup, then the butterfly at 3.50, the order accepted.
 
     The spread reads its legs (the 240 and 260 calls by contract, the 250 call by id), the
-    instrument for the id leg's chain, then, at 3.00 or above, the chain for its multi-leg tick.
+    instrument for the id leg's chain, then the chain for its multi-leg tick.
     """
     answer_login(http)
     spreads.answer_instrument(http)

@@ -1,7 +1,7 @@
 """The caller-input package sits outside the response models and imports no slot.
 
-``greenrobin_stocks._inputs`` holds the rules for the numbers, dates, times, texts and paths a
-caller passes.
+``greenrobin_stocks._inputs`` holds the rules for the numbers, dates, times, texts, flags and paths
+a caller passes.
 Every slot and ``_models`` import it, so it imports nothing else of the package, which keeps
 any of them free to import it without a cycle.
 """
@@ -37,6 +37,7 @@ def imported_modules(path: Path) -> list[str]:
 def test_the_package_holds_the_input_modules() -> None:
     assert sorted(path.name for path in INPUTS_DIR.glob("*.py")) == [
         "__init__.py",
+        "flag_input.py",
         "numeric_input.py",
         "path_input.py",
         "text_input.py",
