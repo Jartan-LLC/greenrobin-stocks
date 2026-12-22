@@ -42,6 +42,7 @@ def expected(name: str) -> list[tuple[str, inspect._ParameterKind, object, objec
         ("spread", P.KEYWORD_ONLY, EMPTY, LEGS),
         ("account_number", P.KEYWORD_ONLY, None, str | None),
         ("time_in_force", P.KEYWORD_ONLY, "gfd", str),
+        ("ref_id", P.KEYWORD_ONLY, None, str | None),
     ]
 
 

@@ -318,7 +318,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "spread_prices:most_spread",
         "most_option(held,",
         "most_option(price,",
-        (f"{COST}[SPX debit spread off the tick]", f"{COST}[SPX debit spread at $3.05]"),
+        (f"{COST}[SPX debit spread at $3.05]",),
     ),
     Mutation(
         "a fixed spread price is sent only while its re-price is at most half the bid",
@@ -378,7 +378,6 @@ MUTATIONS: tuple[Mutation, ...] = (
         "None",
         (
             f"{NEAR}[XSP debit spread]",
-            f"{NEAR}[SPX debit spread off the tick]",
             f"{NEAR}[SPX debit spread at $3.05]",
         ),
     ),
@@ -474,7 +473,6 @@ MUTATIONS: tuple[Mutation, ...] = (
         (
             f"{SEND_CAP}[XSP debit spread over]",
             f"{SEND_CAP}[SPX debit spread on the tick over]",
-            f"{SEND_CAP}[SPX debit spread off the tick over]",
             f"{SEND_CAP}[SPX debit spread at $3.05 over]",
         ),
     ),
@@ -557,6 +555,34 @@ MUTATIONS: tuple[Mutation, ...] = (
         "with self._gate.armed(screen):",
         (
             "test_final_gate_crypto.py::test_a_90_check_that_sends_or_raises_anything_else_stops_with_nothing_sent[sends-its-post]",
+        ),
+    ),
+    Mutation(
+        "the off-tick spread sends nothing",
+        "spread_section:SpreadSection._refused",
+        "with self._gate.refusing():",
+        "with self._gate.armed(screen):",
+        (
+            "test_final_gate_spreads.py::test_an_off_tick_spread_the_library_doesnt_refuse_on_its_tick_stops_with_nothing_sent[the-library-sends-it]",
+        ),
+    ),
+    Mutation(
+        "only the library's ValueError naming the multi-leg tick is its refusal",
+        "spreads:library_refused",
+        "type(exc) is ValueError",
+        "isinstance(exc, ValueError)",
+        (
+            "test_final_gate_spreads.py::test_only_the_librarys_value_error_naming_the_multi_leg_tick_is_its_refusal[a-subclass]",
+        ),
+    ),
+    Mutation(
+        "the library's refusal names the multi-leg tick",
+        "spreads:library_refused",
+        "and MULTILEG_REASON in str(exc)",
+        "",
+        (
+            "test_final_gate_spreads.py::test_only_the_librarys_value_error_naming_the_multi_leg_tick_is_its_refusal[another-value]",
+            "test_final_gate_spreads.py::test_an_off_tick_spread_the_library_doesnt_refuse_on_its_tick_stops_with_nothing_sent[another-refusal]",
         ),
     ),
     Mutation(
@@ -969,10 +995,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "spreads:refusal_answers",
         "return TICK_REASON in reason_text(exc.body).casefold()",
         "return True",
-        (
-            cell("SPX debit spread off the tick SPX debit spread off the tick", "400"),
-            cell("SPX debit spread at $3.05 SPX debit spread at $3.05", "400"),
-        ),
+        (cell("SPX debit spread at $3.05 SPX debit spread at $3.05", "400"),),
     ),
     Mutation(
         "the official API orders need their keys",
@@ -1791,8 +1814,8 @@ MUTATIONS: tuple[Mutation, ...] = (
         "None",
         (
             "test_final_gate_money_paths.py::test_a_money_request_keeps_every_rule_whatever_fails[XSP debit spread XSP debit spread | none]",
-            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[SPX debit spread off the tick]",
-            "test_final_gate_money_paths.py::test_a_buys_send_cap_lets_its_cost_at_the_cap_go_and_skips_it_just_over[SPX debit spread off the tick at]",
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[SPX debit spread at $3.05]",
+            "test_final_gate_money_paths.py::test_a_buys_send_cap_lets_its_cost_at_the_cap_go_and_skips_it_just_over[SPX debit spread at $3.05 at]",
         ),
     ),
     Mutation(
@@ -2014,9 +2037,28 @@ MUTATIONS: tuple[Mutation, ...] = (
         "None",
         (
             "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[XSP debit spread]",
-            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[SPX debit spread off the tick]",
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[SPX debit spread at $3.05]",
             "test_final_gate_outcomes.py::test_a_chosen_section_whose_every_order_step_skipped_fails_the_run_with_its_reasons",
             "test_final_gate_run.py::test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with_it[short]",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._refused keeps `self._desk.check_cash(most)`",
+        "spread_section:SpreadSection._refused",
+        "self._desk.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_spreads.py::test_a_deep_spread_needs_settled_cash_for_its_whole_debit[a-cent-short-SPX debit spread off the tick]",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._refused keeps `if not self._gate.ask(note_screen([shown, REFUSAL_NOTE], screen)):`",
+        "spread_section:SpreadSection._refused",
+        "if not self._gate.ask(note_screen([shown, REFUSAL_NOTE], screen)):",
+        "if False:",
+        (
+            "test_final_gate_spreads.py::test_a_declined_off_tick_spread_calls_nothing_and_the_run_goes_on",
+            "test_final_gate_money_paths.py::test_a_step_reviewed_as_moving_no_money_sends_no_money_request[SPX debit spread off the tick]",
         ),
     ),
     Mutation(
@@ -2047,6 +2089,15 @@ MUTATIONS: tuple[Mutation, ...] = (
             "test_final_gate_run.py::test_declining_every_order_sends_nothing_and_exits_zero",
             "test_final_gate_spreads.py::test_a_placement_answer_robinhood_ended_is_a_line_with_no_price_word_and_no_stop[rejected-SPX debit spread on the tick]",
             "test_final_gate_spreads.py::test_a_control_whose_price_isnt_shown_kept_leaves_the_off_tick_spread_unsent[no]",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._run_spread keeps `if rule.library_refuses:`",
+        "spread_section:SpreadSection._run_spread",
+        "if rule.library_refuses:",
+        "if False:",
+        (
+            "test_final_gate_spreads.py::test_the_library_refuses_the_off_tick_spread_at_3_03_on_the_3_05_legs_and_nothing_is_sent",
         ),
     ),
     Mutation(
@@ -2916,10 +2967,12 @@ INVENTORY: Final[tuple[str, ...]] = (
     "spread_section:SpreadSection._figures",
     "spread_section:SpreadSection._leg_ids",
     "spread_section:SpreadSection._order",
+    "spread_section:SpreadSection._refused",
     "spread_section:SpreadSection._rest",
     "spread_section:SpreadSection._run_spread",
     "spread_section:SpreadSection._usable",
     "spread_section:spreads_allowed",
+    "spreads:library_refused",
     "spreads:refusal_answers",
     "stock_section:StockSection._buy_figures",
     "stock_section:StockSection._extended_hours_buy",
@@ -3048,6 +3101,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "run:run_ended",
         "spread_section:SpreadSection.__init__",
         "spread_section:SpreadSection.runners",
+        "spread_section:_legs",
         "stock_section:StockSection.__init__",
         "stock_section:StockSection.runners",
         "transfer_section:TransferSection.__init__",

@@ -29,7 +29,6 @@ from greenrobin_stocks._option_orders._placement import (
     Side,
     SingleLegArgs,
     SingleLegSpec,
-    bodies,
     find_option,
     place_single_leg,
     send_option_order,
@@ -85,11 +84,6 @@ BODY: dict[str, Any] = {
 }
 
 LIMIT_PRICE = RawPrice("price", "0.35")
-
-
-@pytest.fixture
-def fixed_ref_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(bodies, "new_ref_id", lambda: REF_ID)
 
 
 def spec(
@@ -168,7 +162,9 @@ def test_the_send_step_posts_once_and_returns_the_order(
     answer_post(http, number)
     body: dict[str, Any] = {**BODY}
 
-    order = run_routine(client, send_option_order(client._state, body, account_number=number))
+    order = run_routine(
+        client, send_option_order(client._state, body, account_number=number, ref_id=REF_ID)
+    )
 
     assert isinstance(order, OptionOrder)
     assert order.raw == order_answer()
@@ -189,13 +185,15 @@ def test_an_answer_that_isnt_an_order_object_raises_unexpected_after_one_post(  
     answer_post(http, **reply)
 
     with pytest.raises(UnexpectedResponseError) as raised:
-        run_routine(client, send_option_order(client._state, {**BODY}, account_number=None))
+        run_routine(
+            client, send_option_order(client._state, {**BODY}, account_number=None, ref_id=REF_ID)
+        )
 
     error = raised.value
     assert (error.method, error.status, error.body) == ("POST", status, body)
     assert str(error).endswith(
         f"the reply can't be read as an order ({reason}); the order may have been placed, so read "
-        "the open orders and the recent order history before placing it again"
+        f"the open orders and the recent order history before placing it again; its ref_id is {REF_ID}"
     )
     # A reply with no body is refused before any build, so nothing chains to it.
     expected_cause = None if body is None else UnreadableFieldError
@@ -206,20 +204,18 @@ def test_an_answer_that_isnt_an_order_object_raises_unexpected_after_one_post(  
 # place_single_leg
 
 
-@pytest.mark.usefixtures("fixed_ref_id")
 def test_a_placement_sends_the_lookup_the_listing_and_one_post(client: Client, http: HttpMock):
     answer_contract_lookup(http)
     answer_listing(http)
     answer_post(http)
 
-    order = run_routine(client, place_single_leg(client._state, spec()))
+    order = run_routine(client, place_single_leg(client._state, spec(), ref_id=REF_ID))
 
     assert isinstance(order, OptionOrder)
     assert order.raw == order_answer()
     assert requests(http) == [*CONTRACT_LOOKUP, LISTING, order_post(BODY)]
 
 
-@pytest.mark.usefixtures("fixed_ref_id")
 @pytest.mark.parametrize(
     ("order", "changes"),
     [
@@ -273,29 +269,27 @@ def test_each_kinds_body_is_sent_exactly(
     # A change to None removes the field.
     expected = {key: value for key, value in {**BODY, **changes}.items() if value is not None}
 
-    run_routine(client, place_single_leg(client._state, spec(**order)))
+    run_routine(client, place_single_leg(client._state, spec(**order), ref_id=REF_ID))
 
     assert requests(http) == [*CONTRACT_LOOKUP, LISTING, order_post(expected)]
 
 
-@pytest.mark.usefixtures("fixed_ref_id")
 def test_a_by_id_placement_reads_only_the_option_by_id(client: Client, http: HttpMock):
     answer_id_lookup(http)
     answer_listing(http)
     answer_post(http)
 
-    run_routine(client, place_single_leg(client._state, spec(by_id=True)))
+    run_routine(client, place_single_leg(client._state, spec(by_id=True), ref_id=REF_ID))
 
     assert requests(http) == [*ID_LOOKUP, LISTING, order_post(BODY)]
 
 
-@pytest.mark.usefixtures("fixed_ref_id")
 def test_a_given_account_is_matched_on_the_listing_queried_and_sent(client: Client, http: HttpMock):
     answer_contract_lookup(http)
     answer_listing(http, entries())
     answer_post(http, SECOND)
 
-    run_routine(client, place_single_leg(client._state, spec(account_number=SECOND)))
+    run_routine(client, place_single_leg(client._state, spec(account_number=SECOND), ref_id=REF_ID))
 
     assert requests(http) == [
         *CONTRACT_LOOKUP,
@@ -309,7 +303,7 @@ def test_the_default_account_is_the_marked_one_listed_last(client: Client, http:
     answer_listing(http)
     answer_post(http)
 
-    run_routine(client, place_single_leg(client._state, spec()))
+    run_routine(client, place_single_leg(client._state, spec(), ref_id=REF_ID))
 
     assert requests(http)[-1][3]["account"] == f"https://api.robinhood.com/accounts/{DEFAULT}/"
 
@@ -350,7 +344,7 @@ def test_an_off_tick_price_is_refused_after_the_lookup_and_before_the_account_re
     answer_post(http)
 
     with pytest.raises(ValueError, match=rf"^{refused}, not a multiple of the option's tick 0\.05"):
-        run_routine(client, place_single_leg(client._state, spec(**order)))
+        run_routine(client, place_single_leg(client._state, spec(**order), ref_id=REF_ID))
 
     assert requests(http) == CONTRACT_LOOKUP
 
@@ -371,20 +365,21 @@ def test_each_stop_limit_price_is_checked_against_its_own_band(client: Client, h
                     limit_price=RawPrice("limit_price", "0.37"),
                     stop_price=RawPrice("stop_price", "3.01"),
                 ),
+                ref_id=REF_ID,
             ),
         )
 
     assert requests(http) == ID_LOOKUP
 
 
-@pytest.mark.usefixtures("fixed_ref_id")
 def test_an_option_without_ticks_takes_any_whole_cent_price(client: Client, http: HttpMock):
     answer_contract_lookup(http, option_page(min_ticks=None))
     answer_listing(http)
     answer_post(http)
 
     run_routine(
-        client, place_single_leg(client._state, spec(limit_price=RawPrice("price", "0.37")))
+        client,
+        place_single_leg(client._state, spec(limit_price=RawPrice("price", "0.37")), ref_id=REF_ID),
     )
 
     assert requests(http) == [*CONTRACT_LOOKUP, LISTING, order_post({**BODY, "price": "0.37"})]
@@ -402,6 +397,6 @@ def test_a_position_effect_other_than_close_gets_the_opening_rule(client: Client
     opening = dataclasses.replace(spec(by_id=True), position_effect="OPEN")
 
     with pytest.raises(InactiveOptionError):
-        run_routine(client, place_single_leg(client._state, opening))
+        run_routine(client, place_single_leg(client._state, opening, ref_id=REF_ID))
 
     assert requests(http) == ID_LOOKUP

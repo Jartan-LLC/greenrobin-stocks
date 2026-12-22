@@ -62,7 +62,7 @@ KEYWORD = inspect.Parameter.KEYWORD_ONLY
 EMPTY = inspect.Parameter.empty
 
 # (symbol, lots, *, limit_price=None, account_number=None, time_in_force="gfd",
-# market_hours="regular_hours").
+# market_hours="regular_hours", ref_id=None).
 SIGNATURE = [
     ("symbol", POSITIONAL, EMPTY),
     ("lots", POSITIONAL, EMPTY),
@@ -70,6 +70,7 @@ SIGNATURE = [
     ("account_number", KEYWORD, None),
     ("time_in_force", KEYWORD, "gfd"),
     ("market_hours", KEYWORD, "regular_hours"),
+    ("ref_id", KEYWORD, None),
 ]
 
 
@@ -95,6 +96,7 @@ def test_the_annotations_resolve_to_the_contracts_types(cls: type):
         "account_number": str | None,
         "time_in_force": str,
         "market_hours": str,
+        "ref_id": str | None,
         "return": StockOrder,
     }
 
@@ -151,7 +153,8 @@ DAY_ORDER_EXPIRY = [
 # layout.
 MAY_HAVE_BEEN_PLACED = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
-    'order history before placing it again."',
+    'order history before placing it again; its ref_id is <ref_id>." and its ref_id holds the '
+    "ref_id sent.",
     "The recent order history is get_all_stock_orders, called with the account_number the order "
     "was placed with; an order that filled is no longer open, so the open orders alone won't "
     "show it.",
@@ -297,6 +300,7 @@ ALLOWED_PACKAGES = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._inputs.numeric_input",
     "greenrobin_stocks._orders.increments",
+    "greenrobin_stocks._orders.ids",
     "greenrobin_stocks._stock_orders._placement",
     "greenrobin_stocks._stock_orders._history",
     "greenrobin_stocks._stock_orders._tax_lots",

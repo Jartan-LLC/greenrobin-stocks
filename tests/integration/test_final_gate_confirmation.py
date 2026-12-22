@@ -451,6 +451,8 @@ PLANNED_CRYPTO = [
 FIGURES = re.compile(r"planned (?P<step>.+): price (?P<price>\S+), cash need (?P<cash>\S+)")
 MOST_PREFIX = "most it can cost: "
 STEP_PREFIX = "step: "
+REFUSED_SPREAD = "SPX debit spread off the tick"
+"""The spread the library refuses before sending: its screen names the call it makes."""
 
 
 def figure(text: str) -> Decimal | None:
@@ -466,6 +468,11 @@ def screened_mosts(screens: list[list[str]], step: str) -> list[Decimal]:
         for line in screen
         if line.startswith(MOST_PREFIX)
     ]
+
+
+def screen_lines(screens: list[list[str]], step: str) -> list[str]:
+    """Every line of ``step``'s screens."""
+    return [line for screen in screens if screen[0] == f"{STEP_PREFIX}{step}" for line in screen]
 
 
 def sent_price(body: Mapping[str, Any]) -> Decimal:
@@ -496,8 +503,16 @@ def test_each_planned_figure_is_what_its_steps_screen_shows_and_its_order_sends(
         step, price, cash = found["step"], figure(found["price"]), figure(found["cash"])
         # AND its cash need is the most its screen shows, and none where the screen shows none
         assert screened_mosts(ran.screens, step) == ([] if cash is None else [cash]), step
-        # AND its price is the price its order's POST sent
-        if price is not None:
+        if price is None:
+            continue
+        if step == REFUSED_SPREAD:
+            # AND the spread the library refuses sends no POST: its call names the price
+            assert placed(http, step) == [], step
+            calls = [line for line in screen_lines(ran.screens, step) if line.startswith("call: ")]
+            assert len(calls) == 1, step
+            assert f", price {price}, " in calls[0], step
+        else:
+            # AND its price is the price its order's POST sent
             assert [sent_price(body) for body in placed(http, step)] == [price], step
     assert ran.code == 0
 

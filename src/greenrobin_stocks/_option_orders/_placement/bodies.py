@@ -1,14 +1,13 @@
 """The option-order request body: one builder for single-leg orders and spreads.
 
 The body holds the account URL, the direction, the time in force, the legs, the order type
-and trigger, the prices given, the quantity, both override flags set to ``false`` and a fresh
-``ref_id``. Every number the caller gave is written by ``plain_decimal`` from its checked
+and trigger, the prices given, the quantity, both override flags set to ``false`` and the
+``ref_id`` the method resolved before any request; the builder draws none. Every number the caller gave is written by ``plain_decimal`` from its checked
 value, as the caller wrote it, and never rounded; ``ratio_quantity`` is a JSON integer. The
 builder checks nothing: the caller of it has already checked every value, and chosen
 ``order_type``, ``trigger`` and the prices to match.
 """
 
-import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -36,15 +35,6 @@ class OrderLeg:
     option: str
 
 
-def new_ref_id() -> str:
-    """Make the fresh ``ref_id`` of one order: a random UUID4, as a string.
-
-    Returns:
-        A new UUID4 in its hyphenated form.
-    """
-    return str(uuid.uuid4())
-
-
 def build_order_body(  # noqa: PLR0913 -- one argument per order body field
     *,
     account_url: str,
@@ -56,6 +46,7 @@ def build_order_body(  # noqa: PLR0913 -- one argument per order body field
     quantity: Decimal,
     price: Decimal | None = None,
     stop_price: Decimal | None = None,
+    ref_id: str,
 ) -> dict[str, JSONValue]:
     """Write the JSON body of one option order, a new ``dict`` each call.
 
@@ -69,9 +60,10 @@ def build_order_body(  # noqa: PLR0913 -- one argument per order body field
         quantity: The checked number of contracts, or of spreads for a spread.
         price: The limit price; ``None`` leaves the field out, as for a market order.
         stop_price: The stop price; ``None`` leaves the field out.
+        ref_id: The order's ``ref_id``, already checked, written as given.
 
     Returns:
-        The body, with a fresh ``ref_id``.
+        The body.
     """
     body: dict[str, JSONValue] = {
         "account": account_url,
@@ -96,5 +88,5 @@ def build_order_body(  # noqa: PLR0913 -- one argument per order body field
     body["quantity"] = plain_decimal(quantity)
     body["override_day_trade_checks"] = False
     body["override_dtbp_checks"] = False
-    body["ref_id"] = new_ref_id()
+    body["ref_id"] = ref_id
     return body

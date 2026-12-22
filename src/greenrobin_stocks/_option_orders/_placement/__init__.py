@@ -48,7 +48,7 @@ from greenrobin_stocks._option_orders._placement.pipeline import (
     send_option_order as send_option_order,
 )
 from greenrobin_stocks._option_orders._placement.ticks import (
-    check_spread_tick as check_spread_tick,
+    check_multileg_tick as check_multileg_tick,
 )
 
 __all__: list[str] = []

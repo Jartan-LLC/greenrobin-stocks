@@ -11,6 +11,7 @@ from tests.conftest import HttpMock
 from tests.option_orders.index.payloads import (
     LISTING,
     SPX_SPREAD_BODY_LEGS,
+    SPX_SPREAD_CHAIN_READS,
     SPX_SPREAD_LOOKUPS,
     answer_placement,
     answer_spx_contract_legs,
@@ -34,6 +35,7 @@ def test_a_debit_spread_on_spx_sends_each_leg_s_index_lookup_then_one_post(
 
     assert requests(http) == [
         *SPX_SPREAD_LOOKUPS,
+        *SPX_SPREAD_CHAIN_READS,
         LISTING,
         order_post(spread_body(SPX_SPREAD_BODY_LEGS)),
     ]
@@ -59,6 +61,7 @@ def test_each_spread_branch_differs_only_in_direction(
 
     assert requests(http) == [
         *SPX_SPREAD_LOOKUPS,
+        *SPX_SPREAD_CHAIN_READS,
         LISTING,
         order_post(spread_body(SPX_SPREAD_BODY_LEGS, direction=direction)),
     ]

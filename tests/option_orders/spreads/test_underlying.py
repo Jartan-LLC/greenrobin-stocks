@@ -1,7 +1,8 @@
 """The leg-underlying rule: behaviour only.
 
 The rule runs through the harness's ``run_routine`` on both drivers; no case uses an index
-symbol. A stock spread with a leg by id reads the symbol's instrument once.
+symbol. A stock spread with a leg by id reads the symbol's instrument once; an instrument with
+no tradable chain raises ``NoTradableChainError`` before any leg is compared.
 """
 
 import datetime
@@ -9,7 +10,7 @@ from decimal import Decimal
 
 import pytest
 
-from greenrobin_stocks import Client
+from greenrobin_stocks import Client, NoTradableChainError
 from greenrobin_stocks._option_orders._placement import ContractTarget, IdTarget
 from greenrobin_stocks._option_orders._spreads.legs import LegTarget, SpreadLeg
 from greenrobin_stocks._option_orders._spreads.underlying import check_leg_underlyings
@@ -18,9 +19,11 @@ from tests.conftest import HttpMock
 from tests.harness import run_routine
 from tests.option_orders.spreads.support import (
     INSTRUMENT_READ,
+    INSTRUMENTS,
     answer_instrument,
     foreign_record,
     found_option,
+    instrument_page,
     option_record,
     requests,
     second_record,
@@ -102,4 +105,37 @@ def test_a_leg_by_contract_is_not_checked(client: Client, http: HttpMock):
         ),
     )
 
+    assert requests(http) == [INSTRUMENT_READ]
+
+
+def answer_chainless_instrument(http: HttpMock) -> None:
+    """Answer the AAPL instrument read with a null ``tradable_chain_id``."""
+    page = instrument_page()
+    page["results"][0]["tradable_chain_id"] = None
+    http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=page)
+
+
+def test_id_legs_on_an_instrument_with_no_tradable_chain_raise_for_the_symbol(
+    client: Client, http: HttpMock
+):
+    answer_chainless_instrument(http)
+
+    with pytest.raises(NoTradableChainError) as raised:
+        run(client, [(0, found_option(option_record())), (1, found_option(second_record()))])
+
+    assert type(raised.value) is NoTradableChainError
+    assert raised.value.symbol == "AAPL"
+    assert requests(http) == [INSTRUMENT_READ]
+
+
+def test_an_id_leg_off_the_chain_on_an_instrument_with_no_tradable_chain_raises_for_the_symbol(
+    client: Client, http: HttpMock
+):
+    answer_chainless_instrument(http)
+
+    with pytest.raises(NoTradableChainError) as raised:
+        run(client, [(0, found_option(foreign_record())), (1, found_option(option_record()))])
+
+    assert type(raised.value) is NoTradableChainError
+    assert raised.value.symbol == "AAPL"
     assert requests(http) == [INSTRUMENT_READ]

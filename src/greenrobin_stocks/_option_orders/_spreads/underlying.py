@@ -6,7 +6,12 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import instrument_for_symbol
 from greenrobin_stocks._option_orders._placement import IdTarget
 from greenrobin_stocks._option_orders._spreads.legs import LegTarget, SpreadLeg
-from greenrobin_stocks._options import FoundOption, index_chain_ids, is_index_symbol
+from greenrobin_stocks._options import (
+    FoundOption,
+    NoTradableChainError,
+    index_chain_ids,
+    is_index_symbol,
+)
 
 
 def check_leg_underlyings(
@@ -23,8 +28,9 @@ def check_leg_underlyings(
     index's record lists, read with one ``indexes/`` request. For any other symbol, it is the
     instrument's ``tradable_chain_id``, read with one ``instruments/`` request, the chain a
     contract leg's lookup searches. Either read is sent only when the spread has a leg by id.
-    An option without a ``chain_id``, or a stock instrument without a tradable chain, refuses
-    the leg.
+    An option without a ``chain_id`` refuses the leg. A stock instrument without a tradable
+    chain raises ``NoTradableChainError`` for ``symbol`` before any leg is compared, as a
+    contract leg's lookup does.
 
     Args:
         state: The client's state.
@@ -35,6 +41,8 @@ def check_leg_underlyings(
     Raises:
         ValueError: A leg's option is not on a chain of the spread's underlying; the first
             such leg is named.
+        NoTradableChainError: A stock symbol's instrument has no tradable chain, after the
+            instrument read.
         UnknownSymbolError: Robinhood has no instrument for a stock ``symbol``.
         UnexpectedResponseError: The instrument read's answer has no ``results`` list, more
             than one instrument, or a result that isn't an object.
@@ -51,12 +59,10 @@ def check_leg_underlyings(
     if not is_index_symbol(symbol):
         instrument = yield from instrument_for_symbol(state, symbol)
         tradable = instrument.tradable_chain_id
+        if tradable is None:
+            raise NoTradableChainError(symbol)
         for index, option in id_legs:
-            if (
-                tradable is None
-                or option.chain_id is None
-                or option.chain_id.lower() != tradable.lower()
-            ):
+            if option.chain_id is None or option.chain_id.lower() != tradable.lower():
                 msg = (
                     f"spread[{index}] names an option of {option.chain_symbol!r}, "
                     f"which is not on {symbol!r}'s tradable chain"

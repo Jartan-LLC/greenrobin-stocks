@@ -527,4 +527,10 @@ def answer_spx_contract_legs(http: HttpMock) -> None:
 
 
 SPX_SPREAD_LOOKUPS: list[Sent] = [*two_chain_lookup(LEG_0), *two_chain_lookup(LEG_1)]
+# The spread's chain step after the lookups: SPX's record again, then each chain it lists.
+SPX_SPREAD_CHAIN_READS: list[Sent] = [
+    index_read("SPX"),
+    chain_read(SPX_CHAIN),
+    chain_read(SPXW_CHAIN),
+]
 SPX_SPREAD_BODY_LEGS = [("buy", FOUND_0), ("sell", FOUND_1)]

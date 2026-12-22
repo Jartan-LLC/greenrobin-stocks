@@ -76,7 +76,11 @@ from tests.integration.final_gate.spread_prices import (
     SCHEDULE_HELD_PRICE,
 )
 from tests.integration.final_gate.spread_section import CONTROL_NOT_RESTED, OPTION_LEVEL_3
-from tests.integration.final_gate.spreads import HOLD_SECONDS, STATE_WAIT_SECONDS
+from tests.integration.final_gate.spreads import (
+    HOLD_SECONDS,
+    LIBRARY_REFUSED,
+    STATE_WAIT_SECONDS,
+)
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
     CRYPTO_API_CANCEL,
@@ -371,10 +375,18 @@ STEP_OUTCOMES: Final[Mapping[Step, tuple[str, ...]]] = {
         _skip(spread_prices.ON_TICK_NONE),
     ),
     SPX_OFF_TICK_SPREAD: (
-        *_SPREAD,
-        *_CONTROL_FIRST,
+        *_SCREEN,
+        *_CASH,
+        *_FAR,
+        *_SESSION,
+        _skip(XSP_HELD_BACK),
+        *_PICK,
+        OPTION_LEVEL_3,
+        _skip(spread_prices.NO_TICK),
+        _skip(CONTROL_NOT_RESTED),
         _skip(spread_prices.OFF_TICK_PRICE_NONE),
         _skip(OVER_CAP.format(cap=OFF_TICK_COST_CAP)),
+        LIBRARY_REFUSED,
     ),
     SPX_SCHEDULE_SPREAD: (
         *_SPREAD,
@@ -506,10 +518,6 @@ INLINE_OUTCOMES: Final[Mapping[tuple[Step, str], str]] = {
     ): "spread_section.SpreadSection._check_allowed",
     (
         SPX_CONTROL_SPREAD,
-        "rested (state confirmed), cancel confirmed, price kept: yes",
-    ): _SPREAD_END,
-    (
-        SPX_OFF_TICK_SPREAD,
         "rested (state confirmed), cancel confirmed, price kept: yes",
     ): _SPREAD_END,
     (

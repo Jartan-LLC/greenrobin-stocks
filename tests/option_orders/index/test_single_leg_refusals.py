@@ -25,6 +25,7 @@ from tests.option_orders.index.payloads import (
     LISTING,
     ORDERS_URL,
     SINGLE_LEG_METHODS,
+    SPX_SPREAD_CHAIN_READS,
     SPX_SPREAD_LOOKUPS,
     XSP_CALL,
     answer_listing,
@@ -133,5 +134,5 @@ def test_a_failed_post_of_an_index_spread_raises_after_one_post(
     with pytest.raises(error):
         client.order_option_spread("SPX", 2, "debit", "0.35", spread=spx_contract_legs())
 
-    assert requests(http)[:-1] == [*SPX_SPREAD_LOOKUPS, LISTING]
+    assert requests(http)[:-1] == [*SPX_SPREAD_LOOKUPS, *SPX_SPREAD_CHAIN_READS, LISTING]
     assert len(order_posts(http)) == 1

@@ -216,22 +216,24 @@ price with more is refused with `ValueError`, never rounded
 
 ### Option spread prices
 
-A spread's net price must be a positive whole number of cents. Below $3.00 it must also be a
-multiple of the coarsest tick its legs give at that price: each leg's tick is the one its
-`min_ticks` gives for the net price, and the largest of them holds. Robinhood refused an SPX
-spread off that tick in a live check on 2026-12-08 with "Price does not satisfy the min tick
-value" ([#151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)), and below $3.00 the
-legs' ticks and the chain's multi-leg tick both give 0.05 on SPX. The library refuses such a
-price with `ValueError` after the legs' lookups, before the account read, so no order is sent.
+A spread's net price must be a positive whole number of cents. At every net price it must also
+be a multiple of the chain's multi-leg tick, not of its legs' ticks: one rule, confirmed by live
+checks in both bands ([#151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)). Below
+$3.00, a live check on 2026-12-21 sent a debit spread on a chain whose options tick in 0.05 there
+and whose multi-leg tick is 0.01, priced on the multi-leg tick and off the legs' tick, and
+Robinhood accepted it at the POST, where it refuses an off-tick price. The paragraph below gives the rule as
+the 2026-12-17 check confirmed it at or above $3.00; it holds below $3.00 too, the chain reads and
+the `ValueError` included.
 
-A leg whose `min_ticks` gives no tick at the net price (the field is absent, a tick is zero or
-negative, or there is no cutoff and the two ticks differ) is left out of the coarsest tick, as a
-single-leg order on such an option needs only whole cents; with no leg giving a tick, whole cents
-is the whole rule.
-
-At or above $3.00 only whole cents is checked. Which tick Robinhood holds such a net price to,
-the legs' or the chain's multi-leg one, is unconfirmed; if it refuses one, the order raises
-[`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError) after the POST.
+At or above $3.00 Robinhood holds the net price to the chain's multi-leg tick, the one its
+`min_ticks_multileg` gives at that price. A live check on 2026-12-17 confirmed it: of two SPX
+debit spreads on the same legs, one at 3.03 was refused with "Price does not satisfy the min tick
+value", and one at 3.05, on the chain's 0.05 multi-leg tick and off the legs' 0.10 tick, rested
+with its price kept. The net price must be a multiple of the multi-leg tick of each chain the legs
+sit on, so an SPX spread whose legs are all SPXW options is held to SPXW's tick alone. A chain
+whose `min_ticks_multileg` gives no tick at that price is left out, and with none giving one,
+whole cents is the whole rule. The library refuses an off-tick price with `ValueError` after
+reading the chains and before the account read, so no order is sent.
 
 ### Option spread orders
 
@@ -244,8 +246,9 @@ given, whatever the account's level. `load_account_profile(account_number=...)` 
 options level as `effective_option_level` (`"option_level_3"` at Level 3) and its kind as `type`
 (`"margin"` for a margin account).
 
-No spread order has yet been accepted by Robinhood in a live check. The one sent so far came from
-a cash account at options Level 2 and was refused with status 400 and the detail "Something Went
+Robinhood accepted an SPX debit spread in a live check on 2026-12-17: it rested with its price
+kept ("Option spread prices" above gives the check). One sent earlier came from a cash account at
+options Level 2 and was refused with status 400 and the detail "Something Went
 Wrong". That detail doesn't tell a refusal of the account's level from a fault in the order sent.
 A refusal raises [`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError) after the
 POST.

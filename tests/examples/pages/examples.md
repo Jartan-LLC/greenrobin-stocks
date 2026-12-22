@@ -264,6 +264,191 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+## Place an option limit order
+
+The order is real: it is placed in your account and buys the contract if it fills. An option
+order takes the underlying's symbol first, then the number of contracts, `position_effect` and the
+price. `position_effect` has no default: `"open"` opens a position and `"close"` closes one. The
+contract, `expiration_date`, `strike` and `option_type`, comes after them, by keyword only. The
+program first looks the contract up with
+[`find_tradable_options`](project:#greenrobin_stocks.Client.find_tradable_options), which lists
+the active options that fit the filters given, to see that Robinhood lists the contract and to
+read its `min_ticks`. The price must be a multiple of the option's tick: its `below_tick` under
+its `cutoff_price`, its `above_tick` at or above it. A price off the tick is refused, and no
+order is sent
+([`order_buy_option_limit`](project:#greenrobin_stocks.Client.order_buy_option_limit)).
+
+```python option-limit-client
+from greenrobin_stocks import Client
+
+EXPIRATION, STRIKE = "2027-01-15", "250"
+
+with Client() as rh:
+    rh.login("username")
+    options = rh.find_tradable_options(
+        "AAPL", expiration_date=EXPIRATION, strike_price=STRIKE, option_type="call"
+    )
+    for option in options:
+        print(option.id, option.min_ticks)
+    order = rh.order_buy_option_limit(
+        "AAPL", 1, "open", "2.50", expiration_date=EXPIRATION, strike=STRIKE, option_type="call"
+    )
+    print(order.id, order.state)
+```
+
+```python option-limit-async
+import asyncio
+
+from greenrobin_stocks import AsyncClient
+
+EXPIRATION, STRIKE = "2027-01-15", "250"
+
+
+async def main() -> None:
+    async with AsyncClient() as rh:
+        await rh.login("username")
+        options = await rh.find_tradable_options(
+            "AAPL", expiration_date=EXPIRATION, strike_price=STRIKE, option_type="call"
+        )
+        for option in options:
+            print(option.id, option.min_ticks)
+        order = await rh.order_buy_option_limit(
+            "AAPL", 1, "open", "2.50", expiration_date=EXPIRATION, strike=STRIKE, option_type="call"
+        )
+        print(order.id, order.state)
+
+
+asyncio.run(main())
+```
+
+## Place an option spread
+
+The order is real: it is placed in your account if Robinhood accepts it. A spread is several
+legs at one net price, here a call butterfly: buy one 240 call, sell two 250 calls, buy one 260
+call, for a net debit of 3.50. Each leg is a mapping that names its option either by its contract,
+`expiration_date`, `strike` and `option_type`, or by its `option_id`, such as the `id` a lookup
+returned. Every leg also gives `effect` (`"open"` or `"close"`), `action` (`"buy"` or `"sell"`)
+and `ratio_quantity`, the number of contracts per spread, which is required. Any other key,
+such as a misspelled or renamed one, is refused before anything is sent. A net price off the tick Robinhood holds the spread to is refused before any order is sent
+([`order_option_spread`](project:#greenrobin_stocks.Client.order_option_spread)).
+
+```python option-spread-client
+from greenrobin_stocks import Client
+
+EXPIRATION = "2027-01-15"
+
+with Client() as rh:
+    rh.login("username")
+    (body,) = rh.find_tradable_options(
+        "AAPL", expiration_date=EXPIRATION, strike_price="250", option_type="call"
+    )
+    order = rh.order_option_spread(
+        "AAPL",
+        1,
+        "debit",
+        "3.50",
+        spread=[
+            {
+                "expiration_date": EXPIRATION,
+                "strike": "240",
+                "option_type": "call",
+                "effect": "open",
+                "action": "buy",
+                "ratio_quantity": 1,
+            },
+            {"option_id": body.id, "effect": "open", "action": "sell", "ratio_quantity": 2},
+            {
+                "expiration_date": EXPIRATION,
+                "strike": "260",
+                "option_type": "call",
+                "effect": "open",
+                "action": "buy",
+                "ratio_quantity": 1,
+            },
+        ],
+    )
+    print(order.id, order.state)
+```
+
+```python option-spread-async
+import asyncio
+
+from greenrobin_stocks import AsyncClient
+
+EXPIRATION = "2027-01-15"
+
+
+async def main() -> None:
+    async with AsyncClient() as rh:
+        await rh.login("username")
+        (body,) = await rh.find_tradable_options(
+            "AAPL", expiration_date=EXPIRATION, strike_price="250", option_type="call"
+        )
+        order = await rh.order_option_spread(
+            "AAPL",
+            1,
+            "debit",
+            "3.50",
+            spread=[
+                {
+                    "expiration_date": EXPIRATION,
+                    "strike": "240",
+                    "option_type": "call",
+                    "effect": "open",
+                    "action": "buy",
+                    "ratio_quantity": 1,
+                },
+                {"option_id": body.id, "effect": "open", "action": "sell", "ratio_quantity": 2},
+                {
+                    "expiration_date": EXPIRATION,
+                    "strike": "260",
+                    "option_type": "call",
+                    "effect": "open",
+                    "action": "buy",
+                    "ratio_quantity": 1,
+                },
+            ],
+        )
+        print(order.id, order.state)
+
+
+asyncio.run(main())
+```
+
+## Place a crypto limit buy
+
+The order is real: it is placed in your account and buys the coin if it fills. The order goes
+through the API `login` opens, not the official Crypto Trading API, and names the coin by its
+code, such as `"DOGE"`, or by its pair quoted in US dollars, `"DOGE-USD"`. The quantity and the limit price are sent as written, and one off the pair's
+increment is refused, never rounded. The order comes back as a
+[`CryptoOrder`](project:#greenrobin_stocks.CryptoOrder); keep its `id` to look it up or cancel it
+later ([`order_buy_crypto_limit`](project:#greenrobin_stocks.Client.order_buy_crypto_limit)).
+
+```python crypto-order-client
+from greenrobin_stocks import Client
+
+with Client() as rh:
+    rh.login("username")
+    order = rh.order_buy_crypto_limit("DOGE", "100", "0.15")
+    print(order.id, order.state, order.ref_id)
+```
+
+```python crypto-order-async
+import asyncio
+
+from greenrobin_stocks import AsyncClient
+
+
+async def main() -> None:
+    async with AsyncClient() as rh:
+        await rh.login("username")
+        order = await rh.order_buy_crypto_limit("DOGE", "100", "0.15")
+        print(order.id, order.state, order.ref_id)
+
+
+asyncio.run(main())
+```
+
 (raw-crypto-api-requests)=
 
 ## Read an official Crypto Trading API endpoint the library doesn't wrap
@@ -367,6 +552,61 @@ async def main() -> None:
             )
         )
         print((await http.send(request)).json())
+
+
+asyncio.run(main())
+```
+
+## Place an official Crypto Trading API order and find it again
+
+The order is real: it is placed on your account if Robinhood accepts it. The official API's
+order methods need no login, only your API keys. Each order carries a `client_order_id`, and the
+library POSTs it once and never again. When the call raises
+[`CryptoApiOrderSentError`](project:error-handling.md#cryptoapiordersenterror), the order may
+have been placed: before placing it again, look for its `client_order_id` among the orders
+`get_all_crypto_api_orders(symbol=...)` returns for its pair. That read takes no id, so the
+program keeps the orders whose `client_order_id` is the one it sent. Give your own id, drawn
+with `str(uuid.uuid4())`, and keep it: the id is then known even when the call is interrupted
+and raises no such exception
+([`order_crypto_api_limit`](project:#greenrobin_stocks.Client.order_crypto_api_limit)).
+
+```python crypto-api-order-client
+import uuid
+
+from greenrobin_stocks import Client, CryptoApiOrderSentError
+
+with Client() as rh:
+    rh.load_crypto_api_keys()
+    client_order_id = str(uuid.uuid4())
+    try:
+        order = rh.order_crypto_api_limit(
+            "DOGE-USD", "100", "buy", "0.15", client_order_id=client_order_id
+        )
+        print(order.id, order.state)
+    except CryptoApiOrderSentError:
+        orders = rh.get_all_crypto_api_orders(symbol="DOGE-USD")
+        print([order.id for order in orders if order.client_order_id == client_order_id])
+```
+
+```python crypto-api-order-async
+import asyncio
+import uuid
+
+from greenrobin_stocks import AsyncClient, CryptoApiOrderSentError
+
+
+async def main() -> None:
+    async with AsyncClient() as rh:
+        await rh.load_crypto_api_keys()
+        client_order_id = str(uuid.uuid4())
+        try:
+            order = await rh.order_crypto_api_limit(
+                "DOGE-USD", "100", "buy", "0.15", client_order_id=client_order_id
+            )
+            print(order.id, order.state)
+        except CryptoApiOrderSentError:
+            orders = await rh.get_all_crypto_api_orders(symbol="DOGE-USD")
+            print([order.id for order in orders if order.client_order_id == client_order_id])
 
 
 asyncio.run(main())

@@ -58,7 +58,14 @@ def checked(monkeypatch: pytest.MonkeyPatch) -> Counter[tuple[str, str]]:
 
 
 def answer_mixed_spread(http: HttpMock) -> None:
-    """Answer the mixed spread: the contract leg's lookup, the id leg's read, listing, POST."""
+    """Answer the mixed spread: the legs' lookups, the chain, the listing and the POST.
+
+    The chain step reads each of the chain's ``expiration_dates`` by ``check_day``; its record
+    lists another day than the leg's, so the count of the leg's date is the caller's checks alone.
+    """
+    chain = spreads.chain_record()
+    chain["expiration_dates"] = ["2026-01-09"]
+    http.get(spreads.CHAIN_URL, query={}, json=chain)
     spreads.answer_instrument(http)
     spreads.answer_search(http, spreads.STRIKE)
     spreads.answer_by_id(http, spreads.SECOND_ID)

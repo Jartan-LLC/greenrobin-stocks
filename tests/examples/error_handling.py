@@ -27,6 +27,16 @@ PAGE_PATH = "tests/examples/pages/error-handling.md"
 NOT_EXPORTED: Mapping[str, type[BaseException]] = {
     "TypeError": TypeError,
     "ValueError": ValueError,
+    "OSError": OSError,
+    "FileNotFoundError": FileNotFoundError,
+    "PermissionError": PermissionError,
+    "IsADirectoryError": IsADirectoryError,
+    "EOFError": EOFError,
+    "RuntimeError": RuntimeError,
+    "UnicodeEncodeError": UnicodeEncodeError,
+    "AttributeError": AttributeError,
+    "StopIteration": StopIteration,
+    "StopAsyncIteration": StopAsyncIteration,
 }
 """The exceptions the page has an entry for that the package doesn't export."""
 
@@ -64,6 +74,18 @@ def exported_exceptions() -> set[str]:
         if inspect.isclass(exported := getattr(greenrobin_stocks, name))
         and issubclass(exported, BaseException)
     }
+
+
+def section(page: Walk, title: str) -> str:
+    """The lines outside fences under the level-2 heading ``title``, up to the next one, joined."""
+    lines: list[str] = []
+    inside = False
+    for line in page.outside:
+        if line.startswith("## "):
+            inside = line[3:].strip() == title
+        elif inside:
+            lines.append(line)
+    return "\n".join(lines)
 
 
 def stated_bases(page: Walk) -> dict[str, str]:

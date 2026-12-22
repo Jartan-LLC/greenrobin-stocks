@@ -291,11 +291,11 @@ if not result or "access_token" not in result:
 Write:
 
 ```python
-from greenrobin_stocks import RequestFailedError, VerificationTimeoutError
+from greenrobin_stocks import GreenrobinStocksError
 
 try:
     rh.login("<username>", "<password>")
-except (RequestFailedError, VerificationTimeoutError) as error:
+except (GreenrobinStocksError, OSError, EOFError) as error:
     print("login failed:", error)
 print(rh.get_login_state().logged_in)
 ```
@@ -305,13 +305,25 @@ file written:
 
 - `TypeError` when `username`, `password` or `gr_token` isn't a `str` or `None`, or `force_sms`
   isn't a `bool`; the message names the argument, and nothing is sent or changed.
+- `SessionUsernameMismatchError` when, with `store_session` on, the session file records
+  another username than the one given, or none; the file is left as it is.
 - `RequestRefusedError` when Robinhood refuses it; its `status` and `body` hold Robinhood's
   answer.
-- Another `RequestFailedError`, such as `RequestTimeoutError`, when a request of the login fails.
 - `VerificationTimeoutError` when the verification isn't completed in time; its `step` names the
   step that ran out: `"challenge read"`, `"app approval"`, `"verification code"`,
-  `"workflow completion"` or `"re-login"`. It is not a `RequestFailedError`: catch both, or
-  `GreenrobinStocksError` for any of them.
+  `"workflow completion"` or `"re-login"`. It is not a `RequestFailedError`.
+- `UnexpectedResponseError` when Robinhood's answer is one the login can't use.
+- `RetryLaterError` when Robinhood answers a request of the login 429 or 503.
+- Another `RequestFailedError`, such as `RequestTimeoutError`, when another request of the login
+  fails.
+- `OSError` when, with `store_session` on, the session file, its lock file or their directory
+  can't be read, created or locked.
+- `EOFError` when standard input ends while `login` asks for the username, the password or a
+  code, as in a job with nothing on standard input.
+
+`GreenrobinStocksError` catches each of these except `TypeError`, `OSError` and `EOFError`.
+`OSError` and `EOFError` are built-in, so the snippet names them too; a `TypeError` means an
+argument of the wrong type and is left uncaught.
 
 `logout()` sends nothing, keeps the session file, and raises `LoginRequiredError` on a client that
 isn't logged in.
@@ -468,7 +480,7 @@ checked for an empty result.
 | --- | --- |
 | A symbol | `UnknownSymbolError` |
 | An option | `OptionNotFoundError` or `AmbiguousOptionError` |
-| A symbol's option chain, for a symbol without one | `NoTradableChainError` |
+| A symbol's option chain, for a symbol without one | `NoTradableChainError`; the `find_options_by_*` methods give a `NoTradableChain` entry instead |
 | A crypto pair | `UnknownCryptoPairError` |
 | A market | `UnknownMarketError` |
 | A watchlist | `UnknownWatchlistError` or `AmbiguousWatchlistError` |
@@ -848,6 +860,14 @@ except (
   again." in `__notes__`. Read the order back, with `get_stock_order_info`,
   `get_option_order_info` or `get_crypto_order_info`, before cancelling it again. The cancels a
   cancel-all sends carry no note: its `CancelAllError` counts each one that failed.
+- Each stock, option and app crypto order method, `deposit_funds_to_robinhood_account` and
+  `withdraw_funds_to_bank_account` take a keyword-only `ref_id`, a UUID in lower case with
+  hyphens; without one, the library draws one. The exception after which the order may
+  have been placed or the transfer made holds the `ref_id` sent as its `ref_id`, and its note or
+  message now ends "; its ref_id is <ref_id>". Look the order or transfer up by that `ref_id`
+  before sending it again: `find_stock_orders(ref_id=...)`, the `ref_id` of each `OptionOrder`,
+  `CryptoOrder` or `BankTransfer` read. Whether Robinhood deduplicates a resent or reused
+  `ref_id` is unknown, so don't rely on it.
 
 ### Pass gtc to keep an order open after the close
 
@@ -925,9 +945,12 @@ except ValueError as error:
     print("price refused:", error)
 ```
 
-A spread's net price below $3.00 must also be a multiple of the coarsest tick its legs give at that
-price, where 3.4.0 sent any net price; one off it raises `ValueError` after the legs' option
-lookups, and no order is sent. At or above $3.00 only whole cents is checked.
+A spread's net price below $3.00 must also be a multiple of the multi-leg tick
+(`min_ticks_multileg`) of each chain its legs sit on, not of its legs' ticks, or whole cents where
+no chain gives one, where 3.4.0 sent any net price; one off it raises `ValueError` after the
+chains are read, and no order is sent. At or above $3.00 it must be a multiple of the multi-leg
+tick (`min_ticks_multileg`) of each chain its legs sit on, or whole cents where no chain gives
+one; one off it raises `ValueError` after the chains are read, and no order is sent.
 
 ### Use market_hours for stock orders outside regular hours
 
@@ -1130,8 +1153,8 @@ rh.order_option_debit_spread("AAPL", 1, "3.10", spread=legs)
 `get_option_market_data` returns a flat list of `OptionQuote`, instead of a list of lists, and
 `get_option_market_data_by_id` one `OptionQuote`. The `find_options_*` methods return a
 `QuotedOption` for each option found, with `.option` (the `OptionInstrument`), `.quote` (its
-`OptionQuote`, or `None`) and `.raw`, and an `UnknownSymbol` in the place of a ticker Robinhood
-doesn't know.
+`OptionQuote`, or `None`) and `.raw`, an `UnknownSymbol` in the place of a ticker Robinhood
+doesn't know, and a `NoTradableChain` in the place of a ticker with no tradable option chain.
 
 Find:
 

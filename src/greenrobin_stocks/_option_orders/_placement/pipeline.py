@@ -4,16 +4,19 @@ Both pipelines, ``place_single_leg`` here and the spreads' ``place_spread``, cal
 steps: :func:`find_option` finds an order's or leg's option and applies the opening rule
 (:func:`check_opening`) to an opening one, and :func:`place_order` reads the account, writes
 the body and sends it. The tick steps are ``ticks``': ``check_tick`` on a single leg's found
-option, ``check_spread_tick`` on a spread's legs. A single-leg placement sends, in this order,
+option, ``check_multileg_tick`` on a spread's chains. A single-leg placement sends, in this order,
 the lookup's reads, the account read and one POST, and nothing else. An opening order on an
 option that isn't active and tradable, or a price off the found option's tick, stops it after
 the lookup, with no account read and no POST. Any exception raised after the POST may follow an
 order Robinhood accepted; the order methods' docstrings and ``_request.entries``'
-``PLACED_OUTCOME`` say what a caller does then. The send step posts with
-``post_noting_outcome``, so a failure of the POST that ``noting_outcome`` notes carries
-``PLACED_OUTCOME`` as its note. It reads the reply with history's ``order_of_reply``, which
-raises a reply that holds no order with an id as ``UnexpectedResponseError``, a
-``RequestFailedError``, so that advice applies to it too.
+``PLACED_OUTCOME`` say what a caller does then.
+
+The body carries the ``ref_id`` the method resolved with ``check_ref_id`` before any request; no
+stage draws another. The send step posts with ``post_with_ref_id``, so a failure of the POST that
+``noting_outcome`` notes carries ``PLACED_OUTCOME`` naming that ``ref_id`` as its note, and holds
+it as ``ref_id``. It reads the reply with history's ``order_of_reply``, which raises a reply that
+holds no order with an id as ``UnexpectedResponseError``, a ``RequestFailedError``, ending its
+message with the same outcome and holding the same ``ref_id``, so that advice applies to it too.
 """
 
 from collections.abc import Sequence
@@ -43,7 +46,7 @@ from greenrobin_stocks._options import (
     option_for_order_by_id,
 )
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue
-from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_noting_outcome
+from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_with_ref_id
 
 
 def find_option(
@@ -123,6 +126,7 @@ def place_order(  # noqa: PLR0913 -- the account asked for, then one argument pe
     quantity: Decimal,
     price: Decimal | None,
     stop_price: Decimal | None = None,
+    ref_id: str,
 ) -> Routine[OptionOrder]:
     """Read the account, write the body and send it: the last step of every option order.
 
@@ -138,6 +142,7 @@ def place_order(  # noqa: PLR0913 -- the account asked for, then one argument pe
         quantity: The checked number of contracts or spreads.
         price: The limit or net price; ``None`` for a market order.
         stop_price: The stop price of a stop-limit order.
+        ref_id: The order's ``ref_id``, already checked, which the body carries.
 
     Returns:
         The order Robinhood sends back, with ``.raw``.
@@ -149,9 +154,10 @@ def place_order(  # noqa: PLR0913 -- the account asked for, then one argument pe
             and marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results, or links
             off Robinhood's hosts; no order is sent. After the POST, the reply holds no order with
-            an id, and the order may have been placed.
+            an id, and the order may have been placed; it holds ``ref_id`` as its ``ref_id``.
         UnreadableFieldError: The account read can't be read; no order is sent.
-        RequestFailedError: A request failed.
+        RequestFailedError: A request failed. A failure of the POST that ``noting_outcome``
+            notes holds ``ref_id`` as its ``ref_id``.
     """
     account = yield from resolve_account(state, account_number)
     body = build_order_body(
@@ -164,13 +170,14 @@ def place_order(  # noqa: PLR0913 -- the account asked for, then one argument pe
         quantity=quantity,
         price=price,
         stop_price=stop_price,
+        ref_id=ref_id,
     )
     number = None if account_number is None else account.number
-    return (yield from send_option_order(state, body, account_number=number))
+    return (yield from send_option_order(state, body, account_number=number, ref_id=ref_id))
 
 
 def send_option_order(
-    state: ClientState, body: dict[str, JSONValue], *, account_number: str | None
+    state: ClientState, body: dict[str, JSONValue], *, account_number: str | None, ref_id: str
 ) -> Routine[OptionOrder]:
     """POST one option order, resent only after a 401, and read Robinhood's reply.
 
@@ -180,6 +187,7 @@ def send_option_order(
         account_number: The number of the listing entry the caller's account number
             matched, in the listing's spelling, sent as ``account_numbers`` in the query;
             ``None`` sends no query.
+        ref_id: The ``ref_id`` ``body`` carries.
 
     Returns:
         The order Robinhood sends back, with ``.raw``.
@@ -187,24 +195,38 @@ def send_option_order(
     Raises:
         UnexpectedResponseError: The success reply has no body, isn't a JSON object, holds a
             value a field can't read, or has no order id. Robinhood may have placed the
-            order, and ``body`` holds the reply. It is a ``RequestFailedError``, as every
+            order: its message ends with that outcome, its ``ref_id`` is ``ref_id``, and
+            ``body`` holds the reply. It is a ``RequestFailedError``, as every
             ``UnexpectedResponseError`` is.
         RequestFailedError: The POST failed; only a 401 resends it. A failure that
-            ``noting_outcome`` notes carries ``PLACED_OUTCOME`` as its note.
+            ``noting_outcome`` notes carries ``PLACED_OUTCOME`` naming ``ref_id`` as its note,
+            and ``ref_id`` as its ``ref_id``.
     """
     params = None if account_number is None else {"account_numbers": account_number}
-    answer = yield from post_noting_outcome(
-        state, OPTION_ORDERS_URL, params=params, json=body, outcome=PLACED_OUTCOME
+    return (
+        yield from post_with_ref_id(
+            state,
+            OPTION_ORDERS_URL,
+            params=params,
+            json=body,
+            ref_id=ref_id,
+            outcome=PLACED_OUTCOME,
+            reader=lambda answer, outcome: order_of_reply(
+                answer, url=OPTION_ORDERS_URL, outcome=outcome
+            ),
+        )
     )
-    return order_of_reply(answer, url=OPTION_ORDERS_URL, outcome=PLACED_OUTCOME)
 
 
-def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionOrder]:
+def place_single_leg(
+    state: ClientState, spec: SingleLegSpec, *, ref_id: str
+) -> Routine[OptionOrder]:
     """Place one checked single-leg order: lookup, opening rule, ticks, account, one POST.
 
     Args:
         state: The client's state.
         spec: The checked order.
+        ref_id: The order's ``ref_id``, already checked, which its one POST carries.
 
     Returns:
         The order Robinhood sends back, with ``.raw``.
@@ -247,5 +269,6 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
             quantity=spec.quantity,
             price=None if prices.limit is None else prices.limit.value,
             stop_price=None if prices.stop is None else prices.stop.value,
+            ref_id=ref_id,
         )
     )

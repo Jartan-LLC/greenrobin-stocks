@@ -87,16 +87,27 @@ session file written:
 - `TypeError` when `username`, `password` or `gr_token` isn't a `str` or `None`, or
   `force_sms` isn't a `bool`; the message names the argument. It is raised before anything
   else, so the client's login and the session file are as they were.
+- `SessionUsernameMismatchError` when, with `store_session` on, the session file records
+  another username than the one given, or none, such as a file `login_with_tokens` wrote; the
+  file is left as it is.
+  [Its entry](project:error-handling.md#sessionusernamemismatcherror) says what to do.
 - `RequestRefusedError` when Robinhood refuses the login, such as for a wrong password; its
   `status` and `body` hold Robinhood's answer.
 - `VerificationTimeoutError` when the verification isn't completed in time; its `step` names
   the step that ran out: `"challenge read"`, `"app approval"`, `"verification code"`,
   `"workflow completion"` or `"re-login"`.
+- `UnexpectedResponseError` when Robinhood's answer is one the login can't use.
+- `RetryLaterError` when Robinhood answers a request of the login 429 or 503.
 - Another `RequestFailedError`, such as `RequestTimeoutError` or `ConnectionFailedError`, when
-  a request of the login fails; `UnexpectedResponseError` when Robinhood's answer is one the
-  login can't use.
+  another request of the login fails.
+- `OSError` when, with `store_session` on, the session file, its lock file or their directory
+  can't be read, created or locked; it is raised before Robinhood issues or rotates any token, as
+  [When the file can't be used](#when-the-file-cant-be-used) says.
 - `EOFError` when standard input ends while `login` asks for the username, the password or a
   code, as it does at once in a job with nothing on standard input.
+
+`OSError` and `EOFError` are built-in and don't derive from `GreenrobinStocksError`;
+[Built-in exceptions](project:error-handling.md#built-in-exceptions) describes them.
 
 Every login whose arguments have the right types first ends the client's current login, so a
 client that was logged in is logged out when a new login fails.

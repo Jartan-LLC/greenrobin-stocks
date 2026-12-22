@@ -7,10 +7,11 @@ only when the two are equal, since the band is then unknown; a tick absent, zero
 negative counts as absent. Where no tick applies, the price needs only whole cents, which
 ``checks.check_price`` checks before any request.
 
-A single leg's price is checked on its option's tick (:func:`check_tick`). A spread's net price
-below :data:`SPREAD_TICK_CUTOFF` is checked on the coarsest tick its legs give at that price
-(:func:`check_spread_tick`); at or above it nothing more is checked, since which tick Robinhood
-holds such a net price to is unconfirmed.
+A single leg's price is checked on its option's tick (:func:`check_tick`). A spread's net price,
+at any price, is checked on the ``min_ticks_multileg`` tick of each chain its legs sit on
+(:func:`check_multileg_tick`), not on its legs' ticks: Robinhood holds a net price to that tick
+both below and at or above 3.00, as live checks confirmed (a spread on the multi-leg tick and off
+its legs' tick was accepted below 3.00, one off the multi-leg tick refused at or above 3.00).
 
 ``is_multiple`` is the order areas' shared function; ``_orders.increments`` states its
 exactness rules. Each argument is a finite ``Decimal``: the price is the one
@@ -20,21 +21,16 @@ finite numbers. A comparison of two finite values reads no context.
 
 from collections.abc import Iterable
 from decimal import Decimal
-from typing import Final
 
 from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._options import OptionTickSchedule
 from greenrobin_stocks._orders.increments import is_multiple
 
 __all__ = [
-    "SPREAD_TICK_CUTOFF",
     "band_tick",
-    "check_spread_tick",
+    "check_multileg_tick",
     "check_tick",
 ]
-
-SPREAD_TICK_CUTOFF: Final = Decimal("3.00")
-"""The net price below which a spread is held to its legs' ticks."""
 
 
 def band_tick(
@@ -99,46 +95,41 @@ def check_tick(price: Decimal, name: str, ticks: OptionTickSchedule | None) -> N
     raise ValueError(msg)
 
 
-def check_spread_tick(price: Decimal, ticks: Iterable[OptionTickSchedule | None]) -> None:
-    """Refuse a net price below 3.00 that isn't a multiple of the coarsest tick its legs give.
+def check_multileg_tick(price: Decimal, schedules: Iterable[OptionTickSchedule | None]) -> None:
+    """Refuse a net price off the multi-leg tick of a chain its legs sit on.
 
-    Each leg's tick is the one :func:`band_tick` gives for the net price from that leg's
-    ``min_ticks``; the largest of them is the spread's tick. A leg that gives none is left out,
-    and with no leg giving one the price needs only the whole cents ``checks.check_price``
-    checked. A net price at or above :data:`SPREAD_TICK_CUTOFF` is not checked here.
+    Each schedule is one chain's ``min_ticks_multileg``, and its tick is the one
+    :func:`band_tick` gives for the net price. The price must be a multiple of every such tick,
+    whatever the price. A chain that gives none is left out, and with no chain giving one the
+    price needs only the whole cents ``checks.check_price`` checked.
 
     Example:
         >>> from greenrobin_stocks._models.base import build
-        >>> spx = build(
+        >>> spxw = build(
         ...     OptionTickSchedule,
-        ...     {"below_tick": "0.05", "above_tick": "0.10", "cutoff_price": "3.00"},
+        ...     {"below_tick": "0.05", "above_tick": "0.05", "cutoff_price": "0.00"},
         ... )
-        >>> check_spread_tick(Decimal("1.05"), [spx, spx])
-        >>> check_spread_tick(Decimal("1.03"), [spx, None])
+        >>> check_multileg_tick(Decimal("3.05"), [spxw])
+        >>> check_multileg_tick(Decimal("1.03"), [spxw, None])
         Traceback (most recent call last):
         ...
-        ValueError: price is 1.03, not a multiple of the legs' coarsest tick 0.05 for net prices below 3.00
+        ValueError: price is 1.03, not a multiple of the chain's multi-leg tick 0.05
 
     Args:
         price: The spread's checked net price.
-        ticks: Each leg's found option's ``min_ticks``, or ``None``.
+        schedules: Each used chain's ``min_ticks_multileg``, or ``None``.
 
     Raises:
-        ValueError: The net price is below 3.00 and off the legs' coarsest tick; the message
-            names ``price``, its value and the tick.
+        ValueError: The net price is off a chain's multi-leg tick; the message names ``price``,
+            its value and the largest tick it is off.
     """
-    if price >= SPREAD_TICK_CUTOFF:
-        return
-    chosen = [band_tick(price, leg) for leg in ticks]
-    leg_ticks = [found[0] for found in chosen if found is not None]
-    if not leg_ticks:
-        return
-    tick = max(leg_ticks)
-    if is_multiple(price, tick):
+    chosen = [band_tick(price, schedule) for schedule in schedules]
+    off = [found[0] for found in chosen if found is not None and not is_multiple(price, found[0])]
+    if not off:
         return
     msg = (
-        f"price is {plain_decimal(price)}, not a multiple of the legs' coarsest tick "
-        f"{plain_decimal(tick)} for net prices below {plain_decimal(SPREAD_TICK_CUTOFF)}"
+        f"price is {plain_decimal(price)}, not a multiple of the chain's multi-leg tick "
+        f"{plain_decimal(max(off))}"
     )
     raise ValueError(msg)
 

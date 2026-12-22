@@ -74,9 +74,10 @@ multiplier makes the spread cost more and refuses it. The one pick, and one of t
 allowed above :data:`COST_CAP`."""
 
 OFF_TICK_COST_CAP: Final = OFF_TICK_HELD_PRICE * OPTION_MULTIPLIER
-"""The most, in dollars, the SPX spread at ``OFF_TICK_PRICE`` may cost at its send: the price it
-may be re-priced to, ``OFF_TICK_HELD_PRICE``, times ``OPTION_MULTIPLIER``. It sends on the legs
-:func:`schedule_pair` picks; the other order allowed above :data:`COST_CAP`."""
+"""The most, in dollars, the SPX spread at ``OFF_TICK_PRICE`` would cost were it sent: the price
+it would be re-priced to, ``OFF_TICK_HELD_PRICE``, times ``OPTION_MULTIPLIER``. The library
+refuses it before sending, and the step still checks this figure, on the legs
+:func:`schedule_pair` picks; the other step allowed above :data:`COST_CAP`."""
 
 OUT_OF_THE_MONEY_DELTA: Final = Decimal("0.5")
 """A call is out of the money when its delta is below this."""

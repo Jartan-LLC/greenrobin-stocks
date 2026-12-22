@@ -3,23 +3,24 @@
 A placement sends, in this order and nothing else: the account listing's pages, one instrument GET,
 one quotes GET, and one POST to ``ORDERS_URL``. The tick check runs after the instrument read and
 before the quote read. Nothing is caught: each provider's and the request path's exceptions reach
-the caller as raised, and a POST Robinhood refuses or that fails raises after that one POST. The
-POST goes through ``post_noting_outcome``, so a failure of it that ``noting_outcome`` notes carries
-a note that the order may have been placed. A success reply to the POST is read with
+the caller as raised, and a POST Robinhood refuses or that fails raises after that one POST.
+
+The body carries the ``ref_id`` the method resolved with ``check_ref_id`` before any request; no
+stage draws another. The POST goes through ``post_with_ref_id``, so a failure of it that
+``noting_outcome`` notes carries a note that the order may have been placed, naming that
+``ref_id``, and holds it as ``ref_id``. A success reply to the POST is read with
 ``order_of_reply``: one that holds no order with an id raises ``UnexpectedResponseError``, since the
-order may have been placed.
+order may have been placed, with the same outcome ending its message and the same ``ref_id``.
 
 The tax-lot sell calls :func:`prepare_order` for the matching sell's body, extends
 it, and sends it with :func:`send_order`.
 """
 
-import uuid
-
 from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import instrument_for_symbol, quote_for_symbol
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue
-from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_noting_outcome
+from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_with_ref_id
 from greenrobin_stocks._stock_orders._history import ORDERS_URL, StockOrder, order_of_reply
 from greenrobin_stocks._stock_orders._placement.bodies import (
     ORDER_FORM_VERSION,
@@ -39,6 +40,7 @@ def prepare_order(
     spec: OrderSpec,
     account_number: str | None,
     *,
+    ref_id: str,
     order_form_version: int = ORDER_FORM_VERSION,
 ) -> Routine[dict[str, JSONValue]]:
     """Read what an order needs and build its body, sending no order.
@@ -47,6 +49,7 @@ def prepare_order(
         state: The client's state.
         spec: The checked order.
         account_number: The account to act on, or ``None`` for the default account.
+        ref_id: The order's ``ref_id``, already checked, which the body carries.
         order_form_version: The ``order_form_version`` the body sends, unless the order is
             a trailing stop or a by-dollar order.
 
@@ -88,31 +91,44 @@ def prepare_order(
         quote=quote,
         now=state.clock.now(),
     )
-    return build_body(spec, reads, ref_id=str(uuid.uuid4()), order_form_version=order_form_version)
+    return build_body(spec, reads, ref_id=ref_id, order_form_version=order_form_version)
 
 
-def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockOrder]:
+def send_order(
+    state: ClientState, body: dict[str, JSONValue], *, ref_id: str
+) -> Routine[StockOrder]:
     """Send one order body with one POST and read Robinhood's answer.
 
     Args:
         state: The client's state.
         body: The body to send.
+        ref_id: The ``ref_id`` ``body`` carries.
 
     Returns:
         The order Robinhood answered with.
 
     Raises:
         RequestFailedError: Robinhood refused the order or the POST failed. A failure that
-            ``noting_outcome`` notes carries ``PLACED_OUTCOME`` as its note.
+            ``noting_outcome`` notes carries ``PLACED_OUTCOME`` naming ``ref_id`` as its note,
+            and ``ref_id`` as its ``ref_id``.
         UnexpectedResponseError: The success reply can't be read as an order with an id.
-            Robinhood may have placed the order, and ``body`` holds the reply.
+            Robinhood may have placed the order: its message ends with that outcome, its
+            ``ref_id`` is ``ref_id``, and ``body`` holds the reply.
     """
-    answer = yield from post_noting_outcome(state, ORDERS_URL, json=body, outcome=PLACED_OUTCOME)
-    return order_of_reply(answer, url=ORDERS_URL, outcome=PLACED_OUTCOME)
+    return (
+        yield from post_with_ref_id(
+            state,
+            ORDERS_URL,
+            json=body,
+            ref_id=ref_id,
+            outcome=PLACED_OUTCOME,
+            reader=lambda answer, outcome: order_of_reply(answer, url=ORDERS_URL, outcome=outcome),
+        )
+    )
 
 
 def place_order(
-    state: ClientState, spec: OrderSpec, account_number: str | None
+    state: ClientState, spec: OrderSpec, account_number: str | None, *, ref_id: str
 ) -> Routine[StockOrder]:
     """Place one checked order: :func:`prepare_order`, then :func:`send_order`.
 
@@ -120,9 +136,10 @@ def place_order(
         state: The client's state.
         spec: The checked order.
         account_number: The account to act on, or ``None`` for the default account.
+        ref_id: The order's ``ref_id``, already checked.
 
     Returns:
         The order Robinhood answered with.
     """
-    body = yield from prepare_order(state, spec, account_number)
-    return (yield from send_order(state, body))
+    body = yield from prepare_order(state, spec, account_number, ref_id=ref_id)
+    return (yield from send_order(state, body, ref_id=ref_id))

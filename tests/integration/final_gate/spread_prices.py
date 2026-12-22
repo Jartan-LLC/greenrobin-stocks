@@ -50,15 +50,15 @@ SCHEDULE_HELD_PRICE: Final = (SCHEDULE_PRICE / SCHEDULE_LEGS_TICK).to_integral_v
 legs' tick."""
 
 OFF_TICK_PRICE: Final = Decimal("3.03")
-"""The net price of the spread that asks whether Robinhood holds a net price to a tick: on SPX at
-$3.00 and above, where the library checks only whole cents, off the legs' ten-cent tick and the
-chain's five-cent multi-leg tick."""
+"""The net price of the spread the library is expected to refuse before sending: on SPX at $3.00
+and above, where the library holds a net price to the chain's multi-leg tick, off the legs'
+ten-cent tick and the chain's five-cent multi-leg tick."""
 
 OFF_TICK_HELD_PRICE: Final = (OFF_TICK_PRICE / SCHEDULE_LEGS_TICK).to_integral_value(
     ROUND_CEILING
 ) * SCHEDULE_LEGS_TICK
-"""The most the spread at ``OFF_TICK_PRICE`` may rest at: Robinhood may re-price it up to its
-legs' tick."""
+"""The most the spread at ``OFF_TICK_PRICE`` would rest at were it sent: Robinhood may re-price
+a spread up to its legs' tick."""
 
 LEG_MOVE_FLOOR: Final = Decimal("0.01")
 """The least :func:`adverse_spread_quote` moves a leg's quote: a cent, for a leg whose bid
@@ -215,23 +215,30 @@ class SpreadTicks:
 
 
 def ticked_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
-    """Choose a debit spread's far net price when every schedule gives a tick at it.
+    """Choose a debit spread's far net price, floored to the largest tick its schedules give.
 
-    Robinhood may re-price a net price to a tick, and :func:`most_spread` counts that only at a
-    price each schedule gives a tick at, so a price no tick covers is refused rather than sent.
+    The library refuses a net price off its chains' multi-leg tick before sending it, so the
+    price sits on the coarser of that tick and the legs' ticks. Robinhood may re-price a net
+    price to a tick, and :func:`most_spread` counts that only at a price each schedule gives a
+    tick at, so a price no tick covers is refused rather than sent.
 
     Args:
         quote: The spread's own market, from :func:`spread_quote`.
         ticks: The spread's tick schedules.
 
     Returns:
-        :func:`spread_price`'s price or refusal; :data:`NO_QUOTE` when a schedule gives no tick
-        at that price.
+        :func:`spread_price`'s price floored to the largest tick the schedules give at it;
+        that function's refusal; :data:`NO_QUOTE` when a schedule gives no tick at that price;
+        :data:`TOO_NEAR` when the floored price isn't above zero.
     """
-    price = spread_price(quote)
-    if isinstance(price, str):
-        return price
-    return price if ticks.at(price) is not None else NO_QUOTE
+    highest = spread_price(quote)
+    if isinstance(highest, str):
+        return highest
+    found = ticks.at(highest)
+    if found is None:
+        return NO_QUOTE
+    price = on_step(highest, found.largest, up=False)
+    return price if price > 0 else TOO_NEAR
 
 
 def off_tick_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
@@ -268,9 +275,9 @@ def off_tick_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
 def off_tick_step_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
     """Give :data:`OFF_TICK_PRICE` as a debit spread's net price when it asks its question.
 
-    Whether Robinhood takes the price, re-prices it or refuses it tells whether it holds a
-    spread's net price to a tick at all, so the price must be off every tick. Below 3.00 the
-    library refuses such a price before sending it; at 3.00 and above it checks only whole cents.
+    The library refuses a net price off every tick before sending it, at 3.00 and above for the
+    chain's multi-leg tick, so the step's price must be off every tick for that refusal to be
+    its answer.
 
     Args:
         quote: The spread's own market, from :func:`spread_quote`.

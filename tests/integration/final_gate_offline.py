@@ -394,6 +394,9 @@ FINAL_GATE_SPREAD_KEYS = frozenset(
     }
 )
 """The spread orders, each read through its hold before its cancel."""
+FINAL_GATE_REFUSED_KEYS = frozenset({"SPX debit spread off the tick"})
+"""The spread steps the library refuses before sending, as the run expects: each places no order,
+so no answer of its key is ever read."""
 FINAL_GATE_HOLD_READS = HOLD_SECONDS // POLL_SECONDS
 """The re-reads of a resting spread's hold, before its cancel's own re-read."""
 FINAL_GATE_TRIP_KEYS = (

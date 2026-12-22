@@ -23,7 +23,7 @@ from tests.harness import FakeClock
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.run import Ended, run_ended
 from tests.integration.final_gate.selection import selecting
-from tests.integration.final_gate.spreads import HOLD_SECONDS
+from tests.integration.final_gate.spreads import HOLD_SECONDS, LIBRARY_REFUSED
 from tests.integration.final_gate.steps import POLL_SECONDS, GateSection
 from tests.integration.final_gate_offline import (
     FINAL_GATE_GATE_NUMBER,
@@ -33,7 +33,6 @@ from tests.integration.final_gate_offline import (
     FinalGateScenarioFactory,
     final_gate_order_key,
     placed,
-    refusal,
     with_gate,
 )
 
@@ -49,7 +48,8 @@ CONTROL = "SPX debit spread on the tick"
 OFF_TICK = "SPX debit spread off the tick"
 XSP_SPREAD = "XSP debit spread"
 SCHEDULE = "SPX debit spread at $3.05"
-SPREADS = (CONTROL, OFF_TICK, XSP_SPREAD, SCHEDULE)
+SENT_SPREADS = (CONTROL, XSP_SPREAD, SCHEDULE)
+"""The spreads a default run sends: the library refuses the off-tick one before any POST."""
 SCREENS_BEFORE_OFF_TICK = 6
 """The approval screens an option-orders run shows before the off-tick spread's: the equity
 option's, the four single-leg XSP orders' and the control's."""
@@ -206,8 +206,10 @@ def start(  # noqa: PLR0913 -- the fixtures, the plant and the run's choices
     return Ran(setup, ended.code, ended, plant)
 
 
-OFF_TICK_CANCEL = cancel_of(FINAL_GATE_ORDER_IDS[OFF_TICK])
-"""A trigger on the off-tick spread's cancel."""
+CONTROL_CANCEL = cancel_of(FINAL_GATE_ORDER_IDS[CONTROL])
+"""A trigger on the on-tick control's cancel: the off-tick spread's cash check comes next."""
+XSP_SPREAD_CANCEL = cancel_of(FINAL_GATE_ORDER_IDS[XSP_SPREAD])
+"""A trigger on the XSP spread's cancel: the spread at $3.05, the next buy, comes next."""
 
 
 def test_a_buy_after_a_cancelled_order_waits_until_held_cash_falls_back(
@@ -216,21 +218,21 @@ def test_a_buy_after_a_cancelled_order_waits_until_held_cash_falls_back(
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # GIVEN the off-tick spread's $310 still held at the first two listing reads after its
-    # cancel, and released from the third on
-    plant = Holding(OFF_TICK_CANCEL, [HELD, HELD, RELEASED])
+    # GIVEN the XSP spread's $310 still held at the first two listing reads after its cancel,
+    # and released from the third on
+    plant = Holding(XSP_SPREAD_CANCEL, [HELD, HELD, RELEASED])
 
-    # WHEN the XSP spread, the next buy, is reached
+    # WHEN the spread at $3.05, the next buy, is reached
     ran = start(final_gate_setup, final_gate_scenario, http, monkeypatch, plant)
 
     # THEN it says it waits, re-reads two polls apart until the hold falls back, then is sent
     # and rests
-    assert ran.at(WAIT_LINE) < ran.at(f"step: {XSP_SPREAD}")
-    before_post = ran.reads_after(OFF_TICK)
+    assert ran.at(WAIT_LINE) < ran.at(f"step: {SCHEDULE}")
+    before_post = ran.reads_after(XSP_SPREAD)
     assert [read.held for read in before_post] == [HELD, HELD, RELEASED, RELEASED]
     assert before_post[2].at - before_post[0].at == 2 * POLL_SECONDS
-    assert len(placed(http, XSP_SPREAD)) == 1
-    assert ran.outcome(XSP_SPREAD) == RESTED
+    assert len(placed(http, SCHEDULE)) == 1
+    assert ran.outcome(SCHEDULE) == RESTED
     assert NOT_BACK_LINE not in ran.lines
     assert ran.code == 0
 
@@ -241,19 +243,19 @@ def test_the_bound_passed_writes_the_line_and_the_step_goes_on(
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # GIVEN the off-tick spread's $310 held from its cancel on, never released
-    plant = Holding(OFF_TICK_CANCEL, [HELD])
+    # GIVEN the XSP spread's $310 held from its cancel on, never released
+    plant = Holding(XSP_SPREAD_CANCEL, [HELD])
 
     ran = start(final_gate_setup, final_gate_scenario, http, monkeypatch, plant)
 
-    # THEN the XSP spread waits at most 60 seconds over at most 30 re-reads, says the hold
+    # THEN the spread at $3.05 waits at most 60 seconds over at most 30 re-reads, says the hold
     # isn't back, then takes its checks, its screen and its POST, and rests
-    assert ran.at(WAIT_LINE) < ran.at(NOT_BACK_LINE) < ran.at(f"step: {XSP_SPREAD}")
-    first, *rereads, _placement = ran.reads_after(OFF_TICK)
+    assert ran.at(WAIT_LINE) < ran.at(NOT_BACK_LINE) < ran.at(f"step: {SCHEDULE}")
+    first, *rereads, _placement = ran.reads_after(XSP_SPREAD)
     assert 1 <= len(rereads) <= 30
     assert rereads[-1].at - first.at <= 60
-    assert len(placed(http, XSP_SPREAD)) == 1
-    assert ran.outcome(XSP_SPREAD) == RESTED
+    assert len(placed(http, SCHEDULE)) == 1
+    assert ran.outcome(SCHEDULE) == RESTED
     assert not any(line.endswith(CASH_SHORT) for line in ran.outside)
     assert ran.code == 0
 
@@ -264,17 +266,17 @@ def test_a_short_account_at_the_bound_still_skips_as_settled_cash_short(
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # GIVEN, from the off-tick spread's cancel on, $310 held and never released, and cash
-    # showing the hold: $2.00 settled, the scenario's $12.04 unsettled kept
-    plant = Holding(OFF_TICK_CANCEL, [HELD], cash="14.04")
+    # GIVEN, from the XSP spread's cancel on, $310 held and never released, and cash showing
+    # the hold: $2.00 settled, the scenario's $12.04 unsettled kept
+    plant = Holding(XSP_SPREAD_CANCEL, [HELD], cash="14.04")
 
     ran = start(final_gate_setup, final_gate_scenario, http, monkeypatch, plant)
 
-    # THEN the XSP spread, whose debit is more than $2.00, waits out the bound, then is
+    # THEN the spread at $3.05, whose debit is more than $2.00, waits out the bound, then is
     # skipped on its cash check with no screen
-    assert ran.at(WAIT_LINE) < ran.at(NOT_BACK_LINE) < ran.at(f"{XSP_SPREAD}: {CASH_SHORT}")
-    assert not ran.screened(XSP_SPREAD)
-    assert placed(http, XSP_SPREAD) == []
+    assert ran.at(WAIT_LINE) < ran.at(NOT_BACK_LINE) < ran.at(f"{SCHEDULE}: {CASH_SHORT}")
+    assert not ran.screened(SCHEDULE)
+    assert placed(http, SCHEDULE) == []
 
 
 def test_a_failed_read_during_the_wait_skips_the_step_as_not_read(
@@ -283,20 +285,20 @@ def test_a_failed_read_during_the_wait_skips_the_step_as_not_read(
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # GIVEN $310 held from the off-tick spread's cancel on, and a 500 at the second listing
-    # read after it, the wait's first re-read
-    plant = Holding(OFF_TICK_CANCEL, [HELD], failing=2)
+    # GIVEN $310 held from the XSP spread's cancel on, and a 500 at the second listing read
+    # after it, the wait's first re-read
+    plant = Holding(XSP_SPREAD_CANCEL, [HELD], failing=2)
 
     ran = start(final_gate_setup, final_gate_scenario, http, monkeypatch, plant)
 
-    # THEN the XSP spread is skipped as its gate account read failed, with nothing sent
-    assert ran.at(WAIT_LINE) < ran.at(f"{XSP_SPREAD}: {ran.outcome(XSP_SPREAD)}")
-    outcome = ran.outcome(XSP_SPREAD)
+    # THEN the spread at $3.05 is skipped as its gate account read failed, with nothing sent
+    assert ran.at(WAIT_LINE) < ran.at(f"{SCHEDULE}: {ran.outcome(SCHEDULE)}")
+    outcome = ran.outcome(SCHEDULE)
     assert outcome is not None
     assert outcome.startswith("skipped, gate account not read, ")
     assert "status 500" in outcome
-    assert not ran.screened(XSP_SPREAD)
-    assert placed(http, XSP_SPREAD) == []
+    assert not ran.screened(SCHEDULE)
+    assert placed(http, SCHEDULE) == []
 
 
 def test_a_failed_first_read_keeps_the_record_for_the_next_buy(
@@ -305,20 +307,19 @@ def test_a_failed_first_read_keeps_the_record_for_the_next_buy(
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # GIVEN a 500 at the first listing read after the off-tick spread's cancel, the XSP
-    # spread's cash check, then $310 held at the second read and released from the third
-    plant = Holding(OFF_TICK_CANCEL, [HELD, HELD, RELEASED], failing=1)
+    # GIVEN a 500 at the first listing read after the control's cancel, the off-tick spread's
+    # cash check, then $310 held at the second read and released from the third
+    plant = Holding(CONTROL_CANCEL, [HELD, HELD, RELEASED], failing=1)
 
     ran = start(final_gate_setup, final_gate_scenario, http, monkeypatch, plant)
 
-    # THEN the XSP spread is skipped as short with no screen, and the spread at $3.05, the next
-    # buy, still waits for the off-tick spread's hold before it is sent
-    assert ran.outcome(XSP_SPREAD) == CASH_SHORT
-    assert not ran.screened(XSP_SPREAD)
-    assert placed(http, XSP_SPREAD) == []
-    assert ran.at(f"{XSP_SPREAD}: {CASH_SHORT}") < ran.at(WAIT_LINE) < ran.at(f"step: {SCHEDULE}")
-    assert len(placed(http, SCHEDULE)) == 1
-    assert ran.outcome(SCHEDULE) == RESTED
+    # THEN the off-tick spread is skipped as short with no screen, and the XSP spread, the next
+    # buy, still waits for the control's hold before it is sent
+    assert ran.outcome(OFF_TICK) == CASH_SHORT
+    assert not ran.screened(OFF_TICK)
+    assert ran.at(f"{OFF_TICK}: {CASH_SHORT}") < ran.at(WAIT_LINE) < ran.at(f"step: {XSP_SPREAD}")
+    assert len(placed(http, XSP_SPREAD)) == 1
+    assert ran.outcome(XSP_SPREAD) == RESTED
 
 
 def listing_reads_between_posts(http: HttpMock) -> list[int]:
@@ -356,11 +357,15 @@ def test_no_record_means_no_extra_read_and_no_line(
     )
 
     # THEN no buy waits: each order step reads the listing twice, at its cash check and at its
-    # placement, and the clock moves only through each spread's hold
+    # placement, the off-tick spread, which the library refuses before its placement read,
+    # once between the control's POST and the XSP spread's, and the clock moves only through
+    # each spread's hold
     assert WAIT_LINE not in ran.lines
-    assert all(ran.outcome(name) == RESTED for name in SPREADS)
-    assert set(listing_reads_between_posts(http)) == {2}
-    spreads_sent = sum(len(placed(http, name)) for name in SPREADS)
+    assert all(ran.outcome(name) == RESTED for name in SENT_SPREADS)
+    assert ran.outcome(OFF_TICK) == LIBRARY_REFUSED
+    between = listing_reads_between_posts(http)
+    assert between == [2] * (len(between) - 2) + [3, 2]
+    spreads_sent = sum(len(placed(http, name)) for name in SENT_SPREADS)
     hold_polls = HOLD_SECONDS // POLL_SECONDS
     assert ran.setup.clock.waits == [POLL_SECONDS] * (spreads_sent * hold_polls)
 
@@ -368,7 +373,7 @@ def test_no_record_means_no_extra_read_and_no_line(
 @pytest.mark.parametrize(
     ("typed", "overrides"),
     [
-        pytest.param(APPROVE_ALL, {"answers": {OFF_TICK: refusal("price")}}, id="a-400"),
+        pytest.param(APPROVE_ALL, {}, id="refused-by-the-library"),
         pytest.param(APPROVE * SCREENS_BEFORE_OFF_TICK + "no\n" + APPROVE_ALL, {}, id="declined"),
     ],
 )
@@ -384,14 +389,14 @@ def test_the_record_is_taken_where_send_returns_an_order(  # noqa: PLR0913, PLR0
     # off-tick spread's cash check reads none held, and every read after it $310
     plant = Holding(cancel_of(FINAL_GATE_ORDER_IDS[CONTROL]), [RELEASED, HELD])
 
-    # WHEN the off-tick spread places no order: Robinhood refuses its POST, or its screen is
+    # WHEN the off-tick spread places no order: the library refuses it, or its screen is
     # declined
     ran = start(
         final_gate_setup, final_gate_scenario, http, monkeypatch, plant, typed=typed, **overrides
     )
 
     # THEN it records nothing, so the XSP spread doesn't wait and is sent
-    assert ran.outcome(OFF_TICK) in {"declined", "rejected, RequestRefusedError, status 400"}
+    assert ran.outcome(OFF_TICK) in {"declined", LIBRARY_REFUSED}
     assert WAIT_LINE not in ran.lines
     assert len(placed(http, XSP_SPREAD)) == 1
     assert ran.outcome(XSP_SPREAD) == RESTED
@@ -403,18 +408,18 @@ def test_the_record_is_cleared_after_release(
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # GIVEN $310 held at the first listing read after the off-tick spread's cancel, released
-    # at the second, then $50 held for good from the third, the read after the XSP spread's
-    # declined screen
-    plant = Holding(OFF_TICK_CANCEL, [HELD, RELEASED, "50.0000"])
+    # GIVEN $310 held at the first listing read after the control's cancel, the off-tick
+    # spread's cash check, released at the second, then $50 held for good from the third, the
+    # XSP spread's cash check, whose screen is declined
+    plant = Holding(CONTROL_CANCEL, [HELD, RELEASED, "50.0000"])
     typed = APPROVE * (SCREENS_BEFORE_OFF_TICK + 1) + "no\n" + APPROVE_ALL
 
     ran = start(final_gate_setup, final_gate_scenario, http, monkeypatch, plant, typed=typed)
 
-    # THEN the XSP spread waits once and is declined, recording nothing, and the spread at
-    # $3.05 doesn't wait for the $50 to fall back: it is sent
+    # THEN the off-tick spread waits once, the XSP spread doesn't wait for the $50 to fall back
+    # and is declined, recording nothing, and the spread at $3.05 doesn't wait either: it is sent
     assert ran.lines.count(WAIT_LINE) == 1
-    assert ran.at(WAIT_LINE) < ran.at(f"{XSP_SPREAD}: declined")
+    assert ran.at(WAIT_LINE) < ran.at(f"step: {OFF_TICK}") < ran.at(f"{XSP_SPREAD}: declined")
     assert len(placed(http, SCHEDULE)) == 1
     assert ran.outcome(SCHEDULE) == RESTED
 
