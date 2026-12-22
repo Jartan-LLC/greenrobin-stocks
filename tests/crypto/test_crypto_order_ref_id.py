@@ -9,7 +9,6 @@ POST never sent and a failed read before the POST hold neither.
 """
 
 import inspect
-import json
 import re
 import typing
 import uuid
@@ -32,8 +31,10 @@ from tests.conftest import HttpMock
 from tests.crypto.support import (
     ACCOUNTS_URL,
     ORDERS_URL,
+    notes,
     order_quote,
     order_reply,
+    posted_bodies,
     register_order_reads,
     sent_requests,
 )
@@ -114,16 +115,6 @@ def place(client: Client, http: HttpMock, name: str, **ref_id: object) -> object
     args, keywords, market = CALLS[name]
     register_order_reads(http, quote=order_quote() if market else None)
     return getattr(client, name)(*args, **keywords, **ref_id)
-
-
-def posted_bodies(http: HttpMock) -> list[dict[str, Any]]:
-    """The decoded JSON body of every POST sent, in order."""
-    return [json.loads(c.request.content) for c in http.calls if c.request.method == "POST"]
-
-
-def notes(error: BaseException) -> list[str]:
-    """The notes added to ``error``, ``[]`` when none."""
-    return getattr(error, "__notes__", [])
 
 
 # The parameter: keyword-only, last, an optional str defaulting to None

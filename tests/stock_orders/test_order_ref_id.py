@@ -7,8 +7,8 @@ without it, and the resend after a 401 carries it too; ``None`` sends a fresh UU
 which the order may have been placed holds the id as ``ref_id`` and in its note or message; a
 refusal, a POST never sent and a failed read before the POST hold neither.
 
-The placement methods share one send path and the tax-lot sell has its own, so the cases that
-fail the POST run on one method of each.
+The placement methods share one routine and the tax-lot sell has its own, and each passes the
+``ref_id`` to the body and to the POST, so the cases that fail the POST run on one method of each.
 """
 
 import inspect
@@ -55,14 +55,14 @@ ID_NOTE = (
 )
 
 TAX_LOT = "order_sell_tax_lot"
-# Each method with a valid call: the 16 placement methods' and a market tax-lot sell.
+# Each method with a valid call: every placement method's and a market tax-lot sell.
 CALLS: dict[str, tuple[tuple[object, ...], dict[str, object]]] = {
     **{name: (positional, keywords) for name, positional, keywords in placement.CALLS},
     TAX_LOT: ((tax_lots.SYMBOL, tax_lots.LOTS), {}),
 }
 METHODS = tuple(CALLS)
-# One method per send path: a placement method and the tax-lot sell.
-SEND_PATHS = ("order_buy_limit", TAX_LOT)
+# One method per routine that passes the ref_id on: a placement method and the tax-lot sell.
+ROUTINE_METHODS = ("order_buy_limit", TAX_LOT)
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 
 REFUSED: list[Any] = [
@@ -230,7 +230,7 @@ def test_a_caller_ref_id_is_sent_unchanged_in_the_one_post(
 # None sends a fresh lower-case UUID4
 
 
-@pytest.mark.parametrize("name", SEND_PATHS)
+@pytest.mark.parametrize("name", ROUTINE_METHODS)
 def test_none_sends_a_fresh_lower_case_uuid4(client: Client, http: HttpMock, name: str):
     place(client, http, name, accepted(name), ref_id=None)
     place(client, http, name, accepted(name), ref_id=None)
@@ -244,7 +244,7 @@ def test_none_sends_a_fresh_lower_case_uuid4(client: Client, http: HttpMock, nam
 # The 401 resend carries the caller's ref_id, and a failure after it carries the id
 
 
-@pytest.mark.parametrize("name", SEND_PATHS)
+@pytest.mark.parametrize("name", ROUTINE_METHODS)
 def test_the_resend_after_a_401_carries_the_caller_ref_id(
     client: Client, http: HttpMock, name: str
 ):
@@ -260,7 +260,7 @@ def test_the_resend_after_a_401_carries_the_caller_ref_id(
     assert first["ref_id"] == REF_ID
 
 
-@pytest.mark.parametrize("name", SEND_PATHS)
+@pytest.mark.parametrize("name", ROUTINE_METHODS)
 def test_a_500_to_the_resend_after_a_401_carries_the_id_note_and_ref_id(
     client: Client, http: HttpMock, name: str
 ):
@@ -282,7 +282,7 @@ def test_a_500_to_the_resend_after_a_401_carries_the_id_note_and_ref_id(
 
 
 @pytest.mark.parametrize(("reply", "kind"), NOTED)
-@pytest.mark.parametrize("name", SEND_PATHS)
+@pytest.mark.parametrize("name", ROUTINE_METHODS)
 def test_a_failure_the_order_may_have_been_placed_after_carries_the_id(
     client: Client, http: HttpMock, name: str, reply: dict[str, Any], kind: type[Exception]
 ):
@@ -296,7 +296,7 @@ def test_a_failure_the_order_may_have_been_placed_after_carries_the_id(
 
 
 @pytest.mark.parametrize(("reply", "kind"), UNNOTED)
-@pytest.mark.parametrize("name", SEND_PATHS)
+@pytest.mark.parametrize("name", ROUTINE_METHODS)
 def test_a_refusal_or_an_unsent_post_carries_neither_ref_id_nor_note(
     client: Client, http: HttpMock, name: str, reply: dict[str, Any], kind: type[Exception]
 ):
@@ -310,7 +310,7 @@ def test_a_refusal_or_an_unsent_post_carries_neither_ref_id_nor_note(
 
 
 @pytest.mark.parametrize(("reply", "reason"), UNREADABLE)
-@pytest.mark.parametrize("name", SEND_PATHS)
+@pytest.mark.parametrize("name", ROUTINE_METHODS)
 def test_an_unreadable_success_reply_carries_the_id_and_ends_with_its_outcome(
     client: Client, http: HttpMock, name: str, reply: dict[str, Any], reason: str
 ):
@@ -324,7 +324,7 @@ def test_an_unreadable_success_reply_carries_the_id_and_ends_with_its_outcome(
     assert len(posted_bodies(http)) == 1
 
 
-@pytest.mark.parametrize("name", SEND_PATHS)
+@pytest.mark.parametrize("name", ROUTINE_METHODS)
 def test_a_failed_account_read_carries_neither_and_sends_no_post(
     client: Client, http: HttpMock, name: str
 ):

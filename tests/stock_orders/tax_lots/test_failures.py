@@ -4,10 +4,10 @@ reply and a 401.
 On both clients and for each branch kind, each case answers the reads and fails the one POST; the
 method raises the request path's exception, sends that POST once and waits for no retry. A failure
 of the POST after it was sent, except a 4xx refusal other than a 408 or 409, carries the note that
-the order may have been placed, naming the ref_id the POST carried. Each runs inside the leak check with the listing's account numbers,
-their URLs and the lot ids planted, so neither the exception nor any record carries one. A 401 is
-the one exception: once the session is renewed, the POST is sent once more with the same body, and a
-second 401 is refused.
+the order may have been placed, naming the ref_id the POST carried. Each runs inside the leak check
+with the listing's account numbers, their URLs and the lot ids planted, so neither the exception
+nor any record carries one. A 401 is the one exception: once the session is renewed, the POST is
+sent once more with the same body, and a second 401 is refused.
 """
 
 import json

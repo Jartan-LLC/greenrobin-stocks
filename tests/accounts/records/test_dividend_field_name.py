@@ -1,9 +1,8 @@
 """The name of the first listed dividend's amount on the dividend summary and the holding.
 
 The field once named ``total_dividend`` holds one dividend's amount, not a total, so it is
-``first_dividend_amount`` on both models, with no alias under the old name. This is the one
-module outside the guide and the changelog that names the old field. The values each model
-carries are held by ``tests/accounts/records/test_dividends.py`` and
+``first_dividend_amount`` on both models, with no alias under the old name. The values each
+model carries are held by ``tests/accounts/records/test_dividends.py`` and
 ``tests/accounts/holdings/test_dividends.py``; the docstring checks here are structure only.
 """
 

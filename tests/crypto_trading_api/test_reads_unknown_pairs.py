@@ -4,8 +4,8 @@ Robinhood refuses a whole symbol request with a 400 validation error on ``symbol
 its symbols is unknown; only best bid/ask's answer names which one. Both reads then find each
 unknown pair, give it an ``UnknownSymbol`` entry and read the others. The trading-pairs read
 halves the refused request until one symbol is left, then resends what follows it; best bid/ask
-drops the symbol its answer names and resends the rest. The bodies are the facts' 400 answers
-with synthetic symbols.
+drops the symbol its answer names and resends the rest. The bodies are the 400 answers Robinhood
+gives live, with synthetic symbols.
 
 A search test registers an answer for every contiguous run of the batch it asks for: the 400
 for each run holding an unknown pair, the results otherwise, so the test pins what the call
@@ -155,7 +155,7 @@ def search_bound(size: int) -> int:
     return math.ceil(math.log2(size)) + 1
 
 
-# One unknown pair gets an entry, and the others their results (AC-231-entries)
+# One unknown pair gets an entry, and the others their results
 
 
 @pytest.mark.parametrize("read", READS)
@@ -205,7 +205,7 @@ def test_an_unknown_pair_in_a_later_request_keeps_every_entry_in_the_order_asked
     assert max(len(run) for run in sent) <= SYMBOLS_PER_REQUEST
 
 
-# The search's cost (AC-231-bound)
+# The search's cost
 
 
 @pytest.mark.parametrize("size", [2, 7, SYMBOLS_PER_REQUEST])
@@ -264,7 +264,7 @@ def test_best_bid_ask_searches_when_its_answer_names_no_symbol_sent(client: Clie
     assert 1 <= len(http.calls) - 1 <= search_bound(len(asked))
 
 
-# Several unknown pairs in one request (AC-231-several)
+# Several unknown pairs in one request
 
 
 @pytest.mark.parametrize(
@@ -309,7 +309,7 @@ def test_every_symbol_unknown_gives_every_entry(client: Client, http: HttpMock, 
     assert entries == [UnknownSymbol(s) for s in asked]
 
 
-# Any other refusal raises for the whole call (AC-231-not-symbol)
+# Any other refusal raises for the whole call
 
 
 @pytest.mark.parametrize("read", READS)
@@ -363,7 +363,7 @@ def test_another_refusal_of_a_best_bid_ask_resend_raises_and_sends_nothing_more(
     assert sent_symbols(http) == [asked, others]
 
 
-# The rate limit while searching (AC-231-429)
+# The rate limit while searching
 
 RATE_LIMITED = {"status": 429, "headers": {"Retry-After": "2"}}
 

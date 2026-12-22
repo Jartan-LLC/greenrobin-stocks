@@ -1,8 +1,7 @@
 """``Client`` and ``AsyncClient`` no longer take ``session_path``: it is ``session_dir`` now.
 
 There is no alias, so the old keyword raises Python's own ``TypeError`` for an unexpected
-keyword when the client is built. This module is the one place outside the changelog and the
-specs that names the old setting.
+keyword when the client is built.
 """
 
 from pathlib import Path

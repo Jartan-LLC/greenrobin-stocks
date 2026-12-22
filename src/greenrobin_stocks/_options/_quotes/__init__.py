@@ -6,9 +6,9 @@ Where it imports the shared option vocabulary and operations from is set in the
 This sub-package holds the market-data and finder methods of ``SyncMethods`` and
 ``AsyncMethods``, the ``OptionQuote`` model, the ``QuotedOption`` finder result, the
 ``NoTradableChain`` finder marker, ``ProfitabilityKeywords``, the profitability finder's
-keyword class, and ``quotes_for_options``, the one routine that reads option market data, in batches of
-``MARKET_DATA_BATCH`` options. The market-data names (``UnknownSymbol``, the symbol and
-id rules) come from ``greenrobin_stocks._market_data``. The routine and its batch limit are
+keyword class, and ``quotes_for_options``, the one routine that reads option market data, in
+batches of ``MARKET_DATA_BATCH`` options. The market-data names (``UnknownSymbol``, the symbol
+and id rules) come from ``greenrobin_stocks._market_data``. The routine and its batch limit are
 importable from here, and are in no ``__all__``.
 """
 

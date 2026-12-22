@@ -79,7 +79,7 @@ BEST_BID_ASK_PATH = "/api/v1/crypto/marketdata/best_bid_ask/"
 ESTIMATED_PRICE_PATH = "/api/v1/crypto/marketdata/estimated_price/"
 
 _BAD_REQUEST = 400
-# How best bid/ask's refusal names the symbol it refuses (the facts' answer).
+# How best bid/ask's refusal names the symbol it refuses, as Robinhood answers live.
 _INVALID_SYMBOL = "Invalid symbol: "
 
 # The single sides of the book an estimated price is asked for; v1's "both" isn't one.

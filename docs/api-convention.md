@@ -630,7 +630,10 @@ raises when one of them matches nothing. For a symbol:
   doesn't know, that entry is an `UnknownSymbol` naming the symbol, so none goes missing
   silently. The official Crypto Trading API's `get_crypto_api_estimated_price`, which takes one
   symbol, is an exception: Robinhood refuses the request for a pair it doesn't list, so it raises
-  `RequestRefusedError` naming no symbol.
+  `RequestRefusedError` naming no symbol. Its `get_crypto_api_best_bid_ask` gives an
+  `UnknownSymbol` entry also for a pair Robinhood lists but won't trade, since Robinhood refuses
+  that pair with the same 400 naming it; the pair's `status` in `get_crypto_api_trading_pairs`
+  tells the two apart.
 - `get_latest_price` likewise puts a `NoPrice` entry, which names the symbol and the field, in
   place of a symbol Robinhood knows whose quote has no value for the price it reads.
 - The `find_options_by_*` methods, which search several tickers, put a `NoTradableChain` entry,
@@ -676,8 +679,9 @@ apart:
   ref_id is {ref_id}." `{ref_id}` stands for the `ref_id` the POST was sent with: the caller's
   `ref_id` argument, or the one the library drew. The error's `ref_id` attribute holds that id,
   and so does an `UnexpectedResponseError` for an order's or a bank transfer's success reply that
-  can't be read, whose message ends with the same clause. On every other error, those carrying
-  one of the notes below included, `ref_id` is `None`. A transfer between accounts carries
+  can't be read, whose message ends with the same clause. On every other `RequestFailedError`,
+  those carrying one of the notes below included, `ref_id` is `None`; an exception that isn't a
+  `RequestFailedError` has no `ref_id` attribute. A transfer between accounts carries
   "The transfer may have been made: read get_unified_transfers() before trying again." A POST
   sent with
   `post_crypto_api_raw` carries "Robinhood may have acted on this request: before sending it

@@ -24,8 +24,9 @@ from tests.conftest import HttpMock
 
 pytestmark = pytest.mark.unit
 
-# A synthetic creation time, in the shape the read-only check of 2026-12-18 recorded.
-CREATED_AT = "2026-12-18T15:40:00.123456Z"
+# A synthetic creation time in the format Robinhood sends, with microseconds and a UTC offset;
+# ``CREATED`` is the same instant in UTC.
+CREATED_AT = "2026-12-18T10:40:00.123456-05:00"
 CREATED = datetime(2026, 12, 18, 15, 40, 0, 123456, tzinfo=UTC)
 
 

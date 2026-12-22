@@ -1,8 +1,9 @@
 """Option ticks, in exact arithmetic that ignores the caller's context.
 
 A caller's price is never rounded here: these functions only tell whether it is on the
-tick the option takes. An option's ``min_ticks`` gives ``below_tick`` for a price under
-``cutoff_price`` and ``above_tick`` for one at or above it. Without a cutoff, a tick applies
+tick the option takes. A tick schedule, an option's ``min_ticks`` or a chain's
+``min_ticks_multileg``, gives ``below_tick`` for a price under ``cutoff_price`` and
+``above_tick`` for one at or above it. Without a cutoff, a tick applies
 only when the two are equal, since the band is then unknown; a tick absent, zero or
 negative counts as absent. Where no tick applies, the price needs only whole cents, which
 ``checks.check_price`` checks before any request.
@@ -40,7 +41,7 @@ def band_tick(
 
     Args:
         price: A finite price.
-        ticks: The option's ``min_ticks``, or ``None``.
+        ticks: An option's ``min_ticks`` or a chain's ``min_ticks_multileg``, or ``None``.
 
     Returns:
         ``(tick, band)`` for the price's band, ``band`` worded as ``"below 3.00"`` or

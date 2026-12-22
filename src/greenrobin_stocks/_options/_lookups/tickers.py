@@ -24,10 +24,6 @@ def marker_if_unknown(symbol: str, lookup: Routine[_Found]) -> Routine[_Found | 
         ``UnknownSymbolError``.
     """
     try:
-        found = yield from lookup
+        return (yield from lookup)
     except UnknownSymbolError:
-        pass
-    else:
-        return found
-    # Built outside the handler, so no later exception carries the lookup's as context.
-    return UnknownSymbol(symbol)
+        return UnknownSymbol(symbol)

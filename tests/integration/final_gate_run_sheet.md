@@ -51,7 +51,7 @@ Nothing is sent until the owner types `approve`; any other answer declines that 
    an IRA included, the money may move into or out of that account. In the app's transfer
    history, confirm that the last bank deposit and withdrawal of a dollar appear under the
    default (individual) account. If they don't, or any such transfer shows under another
-   account, leave the transfers out with `--only` and tell the operator. If there is no earlier
+   account, leave the transfers out with `--only` and report it. If there is no earlier
    such transfer to check, treat where the money lands as unconfirmed: leave the transfers out
    with `--only`, unless the owner decides otherwise. Each bank transfer's screen repeats the
    warning in a fixed line.
@@ -467,13 +467,13 @@ back.<!-- end copy -->
   - Session: none.
   - Expected answer: `option market data batches: <n> options in <b> market-data requests`,
     with `n` above the batch size. `b` is computed from `n` (`n` divided by the batch size,
-    rounded up), not counted, so the
-    line shows only that the batched read answered. When `n` fits in one batch, the line ends
-    `, batch size not crossed` and the batching stays proven offline. A read that fails prints
-    `failed, <exception type>, status <n>` and the run goes on; when Robinhood doesn't know the
-    symbol, `option market data batches: symbol unknown`. Without the contract's expiration,
-    strike, or a type of `call` or `put` in its record,
-    `skipped, XSP option's contract incomplete`.
+    rounded up), not counted, so the line shows only that the batched read answered. When `n`
+    fits in one batch, the line ends `, batch size not crossed` and the batching stays proven
+    offline. A read that fails prints `failed, <exception type>, status <n>` and the run goes
+    on; when Robinhood doesn't know the symbol, `option market data batches: symbol unknown`,
+    and when the symbol has no tradable option chain, `option market data batches: no tradable
+    chain`. Without the contract's expiration, strike, or a type of `call` or `put` in its
+    record, `skipped, XSP option's contract incomplete`.
 - option finder by strike and type — the XSP options of the contract's strike and type,
   through `find_options_by_strike`.
   - Purpose: every option the finder returns has the strike and type asked.
@@ -482,9 +482,10 @@ back.<!-- end copy -->
   - Expected answer: `option finder by strike and type: <n> options, 0 off the strike or type`.
     Any other count off is a finding to report. A read that fails prints
     `failed, <exception type>, status <n>` and the run goes on; when Robinhood doesn't know the
-    symbol, `option finder by strike and type: symbol unknown`. Without the contract's
-    expiration, strike, or a type of `call` or `put` in its record,
-    `skipped, XSP option's contract incomplete`.
+    symbol, `option finder by strike and type: symbol unknown`, and when the symbol has no
+    tradable option chain, `option finder by strike and type: no tradable chain`. Without the
+    contract's expiration, strike, or a type of `call` or `put` in its record, `skipped, XSP
+    option's contract incomplete`.
 - index chain — the XSP chain, through `get_chains("XSP")`, which reads the index's
   `indexes/` record and then each chain it lists.
   - Purpose: the library looks up an index's option chain live: `get_chains("XSP")` answers
@@ -1091,8 +1092,8 @@ back.<!-- end copy -->
   its two legs on the confirmation screen, called through `order_option_debit_spread` under the
   `SPX` symbol at a net price of 3.03 (`OFF_TICK_PRICE`): at 3.00 and above, off SPX's legs'
   tick of 0.10 and its multi-leg tick of 0.05.
-  - Purpose: the library refuses a spread's net price of 3.00 or more off the multi-leg tick of
-    a chain its legs sit on, with `ValueError`, before the account read and any order request.
+  - Purpose: the library refuses a spread's net price off the multi-leg tick of a chain its
+    legs sit on, at any price, with `ValueError`, before the account read and any order request.
     Robinhood refused such a spread at the order in a live check on 2026-12-17 (#151); the step
     shows the library now refuses it first, so no order is sent.
   - Safeguard: as the control's, and called only after the control's line reads `rested (state
@@ -1181,7 +1182,9 @@ The spread steps read each order while its state is `unconfirmed` or `queued`, f
 whose order was read again ends with `price kept: yes`, `no` or `unknown`: whether Robinhood's
 answers show the net price sent (`unknown` when one of them shows no price). The last read
 decides the line. An order Robinhood rejected, failed or cancelled is a line, not a stop, and
-leaves nothing still open.
+leaves nothing still open. The off-tick spread sends no order, so none of these lines is its own:
+its line is `raised before sending, ValueError, no order sent`, and any other end of its call
+stops the run (SPX debit spread off the tick, under [Steps](#steps)).
 
 Each spread step's price rule refuses a net price a schedule gives no tick at, with `skipped,
 no quote`, so its cost counts the re-price. Should a price get past that, the step's cost check
@@ -1194,7 +1197,7 @@ counts as not run: the run still exits 0, but `final-gate-passed` doesn't move
 
 | Line | Answers | What to do |
 |---|---|---|
-| `rested (state confirmed), cancel confirmed, price kept: yes` | every spread step | Record it. |
+| `rested (state confirmed), cancel confirmed, price kept: yes` | the control, the XSP spread and the spread at $3.05 | Record it. |
 | `rested (state confirmed), cancel confirmed, price kept: no` | the XSP spread and the spread at $3.05 | The XSP or the $3.05 spread: record it. The control: report the line; the off-tick spread and the spread at $3.05 aren't sent. |
 | `rested (state confirmed), cancel confirmed, price kept: unknown` | the XSP spread only | Report the line. |
 | `rejected, <exception type>, status <n>` and its reason line | the spread at $3.05, when the reason line contains `min tick` in any case: Robinhood refuses the price; otherwise none | The $3.05 spread with `min tick` in its reason: record it. Otherwise, if the reason is one you can clear, such as buying power, market hours or a duplicate order, clear it and run again; otherwise report the reason line. |

@@ -9,6 +9,7 @@ read and the POST; both are answered, so only the rule keeps them unsent. A chai
 whole rule. A chain the index lists but no leg sits on is read and not used.
 """
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -52,7 +53,7 @@ SPX_OWN = Option("SPX call 6150, SPX chain", SPX_CHAIN, "SPX", "6150", ticks=TIC
 XSP_LEG = Option("XSP call 630, not SPX's", XSP_CHAIN, "XSP", "630", ticks=TICKS_A)
 
 # The multi-leg schedules: the captured chain's five cents, a ten-cent one at or above 3.00,
-# ten cents throughout, and a cent throughout (the live check's chains below 3.00).
+# ten cents throughout, and a cent throughout.
 FIVE_CENTS = {"above_tick": "0.05", "below_tick": "0.05", "cutoff_price": "0.00"}
 TEN_CENTS_ABOVE = {"above_tick": "0.10", "below_tick": "0.05", "cutoff_price": "3.00"}
 TEN_CENTS = {"above_tick": "0.10", "below_tick": "0.10", "cutoff_price": "0.00"}
@@ -142,8 +143,8 @@ def sent(name: str, price: str, legs: list[Option], chains: list[Any] | None = N
 def test_below_3_a_net_price_on_the_multileg_tick_and_off_the_legs_tick_is_sent(
     client: Any, http: HttpMock, name: str
 ):
-    # GIVEN legs ticking in 0.05 below 3.00 on SPXW, whose multi-leg tick is a cent (the live
-    # check's shape)
+    # GIVEN legs ticking in 0.05 below 3.00 on SPXW, whose multi-leg tick is a cent, a shape
+    # Robinhood accepted
     legs = [SPX_BUY, SPX_SELL]
     answer(http, legs, chains=[(SPXW_CHAIN, "SPXW", CENTS)])
 
@@ -255,6 +256,26 @@ def test_below_3_a_leg_off_the_indexs_chains_is_refused_before_any_chain_read(
         place(client, name, "1.05", legs)
 
     assert requests(http) == [*reads(legs), index_read("SPX")]
+
+
+@pytest.mark.parametrize("listed_as", ["upper", "lower"])
+@pytest.mark.parametrize("name", SPREAD_METHODS)
+def test_a_listed_chain_id_in_another_letter_case_still_holds_the_legs_to_its_multileg_tick(
+    client: Any, http: HttpMock, name: str, listed_as: str
+):
+    # GIVEN SPX listing SPXW's chain id in a letter case the legs' ``chain_id`` doesn't use
+    upper = SPXW_CHAIN.upper()
+    assert upper != SPXW_CHAIN
+    listed = upper if listed_as == "upper" else SPXW_CHAIN
+    legs = [SPX_BUY, SPX_SELL]
+    if listed_as == "lower":
+        legs = [replace(leg, chain_id=upper) for leg in legs]
+    answer(http, legs, chains=[(listed, "SPXW", FIVE_CENTS)])
+
+    with pytest.raises(ValueError, match=multileg_refusal("1.03", "0.05")):
+        place(client, name, "1.03", legs)
+
+    assert requests(http) == [*reads(legs), index_read("SPX"), *chain_reads(listed)]
 
 
 # At or above 3.00: the chain's multi-leg tick

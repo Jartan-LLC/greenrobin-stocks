@@ -4,14 +4,14 @@ The read-only checks find options with their market data across a batch, check a
 results, read an index chain and read the order list's ``account_numbers`` filter. The XSP
 orders after the buy limit by option id are the buy limit by contract, the buy limit with the
 quantity ``"1.0"``, the stop-limit buy and the debit spread; the SPX spreads, the one off the
-tick that the library refuses included, are ``test_final_gate_spreads.py``'s. Every run takes ``final_gate_setup``'s collaborators and
-``final_gate_scenario``'s answers, as the run core's tests do; each test asserts its own
-steps' lines only.
+tick that the library refuses included, are ``test_final_gate_spreads.py``'s. Every run takes
+``final_gate_setup``'s collaborators and ``final_gate_scenario``'s answers, as the run core's
+tests do; each test asserts its own steps' lines only.
 """
 
 import dataclasses
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal, cast
@@ -19,13 +19,18 @@ from typing import Any, Literal, cast
 import httpx2
 import pytest
 
-from greenrobin_stocks import Client, QuotedOption
+from greenrobin_stocks import Client, NoTradableChain, QuotedOption, UnknownSymbol
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options._lookups.models import OptionInstrument
 from greenrobin_stocks._options._quotes.models import OptionQuote
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.option_reads import Contract, contract_of, finder_by_strike
+from tests.integration.final_gate.option_reads import (
+    Contract,
+    contract_of,
+    finder_by_strike,
+    market_data_batches,
+)
 from tests.integration.final_gate.output import SCREEN_CLOSE
 from tests.integration.final_gate.picks import LEG_WHY
 from tests.integration.final_gate.run import FAILED_EXIT, RunArguments, run
@@ -314,6 +319,32 @@ def test_the_finder_check_counts_each_result_off_the_strike_or_the_type() -> Non
     )
 
 
+@pytest.mark.parametrize(
+    ("entry", "expected"),
+    [
+        pytest.param(UnknownSymbol("XSP"), "symbol unknown", id="unknown-symbol"),
+        pytest.param(NoTradableChain("XSP"), "no tradable chain", id="no-tradable-chain"),
+    ],
+)
+@pytest.mark.parametrize("check", [market_data_batches, finder_by_strike])
+def test_a_finder_entry_in_the_symbols_place_is_worded_as_what_it_marks(
+    check: Callable[[Client, Contract], str],
+    entry: UnknownSymbol | NoTradableChain,
+    expected: str,
+) -> None:
+    # GIVEN finders that give the symbol's marker in place of its options
+    class Finder:
+        def find_options_by_expiration(self, *_args: object, **_kwargs: object) -> list[object]:
+            return [entry]
+
+        def find_options_by_strike(self, *_args: object, **_kwargs: object) -> list[object]:
+            return [entry]
+
+    contract = Contract("XSP", FINAL_GATE_XSP_EXPIRATION, Decimal(600), "call")
+
+    assert check(cast("Client", Finder()), contract) == expected
+
+
 def contract_record(option_type: str | None) -> OptionInstrument:
     fields = {
         "chain_symbol": "XSP",
@@ -417,7 +448,7 @@ def test_the_debit_spread_is_priced_on_its_chains_coarser_multi_leg_tick(
     http: HttpMock,
 ) -> None:
     # GIVEN legs on a cent and a chain whose multi-leg tick is five cents, and a spread bid of
-    # 0.27 less 0.05, half of which floors to 0.13 in cents
+    # 0.32 less 0.05, 0.27, half of which floors to 0.13 in cents
     quotes = {FINAL_GATE_XSP_ID: ("0.32", "0.39"), FINAL_GATE_XSP_SPREAD_ID: ("0.03", "0.05")}
 
     ran = start(

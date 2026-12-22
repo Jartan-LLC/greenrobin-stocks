@@ -39,4 +39,4 @@ def sell_tax_lots(
         order_form_version=TAX_LOT_ORDER_FORM_VERSION,
     )
     body.update(lot_fields(sale))
-    return (yield from send_order(state, body, ref_id=ref_id))
+    return (yield from send_order(state, body))

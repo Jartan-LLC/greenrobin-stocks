@@ -22,9 +22,10 @@ class RequestFailedError(GreenrobinStocksError):
     is renewed. A method whose Raises section gives a note adds it to ``__notes__`` when its POST
     fails after it was sent in a way Robinhood may have acted on, which the error guide's "When
     an order may have been placed" section states by status; a POST never sent gets none. The
-    note is printed with the traceback, not in the message. An order's or a bank transfer's error
-    that carries such a note, or ends its message with what Robinhood may have done, also holds
-    the ``ref_id`` that POST was sent with, in the note or message and in ``ref_id``.
+    note is printed with the traceback, not in the message. An order placement's, or a bank
+    deposit's or withdrawal's, error that carries such a note, or ends its message with what
+    Robinhood may have done, also holds the ``ref_id`` that POST was sent with, in the note or
+    message and in ``ref_id``.
 
     Attributes:
         method: The request's method, upper-case, such as ``"GET"``.

@@ -963,6 +963,16 @@ MUTATIONS: tuple[Mutation, ...] = (
         (f"{HOLDS}::test_a_buy_after_a_cancelled_order_waits_until_held_cash_falls_back",),
     ),
     Mutation(
+        "a buy refused or declined at its send records no held cash",
+        "orders:OrderDesk.send",
+        "    if not isinstance(sent, NotSent):\n",
+        "    self._held_before = candidate\n    if not isinstance(sent, NotSent):\n",
+        (
+            f"{HOLDS}::test_the_record_is_taken_where_send_returns_an_order[a-400]",
+            f"{HOLDS}::test_the_record_is_taken_where_send_returns_an_order[declined]",
+        ),
+    ),
+    Mutation(
         "a round trip records no held cash",
         "orders:OrderDesk.send",
         " and screen.ending is not Ending.NO_CANCEL",

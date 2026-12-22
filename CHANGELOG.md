@@ -37,11 +37,15 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   nothing, also on an `http_client` you passed; a request already sent isn't cut short.
 - Client settings, on both clients' constructors:
   - `http_client=`: your own `httpx2.Client` or `httpx2.AsyncClient`, for proxies, hooks and
-    custom transports. The client never reconfigures it and leaves it open when it closes.
+    custom transports. The client never reconfigures it and leaves it open when it closes. An
+    `auth=` you build it with runs on each send the library makes but not on a redirect hop, as
+    when httpx2 follows redirects itself, so a redirect to another host, such as a document's
+    storage host, carries no `Authorization`. It doesn't run on an official Crypto Trading API
+    request, which is signed instead.
   - `timeout=`: bounds each wait of a request (connect, write, read, pool), 30 seconds by
     default.
   - `max_retries=`: see the retries below.
-  - `session_path`, `session_name`, `store_session`, `expires_in`, `scope` and
+  - `session_dir`, `session_name`, `store_session`, `expires_in`, `scope` and
     `keep_alive_age`: see the session file and renewal below.
 - Session renewal (#64, #81). A client renews its session before a request when the token is
   within 60 seconds of expiry, and once after a 401, then resends the request once; when that
@@ -142,6 +146,19 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `order_sell_trailing_stop` and `withdraw_funds_to_bank_account`. Given none, each reads or acts
   on the default account, as the Breaking entries under Changed say. The two bank transfers accept
   only the default account's number.
+- Every stock order method (`order_sell_tax_lot` included), option order and spread method, app
+  crypto order method, `deposit_funds_to_robinhood_account` and `withdraw_funds_to_bank_account`
+  take a keyword-only `ref_id`: a UUID in lower case with hyphens, as `str(uuid.uuid4())` writes
+  it, sent as the order's or transfer's `ref_id`. Without one, the library draws one. Any other
+  value raises `TypeError` or `ValueError` and nothing is sent (#243).
+- `RequestFailedError.ref_id`: on an exception after which an order may have been placed or a
+  bank deposit or withdrawal made, the `ref_id` its POST was sent with; `None` on every other
+  `RequestFailedError`. Look the order or transfer up by it before sending it again, and don't
+  rely on Robinhood deduplicating a resent or reused `ref_id` (#243).
+- `BankTransfer.created_at`, when the transfer was created. The [error handling] guide's "When
+  an order may have been placed" gives the steps to find a bank deposit or withdrawal after a
+  failure: by its `ref_id`, or else by `ach_relationship`, `direction`, `amount` and
+  `created_at` (#243).
 - `Account.is_ira`: `True` for a Traditional or Roth IRA, `False` for any other account,
   `None` when Robinhood sends no type (#82).
 - `account_number` on `StockOrder`, `Dividend`, `Document` and `OptionEvent`: the number of the
@@ -214,8 +231,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   the order list's `state` filter for `open` and `partially_filled`. The rest is built from
   Robinhood's published request and answer shapes ([limitations]).
   - Keys: `set_crypto_api_keys`, and `save_crypto_api_keys`/`load_crypto_api_keys` with a
-    private key file (0600) beside the session file. The [authentication guide] says how to
-    get the keys.
+    private key file (0600) beside the session file. A leading `~` or `~user` in their `path`
+    names that home directory; one that can't be expanded (no home directory, or on POSIX an
+    unknown user) raises `RuntimeError` before anything is read or written. The
+    [authentication guide] says how to get the keys.
   - Account, trading pairs and holdings: `get_crypto_api_account`,
     `get_crypto_api_trading_pairs`, `get_crypto_api_trading_pairs_by_symbols` and
     `get_crypto_api_holdings`. The holdings read goes through the API's v2 endpoint, on the
@@ -224,7 +243,12 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     `get_crypto_api_best_bid_ask` and `get_crypto_api_trading_pairs_by_symbols` send their
     symbols in requests of at most 100, one after another, since Robinhood refuses a best
     bid/ask request for more, and return one entry per distinct symbol, in the order first
-    asked.
+    asked. They give an `UnknownSymbol` entry for each pair Robinhood doesn't list, and the
+    other pairs' results, as every other read of several symbols does; best bid/ask also gives
+    `UnknownSymbol` for a listed pair Robinhood won't quote. Robinhood refuses a whole request
+    for such a pair, so the read asks again to find it: one more request per such pair for
+    best bid/ask, a few more per pair for the trading pairs read. Any other refusal raises
+    `RequestRefusedError` for the whole call.
   - Orders: `order_crypto_api_market`, `order_crypto_api_limit`, `order_crypto_api_stop_loss`
     and `order_crypto_api_stop_limit`. Market orders go by quantity, the others by quantity or
     dollar amount; for a dollar amount, Robinhood decides the quantity. The stop orders take
@@ -327,7 +351,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `quote.ask_price`, not `quote["ask_price"]`. Each model keeps the payload as received in
   `.raw`, fields the model doesn't declare included. A field that is absent, null or `""`
   reads `None`. Every number is an exact `Decimal` and every count an `int`, never a string or
-  a float, totals the library computes, such as `get_total_dividends`, included. Dates,
+  a float, totals the library computes, such as `get_total_dividends`, included. A watchlist
+  item's `volume` (`WatchlistItem.volume`, from `get_watchlist_by_name`) is a `Decimal`, as its
+  `average_volume` is, since an item that isn't a stock may have a fractional volume. Dates,
   timestamps and booleans read as `datetime.date`, aware `datetime.datetime` and `bool`. A
   value the library can't read raises `UnreadableFieldError` naming the model and the field,
   which it also holds as `model` (such as `"StockOrder"`) and `path` (such as
@@ -351,31 +377,44 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   with the `account_number` the order was placed with, or `get_all_crypto_orders`) before placing it
   again, since an order that filled is no longer open. For a deposit or withdrawal, read the bank
   transfers. A failure after the request was sent, a 408 or 409 included, says so in a note
-  (`__notes__`, printed with the traceback) or in its message; any other 4xx refusal doesn't. The
-  migration guide's rule [look before sending an order or transfer again] gives the check as code.
-- Breaking: a call that looks up what you name raises when nothing matches:
-  `UnknownSymbolError` for a symbol, `OptionNotFoundError` or `AmbiguousOptionError` for an
-  option, `NoTradableChainError` for a symbol without an option chain,
-  `UnknownCryptoPairError`, `UnknownMarketError`, `UnknownWatchlistError` or
-  `AmbiguousWatchlistError`. `OptionNotFoundError` and `AmbiguousOptionError` hold the contract
-  asked, its `expiration_date` a `datetime.date`, and `AmbiguousOptionError` names its
-  candidates in `candidate_ids` and their chain symbols in `candidate_symbols`. A read for
-  several symbols gives an `UnknownSymbol` entry in the
-  place of each symbol Robinhood doesn't know, in the order asked, instead of dropping it; the
-  official Crypto Trading API's symbol reads are the exception, since Robinhood refuses the
-  whole request for a symbol it doesn't list, which raises `RequestRefusedError`. A search that
-  filters, such as the `find_options_*` methods, returns `[]` when nothing matches.
+  (`__notes__`, printed with the traceback) or in its message; any other 4xx refusal doesn't. An
+  order's or a bank deposit's or withdrawal's note, and the message of an
+  `UnexpectedResponseError` for its success reply that can't be read, end with the `ref_id` sent:
+  "...; its ref_id is <ref_id>" (#243). The migration guide's rule [look before sending an order
+  or transfer again] gives the check as code.
+- Breaking: a call that looks up what you name raises when nothing matches: `UnknownSymbolError`
+  for a symbol, `OptionNotFoundError` or `AmbiguousOptionError` for an option,
+  `NoTradableChainError` for a symbol without an option chain, `UnknownCryptoPairError`,
+  `UnknownMarketError`, `UnknownWatchlistError` or `AmbiguousWatchlistError`.
+  `OptionNotFoundError` and `AmbiguousOptionError` hold the contract asked, its `expiration_date`
+  a `datetime.date`, and `AmbiguousOptionError` names its candidates in `candidate_ids` and their
+  chain symbols in `candidate_symbols`. A read for several symbols gives an `UnknownSymbol` entry
+  in the place of each symbol Robinhood doesn't know, in the order asked, instead of dropping it.
+  The `find_options_*` methods give a `NoTradableChain` entry, an exported marker naming the
+  ticker, in the place of a ticker with no tradable option chain, and return the other tickers'
+  results; their return type includes `NoTradableChain`. `get_option_market_data` raises
+  `NoTradableChainError` for such a ticker. A search that filters, such as the `find_options_*`
+  methods, returns `[]` when nothing matches.
 - Breaking: arguments are checked before anything is sent. A number sent to Robinhood (a
   price, quantity, amount, strike or trail) takes a `Decimal`, a `str` or an `int`; a `float`
   or a `bool` raises `TypeError` saying how to pass it, and zero or a negative number raises
   `ValueError` (#44). A price or quantity off the increment Robinhood accepts is refused, never
   rounded. A malformed symbol, id, date, account number or choice raises `TypeError` or
-  `ValueError` naming the argument. A malformed order id raises `TypeError` naming its type,
-  such as "order_id must be a str, not int", or `ValueError` "order_id must be one or more ASCII
-  letters, digits or '-'", neither holding the id. Every argument refusal of
-  `find_tradable_options`, `get_option_instrument_data`, `get_option_market_data`,
-  `get_option_historicals` and the `find_options_*` methods leads with the method's name, such as
-  `find_options_by_strike(): strike_price is required, not None`. `get_instrument_by_url`,
+  `ValueError` naming the argument. `with_dividends` of `build_holdings` and
+  `build_all_holdings`, and `include_extended_hours` of `get_latest_price`, take a `bool` only:
+  another value, `0`, `1` and `None` included, raises `TypeError`, such as "with_dividends must
+  be a bool, not str", so `"false"` no longer counts as true. A malformed order id raises
+  `TypeError` naming its type, such as "order_id must be a str, not int", or `ValueError`
+  "order_id must be one or more ASCII letters, digits or '-'", neither holding the id. Every
+  argument refusal of `find_tradable_options`, `get_option_instrument_data`,
+  `get_option_market_data`, `get_option_historicals` and the `find_options_*` methods leads with
+  the method's name, such as `find_options_by_strike(): strike_price is required, not None`.
+  Their `strike_price` at or below zero is refused too, with `find_options_by_strike():
+  strike_price must be greater than zero, not 0`; 3.4.0 sent such a strike in the option search.
+  `profit_floor` and `profit_ceiling` of `find_options_by_specific_profitability` are fractions
+  from 0 to 1, as `OptionQuote.chance_of_profit_long` and `chance_of_profit_short` are, so write
+  `0.2`, not `20`. A bound outside that range raises `ValueError` naming it, where 3.4.0 sent
+  every request and returned `[]`, or kept every option. `get_instrument_by_url`,
   `get_name_by_url` and `get_symbol_by_url` take only an https instrument URL on a Robinhood
   host, and `download_document` only an https URL on `robinhood.com` or a subdomain.
 - Breaking: a calendar-day argument (the `date` of `get_market_hours` and
@@ -397,21 +436,28 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `logout()` sends nothing, keeps the session file, and raises `LoginRequiredError` when the
   client isn't logged in.
 - Breaking: the session file is JSON, `robinhood<session_name>.session.json` in
-  `session_path` (`~/.tokens` by default) (#67). An old `robinhood*.pickle` file is ignored, so
-  the first login after upgrading is a full one; you can delete the old file. The file records
+  `session_dir`, the directory 3.4.0's `pickle_path` named (`~/.tokens` by default) (#67, #228).
+  An old `robinhood*.pickle` file is ignored, so the first login after upgrading is a full one;
+  you can delete the old file. The file records
   the username of the full login that wrote it: `login()` given a username raises
   `SessionUsernameMismatchError` when the file records another username or none, such as a file
   `login_with_tokens` wrote, before sending anything; 3.4.0 reused the stored session whatever
-  the username. Give each account's client its own `session_name` or `session_path`. A client
+  the username. Give each account's client its own `session_name` or `session_dir`. A client
   with `store_session=False` keeps its session in memory and leaves any session file as it is,
   where 3.4.0's `login(store_session=False)` deleted it. The [authentication guide] gives the
   rest of the session file's rules.
 - Breaking: a `session_name` holding `/`, `..` or the system's path separator (`\` on Windows)
   raises `ValueError` when the client is built, before any file is touched: it is part of the
-  session file's name, not a path, so keep the directory in `session_path`. 3.4.0 joined such a
+  session file's name, not a path, so keep the directory in `session_dir`. 3.4.0 joined such a
   `pickle_name` into the file's path.
+- Breaking: a leading `~` or `~user` in `session_dir` names that home directory, where 3.4.0's
+  `pickle_path` named a `~` directory in the working directory. A `pickle_path` starting with
+  `~` passed on as `session_dir` therefore names another directory: a session file under the
+  old `./~` is not read, and the next login is a full one. That old file holds the account's
+  tokens: delete it. A `~` or `~user` that can't be expanded (no home directory, or on POSIX an
+  unknown user) raises `RuntimeError` when the client is built (#229).
 - Breaking: every method that takes `account_number`, given none, reads or acts on the default
-  account, the account Robinhood marks as the default (#38). `build_user_profile` and
+  account, the account Robinhood marks as the default (#38). `build_account_summary` and
   `build_holdings` measure one account (the given or the default) against its own portfolio, cash
   and dividends.
   - With no `account_number` and only one listed account, that account is used whether or not
@@ -477,11 +523,17 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   no request; its `instrument` must be an https instrument URL on a Robinhood host
   (`/instruments/<id>/`), or it raises `TypeError` or `ValueError`. The investment profile's
   net-worth and income ranges are text, as sent.
-- Breaking: `load_phoenix_account(*, account_number=None)` reads Robinhood's bonfire
-  `accounts/unified/` instead of phoenix.robinhood.com, which no longer answers, and returns one
-  account's `UnifiedAccount`, the default account's when no number is given, instead of the
-  answer's dictionaries (#51). Its money figures are `Money` models whose `amount` is a
-  `Decimal`, and its `equities`, `crypto` and `margin_health` are
+- Breaking: the `total_dividend` key of `build_holdings(with_dividends=True)` and
+  `get_dividends_by_instrument` is `first_dividend_amount`, on `StockHolding` and
+  `DividendSummary`. It holds the amount of the stock's first listed dividend, never a total;
+  the total of the paid and reinvested dividends is `amount_paid_to_date`. Read
+  `first_dividend_amount` where you read `total_dividend`, or `amount_paid_to_date` where you
+  meant the total (#227).
+- Breaking: `load_unified_account(*, account_number=None)`, 3.4.0's `load_phoenix_account`, reads
+  Robinhood's bonfire `accounts/unified/` instead of phoenix.robinhood.com, which no longer
+  answers, and returns one account's `UnifiedAccount`, the default account's when no number is
+  given, instead of the answer's dictionaries (#51). Its money figures are `Money` models whose
+  `amount` is a `Decimal`, and its `equities`, `crypto` and `margin_health` are
   `UnifiedAccountEquities`, `UnifiedAccountCrypto` and `UnifiedAccountMarginHealth`.
 - Breaking: `get_all_open_stock_orders` and `get_all_open_option_orders` read only the orders
   updated in the last 365 days instead of every order the account ever placed (#72).
@@ -504,20 +556,28 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `get_open_option_positions`, `get_aggregate_positions`, `get_aggregate_open_positions`) and the
   two order exports raise `UnexpectedResponseError` when Robinhood answers a record of an account
   not asked for, or one naming none; `build_holdings` raises it for a position of another account,
-  or one naming none. `get_dividends`, `get_total_dividends` and `build_user_profile`, and
-  `build_holdings` and `build_all_holdings` with `with_dividends=True`, raise it for a dividend
-  of another account, or one naming none. `get_day_trades` and `get_historical_portfolio` raise
-  it when the record they read names another account than the one read, or none.
-  `load_portfolio_profile`, `build_user_profile`, `build_holdings` and `build_all_holdings` raise
-  it when the portfolio they read for an account names another account, or none. Each request's
-  records are checked against the accounts that request named, so a request answered with
-  another asked account's records raises too. `get_documents` and `download_all_documents`
-  raise it for a document whose `account` isn't empty and isn't an account URL. An `account`
-  URL's account segment is read as sent, without percent-decoding: a segment that is
-  percent-encoded (`12%33`) or holds anything but ASCII letters and digits (`123;x`) names no
-  account.
+  or one naming none. `get_dividends`, `get_total_dividends` and `build_account_summary`, and
+  `build_holdings` and `build_all_holdings` with `with_dividends=True`, raise it for a dividend of
+  another account, or one naming none. `get_day_trades` and `get_historical_portfolio` raise it
+  when the record they read names another account than the one read, or none.
+  `load_portfolio_profile`, `build_account_summary`, `build_holdings` and `build_all_holdings`
+  raise it when the portfolio they read for an account names another account, or none. Each
+  request's records are checked against the accounts that request named, so a request answered
+  with another asked account's records raises too. `get_documents` and `download_all_documents`
+  raise it for a document whose `account` isn't empty and isn't an account URL. An `account` URL's
+  account segment is read as sent, without percent-decoding: a segment that is percent-encoded
+  (`12%33`) or holds anything but ASCII letters and digits (`123;x`) names no account.
 - Breaking: the stock and option order CSVs (`export_completed_stock_orders`,
   `export_completed_option_orders`) end with an `account_number` column.
+- Breaking: the order CSVs hold different rows and fee cells. `export_completed_option_orders`
+  writes every order with fills that can no longer be cancelled, whatever its `state`, such as
+  one cancelled after part of it filled, one row per leg; 3.4.0 wrote `filled` orders only. In
+  `export_completed_stock_orders`, a cancelled order's `fees` is on its first fill row and `0`
+  on each later one, so the column sums to the orders' fees; 3.4.0 repeated the order's fee on
+  every fill row. In `export_completed_crypto_orders`, an empty `fees` list is written `0.0`, as
+  an absent one already was, where 3.4.0 wrote `[]`; a `fees` list that isn't empty raises
+  `UnreadableFieldError`, and no file is written. To total the fees, sum the `fees` column
+  (#233).
 - Breaking: `get_events` takes `account_number`: with none it keeps the default account's events,
   where it returned whatever Robinhood answered; pass the accounts for more. It now needs a
   logged-in client and raises `LoginRequiredError` without one (not a `RequestFailedError`, so
@@ -550,7 +610,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   trail.
 - Breaking: single-leg option orders take the symbol first:
   `order_buy_option_limit(symbol, quantity, position_effect, price, *, expiration_date,
-  strike, option_type, account_number=None, time_in_force="gfd")`, and the same order for
+  strike, option_type, account_number=None, time_in_force="gfd", ref_id=None)`, and the same
+  order for
   `order_sell_option_limit` and, with `limit_price` and `stop_price` in place of `price`, the
   stop-limit methods. The direction follows the side: a buy is sent as a debit and a sell as a
   credit. `option_type` is required, `"call"` or `"put"`; `"both"` is gone. A fractional or
@@ -565,20 +626,23 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   is searched on: its `chain_id` equal, letter case aside, to the `tradable_chain_id` of the
   symbol's instrument, or for an index to one of the chains the index lists. A leg off that
   chain, or with no `chain_id`, raises `ValueError` naming the leg, with no account read and no
-  order sent. A refusal of a leg names it by its position, such as `spread[1].option_id`. The
-  net price must be a positive whole number of cents and, below
-  $3.00, a multiple of the coarsest tick its legs give at that price (a leg whose `min_ticks`
-  gives no tick is left out, and with none giving one, whole cents is the whole rule); an
-  off-tick price raises `ValueError` after the legs' lookups, with no account read and no order
-  sent. 3.4.0 sent the price as given. At or above $3.00 only whole cents is checked, since the
-  tick Robinhood holds such a price to is unconfirmed.
+  order sent. A spread on a symbol with no tradable option chain raises `NoTradableChainError`,
+  whether its legs are named by `option_id` or by contract, with no account read and no order
+  sent. A refusal of a leg names it by its position, such as `spread[1].option_id`. The net
+  price must be a positive whole number of cents and, at any price, a multiple of the
+  multi-leg tick (`min_ticks_multileg`) of each chain its legs sit on, not of the legs' own
+  ticks (a chain giving no tick at that price is left out, and with none giving one, whole
+  cents is the whole rule). An off-tick price raises `ValueError`, with no account read and no
+  order sent; 3.4.0 sent the price as given. Every spread reads its chains after the legs'
+  lookups and before the account read: for an index, its record and each chain it lists; for a
+  stock, its instrument and its chain. Price a spread on the chain's multi-leg tick (#151).
 - Breaking: an option order or spread leg that opens a position, by contract or by id, raises
   `ValueError` when its option's `tradability` isn't `"tradable"`, after the option's lookup and
   before the account read, so no order is sent; 3.4.0 sent it. A record with no `tradability`
   raises `IncompleteResponseError`. A closing order is never refused on its option's
   tradability.
 - Breaking: `order_crypto(symbol, quantity_or_price, side, *, amount_in, limit_price,
-  time_in_force)` takes `side` after the amount, so a 3.4.0 positional call fails instead of
+  time_in_force, ref_id)` takes `side` after the amount, so a 3.4.0 positional call fails instead of
   placing another order.
 - Breaking: crypto orders. A login with no crypto account raises `NoCryptoAccountError` and
   sends no order (#90). A limit price or quantity off the pair's increments raises `ValueError`
@@ -691,6 +755,11 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
 - Breaking: renamed, with no alias. The migration guide's [renamed and removed names] give
   every renamed parameter under its 3.4.0 name.
   - `withdrawl_funds_to_bank_account` to `withdraw_funds_to_bank_account`.
+  - `get_notifications` to `get_notification_devices`, which returns the devices registered for
+    push notifications (#230).
+  - `load_phoenix_account` to `load_unified_account` (#230).
+  - `build_user_profile` to `build_account_summary`, which returns one account's
+    `AccountSummary` (#230).
   - `get_crypto_quote_from_id` to `get_crypto_quote_by_id`.
   - `download_document`'s `name` and `dirpath` to `file_name` and `dir_path`, and
     `download_all_documents`' `dirpath` to `dir_path`, the names the CSV exports use.
@@ -701,7 +770,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     (`get_option_instrument_data_by_id`, `get_option_market_data_by_id`).
   - `login`'s `expiresIn`, `scope`, `store_session`, `pickle_path` and `pickle_name` are
     client settings: `Client(expires_in=..., scope=..., store_session=...,
-    session_path=..., session_name=...)`, the same on `AsyncClient`.
+    session_dir=..., session_name=...)`, the same on `AsyncClient`. `session_dir` is the
+    directory, as `pickle_path` was (#228).
 - Breaking: every parameter with a default is keyword-only, except `login`'s `username` and
   `password`, and so are `expiration_date`, `strike` and `option_type` of the single-leg option
   order methods, `trail_type` of the trailing stops and `spread` of the spread methods. A
@@ -739,7 +809,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   as `get_chains` and `get_option_instrument_data` don't; the `find_options_*` methods do.
 - `get_latest_price` returns the last non-regular-hours trade only when it is later than the
   last trade or there is no last trade. With `include_extended_hours=False`, it returns the
-  last trade (#74).
+  last trade (#74). `StockHolding.price` follows the same rule, and both take
+  `last_extended_hours_trade_price`, which carries no time, only when the quote has neither a
+  last trade nor a non-regular-hours trade; 3.4.0 took it whenever it was present, over a later
+  last trade.
 - The package is marked `Development Status :: 4 - Beta`: 4.0.0 is a rewrite not yet hardened
   by time in use.
 - The package metadata lists its author, Jonathan Carter, and its maintainer, Jartan LLC (#57),
@@ -748,7 +821,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
 - A redirect that would carry a POST, PATCH or DELETE, with its body, to a URL other than an
   `https` Robinhood host raises `RequestRefusedError` with the redirect's status, and nothing is
   sent to that URL: a 307 or 308, or a 301 to a PATCH or DELETE (httpx2 turns a POST answered
-  301, and any request answered 302 or 303, into a GET). Every other redirect is followed.
+  301, and any request answered 302 or 303, into a GET). Every other redirect is followed,
+  except by the official Crypto Trading API and the `stream_quotes` opening, which follow none:
+  on the official API a redirect raises `RequestRefusedError`.
 - A paged read follows a `next` link only to an `https` URL on `robinhood.com` or a subdomain,
   on the default port, and a read of the official Crypto Trading API only to one under
   `https://trading.robinhood.com/api/`; any other `next` link raises `UnexpectedResponseError`,
@@ -767,11 +842,12 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   again. Its `body` is the reply as received, `None` for a reply with no body. A body that isn't
   JSON raises it with a message ending `body is not JSON` instead.
 - A single cancel's `RequestFailedError` (`cancel_stock_order`, `cancel_option_order`,
-  `cancel_crypto_order` and `cancel_futures_order`) for a POST Robinhood may have acted on (a
-  5xx, a 3xx redirect left unfollowed, a timeout, a connection dropped after sending, a 408 or a
-  409) carries a note that the cancel may have been accepted, so read the order back before
-  cancelling it again, as an order placement's failure carries its own. Any other 4xx refusal,
-  or a failure before the POST was sent, carries none.
+  `cancel_crypto_order`, `cancel_futures_order` and `cancel_crypto_api_order`) for a POST
+  Robinhood may have acted on (a 5xx, a 3xx redirect left unfollowed, a timeout, a connection
+  dropped after sending, a 408 or a 409) carries a note that the cancel may have been accepted,
+  so read the order back before cancelling it again, as an order placement's failure carries its
+  own. Any other 4xx refusal, or a failure before the POST was sent, carries none, and so do the
+  cancels a cancel-all sends (#244).
 - A bank deposit or withdrawal whose success reply names an account other than the default
   raises `UnexpectedResponseError`, saying in its message that the transfer may have been made;
   the message names no account. The reply's `account_id` and the account segment of its
@@ -917,10 +993,10 @@ what to change.
   directory) and is left as it was; an export checks this, and that you can write a file
   already there, before its first request. Before, the file was emptied when opened, so a
   failed write left it empty or partial, and a FIFO blocked the call until a reader opened it
-- A spread whose net price is below $3.00 and off the coarsest tick its legs give at that price
-  raises `ValueError` before any order is sent, as the Breaking entry on option spreads under
-  Changed says. Before, the price was sent as given, and Robinhood refused an off-tick SPX
-  spread at the POST (#151)
+- A spread whose net price is off the multi-leg tick of a chain its legs sit on raises
+  `ValueError` before any order is sent, as the Breaking entry on option spreads under Changed
+  says. Before, the price was sent as given, and Robinhood refused an off-tick SPX spread at the
+  POST (#151)
 
 [Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/commits/main
 [migration guide]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html

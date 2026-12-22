@@ -33,6 +33,7 @@ from tests.integration.final_gate_offline import (
     FinalGateScenarioFactory,
     final_gate_order_key,
     placed,
+    refusal,
     with_gate,
 )
 
@@ -54,6 +55,7 @@ SCREENS_BEFORE_OFF_TICK = 6
 """The approval screens an option-orders run shows before the off-tick spread's: the equity
 option's, the four single-leg XSP orders' and the control's."""
 RESTED = "rested (state confirmed), cancel confirmed, price kept: yes"
+REFUSED = "rejected, RequestRefusedError, status 400"
 CASH_SHORT = "skipped, settled cash short"
 WAIT_LINE = "waiting up to 60 seconds for the gate account's held cash to fall back"
 NOT_BACK_LINE = (
@@ -371,10 +373,16 @@ def test_no_record_means_no_extra_read_and_no_line(
 
 
 @pytest.mark.parametrize(
-    ("typed", "overrides"),
+    ("typed", "answers", "outcome", "posts"),
     [
-        pytest.param(APPROVE_ALL, {}, id="refused-by-the-library"),
-        pytest.param(APPROVE * SCREENS_BEFORE_OFF_TICK + "no\n" + APPROVE_ALL, {}, id="declined"),
+        pytest.param(APPROVE_ALL, {XSP_SPREAD: refusal("price")}, REFUSED, 1, id="a-400"),
+        pytest.param(
+            APPROVE * (SCREENS_BEFORE_OFF_TICK + 1) + "no\n" + APPROVE_ALL,
+            {},
+            "declined",
+            0,
+            id="declined",
+        ),
     ],
 )
 def test_the_record_is_taken_where_send_returns_an_order(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
@@ -383,23 +391,32 @@ def test_the_record_is_taken_where_send_returns_an_order(  # noqa: PLR0913, PLR0
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
     typed: str,
-    overrides: dict[str, Any],
+    answers: dict[str, Any],
+    outcome: str,
+    posts: int,
 ) -> None:
-    # GIVEN $310 held from the second listing read after the control's cancel on: the
-    # off-tick spread's cash check reads none held, and every read after it $310
-    plant = Holding(cancel_of(FINAL_GATE_ORDER_IDS[CONTROL]), [RELEASED, HELD])
+    # GIVEN $310 held from the third listing read after the control's cancel on: the off-tick
+    # spread's and the XSP spread's cash checks read none held, and every read after them $310
+    plant = Holding(CONTROL_CANCEL, [RELEASED, RELEASED, HELD])
 
-    # WHEN the off-tick spread places no order: the library refuses it, or its screen is
-    # declined
+    # WHEN the XSP spread, sent through the desk, returns no order: Robinhood refuses its POST,
+    # or its screen is declined
     ran = start(
-        final_gate_setup, final_gate_scenario, http, monkeypatch, plant, typed=typed, **overrides
+        final_gate_setup,
+        final_gate_scenario,
+        http,
+        monkeypatch,
+        plant,
+        typed=typed,
+        answers=answers,
     )
 
-    # THEN it records nothing, so the XSP spread doesn't wait and is sent
-    assert ran.outcome(OFF_TICK) in {"declined", LIBRARY_REFUSED}
+    # THEN it records nothing, so the spread at $3.05 doesn't wait and is sent
+    assert ran.outcome(XSP_SPREAD) == outcome
+    assert len(placed(http, XSP_SPREAD)) == posts
     assert WAIT_LINE not in ran.lines
-    assert len(placed(http, XSP_SPREAD)) == 1
-    assert ran.outcome(XSP_SPREAD) == RESTED
+    assert len(placed(http, SCHEDULE)) == 1
+    assert ran.outcome(SCHEDULE) == RESTED
 
 
 def test_the_record_is_cleared_after_release(

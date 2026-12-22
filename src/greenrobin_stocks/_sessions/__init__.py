@@ -41,18 +41,17 @@ checked when the client is built: a setting of the wrong type raises ``TypeError
 ``expires_in`` below 1 raises ``ValueError``, each naming the setting.
 
 ``session_dir`` is a ``str`` or an ``os.PathLike`` giving a ``str``. ``None`` or ``""``, the
-default, means ``~/.tokens``, read from the home directory when the client is built; where
-there is no home directory, building the client raises ``RuntimeError``, so pass
-``session_dir``, even with ``store_session=False``. A relative ``session_dir`` is resolved
-against the working directory once, when the client is built, so a later change of directory
-moves nothing. A leading ``~`` or ``~user`` names that home directory, expanded when the client
-is built; one that can't be expanded (no home directory, an unknown user) raises
-``RuntimeError``. Keep the directory writable by you only: a session file found there that
-another user owns is used, with only a WARNING, so another user who can write there could plant
-one holding their own tokens. ``session_name``, a ``str``, is added to the
-file's name to keep several sessions apart, such as one for each account; ``""`` by default.
-One holding ``/``, ``..`` or the system's path separator (``\\`` on Windows) raises
-``ValueError``, since it would name a file elsewhere.
+default, means ``~/.tokens``, read from the home directory when the client is built; where there
+is no home directory, building the client raises ``RuntimeError``, so pass ``session_dir``, even
+with ``store_session=False``. A relative ``session_dir`` is resolved against the working
+directory once, when the client is built, so a later change of directory moves nothing. A
+leading ``~`` or ``~user`` names that home directory, expanded when the client is built; one
+that can't be expanded raises ``RuntimeError``: no home directory, or on POSIX an unknown user.
+Keep the directory writable by you only: a session file found there that another user owns is used,
+with only a WARNING, so another user who can write there could plant one holding their own tokens.
+``session_name``, a ``str``, is added to the file's name to keep several sessions apart, such as
+one for each account; ``""`` by default. One holding ``/``, ``..`` or the system's path separator
+(``\\`` on Windows) raises ``ValueError``, since it would name a file elsewhere.
 
 ``store_session``, a ``bool``, says whether a login stores its session: with ``True``, the
 default, a login uses and writes the session file; with ``False``, the client keeps its

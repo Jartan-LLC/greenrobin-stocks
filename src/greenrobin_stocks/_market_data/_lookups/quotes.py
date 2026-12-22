@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Any, TypeVar, cast, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._inputs.flag_input import check_bool
 from greenrobin_stocks._market_data._lookups.checks import check_instrument_id
 from greenrobin_stocks._market_data._lookups.instruments import instrument_id_for_symbol
 from greenrobin_stocks._market_data._lookups.models import Pricebook, StockQuote
@@ -52,12 +53,6 @@ def _check_price_type(price_type: object) -> PriceType | None:
     listed = ", ".join(repr(value) for value in PRICE_TYPES)
     msg = f"price_type must be {listed} or None"
     raise ValueError(msg)
-
-
-def _check_bool(name: str, value: object) -> None:
-    if not isinstance(value, bool):
-        msg = f"{name} must be a bool, not {type(value).__name__}"
-        raise TypeError(msg)
 
 
 def _build_quote(_symbol: str, item: Mapping[str, Any]) -> StockQuote:
@@ -307,7 +302,7 @@ def latest_prices(
 ) -> Routine[list[Decimal | UnknownSymbol | NoPrice]]:
     """``get_latest_price``: quotes in batches of ``QUOTES_BATCH``; unknowns and gaps marked."""
     asked = _check_price_type(price_type)
-    _check_bool("include_extended_hours", include_extended_hours)
+    check_bool("include_extended_hours", include_extended_hours)
     symbols = normalize_symbols(input_symbols)
 
     def price_of(symbol: str, item: Mapping[str, Any]) -> Decimal | NoPrice:

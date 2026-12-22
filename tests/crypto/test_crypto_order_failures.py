@@ -41,6 +41,7 @@ from tests.crypto.support import (
     assert_not_logged_instead,
     count,
     fixture,
+    notes,
     on_client,
     order_quote,
     order_reply,
@@ -67,11 +68,6 @@ pytestmark = pytest.mark.unit
 
 def register(http: HttpMock, branch: Branch) -> None:
     register_order_reads(http, quote=order_quote() if branch.market else None)
-
-
-def notes(error: BaseException) -> list[str]:
-    """The notes added to ``error``, ``[]`` when none."""
-    return getattr(error, "__notes__", [])
 
 
 # A timeout or transport error on the POST raises after exactly one POST; one after the POST

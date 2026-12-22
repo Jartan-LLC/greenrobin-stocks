@@ -12,13 +12,13 @@ internal transfer to a second account of the login. The XSP orders are last, the
 id first, so its expected rejection costs no other order; the buy limit with the quantity ``"1.0"``
 follows the order it repeats, taking Robinhood's refusal as its answer. The debit spreads close the
 run, after every single-leg XSP order: SPX's on-tick control, then SPX's spread at 3.03, off every
-tick, which the library refuses before sending, then the XSP spread, then SPX's spread at $3.05, on
-the multi-leg tick and off the legs', on the off-tick spread's two legs. Those two are checked for
-more than ``COST_CAP``, so the XSP spread runs between them, and no single-leg order, whose
-refusal stops the run, follows either.
-They belong to the XSP part, so the XSP buy limit's rejection ends them too. A step's session is the
-market session its order needs to rest or fill. Resting stock orders need none: they are sent good
-for the day, the library's default, and one placed outside regular hours waits for the next open.
+tick, which the library refuses before sending, so it places nothing, then the XSP spread, then
+SPX's spread at $3.05, on the multi-leg tick and off the legs', on the off-tick spread's two legs.
+The off-tick spread and the spread at $3.05 are checked for more than ``COST_CAP``, and no
+single-leg order, whose refusal stops the run, follows either. The spreads belong to the XSP part,
+so the XSP buy limit's rejection ends them too. A step's session is the market session its order
+needs to rest or fill. Resting stock orders need none: they are sent good for the day, the
+library's default, and one placed outside regular hours waits for the next open.
 The extended-hours limit needs the extended session, the option orders and the stock round trips
 need regular hours, and the read-only checks, the refresh, the crypto steps, the official API's
 steps and the watchlist writes need none.

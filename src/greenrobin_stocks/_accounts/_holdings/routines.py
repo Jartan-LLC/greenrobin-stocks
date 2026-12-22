@@ -41,6 +41,7 @@ from greenrobin_stocks._accounts._selection import (
     read_portfolio,
 )
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._inputs.flag_input import check_bool
 from greenrobin_stocks._market_data import (
     Fundamentals,
     StockQuote,
@@ -85,7 +86,7 @@ def holdings_of_account(
             letters and digits; or, with ``with_dividends``, a paid or reinvested dividend has
             no amount, or a dividend isn't a JSON object or its ``account`` isn't text.
     """
-    _check_bool("with_dividends", with_dividends)
+    check_bool("with_dividends", with_dividends)
     chosen = yield from read_chosen_account(state, account_number)
     number, listed = chosen.number, chosen.listed
     positions = yield from _open_positions(state, number, listed=listed)
@@ -125,7 +126,7 @@ def holdings_of_every_account(
             ``with_dividends``, a paid or reinvested dividend has no amount, or a dividend isn't
             a JSON object or its ``account`` isn't text.
     """
-    _check_bool("with_dividends", with_dividends)
+    check_bool("with_dividends", with_dividends)
     accounts = yield from list_accounts(state)
     # asked_account_number skips a listed number that isn't ASCII letters and digits;
     # account_number_of refuses that account below, after the accounts listed before it.
@@ -144,13 +145,6 @@ def holdings_of_every_account(
         return []
     assembled = yield from _assembled(state, placed, with_dividends, listed=listed)
     return [one for _, one in assembled]
-
-
-def _check_bool(name: str, value: object) -> None:
-    """Refuse a ``value`` that isn't a ``bool``, ``0`` and ``1`` included, naming ``name``."""
-    if not isinstance(value, bool):
-        msg = f"{name} must be a bool, not {type(value).__name__}"
-        raise TypeError(msg)
 
 
 def _open_positions(

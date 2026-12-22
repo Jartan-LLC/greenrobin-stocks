@@ -354,6 +354,25 @@ def test_a_cancel_failure_raises_its_kind_after_one_post(
     assert methods_sent(http) == [*CANCEL_READS, CANCEL_POST]
 
 
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(httpx2.ConnectTimeout("synthetic"), id="connect"),
+        pytest.param(httpx2.PoolTimeout("synthetic"), id="pool"),
+    ],
+)
+def test_a_cancel_that_timed_out_before_it_was_sent_carries_no_note(
+    client: Client, http: HttpMock, failure: httpx2.TimeoutException
+):
+    serve_cancel_reads(http)
+    http.post(CANCEL_URL, body=failure)
+
+    with pytest.raises(RequestTimeoutError) as raised:
+        keyed(client).cancel_crypto_api_order(ORDER_ID)
+
+    assert not hasattr(raised.value, "__notes__")
+
+
 # An order id refused before anything is sent
 
 

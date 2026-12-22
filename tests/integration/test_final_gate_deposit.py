@@ -90,6 +90,7 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_ELSEWHERE_REFUSED,
     FINAL_GATE_FRACTIONAL,
+    FINAL_GATE_MAY_HAVE_BEEN_MADE,
     FINAL_GATE_OPTION_ID,
     FINAL_GATE_REASON,
     FINAL_GATE_STOCK,
@@ -107,6 +108,7 @@ from tests.integration.final_gate_offline import (
     masked_reason,
     refusal,
     screen_blocks,
+    with_ref_id,
 )
 from tests.integration.live_login import SETUP_MESSAGE
 
@@ -243,19 +245,6 @@ def form_of(request: httpx2.Request) -> dict[str, str]:
     return dict(parse_qsl(request.content.decode()))
 
 
-MAY_HAVE_BEEN_MADE = "the transfer may have been made"
-"""The library's clause, in a transfer error's message, that ends with the ref_id sent."""
-
-
-def with_ref_id(outcome: str, posted: httpx2.Request) -> str:
-    """``outcome`` with the ref_id ``posted`` sent, where the library's message names it."""
-    head = outcome.removesuffix(f"; {CHECK_HISTORY}")
-    assert MAY_HAVE_BEEN_MADE in head
-    assert head != outcome
-    ref_id = dict(parse_qsl(posted.content.decode()))["ref_id"]
-    return f"{head}; its ref_id is {ref_id}; {CHECK_HISTORY}"
-
-
 def deposit_screen() -> Screen:
     return Screen(
         STEP_NAME, GateAccount(GATE.number, GATE.type or "", {}), None, ending=Ending.NO_CANCEL
@@ -383,7 +372,7 @@ def test_the_deposit_record_gives_its_outcome(  # noqa: PLR0913, PLR0917 -- pyte
     ran = start(final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=reply)
 
     (sent,) = deposits(http)
-    expected = with_ref_id(outcome, sent) if MAY_HAVE_BEEN_MADE in outcome else outcome
+    expected = with_ref_id(outcome, sent) if FINAL_GATE_MAY_HAVE_BEEN_MADE in outcome else outcome
     assert ran.outcome(STEP_NAME) == expected
 
 

@@ -15,6 +15,7 @@ import pytest
 from tests.conftest import HttpMock
 from tests.option_orders.index.payloads import requests
 from tests.option_orders.spreads.support import (
+    CHAIN_ID,
     CHAIN_READS,
     CHAIN_URL,
     CONTRACT_LOOKUPS,
@@ -41,11 +42,11 @@ def place(client: Any, name: str, price: str) -> Any:
     return getattr(client, name)("aapl", 2, price, spread=legs)
 
 
-def answer(http: HttpMock, multileg: dict[str, str] | None = None) -> None:
-    """Answer the base spread, its chain's ``min_ticks_multileg`` set to ``multileg`` if given."""
-    if multileg is not None:
+def answer(http: HttpMock, **changes: Any) -> None:
+    """Answer the base spread, its chain record's fields set to ``changes`` if given."""
+    if changes:
         chain = chain_record()
-        chain["min_ticks_multileg"] = multileg
+        chain.update(changes)
         http.get(CHAIN_URL, query={}, json=chain)
     answer_spread(http)
 
@@ -89,8 +90,26 @@ def test_a_stock_spread_below_3_on_the_multileg_tick_and_off_the_legs_tick_is_se
     client: Any, http: HttpMock, name: str
 ):
     # GIVEN legs whose captured ticks give 0.05 at 1.03, on a chain whose multi-leg tick is a cent
-    answer(http, CENTS)
+    answer(http, min_ticks_multileg=CENTS)
 
     place(client, name, "1.03")
 
     assert requests(http) == sent(name, "1.03")
+
+
+@pytest.mark.parametrize("name", METHOD_NAMES)
+def test_a_chain_id_in_another_letter_case_still_holds_the_net_price_to_its_multileg_tick(
+    client: Any, http: HttpMock, name: str
+):
+    # GIVEN the chain read answering with the legs' ``chain_id`` upper-cased
+    upper = CHAIN_ID.upper()
+    assert upper != CHAIN_ID
+    answer(http, id=upper)
+
+    with pytest.raises(
+        ValueError,
+        match=exactly("price is 3.03, not a multiple of the chain's multi-leg tick 0.05"),
+    ):
+        place(client, name, "3.03")
+
+    assert requests(http) == [*CONTRACT_LOOKUPS, *CHAIN_READS]

@@ -132,7 +132,8 @@ The scanner runs only on your machine; nothing in the repository installs it. Wi
 [gitleaks](https://github.com/gitleaks/gitleaks), put your account values in a config file
 outside the repository, such as `~/greenrobin-scan.toml`, never in a tracked file. List in its
 `regex` each value that would identify the account, such as its account numbers, username and
-email address:
+email address, with a backslash before each of `\ . + * ? ( ) [ ] { } | ^ $` in a value, or the
+value doesn't match itself: write `me+rh@example.com` as `me\+rh@example\.com`.
 
 ```toml
 [extend]
@@ -147,6 +148,7 @@ regex = '''<value>|<value>'''
 Scan every ref in a fresh mirror clone, which fetches `refs/pull/*/head` too:
 
 ```bash
+rm -rf /tmp/scan   # a scan run again starts from nothing
 gh repo clone Jartan-LLC/greenrobin-stocks /tmp/scan/mirror.git -- --mirror
 gitleaks git --config ~/greenrobin-scan.toml --log-opts="--all" --redact -v /tmp/scan/mirror.git
 ```
@@ -479,8 +481,13 @@ never move or reuse a tag to publish it sooner. A dead link in `README.md` stays
 description once step 28 approves the upload, so choose one:
 
 - Approve 4.0.0 with the dead link; the fix ships with the next release.
-- Reject the `pypi` deployment, and release the fix as 4.0.1, starting again at step 18. `v4.0.0`
-  then has no upload to PyPI and no GitHub Release.
+- Reject the `pypi` deployment, and release the fix as 4.0.1: do steps 18 and 21 to 24 with
+  `4.0.1` in place of `4.0.0` (at step 18, also move the `## [4.0.0]` section's text and entries
+  into `## [4.0.1]` and remove the `[4.0.0]` heading and link, since 4.0.1 is then the first
+  release on PyPI and its release notes must list them; step 23's tag check then lists only
+  `v4.0.0`), skip steps 19, 20
+  and 25, which are done, then do steps 26 to 30 for `v4.0.1`. `v4.0.0` then has no upload to
+  PyPI and no GitHub Release.
 
 Finish this step before step 28. The README is the project's description on PyPI, and 4.0.0's
 page can't change once it is uploaded, so the README's links must pass this check before the

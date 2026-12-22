@@ -231,8 +231,9 @@ class SyncMethods(SyncCore):
                 accepted. That outcome ends its message, with no note. Its ``status`` and
                 ``body`` hold the answer.
             RequestTimeoutError: The account read or the order read got no answer in time,
-                and no cancel is sent; or the cancel got none, and it may have been accepted:
-                the error carries a note saying so.
+                and no cancel is sent; or the cancel got none. A cancel that timed out after
+                it was sent may have been accepted and carries a note saying so; one that
+                timed out connecting wasn't sent and carries none.
             ConnectionFailedError: The account read or the order read couldn't reach
                 Robinhood, and no cancel is sent; or the cancel couldn't. A connection that
                 failed before the cancel was sent carries no note; one dropped after it was
@@ -351,8 +352,9 @@ class AsyncMethods(AsyncCore):
                 accepted. That outcome ends its message, with no note. Its ``status`` and
                 ``body`` hold the answer.
             RequestTimeoutError: The account read or the order read got no answer in time,
-                and no cancel is sent; or the cancel got none, and it may have been accepted:
-                the error carries a note saying so.
+                and no cancel is sent; or the cancel got none. A cancel that timed out after
+                it was sent may have been accepted and carries a note saying so; one that
+                timed out connecting wasn't sent and carries none.
             ConnectionFailedError: The account read or the order read couldn't reach
                 Robinhood, and no cancel is sent; or the cancel couldn't. A connection that
                 failed before the cancel was sent carries no note; one dropped after it was

@@ -58,9 +58,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Pre-releases are left out by release.yml's classifier before sorting: sort -V puts
-      # 4.1.0-rc.1 above 4.1.0. Only v-and-a-digit names are sorted, as release.yml's Latest
-      # rule does, since sort -V puts a tag such as vnext above every version.
+      # Only tags that read as a full release are sorted: sort -V puts 4.1.0-rc.1 above
+      # 4.1.0, and a name that is no version, such as vnext or v5-wip, above every version.
       - name: Find the highest full-release tag
         id: highest
         env:
@@ -72,9 +71,9 @@ jobs:
           }
           releases=()
           while read -r tag; do
-            case "$tag" in v[0-9]*) ;; *) continue ;; esac
-            prerelease=$(python3 ci/release_notes.py --prerelease "${tag#v}")
-            if [ "$prerelease" = false ]; then
+            case "$tag" in v*) ;; *) continue ;; esac
+            release=$(python3 ci/release_notes.py --full-release "${tag#v}")
+            if [ "$release" = true ]; then
               releases+=("$tag")
             fi
           done <<<"$tags"

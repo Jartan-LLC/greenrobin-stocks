@@ -33,7 +33,7 @@ from tests.integration.final_gate.safeguards import (
 )
 
 SPREAD_TICK: Final = Decimal("0.01")
-"""A spread's net price increment: the library takes any whole number of cents."""
+"""The step a spread's net price is chosen in: a whole cent, the finest the library takes."""
 
 SCHEDULE_PRICE: Final = Decimal("3.05")
 """The net price of the spread that tells the tick schedules apart: on SPX at $3.00 and above,
@@ -50,9 +50,9 @@ SCHEDULE_HELD_PRICE: Final = (SCHEDULE_PRICE / SCHEDULE_LEGS_TICK).to_integral_v
 legs' tick."""
 
 OFF_TICK_PRICE: Final = Decimal("3.03")
-"""The net price of the spread the library is expected to refuse before sending: on SPX at $3.00
-and above, where the library holds a net price to the chain's multi-leg tick, off the legs'
-ten-cent tick and the chain's five-cent multi-leg tick."""
+"""The net price of the spread the library is expected to refuse before sending: off SPX's
+five-cent multi-leg tick, which the library holds a net price to at any price, and, at $3.00 and
+above, off its legs' ten-cent tick."""
 
 OFF_TICK_HELD_PRICE: Final = (OFF_TICK_PRICE / SCHEDULE_LEGS_TICK).to_integral_value(
     ROUND_CEILING
@@ -275,9 +275,9 @@ def off_tick_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
 def off_tick_step_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
     """Give :data:`OFF_TICK_PRICE` as a debit spread's net price when it asks its question.
 
-    The library refuses a net price off every tick before sending it, at 3.00 and above for the
-    chain's multi-leg tick, so the step's price must be off every tick for that refusal to be
-    its answer.
+    The library refuses a net price off its chain's multi-leg tick before sending it, at any
+    price, so the step's price must be off that tick for the refusal to be its answer; the step
+    also keeps it off the legs' tick.
 
     Args:
         quote: The spread's own market, from :func:`spread_quote`.

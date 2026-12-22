@@ -5,10 +5,10 @@ SPX's spread at $3.05, the off-tick spread on the $3.05 spread's two legs, run o
 account at ``option_level_3``. Each spread the library sends reads its order until it leaves a
 waiting state, holds a resting one for ``HOLD_SECONDS``, cancels it, and words what it found; the
 off-tick spread, which the library refuses before sending, is called with the gate refusing every
-order request, and its line records that refusal. The step's class
-(``Ended.not_run``) says whether the line answered its question. Every run takes ``final_gate_setup``'s collaborators and
-``final_gate_scenario``'s answers, chooses the option orders alone, and asserts its own steps' lines
-only. State words other than those the live order progression showed (``unconfirmed``,
+order request, and its line records that refusal. The step's class (``Ended.not_run``) says
+whether the line answered its question. Every run takes ``final_gate_setup``'s collaborators and
+``final_gate_scenario``'s answers, chooses the option orders alone, and asserts its own steps'
+lines only. State words other than those the live order progression showed (``unconfirmed``,
 ``confirmed``, ``cancelled``) and ``queued`` are synthetic.
 """
 
@@ -375,7 +375,7 @@ _SPX_TICKS = SpreadTicks(bought=_SPX_LEGS, sold=_SPX_LEGS, multileg=_SPX_MULTILE
 @pytest.mark.parametrize(
     ("bid", "ticks", "expected"),
     [
-        pytest.param("6.20", _SPX_TICKS, Decimal("3.03"), id="at-or-above-3-sent"),
+        pytest.param("6.20", _SPX_TICKS, Decimal("3.03"), id="off-every-tick"),
         pytest.param("6.19", _SPX_TICKS, TOO_NEAR, id="a-cent-short-of-the-re-price"),
         pytest.param(None, _SPX_TICKS, NO_QUOTE, id="no-bid"),
         pytest.param(
@@ -409,7 +409,6 @@ def test_the_off_tick_steps_price_is_3_03_off_every_tick_while_3_10_is_far_enoug
 def test_the_off_tick_price_is_refused_by_the_library_held_at_3_10_and_capped_at_310() -> None:
     price = spread_prices.OFF_TICK_PRICE
 
-    assert price >= Decimal("3.00")
     with pytest.raises(ValueError, match=MULTILEG_REASON) as refused:
         check_multileg_tick(price, [_SPX_MULTILEG])
     assert library_refused(refused.value)

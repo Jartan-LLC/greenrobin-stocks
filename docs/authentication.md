@@ -226,9 +226,9 @@ separator (`\` on Windows) would name a file elsewhere, so building the client w
 
 A `session_dir` starting with `~` or `~user` names that home directory, such as
 `session_dir="~/robinhood"`; a `~` later in the path is kept as it is. Where it can't be expanded,
-because there is no home directory or no such user, building the client raises `RuntimeError`
-before anything is written. A relative `session_dir` is taken from the working directory when the
-client is built.
+because there is no home directory or, on POSIX, no such user, building the client raises
+`RuntimeError` before anything is written. A relative `session_dir` is taken from
+the working directory when the client is built.
 
 ### Keeping it private
 
@@ -568,11 +568,12 @@ A client holds its keys alone; no other client sees them.
 
 `save_crypto_api_keys` writes `<session_dir>/robinhood<session_name>.crypto-api-keys.json`, beside
 the session file, so by default `robinhood.crypto-api-keys.json` in `~/.tokens`. Pass `path=` to
-save or load another file. A `path` starting with `~` or `~user` names that home directory; one
-that can't be expanded makes the call raise `RuntimeError` before anything is read or written. A
-relative `path` is taken from the working directory when the method is called. A file whose name
-doesn't end in `.crypto-api-keys.json` falls outside the two `.gitignore` entries above: add its
-own two before saving it, such as `keys.json` and `.keys.json.*.tmp` for a file named `keys.json`.
+save or load another file. A `path` starting with `~` or `~user` names that home directory; one that
+can't be expanded makes the call raise `RuntimeError` before anything is read or written (no home
+directory, or on POSIX an unknown user). A relative `path` is taken from the working directory when
+the method is called. A file whose name doesn't end in `.crypto-api-keys.json` falls outside the two
+`.gitignore` entries above: add its own two before saving it, such as `keys.json` and
+`.keys.json.*.tmp` for a file named `keys.json`.
 
 The file holds the private key, which lets anyone who reads it trade crypto on your account.
 Never share it, never copy it into a repository, and never commit it. It is written as the

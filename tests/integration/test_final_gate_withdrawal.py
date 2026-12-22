@@ -50,6 +50,7 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_ELSEWHERE_REFUSED,
     FINAL_GATE_GATE_NUMBER,
+    FINAL_GATE_MAY_HAVE_BEEN_MADE,
     FINAL_GATE_REASON,
     FINAL_GATE_TRANSFER_ACCOUNTS,
     FINAL_GATE_TRANSFERS,
@@ -62,6 +63,7 @@ from tests.integration.final_gate_offline import (
     masked_reason,
     refusal,
     with_gate,
+    with_ref_id,
 )
 from tests.integration.live_login import SETUP_MESSAGE
 
@@ -126,19 +128,6 @@ def withdrawals(http: HttpMock) -> list[httpx2.Request]:
         and str(call.request.url) == FINAL_GATE_TRANSFERS
         and dict(parse_qsl(call.request.content.decode())).get("direction") == "withdraw"
     ]
-
-
-MAY_HAVE_BEEN_MADE = "the transfer may have been made"
-"""The library's clause, in a transfer error's message, that ends with the ref_id sent."""
-
-
-def with_ref_id(outcome: str, posted: httpx2.Request) -> str:
-    """``outcome`` with the ref_id ``posted`` sent, where the library's message names it."""
-    head = outcome.removesuffix(f"; {CHECK_HISTORY}")
-    assert MAY_HAVE_BEEN_MADE in head
-    assert head != outcome
-    ref_id = dict(parse_qsl(posted.content.decode()))["ref_id"]
-    return f"{head}; its ref_id is {ref_id}; {CHECK_HISTORY}"
 
 
 def test_an_approved_withdrawal_is_sent_once_from_the_gate_account_and_read_back(
@@ -262,7 +251,7 @@ def test_a_failed_withdrawal_is_sent_once_and_never_counts_as_run(  # noqa: PLR0
 
     ran = FinalGateRun(setup, ended.code)
     (sent,) = withdrawals(http)
-    expected = with_ref_id(outcome, sent) if MAY_HAVE_BEEN_MADE in outcome else outcome
+    expected = with_ref_id(outcome, sent) if FINAL_GATE_MAY_HAVE_BEEN_MADE in outcome else outcome
     assert ran.outcome(DEFAULT_ROW) == expected
     following = ran.outside[ran.outside.index(f"{DEFAULT_ROW}: {expected}") + 1 :]
     assert following[:1] == ([reason] if reason else [f"{INTERNAL_TRANSFER.name}: declined"])

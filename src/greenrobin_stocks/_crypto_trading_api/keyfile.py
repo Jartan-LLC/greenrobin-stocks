@@ -54,7 +54,7 @@ def key_file_path(state: ClientState, path: object) -> Path:
     Raises:
         TypeError: ``path`` is of another type.
         RuntimeError: ``path`` starts with a ``~`` or ``~user`` that can't be expanded (no
-            home directory, an unknown user).
+            home directory, or on POSIX an unknown user).
     """
     if path is None:
         session_file = state.get(SessionState).settings.session_file
