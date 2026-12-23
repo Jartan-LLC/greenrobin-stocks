@@ -55,31 +55,18 @@ places a limit order.
 
 ## Coming from robin_stocks
 
-The [migration guide](https://jartan-llc.github.io/greenrobin-stocks/migrating.html) says what
-to change in robin_stocks 3.4.0 code.
+Compared with robin_stocks 3.4.0, greenrobin-stocks:
 
-4.0.0 fixes these robin_stocks 3.4.0 behaviours, each of which could send an order other than
-the one meant, send one again, or send none:
+- checks each order before sending it, and doesn't send one twice by accident;
+- raises an exception when something fails, instead of returning `None`;
+- has an async client, and supports Robinhood's official Crypto Trading API;
+- returns typed results, with prices as exact decimals.
 
-| robin_stocks 3.4.0 | greenrobin-stocks 4.0.0 | Issue |
-|---|---|---|
-| Sent impossible input, such as a zero or negative quantity, and sent an option order for an option it couldn't find | Refuses invalid prices, quantities, contracts and options before the order is sent | [44](https://github.com/Jartan-LLC/greenrobin-stocks/issues/44) |
-| Sent a crypto order's POST up to three times with the same `ref_id`, after a timeout or a failed send | Sends an order POST once, and again only after a 401, with the session renewed | [45](https://github.com/Jartan-LLC/greenrobin-stocks/issues/45) |
-| Sent an `extendedHours=True` stock order with `market_hours` left at `regular_hours`, which Robinhood rejected | Takes one `market_hours` argument and sends the extended-hours flag that matches it | [46](https://github.com/Jartan-LLC/greenrobin-stocks/issues/46) |
-| Sent stop-loss and stop-limit buys with the market-buy price collar, as limit orders | Sends them without it | [47](https://github.com/Jartan-LLC/greenrobin-stocks/issues/47) |
-| Defaulted `order_sell_market` to `gtc`, which Robinhood rejects | Defaults it to good for the day | [48](https://github.com/Jartan-LLC/greenrobin-stocks/issues/48) |
-| Sent crypto orders without checking the pair's price and quantity increments, and rounded the values it computed | Refuses a limit price or quantity off the pair's increments, and never rounds the caller's values | [70](https://github.com/Jartan-LLC/greenrobin-stocks/issues/70) |
-| Rounded a stock price below $1 to four or six decimal places | Refuses a price off the increments Robinhood accepts, and never rounds it | [80](https://github.com/Jartan-LLC/greenrobin-stocks/issues/80) |
+To move your code, follow the
+[migration guide](https://jartan-llc.github.io/greenrobin-stocks/migrating.html).
 
-The [comparison page](https://jartan-llc.github.io/greenrobin-stocks/comparison.html) sets these
-behaviours side by side with other libraries that replace robin_stocks, each at a stated version
-and date.
-
-These fixes are tested against mocked answers.
-[Limitations](https://jartan-llc.github.io/greenrobin-stocks/limitations.html) lists what is not
-yet proven against Robinhood itself, prices at or below $0.01 included. The
-[changelog](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md) lists every
-other fix.
+To see how it compares with robin_stocks and similar libraries, read the
+[comparison page](https://jartan-llc.github.io/greenrobin-stocks/comparison.html).
 
 ## Documentation
 
