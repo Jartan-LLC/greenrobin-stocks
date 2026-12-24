@@ -21,17 +21,7 @@ def files_the_tests_name() -> list[str]:
     paths: set[str] = set()
     for test in (root / "tests").rglob("*.py"):
         tree = ast.parse(test.read_text(encoding="utf-8"))
-        names: dict[str, Path] = {}
-        for statement in tree.body:
-            match statement:
-                case (
-                    ast.Assign(targets=[ast.Name(id=name)], value=value)
-                    | ast.AnnAssign(target=ast.Name(id=name), value=ast.expr() as value)
-                ):
-                    if (path := _repository_path(value, test, names)) is not None:
-                        names[name] = path
-                case _:
-                    pass
+        names = _module_level_paths(tree, test)
         for node in ast.walk(tree):
             if not isinstance(node, ast.expr):
                 continue
@@ -39,6 +29,22 @@ def files_the_tests_name() -> list[str]:
             if path is not None and path.is_relative_to(root):
                 paths.add(path.relative_to(root).as_posix())
     return sorted(paths)
+
+
+def _module_level_paths(tree: ast.Module, test: Path) -> dict[str, Path]:
+    """Return the repository paths ``test``'s module-level names are bound to, by name."""
+    names: dict[str, Path] = {}
+    for statement in tree.body:
+        match statement:
+            case (
+                ast.Assign(targets=[ast.Name(id=name)], value=value)
+                | ast.AnnAssign(target=ast.Name(id=name), value=ast.expr() as value)
+            ):
+                if (path := _repository_path(value, test, names)) is not None:
+                    names[name] = path
+            case _:
+                pass
+    return names
 
 
 def _repository_path(node: ast.expr, test: Path, names: dict[str, Path]) -> Path | None:
