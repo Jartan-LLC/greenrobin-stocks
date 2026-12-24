@@ -191,6 +191,10 @@ replaces a file.
   - A full release whose version is below an existing Release's: pass `--latest=false`.
 
   Then check the Release as [After the tag](#after-the-tag) says.
+- `release.yml` was cancelled while it uploaded the Release's files, which leaves only a draft
+  Release: re-run it with `gh run rerun <run ID>`. The re-run deletes the draft and creates the
+  Release from the publish run's files; release.yml builds nothing, so re-running all its jobs
+  is safe.
 - `pages.yml` failed: re-run its failed jobs, or start it by hand on `main` with
   `gh workflow run pages.yml --ref main`, which deploys the highest full-release tag. A docs fix
   reaches the site with the next release's tag; never move or reuse a tag to publish it sooner.
@@ -211,9 +215,9 @@ gh release view vX.Y.Z --json isDraft --jq .isDraft
 Nothing has published while `gh release view` prints `release not found` or `true` and the
 `publish-pypi.yml` run didn't start its `Upload to PyPI` step. A run cancelled while it waited
 for the `pypi` approval didn't start it. A `true` is a draft release left by a `release.yml`
-run cancelled while it uploaded the release's files. Delete it with
-`gh release delete vX.Y.Z --yes`: `release.yml` creates no release for a tag that already has
-one, a draft included.
+run cancelled while it uploaded the release's files. Delete it first with
+`gh release delete vX.Y.Z --yes`, which leaves the tag: deleting the tag would leave the draft
+behind.
 
 An admin then removes the tag by disabling the `v*` ruleset, which stops everyone from moving
 or deleting a `v*` tag, deleting the tag, then enabling the ruleset again. Each `PUT` prints

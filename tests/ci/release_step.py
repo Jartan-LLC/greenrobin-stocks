@@ -6,7 +6,8 @@ if it succeeds, the release job's Create GitHub Release step runs in another,
 given the outputs the first wrote to ``$GITHUB_OUTPUT``. Each runs as the runner
 runs it, with ``bash -e``, and stubs first on ``PATH``: a ``gh`` that logs every
 call, answers ``run list`` from a list of responses, copies fixture files on
-``run download`` and lists the given Releases, a ``sleep`` that logs and returns
+``run download``, finds the tag's own Release in the given state and lists the
+given Releases, a ``sleep`` that logs and returns
 at once, and a ``python3`` that runs the test's interpreter. Any other ``gh``
 call exits 2. Nothing reaches the network.
 """
@@ -17,6 +18,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import pytest
 from workflow_text import step_script
@@ -46,7 +48,14 @@ WRONG_FILES = [
 GH = r"""#!/usr/bin/env bash
 (IFS=$'\t'; printf '%s\n' "$*") >>"$CALLS"
 case "$1 $2" in
-    "release view") exit "$VIEW_STATUS" ;;
+    "release view")
+        case "$RELEASE_STATE" in
+            draft) echo true ;;
+            published) echo false ;;
+            *) echo "release not found" >&2; exit 1 ;;
+        esac
+        ;;
+    "release delete") ;;
     "run list")
         [ -s "$RESPONSES" ] || exit 0
         line=$(head -n 1 "$RESPONSES")
@@ -114,11 +123,14 @@ def artifact(tmp_path: Path, *names: str) -> Path:
 
 @dataclass(frozen=True)
 class Given:
-    """What the step finds: the tag, the notes job's outputs, the artifact and the Releases."""
+    """What the step finds: the tag, the notes job's outputs, the artifact and the Releases.
+
+    ``release`` is the state of the tag's own Release.
+    """
 
     tag: str = "v4.0.0"
     files: tuple[str, ...] = (WHEEL, SDIST)
-    released: bool = False
+    release: Literal["none", "draft", "published"] = "none"
     releases: tuple[str, ...] = ()
     prerelease: str = "false"
     notes_source: str = "generated"
@@ -144,7 +156,7 @@ def _environment(tmp_path: Path, responses: list[str], given: Given) -> dict[str
         "RESPONSES": str(tmp_path / "responses"),
         "GITHUB_OUTPUT": str(tmp_path / "outputs"),
         "ARTIFACT": str(artifact(tmp_path, *given.files)),
-        "VIEW_STATUS": "0" if given.released else "1",
+        "RELEASE_STATE": given.release,
         "TAGS": "".join(f"{tag}\n" for tag in given.releases),
         "GITHUB_REF_NAME": given.tag,
         "GITHUB_SHA": SHA,

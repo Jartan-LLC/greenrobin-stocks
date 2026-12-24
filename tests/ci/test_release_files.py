@@ -158,12 +158,26 @@ def test_a_re_run_after_the_publish_succeeded_creates_the_release(tmp_path: Path
     assert rerun.created[:3] == ["v4.0.0", f"assets/{WHEEL}", f"assets/{SDIST}"]
 
 
-def test_an_existing_release_is_left_as_it_is(tmp_path: Path) -> None:
-    step = run_step(tmp_path, ["1 completed success"], Given(released=True))
+VIEW_RELEASE = ["release", "view", "v4.0.0", "--json", "isDraft", "--jq", ".isDraft"]
+
+
+def test_a_published_release_is_left_as_it_is(tmp_path: Path) -> None:
+    step = run_step(tmp_path, ["1 completed success"], Given(release="published"))
     assert step.returncode == 0
-    assert step.calls[2:] == [["release", "view", "v4.0.0"]]
+    assert step.calls[2:] == [VIEW_RELEASE]
     assert step.sleeps == []
     assert step.created is None
+
+
+def test_a_re_run_replaces_the_draft_a_cancelled_upload_left(tmp_path: Path) -> None:
+    step = run_step(tmp_path, ["1 completed success"], Given(release="draft"))
+    assert step.returncode == 0, step.output
+    assert step.calls[2:4] == [VIEW_RELEASE, ["release", "delete", "v4.0.0", "--yes"]]
+    notice = "::notice::v4.0.0 has a draft release; deleting it to create the release again"
+    assert notice in step.output
+    assert step.created is not None
+    assert step.created[:3] == ["v4.0.0", f"assets/{WHEEL}", f"assets/{SDIST}"]
+    assert "--latest" in step.created
 
 
 def test_changelog_notes_go_to_the_release_as_a_notes_file(tmp_path: Path) -> None:

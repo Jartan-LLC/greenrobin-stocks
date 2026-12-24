@@ -110,6 +110,8 @@ credential:
   release becomes Latest only when no full release has a higher version.
 - Runs go one at a time, in push order: a tag's run waits until the previous tag's run
   finishes.
+- A re-run does nothing once the tag's Release is published. A run cancelled while it uploaded
+  the files leaves a draft Release, which a re-run deletes and creates again.
 
 The sdist ships these `docs/` files, which its own test suite reads:
 
