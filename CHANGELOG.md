@@ -14,6 +14,8 @@ Say what they must do to upgrade, if anything.
 Put a breaking change first under its heading, starting with "Breaking:".
 -->
 
+## [4.0.0] - 2026-12-24
+
 First release on PyPI, forked from robin_stocks 3.4.0; versions 3.4.1-3.4.16 were private
 builds. The entries below are the changes from robin_stocks 3.4.0. The breaking ones, under
 Changed and Removed, start with "Breaking:". To port code, follow the [migration guide]: it says
@@ -998,7 +1000,8 @@ what to change.
   says. Before, the price was sent as given, and Robinhood refused an off-tick SPX spread at the
   POST (#151)
 
-[Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/commits/main
+[Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/Jartan-LLC/greenrobin-stocks/releases/tag/v4.0.0
 [migration guide]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html
 [renamed and removed names]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html#renamed-and-removed-names
 [look before sending an order or transfer again]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html#look-before-sending-an-order-or-transfer-again

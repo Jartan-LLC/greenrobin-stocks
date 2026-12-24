@@ -28,19 +28,22 @@ def section(text: str, heading: str) -> str:
     return re.split(rf"^#{{1,{level}}} ", body, maxsplit=1, flags=re.MULTILINE)[0]
 
 
-def unreleased(heading: str) -> str:
+def release_notes(heading: str) -> str:
+    """The body under ``heading`` in the 4.0.0 section, which made the rename."""
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    return section(section(changelog, "## [Unreleased]"), heading)
+    release = re.search(r"^## \[4\.0\.0\][^\n]*$", changelog, flags=re.MULTILINE)
+    assert release is not None
+    return section(section(changelog, release.group(0)), heading)
 
 
-def test_the_unreleased_removed_section_doesnt_name_load_phoenix_account():
-    assert "`load_phoenix_account`" not in unreleased("### Removed")
+def test_the_4_0_0_removed_section_doesnt_name_load_phoenix_account():
+    assert "`load_phoenix_account`" not in release_notes("### Removed")
 
 
 # A code span opening on the name, so the call form `load_unified_account(...)` counts too.
 @pytest.mark.parametrize("name", ["load_unified_account", "UnifiedAccount"])
-def test_the_unreleased_changed_section_names_the_read_and_its_model(name: str):
-    assert re.search(rf"`{name}\b", unreleased("### Changed"))
+def test_the_4_0_0_changed_section_names_the_read_and_its_model(name: str):
+    assert re.search(rf"`{name}\b", release_notes("### Changed"))
 
 
 def test_the_guides_one_account_section_calls_load_unified_account():

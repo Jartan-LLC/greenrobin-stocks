@@ -67,16 +67,6 @@ These workflows run outside the `check` gate:
   Actions > General > Allow GitHub Actions to create and approve pull requests is off, or
   the repository's settings disallow auto-merge; the PR then waits for a manual merge.
 
-A private repository pays for Actions minutes, and GitHub bills each job as at least one
-minute. Two levers cut those minutes:
-
-- Each Dependabot PR runs CI. In each `updates` entry of `.github/dependabot.yml` whose
-  PRs should batch a month of updates instead of a week, set `interval: "monthly"` and
-  remove `day: "monday"`, which applies to weekly schedules.
-- CI runs on a pushed branch other than `main` only through a PR into `main`, and each
-  push to a PR cancels the run before it, which still bills the minutes it used. A
-  review needs no PR, so finish review rounds on the pushed branch before opening the PR.
-
 ## Publishing
 
 A `v*` tag runs both workflows below and `pages.yml`, and a manual run starts
