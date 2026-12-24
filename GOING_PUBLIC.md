@@ -10,7 +10,7 @@ this file; a step of [RELEASING.md](RELEASING.md) is cited with its section.
 
 Sign in to [PyPI](https://pypi.org/manage/account/) and
 [TestPyPI](https://test.pypi.org/manage/account/), two separate accounts, and check under
-Account settings that two-factor authentication is on for each. Steps 4, 9 and 10 act from
+Account settings that two-factor authentication is on for each. Steps 4, 9 and 23 act from
 these accounts.
 
 ### 2. Set the repository's description, homepage and topics
@@ -59,7 +59,7 @@ is step 4's placeholder, and 4.0.0 is built from its tag.
 
 The name must be yours on PyPI and TestPyPI before the public repository shows it to anyone,
 and [a pending publisher doesn't reserve it](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
-4.0.0 can't be uploaded to PyPI until after the switch (steps 23 and 26), and step 9 adds
+4.0.0 can't be uploaded to PyPI until after the switch (steps 22 and 26), and step 9 adds
 TestPyPI's publisher to the project, so upload a placeholder, version 0.0.0, which holds no
 code, to both.
 
@@ -182,28 +182,20 @@ tab, with exactly these values:
 | Workflow name | `publish-pypi.yml` |
 | Environment name | `testpypi` |
 
-### 10. Register PyPI's trusted publisher
-
-On PyPI, open Your projects (<https://pypi.org/manage/projects/>), choose Manage next to
-`greenrobin-stocks`, which step 4 created, then Publishing, and
-[add a publisher](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) on the GitHub
-tab with step 9's values, except Environment name `pypi`. Push no `v*` tag before step 25: the
-first upload it allows must be step 25's tag, behind step 23's reviewer.
-
-### 11. Turn on Dependabot alerts and security updates
+### 10. Turn on Dependabot alerts and security updates
 
 In Settings > Advanced Security, enable Dependabot alerts, then Dependabot security updates.
 `dependabot-automerge.yml` then merges minor and patch security updates by itself, as it
 merges version updates (step 6). If GitHub refuses either on the private repository, do this
 step right after the switch instead.
 
-### 12. Require actions pinned to a full-length commit SHA
+### 11. Require actions pinned to a full-length commit SHA
 
 In Settings > Actions > General, under Actions permissions, select Require actions to be pinned
 to a full-length commit SHA, then Save. Every workflow already pins its actions. If GitHub
 refuses it on the private repository, do this step right after the switch instead.
 
-### 13. Open and merge the release pull request
+### 12. Open and merge the release pull request
 
 Follow [Cut a release](RELEASING.md#cut-a-release) steps 1 to 5 for version 4.0.0, and stop
 there. At its step 2, the `[Unreleased]` link to replace points at `commits/main`. On the same
@@ -212,6 +204,65 @@ repository pays for Actions minutes", with the list of levers after it: the docs
 from the tag, so the removal must land before it. The pull request's merge commit, on which
 that section's step 5 saw CI and the wider legs' `lowest` leg pass, is the commit to tag; keep
 the pull request's number, which steps 14, 15, 17 and 25 use as `<PR number>`.
+
+### 13. Scan what the switch publishes
+
+The switch can't be undone, and secret scanning (step 19) only reports a leak once it is public.
+So scan, on your machine, everything the switch publishes, as of the commit to be published:
+every ref, pull request heads included, and the unreachable objects still in your working
+clone, for secret patterns and your own account values. Then skim the issues and pull requests.
+
+The scanner runs only on your machine; nothing in the repository installs it. With
+[gitleaks](https://github.com/gitleaks/gitleaks), put your account values in a config file
+outside the repository, such as `~/greenrobin-scan.toml`, never in a tracked file. List in its
+`regex` each value that would identify the account, such as its account numbers, username and
+email address, with a backslash before each of `\ . + * ? ( ) [ ] { } | ^ $` in a value, or the
+value doesn't match itself: write `me+rh@example.com` as `me\+rh@example\.com`.
+
+```toml
+[extend]
+useDefault = true   # gitleaks' own secret patterns
+
+[[rules]]
+id = "owner-account-values"
+description = "The owner's own account values"
+regex = '''<value>|<value>'''
+```
+
+Scan every ref in a fresh mirror clone, which fetches `refs/pull/*/head` too:
+
+```bash
+rm -rf /tmp/scan   # a scan run again starts from nothing
+gh repo clone Jartan-LLC/greenrobin-stocks /tmp/scan/mirror.git -- --mirror
+gitleaks git --config ~/greenrobin-scan.toml --log-opts="--all" --redact -v /tmp/scan/mirror.git
+```
+
+Then scan the unreachable objects in your working clone, such as commits a force push replaced:
+GitHub can keep serving those it holds by their SHA.
+
+```bash
+mkdir /tmp/scan/unreachable
+git -C <working clone> fsck --unreachable --no-reflogs 2>/dev/null \
+  | awk '$2 == "commit" || $2 == "blob" { print $3 }' \
+  | while read -r object; do
+      git -C <working clone> cat-file -p "$object" >"/tmp/scan/unreachable/$object"
+    done
+gitleaks dir --config ~/greenrobin-scan.toml --redact -v /tmp/scan/unreachable
+```
+
+Each `gitleaks` command must exit 0; it exits 1 when it finds a leak, and `--redact` keeps the
+value out of its output. Then read every issue's and pull request's body and comments for
+account data, such as account numbers, order ids and balances:
+
+```bash
+gh issue list --repo Jartan-LLC/greenrobin-stocks --state all --limit 1000
+gh pr list --repo Jartan-LLC/greenrobin-stocks --state all --limit 1000
+```
+
+Fix anything found before step 14. Revoke a credential first, then remove the text: edit the
+issue, pull request or comment, or rewrite the history that holds it, as
+[Removing sensitive data from a repository](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
+says. Then scan again. If anything merges after the scan, scan again before step 18.
 
 ### 14. Start the dry run
 
@@ -329,68 +380,9 @@ reuse its version, and never push a tag to rehearse: a `v*` tag always publishes
 
 Every case ends the same way: go on only after a dry run passes every check in step 16.
 
-### 18. Scan what the switch publishes
-
-The switch can't be undone, and secret scanning (step 20) only reports a leak once it is public.
-So scan, on your machine, everything the switch publishes, as of the commit to be published:
-every ref, pull request heads included, and the unreachable objects still in your working
-clone, for secret patterns and your own account values. Then skim the issues and pull requests.
-
-The scanner runs only on your machine; nothing in the repository installs it. With
-[gitleaks](https://github.com/gitleaks/gitleaks), put your account values in a config file
-outside the repository, such as `~/greenrobin-scan.toml`, never in a tracked file. List in its
-`regex` each value that would identify the account, such as its account numbers, username and
-email address, with a backslash before each of `\ . + * ? ( ) [ ] { } | ^ $` in a value, or the
-value doesn't match itself: write `me+rh@example.com` as `me\+rh@example\.com`.
-
-```toml
-[extend]
-useDefault = true   # gitleaks' own secret patterns
-
-[[rules]]
-id = "owner-account-values"
-description = "The owner's own account values"
-regex = '''<value>|<value>'''
-```
-
-Scan every ref in a fresh mirror clone, which fetches `refs/pull/*/head` too:
-
-```bash
-rm -rf /tmp/scan   # a scan run again starts from nothing
-gh repo clone Jartan-LLC/greenrobin-stocks /tmp/scan/mirror.git -- --mirror
-gitleaks git --config ~/greenrobin-scan.toml --log-opts="--all" --redact -v /tmp/scan/mirror.git
-```
-
-Then scan the unreachable objects in your working clone, such as commits a force push replaced:
-GitHub can keep serving those it holds by their SHA.
-
-```bash
-mkdir /tmp/scan/unreachable
-git -C <working clone> fsck --unreachable --no-reflogs 2>/dev/null \
-  | awk '$2 == "commit" || $2 == "blob" { print $3 }' \
-  | while read -r object; do
-      git -C <working clone> cat-file -p "$object" >"/tmp/scan/unreachable/$object"
-    done
-gitleaks dir --config ~/greenrobin-scan.toml --redact -v /tmp/scan/unreachable
-```
-
-Each `gitleaks` command must exit 0; it exits 1 when it finds a leak, and `--redact` keeps the
-value out of its output. Then read every issue's and pull request's body and comments for
-account data, such as account numbers, order ids and balances:
-
-```bash
-gh issue list --repo Jartan-LLC/greenrobin-stocks --state all --limit 1000
-gh pr list --repo Jartan-LLC/greenrobin-stocks --state all --limit 1000
-```
-
-Fix anything found before step 19. Revoke a credential first, then remove the text: edit the
-issue, pull request or comment, or rewrite the history that holds it, as
-[Removing sensitive data from a repository](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
-says. Then scan again. If anything merges after the scan, scan again before step 19.
-
 ## The switch
 
-### 19. Make the repository public
+### 18. Make the repository public
 
 In the repository's Settings > General > Danger Zone, choose Change visibility, then Make this
 repository public, or run:
@@ -409,28 +401,38 @@ version to install. Work through the steps up to step 27 without a long break.
 Several of these settings are paid or refused on a private repository. Do them as soon as the
 switch is made, before the tag (step 25).
 
-### 20. Turn on secret scanning with push protection
+### 19. Turn on secret scanning with push protection
 
 In Settings > Advanced Security, turn on secret scanning and its push protection.
 
-### 21. Turn on private vulnerability reporting
+### 20. Turn on private vulnerability reporting
 
 In Settings > Advanced Security, enable Private vulnerability reporting. `.github/SECURITY.md`
 and the issue forms' contact link point at its form; until it is on, the form doesn't open and
 SECURITY.md's email fallback applies.
 
-### 22. Require approval for workflow runs from all outside contributors
+### 21. Require approval for workflow runs from all outside contributors
 
 In Settings > Actions > General, under Approval for running fork pull request workflows from
 contributors, select Require approval for all external contributors, then Save.
 
-### 23. Add a required reviewer to the `pypi` environment
+### 22. Add a required reviewer to the `pypi` environment
 
 In Settings > Environments > `pypi`, under Required reviewers, add yourself, then Save
 protection rules. Leave Prevent self-review off while you are the only reviewer: with it on,
 nobody could approve the run your own tag push starts. Keep Allow administrators to bypass
 configured protection rules off, and keep the deployment policy that admits only `v*` tags.
 Every upload to PyPI, the first included, then waits for this review.
+
+### 23. Register PyPI's trusted publisher
+
+Do this step and steps 25 to 27 in one sitting, after the dry run passed.
+
+On PyPI, open Your projects (<https://pypi.org/manage/projects/>), choose Manage next to
+`greenrobin-stocks`, which step 4 created, then Publishing, and
+[add a publisher](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) on the GitHub
+tab with step 9's values, except Environment name `pypi`. Don't register it earlier: the first
+upload it allows must be step 25's tag, behind step 22's reviewer.
 
 ### 24. Turn on CodeQL default setup
 
@@ -480,12 +482,13 @@ never move or reuse a tag to publish it sooner. A dead link in `README.md` stays
 description once step 27 approves the upload, so choose one:
 
 - Approve 4.0.0 with the dead link; the fix ships with the next release.
-- Reject the `pypi` deployment, and release the fix as 4.0.1: do steps 13 to 17 with `4.0.1`
-  in place of `4.0.0` (at step 13, also move the `## [4.0.0]` section's text and entries into
-  `## [4.0.1]` and remove the `[4.0.0]` heading and link, since 4.0.1 is then the first release
-  on PyPI and its release notes must list them; its `docs/scaffold.md` removal is done;
-  step 16's tag check then lists only `v4.0.0`), skip steps 18 to 24, which are done, then do
-  steps 25 to 29 for `v4.0.1`. `v4.0.0` then has no upload to PyPI and no GitHub Release.
+- Reject the `pypi` deployment, and release the fix as 4.0.1: do steps 12 and 14 to 17 with
+  `4.0.1` in place of `4.0.0` (at step 12, also move the `## [4.0.0]` section's text and entries
+  into `## [4.0.1]` and remove the `[4.0.0]` heading and link, since 4.0.1 is then the first
+  release on PyPI and its release notes must list them; its `docs/scaffold.md` removal is done;
+  step 16's tag check then lists only `v4.0.0`), skip step 13 and steps 18 to 24, which are
+  done, then do steps 25 to 29 for `v4.0.1`. `v4.0.0` then has no upload to PyPI and no GitHub
+  Release.
 
 Finish this step before step 27. The README is the project's description on PyPI, and 4.0.0's
 page can't change once it is uploaded, so the README's links must pass this check before the
@@ -539,7 +542,7 @@ says how.
 In Settings > Collaborators and teams, add the person, or change their role, to Admin. Check
 first that they have 2FA on, since the organization doesn't require it. Only an admin may create
 `v*` tags ([Cut a release](RELEASING.md#cut-a-release) step 8) or change the settings this file
-sets. Once there are two, add them to the `pypi` environment's reviewers (step 23); Prevent
+sets. Once there are two, add them to the `pypi` environment's reviewers (step 22); Prevent
 self-review can then be turned on.
 
 ### 32. Add the second admin to `.github/CODEOWNERS`

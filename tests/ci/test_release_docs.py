@@ -703,10 +703,14 @@ def tag_step(lines: Lines) -> int:
     return min(citing)
 
 
-def test_the_scan_is_the_last_step_before_the_switch() -> None:
+def test_the_scan_comes_after_the_release_pull_request_and_before_the_dry_run() -> None:
+    # The dry run uploads the merge commit's sdist to TestPyPI, where anyone can read it.
     lines = numbered(GOING_PUBLIC)
-    scan = own_step_texts(lines)[step_titled(lines, SWITCH) - 1]
-    assert [phrase for phrase in SCAN_PHRASES if phrase not in scan] == []
+    scan = step_titled(lines, "Scan what the switch publishes")
+    assert [phrase for phrase in SCAN_PHRASES if phrase not in own_step_texts(lines)[scan]] == []
+    assert step_titled(lines, "Open and merge the release pull request") < scan
+    assert scan < step_titled(lines, "Start the dry run")
+    assert scan < step_titled(lines, SWITCH)
 
 
 def test_both_names_are_held_before_the_switch() -> None:
@@ -727,6 +731,13 @@ def test_testpypi_s_publisher_is_added_to_the_existing_project() -> None:
     assert "https://test.pypi.org/manage/projects/" in text
     assert "pending publisher" not in text
     assert "PyPI Project Name" not in text
+
+
+def test_pypi_s_publisher_comes_after_the_reviewer_and_before_the_tag() -> None:
+    lines = numbered(GOING_PUBLIC)
+    reviewer = step_titled(lines, "Add a required reviewer to the `pypi` environment")
+    publisher = step_titled(lines, "Register PyPI's trusted publisher")
+    assert reviewer < publisher < tag_step(lines)
 
 
 def test_the_pages_tag_rule_comes_before_the_tag() -> None:
