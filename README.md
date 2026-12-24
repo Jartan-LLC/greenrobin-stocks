@@ -57,9 +57,9 @@ places a limit order.
 
 Compared with robin_stocks 3.4.0, greenrobin-stocks:
 
+- has an async client, and supports Robinhood's official Crypto Trading API;
 - checks each order before sending it, and doesn't send one twice by accident;
 - raises an exception when something fails, instead of returning `None`;
-- has an async client, and supports Robinhood's official Crypto Trading API;
 - returns typed results, with prices as exact decimals.
 
 To move your code, follow the
