@@ -3,11 +3,12 @@
 # tests/reproducible_build/check.py, which ci.yml and `make check` run) passes this file as
 # `--build-constraints`, with `--require-hashes`, so a build package missing here, or a
 # download whose hash doesn't match, fails the build instead of installing.
-# The name holds "requirements" so Dependabot reads the file and bumps its pins. A pin that
-# differs from [build-system] requires fails the build until the two match: after changing
-# `requires`, replace the lines below this header with the output of
+# A pin that differs from [build-system] requires fails the build until the two match: after
+# changing `requires`, replace the lines below this header with the output of
 #   uv pip compile --quiet --no-header --no-annotate --generate-hashes -
-# fed the `requires` entries, one per line.
+# fed the `requires` entries, one per line. Dependabot bumps these packages in pyproject.toml
+# only, in one PR of their own (.github/dependabot.yml): push this file, regenerated, to that
+# PR, which fails CI until then.
 
 hatchling==1.33.0 \
     --hash=sha256:415290b84f464d2884303fca8974d38e7b85579069fab02a15db0828fbb1446d \

@@ -92,7 +92,9 @@ credential:
   tag matches `__version__` in `src/greenrobin_stocks/__init__.py`. It holds no publishing
   permission. The build installs only the hash-pinned packages in
   `ci/build-requirements.txt`, whose header says how to keep them in step with
-  `pyproject.toml`'s `[build-system] requires`.
+  `pyproject.toml`'s `[build-system] requires`. Dependabot bumps the build packages in
+  `pyproject.toml` only, in one PR of their own, which fails CI until someone pushes the
+  regenerated `ci/build-requirements.txt` to it.
 - The upload jobs, `publish-pypi` and `publish-testpypi`, only sign the files' PEP 740
   attestations, each with its own identity, and upload the files with them.
 

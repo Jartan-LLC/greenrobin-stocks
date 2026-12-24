@@ -26,6 +26,18 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     groups:
+      # pyproject.toml's [build-system] requires, by name. Their PR fails CI until someone
+      # pushes ci/build-requirements.txt, regenerated as its header says, so a group of their
+      # own keeps them from holding up the other updates. Ahead of minor-and-patch because a
+      # dependency joins the first group it matches.
+      build-packages:
+        patterns:
+          - "hatchling"
+          - "packaging"
+          - "pathspec"
+          - "pluggy"
+          - "tomlkit"
+          - "trove-classifiers"
       minor-and-patch:
         update-types:
           - "minor"
@@ -34,10 +46,11 @@ updates:
       default-days: 7
       semver-major-days: 7
 
-  # The gate's own tools (ci/requirements.txt) and the build backend's lock
-  # (ci/build-requirements.txt), exact-pinned. Separate from the "/" entry above
-  # so a CI-tool bump lands as its own reviewable PR rather than riding along with
-  # a project dependency.
+  # The gate's own tools (ci/requirements.txt), exact-pinned. Separate from the "/"
+  # entry above so a CI-tool bump lands as its own reviewable PR rather than riding
+  # along with a project dependency. The build packages in ci/build-requirements.txt
+  # are ignored: the "/" entry's build-packages group bumps them in pyproject.toml,
+  # and a bump here alone would fail CI.
   - package-ecosystem: "pip"
     directory: "/ci"
     schedule:
@@ -50,6 +63,13 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      - dependency-name: "hatchling"
+      - dependency-name: "packaging"
+      - dependency-name: "pathspec"
+      - dependency-name: "pluggy"
+      - dependency-name: "tomlkit"
+      - dependency-name: "trove-classifiers"
     cooldown:
       default-days: 7
       semver-major-days: 7
