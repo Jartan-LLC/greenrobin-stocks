@@ -53,6 +53,8 @@ jobs:
         run: |
           rm -rf dist
           uv build --build-constraints ci/build-requirements.txt --require-hashes
+          # uv build writes a .gitignore into dist/; the shape check allows only the two files.
+          rm -f dist/.gitignore
           python -m twine check --strict dist/*
           python ci/dist_shape.py dist
 
