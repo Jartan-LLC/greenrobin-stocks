@@ -110,7 +110,10 @@ jobs:
           enable-cache: false
           activate-environment: true
 
-      - run: uv sync --locked --all-groups
+      # The locked docs toolchain and runtime deps, for autodoc, but not the package, which
+      # docs/conf.py imports from src/: installing it would build it with a build backend
+      # whose files nothing hash-checks.
+      - run: uv sync --locked --all-groups --no-install-project
       - run: sphinx-build -W -b html docs docs/_build/html
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

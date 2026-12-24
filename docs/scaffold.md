@@ -59,7 +59,8 @@ These workflows run outside the `check` gate:
   protection changes, and publishes the score the README badge shows. It skips the analysis
   while the repository is private.
 - `pages.yml` builds the docs site from the highest full-release `v*` tag and deploys it to
-  GitHub Pages, on a `v*` tag push or a manual run, never from `main`. A docs-only fix
+  GitHub Pages, on a `v*` tag push or a manual run, never from `main`. The build installs the
+  locked docs toolchain and not the package, so no build backend runs. A docs-only fix
   reaches the site with the next release tag. It skips both while the repository is private.
 - `dependabot-automerge.yml` approves each Dependabot PR for a minor or patch update and
   turns on GitHub's auto-merge for it, as a squash merge. The step fails while Settings >
