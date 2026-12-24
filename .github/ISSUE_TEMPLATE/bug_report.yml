@@ -39,7 +39,7 @@ body:
     attributes:
       label: Version / Environment
       description: The greenrobin-stocks version (`pip show greenrobin-stocks`), your OS and your Python version.
-      placeholder: e.g., 3.4.16, Ubuntu 24.04, Python 3.13
+      placeholder: e.g., 4.0.0, Ubuntu 24.04, Python 3.13
     validations:
       required: true
 
