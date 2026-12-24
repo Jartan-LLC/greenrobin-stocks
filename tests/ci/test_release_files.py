@@ -180,6 +180,13 @@ def test_a_re_run_replaces_the_draft_a_cancelled_upload_left(tmp_path: Path) -> 
     assert "--latest" in step.created
 
 
+def test_a_failed_draft_delete_creates_no_release(tmp_path: Path) -> None:
+    step = run_step(tmp_path, ["1 completed success"], Given(release="draft", delete_status=1))
+    assert step.returncode == 1
+    assert step.calls[2:] == [VIEW_RELEASE, ["release", "delete", "v4.0.0", "--yes"]]
+    assert step.created is None
+
+
 def test_changelog_notes_go_to_the_release_as_a_notes_file(tmp_path: Path) -> None:
     notes = "### Added\n\n- The support contract."
     step = run_step(tmp_path, ["1 completed success"], Given(notes_source="changelog", notes=notes))

@@ -1,8 +1,8 @@
 [build-system]
 # The backend and every package it installs, each at one exact version, so a rebuild of a
-# commit gets the same wheel and sdist. Nothing checks the list is complete: the builds take
-# a package missing here from ci/build-requirements.txt, which pins the same versions with
-# hashes, so it goes unnoticed. After a bump, pipe the `requires` entries, one per line, to
+# commit gets the same wheel and sdist. Nothing checks the list is complete: a package missing
+# here is still installed, at the version ci/build-requirements.txt pins, so no build fails.
+# After a bump, pipe the `requires` entries, one per line, to
 # `uv pip compile --quiet --no-header --no-annotate --python-version <v> -` for each
 # supported Python, and check that it prints them back with nothing added; then regenerate
 # ci/build-requirements.txt as its header says.

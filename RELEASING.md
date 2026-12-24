@@ -99,7 +99,7 @@ once.
    The tag still goes on the commit steps 5 and 6 checked, which the links name: step 8's
    `<PR number>` is the release pull request's, not this one's.
 8. Tag that commit and push the tag, with git, from an account that has the repository's admin
-   role: the `v*` tag ruleset lets only that role create release tags.
+   role: the `v* admin` tag ruleset lets only that role create release tags.
 
    ```bash
    git fetch origin   # so the merge commit exists locally
@@ -220,8 +220,9 @@ run cancelled while it uploaded the release's files. Delete it first with
 behind.
 
 An admin then removes the tag by disabling the `v*` ruleset, which stops everyone from moving
-or deleting a `v*` tag, deleting the tag, then enabling the ruleset again. Each `PUT` prints
-the ruleset's new state:
+or deleting a `v*` tag, deleting the tag, then enabling the ruleset again. The `v* admin`
+ruleset also forbids deleting a `v*` tag, but the admin role bypasses it, so only an admin's
+`DELETE` succeeds. Each `PUT` prints the ruleset's new state:
 
 ```bash
 id=$(gh api repos/{owner}/{repo}/rulesets --jq '.[] | select(.name == "v*") | .id')

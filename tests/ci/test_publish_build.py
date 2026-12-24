@@ -5,7 +5,8 @@ Each test runs a build-job step as the runner runs it, with ``bash -e``, and stu
 and whose ``venv`` makes an interpreter that reports a given installed version, and a
 ``python`` that passes ``twine check`` and runs everything else on the real interpreter, which
 has ``packaging``. The working directory holds ``ci/dist_shape.py``, which the build step
-runs. Nothing is built or installed.
+runs. Nothing is built or installed. One test instead reads the build step's ``uv build``
+line and compares it with the reproducible-build check's.
 """
 
 import os
@@ -17,6 +18,8 @@ from pathlib import Path
 import pytest
 from release_step import SDIST, SHAPE_CHECK, WHEEL, WRONG_FILES, artifact, posix_shell
 from workflow_text import step_script
+
+from tests.reproducible_build import check
 
 pytestmark = [pytest.mark.unit, posix_shell]
 
@@ -87,6 +90,28 @@ def test_the_build_installs_only_hash_pinned_build_packages(tmp_path: Path) -> N
     assert (tmp_path / "uv.log").read_text(encoding="utf-8").splitlines() == [
         "build --build-constraints ci/build-requirements.txt --require-hashes"
     ]
+
+
+def test_the_reproducible_build_check_builds_as_the_publish_build_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    [published] = [
+        line.split()
+        for line in step_script(PUBLISH, "Build and check the distributions").splitlines()
+        if line.startswith("uv build ")
+    ]
+    seen: list[list[str]] = []
+
+    def record(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        seen.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(check.subprocess, "run", record)
+    check.uv_build(Path(), Path("out"))
+    [args] = seen
+    # Only the check names its source tree and output directory.
+    assert args[2:5] == [".", "--out-dir", "out"]
+    assert args[:2] + args[5:] == published
 
 
 @pytest.mark.parametrize("files", WRONG_FILES)
