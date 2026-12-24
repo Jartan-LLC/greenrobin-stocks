@@ -1,10 +1,11 @@
 [build-system]
 # The backend and every package it installs, each at one exact version, so a rebuild of a
-# commit gets the same wheel and sdist. Nothing checks the list is complete: both builds of
-# tests/reproducible_build resolve alike, so a package missing here goes unnoticed. After a
-# bump, pipe the `requires` entries, one per line, to `uv pip compile --quiet --no-header
-# --no-annotate --python-version <v> -` for each supported Python, and check that it prints
-# them back with nothing added.
+# commit gets the same wheel and sdist. Nothing checks the list is complete: the builds take
+# a package missing here from ci/build-requirements.txt, which pins the same versions with
+# hashes, so it goes unnoticed. After a bump, pipe the `requires` entries, one per line, to
+# `uv pip compile --quiet --no-header --no-annotate --python-version <v> -` for each
+# supported Python, and check that it prints them back with nothing added; then regenerate
+# ci/build-requirements.txt as its header says.
 # `license` is a PEP 639 license expression, so any hatchling pinned here must support PEP 639.
 requires = [
     "hatchling==1.33.0",

@@ -89,7 +89,9 @@ credential:
   TestPyPI, from the `testpypi` environment, never to PyPI.
 - Its `build` job builds, checks and smoke-installs the files, and on a tag fails unless the
   tag matches `__version__` in `src/greenrobin_stocks/__init__.py`. It holds no publishing
-  permission.
+  permission. The build installs only the hash-pinned packages in
+  `ci/build-requirements.txt`, which pins `pyproject.toml`'s `[build-system] requires` at the
+  same versions; the two must match, or every build fails.
 - The upload jobs, `publish-pypi` and `publish-testpypi`, only sign the files' PEP 740
   attestations, each with its own identity, and upload the files with them.
 

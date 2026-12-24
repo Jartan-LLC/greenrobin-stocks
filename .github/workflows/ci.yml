@@ -101,7 +101,9 @@ jobs:
       # These run whatever pyright found, so one run reports every failing check.
       # The reproducibility check builds the project twice, from two copies with
       # different file times, compares the wheels and sdists, and leaves the verified
-      # pair in dist/ for twine check.
+      # pair in dist/ for twine check. It builds as publish-pypi.yml does, so a
+      # ci/build-requirements.txt that no longer covers the build backend fails here
+      # rather than at the tag.
       - id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m tests.reproducible_build.check

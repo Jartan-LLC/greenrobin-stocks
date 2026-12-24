@@ -3,7 +3,8 @@
 # and the audit jobs install this file with the dev/docs extras, and a lock resolved
 # without those extras conflicts with their bounds.
 # The other gate tools are versioned in pyproject.toml's extras, and the lint tools by
-# their hook revs in .pre-commit-config.yaml.
+# their hook revs in .pre-commit-config.yaml. build-requirements.txt locks the build
+# backend and its dependencies.
 # A new entry's hashes:
 #   uv pip compile --no-deps --generate-hashes --no-header --no-annotate - <<<'name==X.Y.Z'
 
