@@ -26,10 +26,10 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     groups:
-      # pyproject.toml's [build-system] requires, by name. Their PR fails CI until someone
-      # pushes ci/build-requirements.txt, regenerated as its header says, so a group of their
-      # own keeps them from holding up the other updates. Ahead of minor-and-patch because a
-      # dependency joins the first group it matches.
+      # pyproject.toml's [build-system] requires, by name, in a group of their own so that
+      # their PR, which needs the manual step in ci/build-requirements.txt's header, holds up
+      # no other update. Ahead of minor-and-patch because a dependency joins the first group
+      # it matches.
       build-packages:
         patterns:
           - "hatchling"
@@ -49,8 +49,8 @@ updates:
   # The gate's own tools (ci/requirements.txt), exact-pinned. Separate from the "/"
   # entry above so a CI-tool bump lands as its own reviewable PR rather than riding
   # along with a project dependency. The build packages in ci/build-requirements.txt
-  # are ignored: the "/" entry's build-packages group bumps them in pyproject.toml,
-  # and a bump here alone would fail CI.
+  # are ignored: the "/" entry's build-packages group bumps them, as that file's
+  # header says.
   - package-ecosystem: "pip"
     directory: "/ci"
     schedule:

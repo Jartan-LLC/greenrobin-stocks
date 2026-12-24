@@ -201,7 +201,7 @@ def test_the_deploy_job_and_the_workflow_keep_their_permissions() -> None:
 
 @pytest.mark.parametrize("workflow", [PAGES, "ci.yml"])
 def test_the_docs_jobs_install_without_building_the_package(workflow: str) -> None:
-    # Installing the project would build it with a build backend nothing hash-checks.
+    # pages.yml's docs job says why.
     syncs = [line.strip() for line in job_block(workflow, "docs") if "uv sync" in line]
     assert syncs == ["- run: uv sync --locked --all-groups --no-install-project"]
 
