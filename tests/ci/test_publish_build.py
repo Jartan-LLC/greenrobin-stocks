@@ -1,12 +1,13 @@
 """Tests for `publish-pypi.yml`'s build checks: build packages, dist shape and installed version.
 
 Each test runs a build-job step as the runner runs it, with ``bash -e``, and stubs first on
-``PATH``: a ``uv`` whose ``build`` logs its arguments and copies fixture files into ``dist/``
-and whose ``venv`` makes an interpreter that reports a given installed version, and a
-``python`` that passes ``twine check`` and runs everything else on the real interpreter, which
-has ``packaging``. The working directory holds ``ci/dist_shape.py``, which the build step
-runs. Nothing is built or installed. One test instead reads the build step's ``uv build``
-line and compares it with the reproducible-build check's.
+``PATH``: a ``uv`` whose ``build`` logs its arguments, writes the ``.gitignore`` that
+``uv build`` writes into ``dist/`` and copies fixture files there, and whose ``venv`` makes an
+interpreter that reports a given installed version, and a ``python`` that passes ``twine check``
+and runs everything else on the real interpreter, which has ``packaging``. The working directory
+holds ``ci/dist_shape.py``, which the build step runs. Nothing is built or installed. One test
+instead reads the build step's ``uv build`` line and compares it with the reproducible-build
+check's.
 """
 
 import os
@@ -27,7 +28,12 @@ PUBLISH = "publish-pypi.yml"
 
 UV = r"""#!/usr/bin/env bash
 case "$1" in
-    build) printf '%s\n' "$*" >>"$UV_LOG"; mkdir -p dist; cp "$ARTIFACT"/* dist/ ;;
+    build)
+        printf '%s\n' "$*" >>"$UV_LOG"
+        mkdir -p dist
+        printf '*' >dist/.gitignore  # as uv build writes one into its output directory
+        cp "$ARTIFACT"/* dist/
+        ;;
     venv)
         for venv; do :; done
         mkdir -p "$venv/bin"
