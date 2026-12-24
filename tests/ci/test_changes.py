@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from named_files import files_the_tests_name
 
 pytestmark = pytest.mark.unit
 
@@ -69,6 +70,7 @@ PATHS = [
     pytest.param(["LICENSE"], PYTHON, id="LICENSE"),
     pytest.param(["ci/changes.py"], PYTHON, id="ci/ script"),
     pytest.param(["ci/requirements.txt"], BOTH, id="ci/requirements.txt"),
+    pytest.param(["ci/build-requirements.txt"], PYTHON, id="ci/build-requirements.txt"),
     pytest.param([".devcontainer/devcontainer.json"], BOTH, id=".devcontainer/"),
     pytest.param(["Makefile"], BOTH, id="Makefile"),
     pytest.param([".gitignore"], BOTH, id=".gitignore"),
@@ -84,6 +86,17 @@ def test_changed_paths_set_the_outputs(paths: list[str], expected: str) -> None:
     result = run("--paths", *paths)
     assert result.returncode == 0
     assert result.stdout == expected
+
+
+def test_a_change_to_a_file_a_test_reads_runs_the_python_jobs() -> None:
+    # GIVEN the files the tests name, which include this file's SCRIPT and a file
+    # named through a module-level name, so a scan that finds nothing fails here
+    paths = files_the_tests_name()
+    assert "ci/changes.py" in paths
+    assert "uv.lock" in paths
+    # THEN changing any one of them runs the tests that read it
+    skipped = [path for path in paths if PYTHON not in run("--paths", path).stdout]
+    assert skipped == []
 
 
 @pytest.mark.parametrize(

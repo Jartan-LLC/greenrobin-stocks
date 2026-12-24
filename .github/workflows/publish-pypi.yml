@@ -48,10 +48,11 @@ jobs:
         id: version
         run: python ci/declared_version.py "$GITHUB_REF_TYPE" "$GITHUB_REF_NAME" >>"$GITHUB_OUTPUT"
 
+      # The build installs only the hash-pinned packages in ci/build-requirements.txt.
       - name: Build and check the distributions
         run: |
           rm -rf dist
-          uv build
+          uv build --build-constraints ci/build-requirements.txt --require-hashes
           python -m twine check --strict dist/*
           python ci/dist_shape.py dist
 

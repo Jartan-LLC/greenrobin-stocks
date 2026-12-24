@@ -711,7 +711,16 @@ def test_the_builder_runs_uv_build_on_the_copy_into_the_output(
     uv_build(tmp_path / "copy", tmp_path / "out")
 
     [(args, kwargs)] = fake.calls
-    assert args == ["uv", "build", str(tmp_path / "copy"), "--out-dir", str(tmp_path / "out")]
+    assert args == [
+        "uv",
+        "build",
+        str(tmp_path / "copy"),
+        "--out-dir",
+        str(tmp_path / "out"),
+        "--build-constraints",
+        str(tmp_path / "copy" / "ci" / "build-requirements.txt"),
+        "--require-hashes",
+    ]
     assert kwargs == {"capture_output": True, "text": True, "check": False}
 
 

@@ -31,7 +31,9 @@ The `changes` job skips `python` and `test` when every changed file is
 `.pre-commit-config.yaml` or under `.claude/`. Any other change runs them, Markdown,
 `docs/` and `.github/` included, because the unit tests read those files. If a Python job
 comes to read a skipped file, narrow `_PYTHON_SKIPS` in `ci/changes.py` so it no longer
-matches that file.
+matches that file. `tests/ci/test_changes.py` fails when a test names a skipped file in one
+of the forms `files_the_tests_name` in `tests/ci/named_files.py` lists. A path built any other
+way escapes that check.
 
 The `devcontainer` job's build inputs are listed in `_DEVCONTAINER_INPUTS` in `ci/changes.py`.
 `pyproject.toml` and `uv.lock` are not among them; `ci/requirements.txt` is, because
@@ -57,10 +59,12 @@ These workflows run outside the `check` gate:
   protection changes, and publishes the score the README badge shows. It skips the analysis
   while the repository is private.
 - `pages.yml` builds the docs site from the highest full-release `v*` tag and deploys it to
-  GitHub Pages, on a `v*` tag push or a manual run, never from `main`. A docs-only fix
+  GitHub Pages, on a `v*` tag push or a manual run, never from `main`. The build installs the
+  locked docs toolchain and not the package, so no build backend runs. A docs-only fix
   reaches the site with the next release tag. It skips both while the repository is private.
 - `dependabot-automerge.yml` approves each Dependabot PR for a minor or patch update and
-  turns on GitHub's auto-merge for it, as a squash merge. The auto-merge step fails while
+  turns on GitHub's auto-merge for it, as a squash merge. The step fails while Settings >
+  Actions > General > Allow GitHub Actions to create and approve pull requests is off, or
   the repository's settings disallow auto-merge; the PR then waits for a manual merge.
 
 A private repository pays for Actions minutes, and GitHub bills each job as at least one
@@ -87,7 +91,9 @@ credential:
   TestPyPI, from the `testpypi` environment, never to PyPI.
 - Its `build` job builds, checks and smoke-installs the files, and on a tag fails unless the
   tag matches `__version__` in `src/greenrobin_stocks/__init__.py`. It holds no publishing
-  permission.
+  permission. The build installs only the hash-pinned packages in
+  `ci/build-requirements.txt`, whose header says how to keep them in step with
+  `pyproject.toml`'s `[build-system] requires`, Dependabot's bumps included.
 - The upload jobs, `publish-pypi` and `publish-testpypi`, only sign the files' PEP 740
   attestations, each with its own identity, and upload the files with them.
 
@@ -105,6 +111,8 @@ credential:
   release becomes Latest only when no full release has a higher version.
 - Runs go one at a time, in push order: a tag's run waits until the previous tag's run
   finishes.
+- A re-run does nothing once the tag's Release is published. A run cancelled while it uploaded
+  the files leaves a draft Release, which a re-run deletes and creates again.
 
 The sdist ships these `docs/` files, which its own test suite reads:
 

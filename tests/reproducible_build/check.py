@@ -7,8 +7,9 @@ From the checkout root, run::
 It copies the files ``git ls-files --cached --others --exclude-standard`` lists, as they are
 on disk, into a fresh temporary directory outside the checkout, then writes a second copy
 from the first with every time shifted by ``TIME_SHIFT_NS``. It builds the first copy with
-``uv build``, and the second at least ``BUILD_GAP_SECONDS`` after the first build started,
-each into its own fresh output directory, with the environment as inherited. When both
+``uv build``, from the hash-pinned build packages in the copy's ``BUILD_CONSTRAINTS``, as
+``publish-pypi.yml`` builds, and the second at least ``BUILD_GAP_SECONDS`` after the first build
+started, each into its own fresh output directory, with the environment as inherited. When both
 builds hold the same one wheel and one sdist, byte for byte, it places the first build's pair
 in ``dist/`` for ``twine check`` and exits 0. Otherwise it names every difference, or the
 step that failed, on stderr and exits 1. It places the pair all or nothing: it copies both
@@ -37,6 +38,7 @@ from tests.reproducible_build.compare import artifact_names, compare_builds
 BUILD_GAP_SECONDS = 3.0
 TIME_SHIFT_NS = 2 * 24 * 60 * 60 * 1_000_000_000
 LIST_COMMAND = ("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+BUILD_CONSTRAINTS = Path("ci", "build-requirements.txt")
 
 Lister = Callable[[Path], list[str]]
 Builder = Callable[[Path, Path], None]
@@ -82,6 +84,9 @@ def list_git_files(root: Path) -> list[str]:
 def uv_build(copy: Path, out: Path) -> None:
     """Build ``copy``'s wheel and sdist into ``out`` with ``uv build``.
 
+    The build installs only the packages ``copy``'s ``BUILD_CONSTRAINTS`` pins, with their
+    hashes, so a build package it lacks fails the build.
+
     Args:
         copy: The source tree to build.
         out: The directory the artifacts go to.
@@ -91,7 +96,16 @@ def uv_build(copy: Path, out: Path) -> None:
     """
     try:
         result = subprocess.run(  # noqa: S603 -- a fixed uv command on the run's own copy
-            ["uv", "build", str(copy), "--out-dir", str(out)],  # noqa: S607 -- uv as on PATH
+            [  # noqa: S607 -- uv as on PATH
+                "uv",
+                "build",
+                str(copy),
+                "--out-dir",
+                str(out),
+                "--build-constraints",
+                str(copy / BUILD_CONSTRAINTS),
+                "--require-hashes",
+            ],
             capture_output=True,
             text=True,
             check=False,
