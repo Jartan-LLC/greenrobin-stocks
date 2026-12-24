@@ -116,12 +116,22 @@ def function_renames() -> dict[str, str]:
 
 
 def parameters(cls: type, name: str) -> dict[str, inspect.Parameter]:
-    """The method's parameters, and the keywords its docstring lists when it takes ``**``."""
+    """The method's parameters, and the keywords it takes through ``**``, each optional.
+
+    A ``**`` typed ``Unpack[...]`` takes its ``TypedDict``'s keys; any other takes the keywords
+    its docstring lists as "- ``name``:".
+    """
     method = getattr(cls, name)
     params = dict(inspect.signature(method).parameters)
-    if any(param.kind is inspect.Parameter.VAR_KEYWORD for param in params.values()):
-        # Such a method lists each keyword it takes as "- ``name``:", each optional.
-        for keyword in DOC_KEYWORD.findall(inspect.getdoc(method) or ""):
+    for param in list(params.values()):
+        if param.kind is not inspect.Parameter.VAR_KEYWORD:
+            continue
+        if typing.get_origin(param.annotation) is typing.Unpack:
+            (typed,) = typing.get_args(param.annotation)
+            keywords = list(typed.__annotations__)
+        else:
+            keywords = DOC_KEYWORD.findall(inspect.getdoc(method) or "")
+        for keyword in keywords:
             params[keyword] = inspect.Parameter(
                 keyword, inspect.Parameter.KEYWORD_ONLY, default=None
             )
@@ -168,10 +178,11 @@ def package_problems(source: str) -> list[str]:
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_a_typed_keywords_docstring_list_is_its_typed_dicts_keys(cls: type):
-    # parameters() reads ** keywords from the docstring; an Unpack[...] TypedDict is what
-    # pyright holds a caller to, so the two lists must agree.
-    lists: dict[str, tuple[list[str], list[str]]] = {}
+def test_a_typed_keywords_docstring_names_its_typed_dict_or_lists_its_keys(cls: type):
+    # An Unpack[...] TypedDict is what pyright holds a caller to: a docstring points to it, or
+    # lists exactly its keys.
+    problems: dict[str, object] = {}
+    checked: list[str] = []
     for name, method in inspect.getmembers(cls, callable):
         if name.startswith("_"):
             continue
@@ -180,11 +191,16 @@ def test_a_typed_keywords_docstring_list_is_its_typed_dicts_keys(cls: type):
                 typing.get_origin(param.annotation) is typing.Unpack
             ):
                 (keywords,) = typing.get_args(param.annotation)
-                listed = DOC_KEYWORD.findall(inspect.getdoc(method) or "")
-                lists[name] = (sorted(listed), sorted(keywords.__annotations__))
+                doc = inspect.getdoc(method) or ""
+                listed = sorted(DOC_KEYWORD.findall(doc))
+                checked.append(name)
+                if not listed and f"``{keywords.__name__}``" not in doc:
+                    problems[name] = f"neither names {keywords.__name__} nor lists its keys"
+                elif listed and listed != sorted(keywords.__annotations__):
+                    problems[name] = (listed, sorted(keywords.__annotations__))
 
-    assert lists, "no method takes **keywords: Unpack[...]"
-    assert {name: pair for name, pair in lists.items() if pair[0] != pair[1]} == {}
+    assert checked, "no method takes **keywords: Unpack[...]"
+    assert problems == {}
 
 
 def test_both_lists_are_in_3_4_0_name_order():

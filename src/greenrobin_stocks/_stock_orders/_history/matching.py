@@ -1,4 +1,4 @@
-"""Matching orders: the keywords checked, the symbol resolved, then a pure filter over the list."""
+"""``StockOrderFilters`` and the routine that matches stock orders against them."""
 
 import datetime
 import typing
@@ -40,14 +40,10 @@ NONE_ONLY_FIELDS: Final = frozenset(
 
 
 class StockOrderFilters(TypedDict, total=False):
-    """The keywords ``find_stock_orders`` takes, each optional.
+    """The keywords ``find_stock_orders`` matches on, each optional.
 
-    Each key is a ``StockOrder`` field or ``symbol``. Each field key is matched against the
-    order's field of the same name, whose meaning ``StockOrder``'s attributes give. A number
-    field takes a ``Decimal``, a ``str`` or an ``int``, compared as a number; a field holding a
-    list or a nested record takes only ``None``; every other field takes its own type; and each
-    field takes ``None``, matching an order where the field is absent. ``symbol`` takes a ticker,
-    matched by its instrument.
+    Each key is a ``StockOrder`` field, whose meaning ``StockOrder``'s attributes give, or
+    ``symbol``, a ticker. ``find_stock_orders`` says how each is matched.
     """
 
     id: str | None
@@ -111,41 +107,28 @@ def find_orders(
     """Read the orders and keep, in order, those matching every filter.
 
     Every filter's name, every value but ``symbol``'s, and ``account_number`` are checked before
-    the first request; a ``symbol`` is resolved with one request before the account listing and
-    the list are read.
+    the first request.
 
     Args:
         state: The client's state.
         filters: ``StockOrder`` field names, or ``symbol``, each with the value to match.
-        account_number: ``None`` for the default account, one number, or a sequence of them, read
-            with the list's account filter.
+        account_number: ``None`` for the default account, one number, or a sequence of them.
 
     Returns:
-        The matching orders, in the order of the accounts given, each account's records in
-        Robinhood's order; ``[]`` when none matches.
+        The matching orders, in ``list_stock_orders``' order; ``[]`` when none matches.
 
     Raises:
-        ValueError: A name is neither a ``StockOrder`` field nor ``symbol``, ``symbol`` is empty
-            after trimming or holds a comma, or ``account_number`` holds a number that isn't ASCII
-            letters and digits or is an empty sequence; after the listing read, a number isn't one
-            of the listed accounts, or matches two of them only when letter case is ignored.
-        TypeError: A number field's value is a ``float``, a ``bool`` or another type the
-            numeric-input rule refuses, a list or model field's value isn't ``None``, another
-            field's value is neither ``None`` nor of the field's declared type, a whole-number
-            field's value is a ``bool``, a time field's ``datetime`` is naive, ``symbol`` isn't a
-            ``str``, or ``account_number`` isn't a ``str``, or a sequence of ``str``.
+        TypeError: An argument has the wrong type, such as a filter's value.
+        ValueError: An argument's value is invalid, such as a name that is neither a
+            ``StockOrder`` field nor ``symbol``.
         UnknownSymbolError: Robinhood doesn't know the symbol.
-        IncompleteResponseError: The symbol's instrument has no id; its ``subject`` is the
-            symbol as sent, trimmed and upper-cased.
+        IncompleteResponseError: The symbol's instrument has no id.
         DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
             several and marks none or several as the default.
         RequestFailedError: A request failed.
-        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-            hosts; the instrument lookup's answer has no ``results`` list, more than one
-            instrument, or a result that isn't an object; or an order is of an account not
-            asked for, or names none.
-        UnreadableFieldError: The instrument, an entry of the account listing or an order can't
-            be read.
+        UnexpectedResponseError: An answer isn't what was asked for, such as an order of an
+            account not asked for.
+        UnreadableFieldError: An answer holds a value a field can't read.
     """
     unknown = [repr(name) for name in filters if name not in MATCHABLE]
     if unknown:

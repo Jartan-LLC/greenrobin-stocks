@@ -107,27 +107,24 @@ class StockOrder(Model):
         created_at: When it was placed.
         updated_at: When it last changed.
         last_transaction_at: When it last filled or changed state.
-        account_number_rhs: Robinhood's ``account_number_rhs`` value, as text.
-        has_ipo_access_custom_price_limit: Robinhood's ``has_ipo_access_custom_price_limit`` value,
-            a boolean.
-        ipo_access_cancellation_reason: Robinhood's ``ipo_access_cancellation_reason`` value, as
-            text.
-        is_editable: Robinhood's ``is_editable`` value, a boolean.
-        is_ipo_access_order: Robinhood's ``is_ipo_access_order`` value, a boolean.
-        is_ipo_access_price_finalized: Robinhood's ``is_ipo_access_price_finalized`` value, a
-            boolean.
-        is_primary_account: Robinhood's ``is_primary_account`` value, a boolean.
-        is_visible_to_user: Robinhood's ``is_visible_to_user`` value, a boolean.
-        last_update_version: Robinhood's ``last_update_version`` value, a whole number.
-        order_form_type: Robinhood's ``order_form_type`` value, as text.
-        order_form_version: Robinhood's ``order_form_version`` value, a whole number.
-        override_day_trade_checks: Robinhood's ``override_day_trade_checks`` value, a boolean.
-        override_dtbp_checks: Robinhood's ``override_dtbp_checks`` value, a boolean.
-        placed_agent: Robinhood's ``placed_agent`` value, as text.
-        response_category: Robinhood's ``response_category`` value, as text.
-        tax_lot_selection_type: Robinhood's ``tax_lot_selection_type`` value, as text.
-        user_cancel_request_state: Robinhood's ``user_cancel_request_state`` value, as text.
-        user_uuid: Robinhood's ``user_uuid`` value, as text.
+        account_number_rhs: Robinhood's ``account_number_rhs`` value.
+        has_ipo_access_custom_price_limit: Robinhood's ``has_ipo_access_custom_price_limit`` value.
+        ipo_access_cancellation_reason: Robinhood's ``ipo_access_cancellation_reason`` value.
+        is_editable: Robinhood's ``is_editable`` value.
+        is_ipo_access_order: Robinhood's ``is_ipo_access_order`` value.
+        is_ipo_access_price_finalized: Robinhood's ``is_ipo_access_price_finalized`` value.
+        is_primary_account: Robinhood's ``is_primary_account`` value.
+        is_visible_to_user: Robinhood's ``is_visible_to_user`` value.
+        last_update_version: Robinhood's ``last_update_version`` value.
+        order_form_type: Robinhood's ``order_form_type`` value.
+        order_form_version: Robinhood's ``order_form_version`` value.
+        override_day_trade_checks: Robinhood's ``override_day_trade_checks`` value.
+        override_dtbp_checks: Robinhood's ``override_dtbp_checks`` value.
+        placed_agent: Robinhood's ``placed_agent`` value.
+        response_category: Robinhood's ``response_category`` value.
+        tax_lot_selection_type: Robinhood's ``tax_lot_selection_type`` value.
+        user_cancel_request_state: Robinhood's ``user_cancel_request_state`` value.
+        user_uuid: Robinhood's ``user_uuid`` value.
     """
 
     id: str | None = id_field()
@@ -188,11 +185,9 @@ class StockOrder(Model):
         """The number of the account the order is of, read from its ``account`` URL.
 
         On a read of the default account or of the accounts given, the open-order read and
-        cancel-all included, it is in the listing's spelling: the read matches the number against
-        the account listing, and this is the listed number it matched, as
+        cancel-all included, it is spelled as the account listing spells it, as
         ``StockHolding.account_number`` holds it. On a read of one order, or the order a cancel
-        or a placement answers with, no listing is matched and it is the number as the URL
-        spells it. ``None`` when that URL names no account, and on a model not built by a client
-        method.
+        or a placement answers with, it is spelled as the URL spells it. ``None`` when that URL
+        names no account, and on a model not built by a client method.
         """
         return cast("str | None", vars(self).get("_account_number"))

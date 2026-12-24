@@ -1,15 +1,6 @@
-"""The stock-order vocabulary: orders URL, order-id check, model builds, reads and reply reader.
+"""The stock-order vocabulary: the orders URL, order builds and reads, and the reply reader.
 
-The orders list is read two ways: ``list_stock_orders`` builds every order, and
-``list_order_items`` returns them as sent, each with the accounts its request named, for a
-caller that builds only some. A caller that builds orders checks and groups them with
-``by_account_asked``.
-
-The order-id check is the order areas' shared one, ``_orders.ids.check_order_id``, so every
-area refuses an order id by one rule. Cancels, placement and tax-lot sells call these. The
-routines check their inputs before their first request, keep nothing, and let every request
-and page failure propagate as the request path raised it. ``order_of_reply``
-reads the reply to an order's or a cancel's POST, so placement and both cancels judge a reply
+Cancels, placement and tax-lot sells use it, so every stock-order area reads and judges an order
 by one rule.
 """
 
@@ -39,13 +30,10 @@ ACCOUNTS_PER_REQUEST: Final = 12
 
 
 def order_url(order_id: str) -> str:
-    """Return one order's URL, the base its read and its cancel send to.
+    """Return one order's URL, which its read and its cancel send to.
 
     Args:
-        order_id: The order's id, already checked by the caller.
-
-    Returns:
-        ``ORDERS_URL``, the id and a slash.
+        order_id: The order's id, already checked.
     """
     return f"{ORDERS_URL}{order_id}/"
 
@@ -53,8 +41,8 @@ def order_url(order_id: str) -> str:
 def build_stock_order(payload: object) -> StockOrder:
     """Read an order Robinhood sent, from a list, a one-order read, a placement or a cancel.
 
-    Its ``account_number`` is the number its ``account`` URL names, as the URL spells it; a
-    read that checks the order against the listing passes it to :func:`in_listed_spelling`.
+    Its ``account_number`` is spelled as its ``account`` URL spells it; a read that checks the
+    order against the listing passes it to :func:`in_listed_spelling`.
 
     Args:
         payload: The order, as parsed from JSON.
@@ -94,7 +82,7 @@ def in_listed_spelling(order: StockOrder, accounts: AccountsAsked) -> StockOrder
 def order_of_reply(answer: Answer, *, url: str, outcome: str) -> StockOrder:
     """Read the success reply to an order's or a cancel's POST as an order with an id.
 
-    It reads it with ``reply_record``, whose docstring gives the rule.
+    ``reply_record`` holds the rule.
 
     Args:
         answer: The POST's judged answer.
@@ -106,9 +94,8 @@ def order_of_reply(answer: Answer, *, url: str, outcome: str) -> StockOrder:
         The order the reply holds.
 
     Raises:
-        UnexpectedResponseError: The reply has no body, isn't a JSON object, holds a value a
-            field can't read, or has no order id; ``status`` and ``body`` are the reply's,
-            ``body`` as received.
+        UnexpectedResponseError: The reply can't be read as an order with an id; ``status`` and
+            ``body`` are the reply's, ``body`` as received.
     """
     return reply_record(
         answer,
@@ -134,23 +121,18 @@ def read_stock_orders(
             accepts.
 
     Returns:
-        Every order, in the order of the accounts given, each account's records in
-        Robinhood's order; ``[]`` for none.
+        Every order, as ``list_stock_orders`` returns them.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``, or ``start_date``
-            is a naive ``datetime`` or isn't a ``datetime``, ``datetime.date`` or ``str``.
-        ValueError: A number isn't ASCII letters and digits, the sequence is empty, or
-            ``start_date`` is an empty or blank string or a ``datetime`` outside the years 1 to 9999
-            in UTC; or a number isn't one of the listed accounts, or matches two of them only when
-            letter case is ignored.
+        TypeError: An argument has the wrong type, such as a naive ``datetime``.
+        ValueError: An argument's value is invalid, such as a number that isn't one of the
+            listed accounts.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several
             and marks none or several as the default.
         RequestFailedError: A request failed.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
             hosts, or an order is of an account not asked for, or names none.
-        UnreadableFieldError: An order holds a field the model can't read, or the listing
-            holds an entry ``read_accounts_asked`` can't read.
+        UnreadableFieldError: An order or the account listing holds a value that can't be read.
     """
     numbers = checked_account_numbers(account_number)
     start = None if start_date is None else check_instant(start_date, "start_date")
@@ -182,8 +164,7 @@ def list_stock_orders(
         RequestFailedError: A request failed.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
             hosts, or an order is of an account not asked for, or names none.
-        UnreadableFieldError: An order holds a field the model can't read, or the listing
-            holds an entry ``read_accounts_asked`` can't read.
+        UnreadableFieldError: An order or the account listing holds a value that can't be read.
     """
     accounts = yield from read_accounts_asked(state, numbers)
     items = yield from list_order_items(state, accounts.asked, start_date=start_date)
@@ -196,10 +177,10 @@ def list_order_items(
 ) -> Routine[list[tuple[tuple[str, ...], JSONValue]]]:
     """Read every page of the stock orders list of ``accounts``, each order as Robinhood sent it.
 
-    The accounts go in the ``account_numbers`` filter, comma-separated, at most
-    ``ACCOUNTS_PER_REQUEST`` to a request; each request's pages are read before the next.
-    Callers check every value first: an empty one would go out as an empty filter, and whether
-    Robinhood takes that as no filter is unknown.
+    It serves a caller that builds only some orders; ``list_stock_orders`` builds them all. At
+    most ``ACCOUNTS_PER_REQUEST`` accounts go in one request. Callers check every value first: an
+    empty one would go out as an empty filter, and whether Robinhood takes that as no filter is
+    unknown.
 
     Args:
         state: The client's state.
@@ -209,8 +190,7 @@ def list_order_items(
     Returns:
         Every order, each with the accounts its request named, for a caller to check the
         order against: each request's in Robinhood's order, the requests in the order of the
-        accounts given, at most ``ACCOUNTS_PER_REQUEST`` accounts each; not grouped by
-        account.
+        accounts given; not grouped by account.
 
     Raises:
         RequestFailedError: A page's request failed; no partial list is returned.
@@ -290,13 +270,11 @@ def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``.
-        ValueError: ``order_id`` is empty or holds a character other than an ASCII
-            letter, a digit or ``-``.
+        ValueError: ``order_id`` isn't a valid order id.
         RequestFailedError: A request failed.
         RequestRefusedError: No order has that id (a 404).
         UnexpectedResponseError: Robinhood answered with an object that has no order id.
-        UnreadableFieldError: The order holds a field the model can't read, or the success
-            answer isn't a JSON object, such as an empty body.
+        UnreadableFieldError: The answer isn't a JSON object or holds a value a field can't read.
     """
     checked = check_order_id(order_id)
     url = order_url(checked)
