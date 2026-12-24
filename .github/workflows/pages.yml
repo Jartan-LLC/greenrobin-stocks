@@ -3,7 +3,7 @@
 # full-release v* tag, never a branch's content: users install releases, and the PyPI README
 # links into the site. A Pages site is public even from a private repo, so nothing is built
 # or deployed until the repo is public.
-name: Deploy Pages
+name: Docs
 
 on:
   push:
