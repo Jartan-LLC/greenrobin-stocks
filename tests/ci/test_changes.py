@@ -128,7 +128,7 @@ def repository_path(node: ast.expr, test: Path, names: dict[str, Path]) -> Path 
 
 
 def files_the_tests_name() -> list[str]:
-    root = SCRIPT.parents[1]
+    root = Path(__file__).resolve().parents[2]
     paths: set[str] = set()
     for test in (root / "tests").rglob("*.py"):
         tree = ast.parse(test.read_text(encoding="utf-8"))

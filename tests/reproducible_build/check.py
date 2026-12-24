@@ -8,8 +8,8 @@ It copies the files ``git ls-files --cached --others --exclude-standard`` lists,
 on disk, into a fresh temporary directory outside the checkout, then writes a second copy
 from the first with every time shifted by ``TIME_SHIFT_NS``. It builds the first copy with
 ``uv build``, from the hash-pinned build packages in the copy's ``BUILD_CONSTRAINTS``, as
-``publish-pypi.yml`` builds, and the second at least ``BUILD_GAP_SECONDS`` after the first build started,
-each into its own fresh output directory, with the environment as inherited. When both
+``publish-pypi.yml`` builds, and the second at least ``BUILD_GAP_SECONDS`` after the first build
+started, each into its own fresh output directory, with the environment as inherited. When both
 builds hold the same one wheel and one sdist, byte for byte, it places the first build's pair
 in ``dist/`` for ``twine check`` and exits 0. Otherwise it names every difference, or the
 step that failed, on stderr and exits 1. It places the pair all or nothing: it copies both
