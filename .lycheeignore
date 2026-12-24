@@ -1,7 +1,1 @@
 # Link patterns lychee skips (regex). Read by the pre-commit hook and external-link-check.yml.
-
-# This repository is private, so its URLs answer an unauthenticated link check with 404.
-# GOING_PUBLIC.md step 26 removes both patterns below.
-^https://github\.com/Jartan-LLC/greenrobin-stocks
-# Its Pages site is first deployed by the 4.0.0 tag (pages.yml).
-^https://jartan-llc\.github\.io/greenrobin-stocks
