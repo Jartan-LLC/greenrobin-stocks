@@ -31,7 +31,9 @@ The `changes` job skips `python` and `test` when every changed file is
 `.pre-commit-config.yaml` or under `.claude/`. Any other change runs them, Markdown,
 `docs/` and `.github/` included, because the unit tests read those files. If a Python job
 comes to read a skipped file, narrow `_PYTHON_SKIPS` in `ci/changes.py` so it no longer
-matches that file.
+matches that file. `tests/ci/test_changes.py` fails when a test names a skipped file as
+`Path(__file__).parents[N] / "..."`, directly or through a module-level name bound to such a
+path. A path built any other way escapes that check.
 
 The `devcontainer` job's build inputs are listed in `_DEVCONTAINER_INPUTS` in `ci/changes.py`.
 `pyproject.toml` and `uv.lock` are not among them; `ci/requirements.txt` is, because
