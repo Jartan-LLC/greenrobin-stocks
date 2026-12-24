@@ -222,18 +222,27 @@ behind.
 An admin then removes the tag by disabling the `v*` ruleset, which stops everyone from moving
 or deleting a `v*` tag, deleting the tag, then enabling the ruleset again. The `v* admin`
 ruleset also forbids deleting a `v*` tag, but the admin role bypasses it, so only an admin's
-`DELETE` succeeds. Each `PUT` prints the ruleset's new state:
+`DELETE` succeeds. GitHub doesn't document what a ruleset `PUT` does with fields it leaves
+out, so each `PUT` sends the whole ruleset as read first, with only `enforcement` changed, and
+prints the new `enforcement`. Run the commands in one bash session, which keeps the ruleset as
+read in `$before`:
 
 ```bash
 id=$(gh api repos/{owner}/{repo}/rulesets --jq '.[] | select(.name == "v*") | .id')
-gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" -f enforcement=disabled --jq .enforcement
+fields='{name, target, enforcement, bypass_actors, conditions, rules}'
+before=$(gh api "repos/{owner}/{repo}/rulesets/$id" --jq "$fields")
+gh api "repos/{owner}/{repo}/rulesets/$id" --jq "$fields | .enforcement = \"disabled\"" |
+  gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input - --jq .enforcement
 gh api -X DELETE repos/{owner}/{repo}/git/refs/tags/vX.Y.Z
-gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" -f enforcement=active --jq .enforcement
+gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input - --jq .enforcement <<<"$before"
+gh api "repos/{owner}/{repo}/rulesets/$id" --jq "$fields" | diff <(echo "$before") -
 git tag -d vX.Y.Z
 ```
 
-Run the last `PUT` even if the `DELETE` fails. It must print `active`; until it does, the
-`v*` ruleset protects no tag.
+Run the last `PUT` and the `diff` even if the `DELETE` fails. The `PUT` must print `active`,
+and the `diff` must print nothing; until both hold, the `v*` ruleset doesn't protect `v*` tags
+as it did. Lines the `diff` prints show what differs from the ruleset as read: set those back in
+Settings > Rules > Rulesets > `v*`.
 
 If the removed tag was a full release higher than every other `v*` tag and its `pages.yml` run
 completed, the docs site now shows its docs. Start `pages.yml` by hand on `main`, which deploys

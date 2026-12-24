@@ -32,7 +32,8 @@ The `changes` job skips `python` and `test` when every changed file is
 `docs/` and `.github/` included, because the unit tests read those files. If a Python job
 comes to read a skipped file, narrow `_PYTHON_SKIPS` in `ci/changes.py` so it no longer
 matches that file. `tests/ci/test_changes.py` fails when a test names a skipped file in one
-of the forms its `files_the_tests_name` lists. A path built any other way escapes that check.
+of the forms `files_the_tests_name` in `tests/ci/named_files.py` lists. A path built any other
+way escapes that check.
 
 The `devcontainer` job's build inputs are listed in `_DEVCONTAINER_INPUTS` in `ci/changes.py`.
 `pyproject.toml` and `uv.lock` are not among them; `ci/requirements.txt` is, because

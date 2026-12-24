@@ -110,8 +110,11 @@ def test_the_reproducible_build_check_builds_as_the_publish_build_does(
     check.uv_build(Path(), Path("out"))
     [args] = seen
     # Only the check names its source tree and output directory.
-    assert args[2:5] == [".", "--out-dir", "out"]
-    assert args[:2] + args[5:] == published
+    args.remove(".")
+    at = args.index("--out-dir")
+    assert args[at : at + 2] == ["--out-dir", "out"]
+    del args[at : at + 2]
+    assert args == published
 
 
 @pytest.mark.parametrize("files", WRONG_FILES)

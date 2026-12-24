@@ -273,7 +273,8 @@ jobs:
 
       # Installs as pages.yml's docs job does, to check the build it publishes: the
       # locked docs toolchain and runtime deps, for autodoc, but not the package, which
-      # docs/conf.py imports from src/, so no build backend runs.
+      # docs/conf.py imports from src/: installing it would build it with a build backend
+      # whose files nothing hash-checks.
       - run: uv sync --locked --all-groups --no-install-project
       - run: sphinx-build -W -b html docs docs/_build/html
 

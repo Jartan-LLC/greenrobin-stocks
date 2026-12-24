@@ -7,9 +7,9 @@ given the outputs the first wrote to ``$GITHUB_OUTPUT``. Each runs as the runner
 runs it, with ``bash -e``, and stubs first on ``PATH``: a ``gh`` that logs every
 call, answers ``run list`` from a list of responses, copies fixture files on
 ``run download``, finds the tag's own Release in the given state, exits with the
-given status on ``release delete`` and lists the given Releases, a ``sleep`` that logs and returns
-at once, and a ``python3`` that runs the test's interpreter. Any other ``gh``
-call exits 2. Nothing reaches the network.
+given status on ``release delete`` and lists the given Releases, a ``sleep`` that
+logs and returns at once, and a ``python3`` that runs the test's interpreter. Any
+other ``gh`` call exits 2. Nothing reaches the network.
 """
 
 import os
@@ -125,13 +125,13 @@ def artifact(tmp_path: Path, *names: str) -> Path:
 class Given:
     """What the step finds: the tag, the notes job's outputs, the artifact and the Releases.
 
-    ``release`` is the state of the tag's own Release, and ``delete_status`` the exit status
-    of ``gh release delete``.
+    ``release_state`` is the state of the tag's own Release, and ``delete_status`` the exit
+    status of ``gh release delete``.
     """
 
     tag: str = "v4.0.0"
     files: tuple[str, ...] = (WHEEL, SDIST)
-    release: Literal["none", "draft", "published"] = "none"
+    release_state: Literal["none", "draft", "published"] = "none"
     delete_status: int = 0
     releases: tuple[str, ...] = ()
     prerelease: str = "false"
@@ -158,7 +158,7 @@ def _environment(tmp_path: Path, responses: list[str], given: Given) -> dict[str
         "RESPONSES": str(tmp_path / "responses"),
         "GITHUB_OUTPUT": str(tmp_path / "outputs"),
         "ARTIFACT": str(artifact(tmp_path, *given.files)),
-        "RELEASE_STATE": given.release,
+        "RELEASE_STATE": given.release_state,
         "DELETE_STATUS": str(given.delete_status),
         "TAGS": "".join(f"{tag}\n" for tag in given.releases),
         "GITHUB_REF_NAME": given.tag,
