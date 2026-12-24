@@ -62,7 +62,8 @@ These workflows run outside the `check` gate:
   GitHub Pages, on a `v*` tag push or a manual run, never from `main`. A docs-only fix
   reaches the site with the next release tag. It skips both while the repository is private.
 - `dependabot-automerge.yml` approves each Dependabot PR for a minor or patch update and
-  turns on GitHub's auto-merge for it, as a squash merge. The auto-merge step fails while
+  turns on GitHub's auto-merge for it, as a squash merge. The step fails while Settings >
+  Actions > General > Allow GitHub Actions to create and approve pull requests is off, or
   the repository's settings disallow auto-merge; the PR then waits for a manual merge.
 
 A private repository pays for Actions minutes, and GitHub bills each job as at least one
