@@ -42,6 +42,8 @@ OUTLINE = [
     "## Cut a release",
     "## After the tag",
     "### If a run fails",
+    "## Removing a wrong tag",
+    "## A published version is bad",
     "## Pre-releases",
     "## Rehearsing on TestPyPI",
 ]

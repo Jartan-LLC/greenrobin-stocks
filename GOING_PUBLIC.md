@@ -122,7 +122,7 @@ Then delete the token on TestPyPI. Yank 0.0.0 on both, so installers skip it: on
 lists `greenrobin-stocks` on PyPI (<https://pypi.org/manage/projects/>) and on TestPyPI
 (<https://test.pypi.org/manage/projects/>).
 
-### 5. Turn off Wiki and Projects, and allow squash merges only
+### 5. Turn off Wiki and Projects, turn on Sponsorships, and allow squash merges only
 
 ```bash
 gh repo edit Jartan-LLC/greenrobin-stocks --enable-wiki=false --enable-projects=false \
@@ -130,6 +130,9 @@ gh repo edit Jartan-LLC/greenrobin-stocks --enable-wiki=false --enable-projects=
 ```
 
 The wiki and projects are unused, and squash merges match the `main` ruleset's linear history.
+
+Then, in Settings > General > Features, select Sponsorships. The repository shows the Sponsor
+button `.github/FUNDING.yml` sets up only while it is on.
 
 ### 6. Decide whether Dependabot may approve its own pull requests
 

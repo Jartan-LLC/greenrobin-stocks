@@ -37,7 +37,8 @@ _DEVCONTAINER_INPUTS = (
 )
 # The paths the Python jobs don't read. Markdown, docs/ and .github/ are not
 # among them because the unit tests read those files. A path that a Python job
-# comes to read leaves this list.
+# comes to read leaves this list. test_changes.py checks the files the tests name
+# against it.
 _PYTHON_SKIPS = (
     r"^\.claude/",
     r"^\.pre-commit-config\.yaml$",

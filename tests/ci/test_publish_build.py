@@ -1,11 +1,12 @@
-"""Tests for `publish-pypi.yml`'s build checks: the dist shape and the smoke install's version.
+"""Tests for `publish-pypi.yml`'s build checks: build packages, dist shape and installed version.
 
-Each test runs a build-job step as the runner runs it, with ``bash -e``, and stubs
-first on ``PATH``: a ``uv`` whose ``build`` copies fixture files into ``dist/`` and
-whose ``venv`` makes an interpreter that reports a given installed version, and a
-``python`` that passes ``twine check`` and runs everything else on the real
-interpreter, which has ``packaging``. The working directory holds
-``ci/dist_shape.py``, which the build step runs. Nothing is built or installed.
+Each test runs a build-job step as the runner runs it, with ``bash -e``, and stubs first on
+``PATH``: a ``uv`` whose ``build`` logs its arguments and copies fixture files into ``dist/``
+and whose ``venv`` makes an interpreter that reports a given installed version, and a
+``python`` that passes ``twine check`` and runs everything else on the real interpreter, which
+has ``packaging``. The working directory holds ``ci/dist_shape.py``, which the build step
+runs. Nothing is built or installed. One test instead reads the build step's ``uv build``
+line and compares it with the reproducible-build check's.
 """
 
 import os
@@ -18,13 +19,15 @@ import pytest
 from release_step import SDIST, SHAPE_CHECK, WHEEL, WRONG_FILES, artifact, posix_shell
 from workflow_text import step_script
 
+from tests.reproducible_build import check
+
 pytestmark = [pytest.mark.unit, posix_shell]
 
 PUBLISH = "publish-pypi.yml"
 
 UV = r"""#!/usr/bin/env bash
 case "$1" in
-    build) mkdir -p dist; cp "$ARTIFACT"/* dist/ ;;
+    build) printf '%s\n' "$*" >>"$UV_LOG"; mkdir -p dist; cp "$ARTIFACT"/* dist/ ;;
     venv)
         for venv; do :; done
         mkdir -p "$venv/bin"
@@ -66,6 +69,7 @@ def run_step(
             "REAL_PYTHON": sys.executable,
             "ARTIFACT": str(artifact(tmp_path, *files)),
             "RUNNER_TEMP": str(tmp_path),
+            "UV_LOG": str(tmp_path / "uv.log"),
             **env,
         },
         cwd=work,
@@ -78,6 +82,39 @@ def test_the_build_passes_one_wheel_and_one_sdist(tmp_path: Path) -> None:
     result = run_step(tmp_path, "Build and check the distributions")
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.splitlines() == [f"wheel={WHEEL}", f"sdist={SDIST}"]
+
+
+def test_the_build_installs_only_hash_pinned_build_packages(tmp_path: Path) -> None:
+    result = run_step(tmp_path, "Build and check the distributions")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (tmp_path / "uv.log").read_text(encoding="utf-8").splitlines() == [
+        "build --build-constraints ci/build-requirements.txt --require-hashes"
+    ]
+
+
+def test_the_reproducible_build_check_builds_as_the_publish_build_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    [published] = [
+        line.split()
+        for line in step_script(PUBLISH, "Build and check the distributions").splitlines()
+        if line.startswith("uv build ")
+    ]
+    seen: list[list[str]] = []
+
+    def record(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        seen.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(check.subprocess, "run", record)
+    check.uv_build(Path(), Path("out"))
+    [args] = seen
+    # Only the check names its source tree and output directory.
+    args.remove(".")
+    at = args.index("--out-dir")
+    assert args[at : at + 2] == ["--out-dir", "out"]
+    del args[at : at + 2]
+    assert args == published
 
 
 @pytest.mark.parametrize("files", WRONG_FILES)

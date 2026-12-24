@@ -1,5 +1,8 @@
 """Tests for `pages.yml`: which tag's docs it deploys, when it runs, and its permissions.
 
+They also check that neither its docs job nor `ci.yml`'s, which installs the same way,
+builds the package.
+
 The tag job's Find the highest full-release tag step runs as the runner runs it,
 under ``bash -e``, in a directory holding copies of ``ci/release_notes.py`` and
 ``ci/versions.py``, with stubs first on ``PATH``: a ``gh`` that logs each call and
@@ -194,6 +197,13 @@ def test_the_deploy_job_and_the_workflow_keep_their_permissions() -> None:
         "  group: pages",
         "  cancel-in-progress: false",
     ]
+
+
+@pytest.mark.parametrize("workflow", [PAGES, "ci.yml"])
+def test_the_docs_jobs_install_without_building_the_package(workflow: str) -> None:
+    # pages.yml's docs job says why.
+    syncs = [line.strip() for line in job_block(workflow, "docs") if "uv sync" in line]
+    assert syncs == ["- run: uv sync --locked --all-groups --no-install-project"]
 
 
 def _paragraph_from(lines: list[str], start: int) -> str:

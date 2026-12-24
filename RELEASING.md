@@ -99,7 +99,7 @@ once.
    The tag still goes on the commit steps 5 and 6 checked, which the links name: step 8's
    `<PR number>` is the release pull request's, not this one's.
 8. Tag that commit and push the tag, with git, from an account that has the repository's admin
-   role: the `v*` tag ruleset lets only that role create release tags.
+   role: the `v* admin` tag ruleset lets only that role create release tags.
 
    ```bash
    git fetch origin   # so the merge commit exists locally
@@ -111,7 +111,10 @@ once.
    The tag is `v` and the version exactly as the changelog heading writes it: the release and
    publish workflows run on `v*` tags, and `release.yml` takes the notes from `## [X.Y.Z]`.
    Never create the release from GitHub's web form: the Release it creates stays without the
-   wheel and sdist, the CHANGELOG notes, the pre-release flag or the Latest choice.
+   wheel and sdist, the CHANGELOG notes, the pre-release flag or the Latest choice. Check the
+   tag name and `$sha` before pushing: a pushed tag can be removed only until something
+   publishes from it ([Removing a wrong tag](#removing-a-wrong-tag)), and nobody can move or
+   delete one without first disabling the `v*` ruleset.
 
 ## After the tag
 
@@ -188,10 +191,79 @@ replaces a file.
   - A full release whose version is below an existing Release's: pass `--latest=false`.
 
   Then check the Release as [After the tag](#after-the-tag) says.
+- `release.yml` was cancelled while it uploaded the Release's files, which leaves only a draft
+  Release: re-run it with `gh run rerun <run ID>`. The re-run deletes the draft and creates the
+  Release from the publish run's files; release.yml builds nothing, so re-running all its jobs
+  is safe.
 - `pages.yml` failed: re-run its failed jobs, or start it by hand on `main` with
   `gh workflow run pages.yml --ref main`, which deploys the highest full-release tag. A docs fix
   reaches the site with the next release's tag; never move or reuse a tag to publish it sooner.
 - A fault in the code: fix it through a pull request, then release a new version.
+
+## Removing a wrong tag
+
+Remove a tag only while nothing has published from it: a version PyPI took can't be published
+again. First cancel each of the tag's runs that hasn't completed, then check what the runs did:
+
+```bash
+gh run list --branch vX.Y.Z
+gh run cancel <run ID>       # each run not yet completed
+gh run view <run ID> -v      # each run: lists the steps of its jobs
+gh release view vX.Y.Z --json isDraft --jq .isDraft
+```
+
+Nothing has published while `gh release view` prints `release not found` or `true` and the
+`publish-pypi.yml` run didn't start its `Upload to PyPI` step. A run cancelled while it waited
+for the `pypi` approval didn't start it. A `true` is a draft release left by a `release.yml`
+run cancelled while it uploaded the release's files. Delete it first with
+`gh release delete vX.Y.Z --yes`, which leaves the tag: deleting the tag would leave the draft
+behind.
+
+An admin then removes the tag by disabling the `v*` ruleset, which stops everyone from moving
+or deleting a `v*` tag, deleting the tag, then enabling the ruleset again. The `v* admin`
+ruleset also forbids deleting a `v*` tag, but the admin role bypasses it, so only an admin's
+`DELETE` succeeds. GitHub doesn't document what a ruleset `PUT` does with fields it leaves
+out, so each `PUT` sends the whole ruleset as read first, with only `enforcement` changed, and
+prints the new `enforcement`. Run the commands in one bash session, which keeps the ruleset as
+read in `$before`:
+
+```bash
+id=$(gh api repos/{owner}/{repo}/rulesets --jq '.[] | select(.name == "v*") | .id')
+fields='{name, target, enforcement, bypass_actors, conditions, rules}'
+before=$(gh api "repos/{owner}/{repo}/rulesets/$id" --jq "$fields")
+gh api "repos/{owner}/{repo}/rulesets/$id" --jq "$fields | .enforcement = \"disabled\"" |
+  gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input - --jq .enforcement
+gh api -X DELETE repos/{owner}/{repo}/git/refs/tags/vX.Y.Z
+gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input - --jq .enforcement <<<"$before"
+gh api "repos/{owner}/{repo}/rulesets/$id" --jq "$fields" | diff <(echo "$before") -
+git tag -d vX.Y.Z
+```
+
+Run the last `PUT` and the `diff` even if the `DELETE` fails. The `PUT` must print `active`,
+and the `diff` must print nothing; until both hold, the `v*` ruleset doesn't protect `v*` tags
+as it did. Lines the `diff` prints show what differs from the ruleset as read: set those back in
+Settings > Rules > Rulesets > `v*`.
+
+If the removed tag was a full release higher than every other `v*` tag and its `pages.yml` run
+completed, the docs site now shows its docs. Start `pages.yml` by hand on `main`, which deploys
+the highest full-release tag left:
+
+```bash
+gh workflow run pages.yml --ref main
+```
+
+## A published version is bad
+
+Once anything has published from a tag, fix forward instead of removing the tag:
+
+1. Fix or revert the change on a branch from `main`, and release it as the next patch version,
+   as [Cut a release](#cut-a-release) says. Its tag publishes everywhere the bad version's
+   did, and replaces it as the newest version.
+2. Leave the bad version's tag, and what it published, in place. A moved tag would serve
+   different content under a version already published, and PyPI never accepts a file name
+   twice.
+3. If nobody should install the bad version, yank it on PyPI, and name the fixed version in
+   the bad version's GitHub Release notes.
 
 ## Pre-releases
 
