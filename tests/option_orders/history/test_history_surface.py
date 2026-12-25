@@ -342,6 +342,22 @@ UNASKED_ENTRY = {
     "get_all_option_orders": ORDER_OF_ANOTHER_ACCOUNT,
     "get_all_open_option_orders": ORDER_OF_ANOTHER_ACCOUNT.replace("an order", "an open order"),
 }
+# The all-orders read also takes ``start_date``; the open read skips closed orders unread.
+READ_ENTRIES = {
+    "get_all_option_orders": {
+        "TypeError": f"{SEQUENCE_TYPE_ERROR} or a ``datetime`` with no time zone.",
+        "ValueError": f"{SEQUENCE_VALUE_ERROR}, or a blank ``start_date``.",
+        "UnreadableFieldError": f"{LISTING_CLAUSE}, in the account listing or an order.",
+    },
+    "get_all_open_option_orders": {
+        "TypeError": f"{SEQUENCE_TYPE_ERROR}.",
+        "ValueError": f"{SEQUENCE_VALUE_ERROR}.",
+        "UnreadableFieldError": (
+            f"{LISTING_CLAUSE}, in the account listing or an open order; a closed order is "
+            "skipped unread."
+        ),
+    },
+}
 RESULT_ORDER = (
     "in the order of the accounts given, each account's records in Robinhood's order; ``[]`` "
     "when there is none."
@@ -369,10 +385,9 @@ def test_each_read_states_the_accounts_it_reads_in_the_settled_words(
     assert ", or those of the account or accounts given" in doc.split(". ")[0]
     assert f"account_number: {SEQUENCE_ARG}" in doc
     assert RESULT_ORDER in doc
-    assert found["TypeError"].startswith(SEQUENCE_TYPE_ERROR)
-    assert found["ValueError"].startswith(SEQUENCE_VALUE_ERROR)
+    for entry, text in READ_ENTRIES[name].items():
+        assert found[entry] == text, entry
     assert found["DefaultAccountError"] == DEFAULT_ACCOUNT_ERROR + "."
-    assert found["UnreadableFieldError"].startswith(f"{LISTING_CLAUSE}, in the account listing")
     assert found["UnexpectedResponseError"] == UNASKED_ENTRY[name]
 
 

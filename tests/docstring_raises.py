@@ -4,10 +4,10 @@
 safety sentence an entry states, such as "nothing is sent", and reads ``Args`` too;
 ``text_at`` serves a pin whose sentence stands in the docstring or in one entry;
 ``failure_entries`` and ``has_section`` serve the R-6 and R-9 check of
-``tests/test_failure_raises.py``. The ``PLACEMENT_`` entries are the account entries every order
-placement's ``Raises:`` states, pinned by each placement family's docstring tests.
+``tests/test_failure_raises.py``. The ``PLACEMENT_`` entries are the account entries every stock
+order placement's ``Raises:`` states, pinned by the stock placement and tax-lot docstring tests.
 ``MAY_HAVE_BEEN_PLACED_FRAGMENT`` is the anchor of the error guide's "When an order may have been
-placed" section, which the placement docstrings link and
+placed" section, which the option placement docstrings link and
 ``tests/request/test_request_failure_docs.py`` holds to the section's heading.
 """
 
