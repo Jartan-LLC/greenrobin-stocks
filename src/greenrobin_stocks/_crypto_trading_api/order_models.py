@@ -20,6 +20,9 @@ from greenrobin_stocks._models.base import (
 class CryptoApiOrderExecution(Model):
     """One fill of a crypto order as the official Crypto Trading API returns it.
 
+    Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood sends
+    is in ``.raw``.
+
     Attributes:
         effective_price: The price the fill traded at.
         quantity: The quantity filled.
@@ -35,7 +38,8 @@ class CryptoApiOrderConfig(Model):
     """The settings of a crypto order's kind, as the official Crypto Trading API returns them.
 
     The order holds one configuration, under its kind's name; each kind gives only the fields it
-    takes.
+    takes. Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood
+    sends is in ``.raw``.
 
     Attributes:
         asset_quantity: The quantity of the asset.
@@ -55,9 +59,10 @@ class CryptoApiOrderConfig(Model):
 class CryptoApiOrder(Model):
     """One crypto order as the official Crypto Trading API returns it.
 
-    Robinhood's ``fee_charged``, ``estimated_fee_remaining``, ``tax_withheld_amount`` and
-    ``estimated_tax_withholding_amount_remaining`` aren't attributes: read them from ``.raw`` when
-    the answer holds them.
+    Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood sends
+    is in ``.raw``. Robinhood's ``fee_charged``, ``estimated_fee_remaining``,
+    ``tax_withheld_amount`` and ``estimated_tax_withholding_amount_remaining`` aren't attributes:
+    read them from ``.raw`` when the answer holds them.
 
     Attributes:
         id: The order's id.

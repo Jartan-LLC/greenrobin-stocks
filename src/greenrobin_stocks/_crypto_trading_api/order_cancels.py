@@ -234,11 +234,11 @@ class SyncMethods(SyncCore):
         after a moment to see what is left.
 
         An open order the call can't read or name isn't cancelled, and ``CancelAllError`` counts it
-        in ``uncancelled``. Cancel it in the Robinhood app, or with ``cancel_crypto_api_order`` by
-        the id its placement returned, or, for an order placed through the library's other crypto
-        order methods, with ``cancel_crypto_order``. "A crypto cancel-all leaves an unreadable
-        order" on the Troubleshooting page says how to find it with ``get_all_crypto_api_orders``.
-        An ended order the model can't read is left out.
+        in ``uncancelled``. Cancel it in the Robinhood app, or, for an order placed through the
+        official API, with ``cancel_crypto_api_order`` by the id its placement returned. For one
+        placed through the library's other crypto order methods, use ``cancel_crypto_order``. "A
+        crypto cancel-all leaves an unreadable order" on the Troubleshooting page says how to find
+        it with ``get_all_crypto_api_orders``. An ended order the model can't read is left out.
 
         Returns:
             The open orders as read before cancelling, each once, as first read, when each was
@@ -342,11 +342,11 @@ class AsyncMethods(AsyncCore):
         after a moment to see what is left.
 
         An open order the call can't read or name isn't cancelled, and ``CancelAllError`` counts it
-        in ``uncancelled``. Cancel it in the Robinhood app, or with ``cancel_crypto_api_order`` by
-        the id its placement returned, or, for an order placed through the library's other crypto
-        order methods, with ``cancel_crypto_order``. "A crypto cancel-all leaves an unreadable
-        order" on the Troubleshooting page says how to find it with ``get_all_crypto_api_orders``.
-        An ended order the model can't read is left out.
+        in ``uncancelled``. Cancel it in the Robinhood app, or, for an order placed through the
+        official API, with ``cancel_crypto_api_order`` by the id its placement returned. For one
+        placed through the library's other crypto order methods, use ``cancel_crypto_order``. "A
+        crypto cancel-all leaves an unreadable order" on the Troubleshooting page says how to find
+        it with ``get_all_crypto_api_orders``. An ended order the model can't read is left out.
 
         Returns:
             The open orders as read before cancelling, each once, as first read, when each was

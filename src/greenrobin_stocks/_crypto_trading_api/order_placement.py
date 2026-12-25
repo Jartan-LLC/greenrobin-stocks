@@ -1,11 +1,10 @@
 """Crypto orders placed through the official Crypto Trading API: exactly as asked, sent once.
 
 An order is placed on v1 (``PLACEMENT_PATH``), the placement seen working live; v2's placement takes
-an ``account_number``. A placement checks its input in two stages before its POST: each kind's spec
-(``checked``) checks everything that needs no data, before any request; then ``place`` reads the
-pair and checks each quantity and price against the pair's increment, exactly, never rounding. Every
-failure after the POST carries the client order id (``order_errors``), and a 2xx answer is the order
-placed only when it agrees with the body sent on every field both hold (``order_echo``).
+an ``account_number``. Each quantity and price is checked against the pair's increment exactly,
+never rounded. Every failure after the POST carries the client order id (``order_errors``), and a
+2xx answer is the order placed only when it agrees with the body sent on every field both hold
+(``order_echo``).
 """
 
 import uuid
@@ -194,8 +193,8 @@ def _placed_order(answer: Answer, sent: dict[str, JSONValue]) -> CryptoApiOrder:
     Raises:
         UnexpectedResponseError: The answer has no body, can't be read as an order (chained from the
             ``UnreadableFieldError``), has no ``id``, as ``{}`` or a gateway's ``{"detail": ...}``
-            does, or holds on a field ``sent`` holds a value other than the one sent; its message
-            names the field's path and neither value.
+            does, or holds, in a field the request sent, a value other than the one sent; its
+            message names the field's path and neither value.
     """
     url = OFFICIAL_HOST + PLACEMENT_PATH
     # An id the cancels refuse (``is_order_id``) is still accepted here: the order was

@@ -33,9 +33,10 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     or a connect or pool timeout) rules the order out, and it raises this too. Look after a 401
     (``CryptoApiOrderKeysRefusedError``) or another 4xx refusal (``CryptoApiOrderRefusedError``) as
     well: the library takes those as the order not placed, but that is not yet checked live for a
-    401 or for every other 4xx. A 408 or 409 isn't taken that way: like a 5xx, it may answer an
-    order Robinhood took. The exception raised is always a subclass that is also the library's kind
-    for that failure, so ``except RequestTimeoutError`` catches a timeout as on any request.
+    401 or for every other 4xx. An intermediary's 4xx after the order reached Robinhood isn't ruled
+    out either. A 408 or 409 isn't taken that way: like a 5xx, it may answer an order Robinhood
+    took. The exception raised is always a subclass that is also the library's kind for that
+    failure, so ``except RequestTimeoutError`` catches a timeout as on any request.
 
     An interrupted placement raises none of these, and so carries no id: a cancelled task, a timeout
     around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or
@@ -171,7 +172,7 @@ class CryptoApiOrderUnexpectedResponseError(UnexpectedResponseError, CryptoApiOr
 
     An ``UnexpectedResponseError`` carrying the client order id: the success answer isn't JSON,
     can't be read as an order (chained from the ``UnreadableFieldError``), has no ``id``, such as
-    ``{}``, or holds on a field the request sent a value other than the one sent. ``status`` and
+    ``{}``, or holds, in a field the request sent, a value other than the one sent. ``status`` and
     ``body`` hold the answer, and the message says the order may have been placed.
     """
 

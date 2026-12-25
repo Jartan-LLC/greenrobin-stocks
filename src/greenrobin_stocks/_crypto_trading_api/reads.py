@@ -1,15 +1,13 @@
 """Crypto data through the official Crypto Trading API: the account, pairs, holdings and prices.
 
 The reads go to the v1 endpoints, except the holdings read: v2's holdings take the account's number,
-so that read first reads the account the keys belong to, for that number alone
-(``read_account_number``).
+so that read first reads the account the keys belong to, for that number alone.
 
 Several symbols go in requests of at most ``SYMBOLS_PER_REQUEST``, one after another. Each request's
 results are matched by their ``symbol`` field against the symbols it sent, never by position, and a
 symbol an answer leaves out gets ``UnknownSymbol``. Robinhood refuses a whole request for a symbol
 it doesn't list, and best bid/ask also for one it doesn't quote, with a 400 validation error on
-``symbol`` (``refuses_the_symbol``). The two public symbol reads then search that request
-(``_search``); ``trading_pairs_for_normalized_symbols``, the order path's pair read, raises the 400.
+``symbol`` (``refuses_the_symbol``).
 """
 
 from collections.abc import Callable, Iterable, Iterator, Sequence

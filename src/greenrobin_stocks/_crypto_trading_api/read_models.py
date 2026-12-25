@@ -18,8 +18,9 @@ from greenrobin_stocks._models.base import (
 class CryptoApiAccount(Model):
     """The crypto trading account the API keys belong to, as the official API reads it.
 
-    Robinhood's ``is_subject_to_tax_withholding`` and ``tax_withholding_status`` aren't attributes:
-    read them from ``.raw`` when the answer holds them.
+    Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood sends
+    is in ``.raw``. Robinhood's ``is_subject_to_tax_withholding`` and ``tax_withholding_status``
+    aren't attributes: read them from ``.raw`` when the answer holds them.
 
     Attributes:
         account_number: The crypto account's number.
@@ -36,6 +37,9 @@ class CryptoApiAccount(Model):
 
 class CryptoApiTradingPair(Model):
     """One trading pair the official API trades, such as ``"BTC-USD"``, with its increments.
+
+    Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood sends
+    is in ``.raw``.
 
     Attributes:
         symbol: The pair's symbol, such as ``"BTC-USD"``.
@@ -62,6 +66,9 @@ class CryptoApiTradingPair(Model):
 class CryptoApiHolding(Model):
     """One crypto asset the account holds, as the official API reads it.
 
+    Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood sends
+    is in ``.raw``.
+
     Attributes:
         account_number: The crypto account's number.
         asset_code: The code of the asset held, such as ``"BTC"``.
@@ -77,6 +84,9 @@ class CryptoApiHolding(Model):
 
 class CryptoApiBidAsk(Model):
     """The best bid and ask of one pair, with Robinhood's spreads, as the official API reads it.
+
+    Every field but ``symbol``, which the read matches to a symbol it sent, may be ``None`` when
+    Robinhood leaves it out, and every other key Robinhood sends is in ``.raw``.
 
     Attributes:
         symbol: The pair's symbol, such as ``"BTC-USD"``.
@@ -99,6 +109,10 @@ class CryptoApiBidAsk(Model):
 
 class CryptoApiEstimatedPrice(Model):
     """The estimated price of a quantity of one pair on one side, as the official API reads it.
+
+    Every field but ``symbol``, ``side`` and ``quantity``, which the read checks against the ones it
+    sent, may be ``None`` when Robinhood leaves it out, and every other key Robinhood sends is in
+    ``.raw``.
 
     Attributes:
         symbol: The pair's symbol, such as ``"BTC-USD"``.
