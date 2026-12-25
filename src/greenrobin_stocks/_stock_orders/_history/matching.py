@@ -43,61 +43,62 @@ class StockOrderFilters(TypedDict, total=False):
     """The keywords ``find_stock_orders`` matches on, each optional.
 
     Each key but ``symbol`` is the ``StockOrder`` field of that name, which ``StockOrder``'s
-    attributes describe, and also takes ``None``. ``find_stock_orders`` says how each is matched.
+    attributes describe. For a key that takes a ``Decimal``, a ``str`` must spell a number, and
+    a ``bool`` is refused. ``find_stock_orders`` says how each is matched.
 
     Attributes:
-        id: A ``str``.
-        ref_id: A ``str``.
-        instrument_id: A ``str``.
-        url: A ``str``.
-        account: A ``str``.
-        instrument: A ``str``.
-        cancel: A ``str``.
-        position: A ``str``.
-        state: A ``str``.
-        derived_state: A ``str``.
-        side: A ``str``.
-        type: A ``str``.
-        time_in_force: A ``str``.
-        trigger: A ``str``.
-        market_hours: A ``str``.
-        position_effect: A ``str``.
-        extended_hours: A ``bool``.
-        quantity: A number, as a ``Decimal``, ``str`` or ``int``.
-        cumulative_quantity: A number, as a ``Decimal``, ``str`` or ``int``.
-        average_price: A number, as a ``Decimal``, ``str`` or ``int``.
-        price: A number, as a ``Decimal``, ``str`` or ``int``.
-        stop_price: A number, as a ``Decimal``, ``str`` or ``int``.
-        preset_percent_limit: A number, as a ``Decimal``, ``str`` or ``int``.
-        fees: A number, as a ``Decimal``, ``str`` or ``int``.
-        sec_fees: A number, as a ``Decimal``, ``str`` or ``int``.
-        taf_fees: A number, as a ``Decimal``, ``str`` or ``int``.
-        cat_fees: A number, as a ``Decimal``, ``str`` or ``int``.
-        executions: ``None`` only.
-        executed_notional: ``None`` only.
-        dollar_based_amount: ``None`` only.
-        total_notional: ``None`` only.
-        created_at: A ``datetime`` with a time zone.
-        updated_at: A ``datetime`` with a time zone.
-        last_transaction_at: A ``datetime`` with a time zone.
-        account_number_rhs: A ``str``.
-        has_ipo_access_custom_price_limit: A ``bool``.
-        ipo_access_cancellation_reason: A ``str``.
-        is_editable: A ``bool``.
-        is_ipo_access_order: A ``bool``.
-        is_ipo_access_price_finalized: A ``bool``.
-        is_primary_account: A ``bool``.
-        is_visible_to_user: A ``bool``.
-        last_update_version: An ``int``, not a ``bool``.
-        order_form_type: A ``str``.
-        order_form_version: An ``int``, not a ``bool``.
-        override_day_trade_checks: A ``bool``.
-        override_dtbp_checks: A ``bool``.
-        placed_agent: A ``str``.
-        response_category: A ``str``.
-        tax_lot_selection_type: A ``str``.
-        user_cancel_request_state: A ``str``.
-        user_uuid: A ``str``.
+        id: The order's id.
+        ref_id: The reference id the order was placed with.
+        instrument_id: The id of the stock's instrument.
+        url: The order's URL.
+        account: The URL of the account the order was placed in.
+        instrument: The URL of the stock's instrument.
+        cancel: The URL that cancels the order.
+        position: The URL of the position the order trades.
+        state: The order's state, such as ``"filled"`` or ``"cancelled"``.
+        derived_state: The state Robinhood shows for the order.
+        side: ``"buy"`` or ``"sell"``.
+        type: ``"market"`` or ``"limit"``.
+        time_in_force: How long the order stays open, such as ``"gfd"`` or ``"gtc"``.
+        trigger: ``"immediate"``, or ``"stop"`` for a stop order.
+        market_hours: The session the order may fill in, such as ``"regular_hours"``.
+        position_effect: Whether the order opens or closes a position.
+        extended_hours: Whether the order may fill outside regular hours.
+        quantity: The shares ordered.
+        cumulative_quantity: The shares filled so far.
+        average_price: The average fill price per share.
+        price: The limit price, or the price Robinhood set for a market order.
+        stop_price: The stop price.
+        preset_percent_limit: The preset limit, as a fraction of the price.
+        fees: The order's fees.
+        sec_fees: The order's SEC fees.
+        taf_fees: The order's trading activity fees.
+        cat_fees: The order's consolidated audit trail fees.
+        executions: The order's fills.
+        executed_notional: The dollar amount filled.
+        dollar_based_amount: The dollar amount asked, for an order by dollars.
+        total_notional: The order's total dollar amount.
+        created_at: When the order was placed; it needs a time zone.
+        updated_at: When the order last changed; it needs a time zone.
+        last_transaction_at: When the order last filled or changed state; it needs a time zone.
+        account_number_rhs: Robinhood's ``account_number_rhs`` value.
+        has_ipo_access_custom_price_limit: Robinhood's ``has_ipo_access_custom_price_limit`` value.
+        ipo_access_cancellation_reason: Robinhood's ``ipo_access_cancellation_reason`` value.
+        is_editable: Robinhood's ``is_editable`` value.
+        is_ipo_access_order: Robinhood's ``is_ipo_access_order`` value.
+        is_ipo_access_price_finalized: Robinhood's ``is_ipo_access_price_finalized`` value.
+        is_primary_account: Robinhood's ``is_primary_account`` value.
+        is_visible_to_user: Robinhood's ``is_visible_to_user`` value.
+        last_update_version: Robinhood's ``last_update_version`` value; not a ``bool``.
+        order_form_type: Robinhood's ``order_form_type`` value.
+        order_form_version: Robinhood's ``order_form_version`` value; not a ``bool``.
+        override_day_trade_checks: Robinhood's ``override_day_trade_checks`` value.
+        override_dtbp_checks: Robinhood's ``override_dtbp_checks`` value.
+        placed_agent: Robinhood's ``placed_agent`` value.
+        response_category: Robinhood's ``response_category`` value.
+        tax_lot_selection_type: Robinhood's ``tax_lot_selection_type`` value.
+        user_cancel_request_state: Robinhood's ``user_cancel_request_state`` value.
+        user_uuid: Robinhood's ``user_uuid`` value.
         symbol: A stock's ticker.
     """
 

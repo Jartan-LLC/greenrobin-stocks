@@ -121,7 +121,7 @@ def read_stock_orders(
             accepts.
 
     Returns:
-        Every order, as ``list_stock_orders`` returns them.
+        Every order, as ``list_stock_orders`` returns them; ``[]`` for none.
 
     Raises:
         TypeError: An argument has the wrong type, such as a naive ``datetime``.

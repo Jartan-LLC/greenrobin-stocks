@@ -91,10 +91,10 @@ class SyncMethods(SyncCore):
     ) -> list[StockOrder]:
         """Read the stock orders that match every keyword given.
 
-        Each keyword but ``account_number`` is a ``StockOrder`` field, matched when the order's
-        field equals the value, ``None`` matching an order where the field is absent
-        (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``, matched when the
-        order is for that stock's instrument. A number field is compared as a number, so
+        Each keyword but ``account_number`` and ``symbol`` is a ``StockOrder`` field, matched
+        when the order's field equals the value, ``None`` matching an order where the field is
+        absent (``cancel=None`` keeps the orders with no cancel URL). ``symbol`` matches the
+        orders for that stock's instrument. A number field is compared as a number, so
         ``quantity=1`` matches ``"1.00000000"``. With no keyword but ``account_number``, every
         order read matches. The orders are read as ``get_all_stock_orders`` reads them; a
         ``symbol`` costs one more request.
@@ -122,7 +122,7 @@ class SyncMethods(SyncCore):
                 symbol, trimmed and upper-cased.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts, the instrument lookup's answer is malformed or holds several instruments,
+                hosts; the instrument lookup's answer is malformed or holds several instruments;
                 or an order is of an account not asked for, or names none.
             UnreadableFieldError: Robinhood answered with a value a field can't read, in the
                 instrument, the account listing or an order.
@@ -205,10 +205,10 @@ class AsyncMethods(AsyncCore):
     ) -> list[StockOrder]:
         """Read the stock orders that match every keyword given.
 
-        Each keyword but ``account_number`` is a ``StockOrder`` field, matched when the order's
-        field equals the value, ``None`` matching an order where the field is absent
-        (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``, matched when the
-        order is for that stock's instrument. A number field is compared as a number, so
+        Each keyword but ``account_number`` and ``symbol`` is a ``StockOrder`` field, matched
+        when the order's field equals the value, ``None`` matching an order where the field is
+        absent (``cancel=None`` keeps the orders with no cancel URL). ``symbol`` matches the
+        orders for that stock's instrument. A number field is compared as a number, so
         ``quantity=1`` matches ``"1.00000000"``. With no keyword but ``account_number``, every
         order read matches. The orders are read as ``get_all_stock_orders`` reads them; a
         ``symbol`` costs one more request.
@@ -236,7 +236,7 @@ class AsyncMethods(AsyncCore):
                 symbol, trimmed and upper-cased.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts, the instrument lookup's answer is malformed or holds several instruments,
+                hosts; the instrument lookup's answer is malformed or holds several instruments;
                 or an order is of an account not asked for, or names none.
             UnreadableFieldError: Robinhood answered with a value a field can't read, in the
                 instrument, the account listing or an order.
