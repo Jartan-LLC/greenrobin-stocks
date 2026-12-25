@@ -1,8 +1,7 @@
-"""The exception a futures cancel raises before it is sent, for account state.
+"""The exception a futures cancel raises when the login has no futures account.
 
-It is neither a ``ValueError``, which a refused argument raises, nor a request failure: it
-derives from ``GreenrobinStocksError`` alone, so a caller can handle it apart, and one
-``except GreenrobinStocksError`` catches it with every other library exception.
+It derives from ``GreenrobinStocksError`` alone: it is neither a refused argument nor a request
+failure.
 """
 
 from greenrobin_stocks._accounts import ACCOUNT_NOUNS
@@ -15,9 +14,8 @@ __all__: list[str] = ["NoContractAccountError"]
 class NoContractAccountError(GreenrobinStocksError):
     """The login has no account for the product, so it can't act on the product's orders.
 
-    Raised by ``cancel_futures_order`` after the futures account read, when that read finds
-    no futures account; nothing else is sent. Open the account in Robinhood before trading
-    the product.
+    ``cancel_futures_order`` raises it when the futures account read finds no futures account;
+    nothing else is sent. Open the account in Robinhood before trading the product.
 
     Example:
         >>> from greenrobin_stocks import NoContractAccountError
@@ -30,8 +28,8 @@ class NoContractAccountError(GreenrobinStocksError):
         this login has no futures account: open one in Robinhood before trading futures
 
     Attributes:
-        product: The product whose account is missing. Its type names both products;
-            ``cancel_futures_order`` raises it with ``"futures"``.
+        product: The product whose account is missing; ``cancel_futures_order`` raises it with
+            ``"futures"``.
     """
 
     def __init__(self, *, product: Product) -> None:

@@ -1,15 +1,8 @@
-"""The futures package: futures and event contracts.
+"""The futures slot: futures and event-contract reads, and the futures cancel.
 
-This slot adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It
-fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
-``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
-
-The slot is composed from two sub-packages, each with its own mixins, ``__all__`` and
-``CLIENT_DOC``: ``_reads`` (futures and event-contract reads) and ``_orders`` (the futures
-cancel). This module is their only composition: the mixins derive from ``_reads``' then
-``_orders``', and ``__all__`` and ``CLIENT_DOC`` merge theirs in the same order. At import,
-a member both sub-packages define, or one defines beside the core base, and a class both
-export, fail naming it.
+It composes its sub-packages ``_reads`` and ``_orders``, in that order, into the slot names
+``greenrobin_stocks._core.seam`` describes: ``SyncMethods``, ``AsyncMethods``, ``__all__``,
+``construct`` and ``CLIENT_DOC``.
 """
 
 from greenrobin_stocks._core import (

@@ -1,17 +1,8 @@
-"""The documents package: documents and watchlists.
+"""The documents slot: the account documents and the watchlists.
 
-This slot adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It
-fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
-``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
-
-The slot is composed from sub-packages, each with its own mixins and ``__all__``:
-``_account_documents`` (the document list and downloads) and ``_watchlists`` (watchlist reads
-and edits). This module is their only composition: the mixins derive from the sub-packages'
-mixins in that order, and ``__all__`` merges their lists in the same order. Importing fails,
-naming the member or class, when two sub-packages define the same member, a sub-package
-defines a member the core base has, or two sub-packages export the same class.
-``_keys`` reads the fields the filtered reads and the watchlist name match decide on, so
-each builds only the records it keeps.
+It composes its sub-packages ``_account_documents`` and ``_watchlists``, in that order, into
+the slot names ``greenrobin_stocks._core.seam`` describes: ``SyncMethods``, ``AsyncMethods``,
+``__all__``, ``construct`` and ``CLIENT_DOC``.
 """
 
 from greenrobin_stocks._core import (

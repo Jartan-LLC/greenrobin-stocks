@@ -1,8 +1,7 @@
 """The quote reads' shared steps: a quotes answer's payloads, matched to the ids sent.
 
-Both products read quotes by id, one request for any number of ids; a read of one id
-reduces the batch to its single quote here. A read of one quote, or of one contract, turns a
-404 into ``UnknownContractError`` through ``unknown_on_not_found``.
+Both products read quotes by id, one request for any number of ids; a read of one id reduces
+the batch to its single quote here.
 """
 
 from collections.abc import Callable, Iterable, Sequence

@@ -17,10 +17,9 @@ from greenrobin_stocks._models.base import (
 class Document(Model):
     """One of the login's documents: a statement, a trade confirmation, a tax form.
 
-    ``account_number`` is the number of the account it belongs to, read from its ``account``
-    URL. Every field but ``account``, which the read keeps a document by, may be ``None``
-    when Robinhood leaves it out or sends it empty. Fields not
-    listed here stay reachable through ``.raw``.
+    ``account_number`` is the number of the account it belongs to, read from its ``account`` URL.
+    Every field but ``account``, which the read keeps a document by, may be ``None`` when
+    Robinhood leaves it out or sends it empty; every other key Robinhood sends is in ``.raw``.
 
     Attributes:
         id: The document's id.

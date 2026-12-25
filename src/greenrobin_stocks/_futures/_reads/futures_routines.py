@@ -1,10 +1,7 @@
-"""The futures read routines and their URLs, over the login's account.
+"""The futures read routines and their URLs.
 
-Each read is a routine over a client's ``ClientState``, so the futures methods and the
-futures order routines compose them with ``yield from``. Every futures request goes through
-``futures_requests``' entry points, which attach the futures header. The
-argument checks run at the top of each routine, before its first request. No routine logs,
-remembers an answer or adds a retry of its own.
+Every futures request goes through ``futures_requests``' entry points, which attach the
+futures header.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -120,9 +117,7 @@ def read_futures_contracts(
 ) -> Routine[list[FuturesContract]]:
     """Read the contracts by ``contract_ids`` or by ``product_ids``, one request per page.
 
-    The criterion that isn't ``None`` goes as Robinhood's comma-separated ``contractIds`` or
-    ``productIds``. Every page is read. A criterion holding no id gives ``[]``, and nothing
-    is sent.
+    A criterion holding no id gives ``[]``, with nothing sent.
 
     Raises:
         UnexpectedResponseError: As ``paginate`` raises it.
@@ -243,9 +238,8 @@ def read_futures_positions(
 def read_futures_orders(state: ClientState, account: FuturesAccount) -> Routine[list[FuturesOrder]]:
     """Read every order of ``account``, complete or raising, in Robinhood's order.
 
-    Each page after the first sends the previous page's ``next`` cursor back as ``cursor``,
-    beside ``contractType=OUTRIGHT``. There is no open-only flag: Robinhood's ``orderState``
-    filter is known, but not which states are open.
+    There is no open-only flag: Robinhood's ``orderState`` filter is known, but not which states
+    are open.
 
     Raises:
         IncompleteResponseError: ``account`` has no id; nothing is sent.
@@ -273,18 +267,18 @@ def read_futures_pnl(state: ClientState, account: FuturesAccount) -> Routine[Fut
 
 
 def read_login_futures_positions(state: ClientState) -> Routine[list[FuturesPosition]]:
-    """Read the login's futures positions; ``[]``, after the accounts read alone, with no account."""
+    """Read the login's futures positions; ``[]`` when it has no futures account."""
     account = yield from resolve_futures_account(state)
     return [] if account is None else (yield from read_futures_positions(state, account))
 
 
 def read_login_futures_orders(state: ClientState) -> Routine[list[FuturesOrder]]:
-    """Read the login's futures orders; ``[]``, after the accounts read alone, with no account."""
+    """Read the login's futures orders; ``[]`` when it has no futures account."""
     account = yield from resolve_futures_account(state)
     return [] if account is None else (yield from read_futures_orders(state, account))
 
 
 def read_login_futures_pnl(state: ClientState) -> Routine[FuturesPnl | None]:
-    """Read the login's futures P&L; ``None``, after the accounts read alone, with no account."""
+    """Read the login's futures P&L; ``None`` when it has no futures account."""
     account = yield from resolve_futures_account(state)
     return None if account is None else (yield from read_futures_pnl(state, account))

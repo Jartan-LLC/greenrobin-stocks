@@ -1,9 +1,8 @@
 """The event-contract models: a quote; the account, its positions and its orders.
 
-Each follows the shape of Robinhood's answer to its read. Every field is snake_case: a field
-whose key is camelCase, as Ceres's keys are, reads it through its class's ``keys``, and its
-Attributes entry names the key. No contract model exists: no known Robinhood endpoint looks
-up or lists event contracts.
+A field whose Robinhood key is camelCase reads it through its class's ``keys``, and its
+Attributes entry names the key. No contract model exists: no known Robinhood endpoint looks up
+or lists event contracts.
 """
 
 import datetime
@@ -29,18 +28,17 @@ __all__: list[str] = [
 
 
 class EventContractQuote(Model):
-    """An event contract's quote, with its exact Yes ask price.
+    """An event contract's quote, with its Yes ask price.
 
-    Robinhood's quote holds more keys than the model declares; they stay in ``.raw``.
     ``instrument_id`` is always set: every quote read refuses a quote naming no id it sent. Every
-    other field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    other field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``; every
+    other key stays in ``.raw``.
 
     Attributes:
-        instrument_id: The contract's id, a hyphenated UUID.
-        symbol: The contract's symbol, as text.
-        yes_ask_price: The price of buying Yes, an exact ``Decimal`` between 0 and 1, such
-            as ``Decimal("0.37")``.
-        updated_at: When the quote was made, a timezone-aware timestamp.
+        instrument_id: The contract's id.
+        symbol: The contract's symbol.
+        yes_ask_price: The price of buying Yes, between 0 and 1, such as ``Decimal("0.37")``.
+        updated_at: When the quote was made.
     """
 
     instrument_id: str = guaranteed(id_field())
@@ -59,18 +57,17 @@ class EventContractAccount(
 ):
     """The login's event-contract account: its entry of Robinhood's Ceres accounts list.
 
-    Robinhood's answers show no balance field on the list, so none is declared; every key
-    Robinhood sends stays in ``.raw``. Every field is ``None`` when Robinhood leaves it out,
-    sends ``null`` or sends ``""``.
+    Robinhood's answers show no balance field on the list, so none is declared. Every field is
+    ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``; every other key stays
+    in ``.raw``.
 
     Attributes:
-        id: The account's id, a hyphenated UUID: the one its positions and orders are read
-            under.
-        account_type: The kind of account, as text: ``"SWAP"``; Robinhood's ``accountType``.
-        rhs_account_number: The number of the Robinhood brokerage account it is tied to, as
-            text; Robinhood's ``rhsAccountNumber``.
-        rhf_account_number: The account's own derivatives account number, as text, where
-            Robinhood sends one; Robinhood's ``rhfAccountNumber``.
+        id: The account's id, which its positions and orders are read under.
+        account_type: The kind of account: ``"SWAP"``; Robinhood's ``accountType``.
+        rhs_account_number: The number of the Robinhood brokerage account it is tied to;
+            Robinhood's ``rhsAccountNumber``.
+        rhf_account_number: The account's own derivatives account number, where Robinhood sends
+            one; Robinhood's ``rhfAccountNumber``.
     """
 
     id: str | None = id_field()
@@ -85,8 +82,8 @@ class EventContractPosition(Model, keys={"contract_id": "contractId"}):
     Only ``contract_id`` is modelled; every other key stays in ``.raw``.
 
     Attributes:
-        contract_id: The id of the contract held, a hyphenated UUID, as the quote reads
-            take it; Robinhood's ``contractId``.
+        contract_id: The id of the contract held, as the quote reads take it; Robinhood's
+            ``contractId``.
     """
 
     contract_id: str | None = id_field()
@@ -96,10 +93,8 @@ class EventContractOrderLeg(Model, keys={"contract_id": "contractId", "order_sid
     """One leg of an event-contract order: a contract bought or sold.
 
     Attributes:
-        contract_id: The id of the leg's contract, a hyphenated UUID; Robinhood's
-            ``contractId``.
-        order_side: The leg's side, as text: ``"BUY"`` or ``"SELL"``; Robinhood's
-            ``orderSide``.
+        contract_id: The id of the leg's contract; Robinhood's ``contractId``.
+        order_side: The leg's side: ``"BUY"`` or ``"SELL"``; Robinhood's ``orderSide``.
     """
 
     contract_id: str | None = id_field()
@@ -122,11 +117,10 @@ class EventContractOrder(
     read it from ``.raw`` when the answer holds it.
 
     Attributes:
-        order_id: The order's id, a hyphenated UUID; Robinhood's ``orderId``.
+        order_id: The order's id; Robinhood's ``orderId``.
         order_legs: The order's legs; Robinhood's ``orderLegs``.
         position_effect_at_placement_time: Whether the order opened or closed a position when
-            placed, as text: ``"OPENING"`` or ``"CLOSING"``; Robinhood's
-            ``positionEffectAtPlacementTime``.
+            placed: ``"OPENING"`` or ``"CLOSING"``; Robinhood's ``positionEffectAtPlacementTime``.
     """
 
     order_id: str | None = id_field()

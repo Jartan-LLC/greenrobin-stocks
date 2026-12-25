@@ -1,9 +1,5 @@
 """The document routines: the list read, one document's download, every document's download.
 
-Each is a routine over a client's ``ClientState``. It checks its inputs at its top, before
-its first request, then sends through the request path, which raises every failure. No
-routine catches, logs or remembers anything; a save runs only after its file's bytes.
-
 A download URL, the caller's or a document's, is requested only when the request path's
 ``is_robinhood_url`` accepts it, so the session's ``Authorization`` header never reaches
 another host.
@@ -55,10 +51,10 @@ def list_documents(state: ClientState, *, account_number: object) -> Routine[lis
     Only the documents returned are built, as :func:`_account_items` keeps them.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; nothing is sent.
-        ValueError: A number in ``account_number`` isn't ASCII letters and digits, or the sequence
-            is empty, and nothing is sent; or, after the listing read, a number isn't one of the
-            listed accounts, or matches two of them only when letter case is ignored.
+        TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; nothing is sent.
+        ValueError: An account number isn't ASCII letters and digits, or the sequence is empty,
+            and nothing is sent; or, after the listing read, a number isn't one of the listed
+            accounts.
         DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
             several and marks none or several as the default.
         UnexpectedResponseError: As ``read_accounts_asked`` and ``_account_items`` raise it.
@@ -136,12 +132,8 @@ def download_one(
     """Save the document at ``url`` as ``<file_name>.pdf`` in ``dir_path`` and return its path.
 
     Raises:
-        TypeError: An input of the wrong type; nothing is sent.
-        ValueError: An empty input, a ``url`` that isn't ``https`` on a Robinhood host, no
-            ``file_name`` and nothing in ``url`` to name the file from, a ``file_name`` or
-            ``dir_path`` holding a NUL character, or a name ending in a separator or in ``.pdf``
-            alone, with a last part that is empty, ``.`` or ``..``, or with a root, a drive or a
-            ``..`` part; nothing is sent.
+        TypeError: An input has the wrong type; nothing is sent.
+        ValueError: An input's value is invalid, as ``download_document`` says; nothing is sent.
     """
     check_text("url", url)
     _check_robinhood_url(url)
@@ -165,10 +157,9 @@ def download_all(
 ) -> Routine[list[Path]]:
     """Save the asked accounts' documents, of every type or of ``doctype``, in ``dir_path``.
 
-    The documents are downloaded one at a time in the order of the accounts given, each
-    account's documents in Robinhood's order; the first failure propagates, and the files
-    saved before it stay. Every input is checked before any request and every kept document
-    before any download; the errors are those ``download_all_documents`` lists.
+    Every input is checked before any request, and every kept document before any download;
+    then the documents are downloaded one at a time, and the first failure propagates with the
+    files saved before it left in place. The errors are those ``download_all_documents`` lists.
     """
     check_optional_text("doctype", doctype)
     _check_dir_path(dir_path)

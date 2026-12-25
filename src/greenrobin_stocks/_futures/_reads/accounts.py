@@ -1,7 +1,6 @@
-"""The Ceres accounts both products share: the login's entry for a product, and its URLs.
+"""The Ceres accounts list both products share: the login's entry for a product, and its URLs.
 
-One accounts list holds a login's futures and event-contract accounts alike. Nothing here
-sends a request.
+Nothing here sends a request.
 """
 
 from collections.abc import Iterable
@@ -21,13 +20,12 @@ _ACCOUNT_TYPES: dict[Product, str] = {"futures": "FUTURES", "event contracts": "
 def product_account(entries: Iterable[JSONValue], *, product: Product) -> JSONValue:
     """Return the login's one account of a product: the entry of its ``accountType``.
 
-    Every entry is read, so a login listing more than one account of the product raises,
-    rather than one being picked.
+    Every entry is read, so a login listing more than one account of the product raises rather
+    than one being picked.
 
     Args:
         entries: Every page's entries of the accounts list.
-        product: The product, whose ``accountType`` in ``_ACCOUNT_TYPES`` is compared
-            exactly; the exception names it.
+        product: The product, whose ``accountType`` in ``_ACCOUNT_TYPES`` is compared exactly.
 
     Returns:
         The entry, or ``None`` when no entry has the type.
@@ -53,8 +51,8 @@ def product_account(entries: Iterable[JSONValue], *, product: Product) -> JSONVa
 def required_account_id(account_id: str | None, *, product: Product) -> str:
     """Return a resolved account's id, as a URL path or a request body takes it.
 
-    The account models read ``id`` as a hyphenated UUID, so an id that is present holds
-    nothing that would change the URL or the body.
+    The account models read ``id`` as a hyphenated UUID, so an id that is present can't change
+    the URL or the body.
 
     Raises:
         IncompleteResponseError: The account has no id; nothing further is sent.
