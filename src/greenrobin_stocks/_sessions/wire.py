@@ -1,4 +1,4 @@
-"""The endpoints and request bodies the login, its verification and the refresh send.
+"""The endpoints the login, its verification and the refresh use, and the login's request bodies.
 
 Robinhood documents none of them, so they are the ones 3.4.16 sent.
 """
