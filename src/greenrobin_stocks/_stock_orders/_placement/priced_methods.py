@@ -69,23 +69,13 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -160,23 +150,13 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -253,23 +233,13 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -345,23 +315,13 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -436,23 +396,13 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -529,23 +479,13 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -625,23 +565,13 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -716,23 +646,13 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -809,23 +729,13 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -901,23 +811,13 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -992,23 +892,13 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply
@@ -1085,23 +975,13 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a timeout,
-                a lost connection or any answer but a 401, which gets one resend, with the same
-                ``ref_id``, once the session is renewed. The resend carries a caller's ``ref_id``
-                unchanged too. A failure of the POST after it was sent, such as a 5xx, a read or
-                write timeout or a dropped connection, carries the note "The order may have been
-                placed, so read the open orders and the recent order history before placing it
-                again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id`` sent. A 4xx
-                refusal other than a 408 or 409 carries neither, and a reply that can't be read as
-                an order ends its message with the same advice, naming the ``ref_id``, and holds it
-                as ``ref_id`` too. The recent order history is ``get_all_stock_orders``, called with
-                the ``account_number`` the order was placed with; an order that filled is no longer
-                open, so the open orders alone won't show it. The open orders are
-                ``get_all_open_stock_orders``, called with the same ``account_number``. Look the
-                order up by its ``ref_id``, such as with
-                ``find_stock_orders(ref_id=..., account_number=...)`` naming the account the order
-                was sent to, before placing it again: don't rely on Robinhood deduplicating a resent
-                or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, with
+                ``find_stock_orders(ref_id=..., account_number=...)``, before placing it again;
+                don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page
+                gives the full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
                 off Robinhood's hosts; or another read before the order's POST answered with
                 something other than what was asked for; no order is sent. After the POST, a reply

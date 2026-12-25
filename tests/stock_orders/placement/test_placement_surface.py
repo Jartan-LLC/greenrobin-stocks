@@ -33,6 +33,7 @@ from tests.docstring_raises import (
     PLACEMENT_UNEXPECTED_RESPONSE,
     PLACEMENT_UNLISTED_NUMBER,
     PLACEMENT_UNREADABLE_FIELD,
+    STOCK_PLACEMENT_REQUEST_FAILED,
     entries,
     raised,
 )
@@ -52,17 +53,6 @@ MODULES = sorted(PLACEMENT_DIR.glob("*.py"))
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 ORDER_METHOD = re.compile(r"^\s+(?:async )?def order(?:_\w+)?\(", re.MULTILINE)
 
-
-# The may-have-been-placed warning every RequestFailedError entry states: the note, then where
-# to look.
-MAY_HAVE_BEEN_PLACED = [
-    'carries the note "The order may have been placed, so read the open orders and the recent '
-    'order history before placing it again; its ref_id is <ref_id>." and its ref_id holds the '
-    "ref_id sent.",
-    "The recent order history is get_all_stock_orders, called with the account_number the order "
-    "was placed with; an order that filled is no longer open, so the open orders alone won't "
-    "show it.",
-]
 # The day-order expiry warnings, each in its paragraph.
 GFD_ONLY_EXPIRY = [
     "time_in_force is gfd (good for the day); this method refuses gtc (good till cancelled), so a "
@@ -149,10 +139,7 @@ def test_each_docstring_states_its_day_order_expiry_warning(cls: type, name: str
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
 @pytest.mark.parametrize("name", METHODS)
 def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
-    entry = words(entries(getattr(cls, name))["RequestFailedError"])
-
-    for warning in MAY_HAVE_BEEN_PLACED:
-        assert words(warning) in entry, warning
+    assert entries(getattr(cls, name))["RequestFailedError"] == STOCK_PLACEMENT_REQUEST_FAILED
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])

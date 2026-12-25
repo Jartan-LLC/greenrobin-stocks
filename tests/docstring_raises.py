@@ -6,6 +6,8 @@ safety sentence an entry states, such as "nothing is sent", and reads ``Args`` t
 ``failure_entries`` and ``has_section`` serve the R-6 and R-9 check of
 ``tests/test_failure_raises.py``. The ``PLACEMENT_`` entries are the account entries every order
 placement's ``Raises:`` states, pinned by each placement family's docstring tests.
+``STOCK_PLACEMENT_REQUEST_FAILED`` is the whole ``RequestFailedError`` entry of every stock order
+placement, the tax-lot sell included: its may-have-been-placed warning.
 """
 
 import builtins
@@ -34,6 +36,16 @@ PLACEMENT_UNEXPECTED_RESPONSE = (
 PLACEMENT_UNREADABLE_FIELD = (
     "A read before the order's POST answered with a value that can't be read, such as an "
     "account with no URL or no number; no order is sent."
+)
+# On one line, as ``entries`` gives it.
+STOCK_PLACEMENT_REQUEST_FAILED = (
+    "A request failed. After some failures, such as a timeout or a 5xx, the order may have been "
+    "placed: the error then says so, and its ``ref_id`` holds the ``ref_id`` sent. Find the order "
+    "in the account it was sent to, with ``find_stock_orders(ref_id=..., account_number=...)``, "
+    "before placing it again; don't rely on Robinhood deduplicating a resent ``ref_id``. The "
+    "Error handling page gives the full rules: "
+    "https://jartan-llc.github.io/greenrobin-stocks/error-handling.html"
+    "#when-an-order-may-have-been-placed"
 )
 
 
