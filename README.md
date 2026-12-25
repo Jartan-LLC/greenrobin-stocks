@@ -37,13 +37,13 @@ greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernand
 - **Options:** search chains by expiration, strike or chance of profit; buy and sell contracts at
   market, limit or stop-limit; credit, debit and custom spreads. Read positions, quotes and price
   history.
-- **Crypto:** quotes, price history, positions and orders in the Robinhood app. Or use Robinhood's
-  official Crypto Trading API with
+- **Crypto:** quotes, price history, positions and orders in your Robinhood account. Or use
+  Robinhood's official Crypto Trading API with
   [your own API keys](https://jartan-llc.github.io/greenrobin-stocks/authentication.html#keys-for-the-official-crypto-trading-api)
-  and no login: holdings, best bid and ask, estimated prices, and market, limit, stop-loss and
-  stop-limit orders.
-- **Futures and event contracts:** contracts, quotes, positions, orders, and profit and loss.
-  Cancel futures orders.
+  and no login: holdings, best bid and ask, estimated prices, market, limit, stop-loss and
+  stop-limit orders, and signed requests to its other endpoints.
+- **Futures and event contracts:** futures contracts, quotes, positions, orders, and profit and
+  loss, and cancelling futures orders. Event contract quotes, positions and orders.
 - **Your account:** balances, holdings, positions, open and closed tax lots, dividends, day trades,
   margin calls and portfolio history.
 - **Market data:** quotes, price history, Level II pricebooks, fundamentals, earnings, analyst
@@ -72,13 +72,14 @@ Log in, print a stock's latest price and list your holdings. This places no orde
 from greenrobin_stocks import Client
 
 with Client() as rh:
-    rh.login("username", "password")
-    print(rh.get_latest_price("AAPL"))
+    rh.login("username")
+    print(rh.get_latest_price("AAPL")[0])
     for symbol, holding in rh.build_holdings().items():
         print(symbol, holding.quantity, holding.equity)
 ```
 
-If Robinhood asks to verify the login, approve it in the app or enter the code it sends.
+`login` asks for your password without showing what you type. If Robinhood asks to verify the
+login, approve it in the app or enter the code it sends.
 
 [Getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html) goes on to
 place a limit order, on `Client` and on `AsyncClient`. That order is real, because Robinhood has no
