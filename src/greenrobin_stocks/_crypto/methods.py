@@ -249,6 +249,8 @@ class SyncMethods(SyncCore):
     def get_crypto_positions(self) -> list[CryptoPosition]:
         """Read every crypto position, zero quantities included.
 
+        It reads the crypto account listing before the positions.
+
         Returns:
             Every position, in Robinhood's order, from every page; ``[]`` when there are none.
 
@@ -264,6 +266,8 @@ class SyncMethods(SyncCore):
     @requires_login
     def get_open_crypto_positions(self) -> list[CryptoPosition]:
         """Read the crypto positions still held: those whose quantity is set and not zero.
+
+        It reads the crypto account listing before the positions.
 
         Returns:
             The positions held, in Robinhood's order, from every page; ``[]`` when there are none.
@@ -1000,6 +1004,8 @@ class SyncMethods(SyncCore):
     def get_all_crypto_orders(self) -> list[CryptoOrder]:
         """Read every crypto order: the whole order history, from every page.
 
+        It reads the crypto account listing before the order history.
+
         It includes the orders placed through the official Crypto Trading API (the ``crypto_api``
         methods, such as ``order_crypto_api_limit``): Robinhood keeps them in the same order
         history.
@@ -1019,6 +1025,8 @@ class SyncMethods(SyncCore):
     @requires_login
     def get_all_open_crypto_orders(self) -> list[CryptoOrder]:
         """Read the open crypto orders.
+
+        It reads the crypto account listing before the order history.
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the whole
         order history, from every page. Like ``get_all_crypto_orders``, it includes the open orders
@@ -1091,6 +1099,8 @@ class SyncMethods(SyncCore):
     @requires_login
     def cancel_all_crypto_orders(self) -> list[CryptoOrder]:
         """Cancel every open crypto order, one at a time, in Robinhood's order.
+
+        It reads the crypto account listing before the order history.
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``; it reads the whole
         order history to find them, and cancels an order the history lists twice once. Each cancel
@@ -1340,6 +1350,8 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_positions(self) -> list[CryptoPosition]:
         """Read every crypto position, zero quantities included.
 
+        It reads the crypto account listing before the positions.
+
         Returns:
             Every position, in Robinhood's order, from every page; ``[]`` when there are none.
 
@@ -1355,6 +1367,8 @@ class AsyncMethods(AsyncCore):
     @requires_login
     async def get_open_crypto_positions(self) -> list[CryptoPosition]:
         """Read the crypto positions still held: those whose quantity is set and not zero.
+
+        It reads the crypto account listing before the positions.
 
         Returns:
             The positions held, in Robinhood's order, from every page; ``[]`` when there are none.
@@ -2091,6 +2105,8 @@ class AsyncMethods(AsyncCore):
     async def get_all_crypto_orders(self) -> list[CryptoOrder]:
         """Read every crypto order: the whole order history, from every page.
 
+        It reads the crypto account listing before the order history.
+
         It includes the orders placed through the official Crypto Trading API (the ``crypto_api``
         methods, such as ``order_crypto_api_limit``): Robinhood keeps them in the same order
         history.
@@ -2110,6 +2126,8 @@ class AsyncMethods(AsyncCore):
     @requires_login
     async def get_all_open_crypto_orders(self) -> list[CryptoOrder]:
         """Read the open crypto orders.
+
+        It reads the crypto account listing before the order history.
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the whole
         order history, from every page. Like ``get_all_crypto_orders``, it includes the open orders
@@ -2182,6 +2200,8 @@ class AsyncMethods(AsyncCore):
     @requires_login
     async def cancel_all_crypto_orders(self) -> list[CryptoOrder]:
         """Cancel every open crypto order, one at a time, in Robinhood's order.
+
+        It reads the crypto account listing before the order history.
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``; it reads the whole
         order history to find them, and cancels an order the history lists twice once. Each cancel
