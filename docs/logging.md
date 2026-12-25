@@ -100,10 +100,12 @@ beside it is still `{id}`. A URL that can't be split into its parts is logged as
 `<unparsable URL>`.
 
 A request exception's message names the kind of failure, the method, the redacted URL and the
-status; a refusal's also quotes Robinhood's `detail` text from the response body, cut at 120
-characters and masked as [`RequestFailedError`](project:#greenrobin_stocks.RequestFailedError)
-says. The body Robinhood sent stays on the exception as its `body` attribute, for you to
-inspect.
+status, with the library's own fixed words on what failed and, where only a library bug or a
+change on Robinhood's side causes it, where to report it. A refusal's also quotes Robinhood's
+`detail` text from the response body, cut short and masked as
+[`RequestFailedError`](project:#greenrobin_stocks.RequestFailedError) lists: a word of letters
+alone or a number of five digits or fewer still shows. The body Robinhood sent stays on the
+exception as its `body` attribute, for you to inspect.
 
 ## httpx2 and httpcore2
 

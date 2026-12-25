@@ -22,16 +22,11 @@ def robinhood_reason(body: object) -> str | None:
 
     The reason is the ``detail`` text of a JSON object body, else the first ``detail`` of its
     ``errors`` list, the official Crypto Trading API's form. Each run of whitespace, line
-    breaks included, becomes one space. These then become ``{id}``: each word holding ``@``,
-    each word mixing letters and digits, each run of six digits or more, and each run of digit
-    groups joined by ``-`` or a space that holds six digits or more in all, such as
-    ``1234-5678-9012``. These stay as written: a word of letters alone, such as a name or a key
-    with no digit; a number of five digits or fewer, beside a masked word too (``5QR-12345``
-    shows as ``{id}-12345``); and digits split by ``,``, ``.``, ``_`` or ``/`` into groups of
-    five digits or fewer, such as ``1,234,567,890``, ``1234.5678.9012`` or ``12_345_678``. A
-    reason longer than ``REASON_LIMIT`` characters is then cut there, before any ``{id}`` the
-    limit would split, and says so. ``repr`` quotes it, escaping any other control character, so
-    the message stays on one line.
+    breaks included, becomes one space. What may be an account number, a token, a key or an
+    email address then becomes ``{id}``, as ``RequestFailedError`` lists. A reason longer than
+    ``REASON_LIMIT`` characters is then cut there, before any ``{id}`` the limit would split, and
+    says so. ``repr`` quotes it, escaping any other control character, so the message stays on
+    one line.
 
     Args:
         body: The refusal's body, as ``RequestFailedError.body`` holds it.
@@ -100,14 +95,15 @@ class RequestFailedError(GreenrobinStocksError):
     Trading API cancel answered 401 stops ``cancel_all_crypto_api_orders`` with
     ``CryptoApiKeysRefusedError`` instead. The message names the kind, the method, the redacted URL,
     the status when Robinhood answered, and a short reason; a ``RequestRefusedError``'s also
-    quotes Robinhood's own reason when its body gives one, cut to its first 120 characters.
-    That quote shows as ``{id}`` each word holding ``@`` or mixing letters and digits, and each
-    run of six digits or more, counting digit groups joined by ``-`` or a space as one run, such
-    as ``1234-5678-9012``. A word of letters alone, such as a name or a key with no digit, a
-    number of five digits or fewer, beside a masked word too (``{id}-12345``), and digits split
-    by ``,``, ``.``, ``_`` or ``/`` into groups of five digits or fewer, such as
-    ``1,234,567,890``, stay as written. The message never holds the rest of the response body, a
-    header value or a query value, so it is safe to log; read the body from ``body``.
+    quotes Robinhood's own reason when its body gives one, cut short when it is long. That quote
+    shows as ``{id}`` each word holding ``@`` or mixing letters and digits, and each run of six
+    digits or more, counting digit groups joined by ``-`` or a space as one run, such as
+    ``1234-5678-9012``. These stay as written: a word of letters alone, such as a name or a key
+    with no digit; a number of five digits or fewer, beside a masked word too (``5QR-12345``
+    shows as ``{id}-12345``); and digits split by ``,``, ``.``, ``_`` or ``/`` into groups of
+    five digits or fewer, such as ``1,234,567,890``, ``1234.5678.9012`` or ``12_345_678``. The
+    message never holds the rest of the response body, a header value or a query value, so it is
+    safe to log; read the body from ``body``.
 
     A request sent with the client's session and answered 401 is sent again once, after the session
     is renewed. A method whose Raises section gives a note adds it to ``__notes__`` when its POST
@@ -159,7 +155,7 @@ class RequestFailedError(GreenrobinStocksError):
             url: The URL the call requested, redacted here if it isn't already.
             status: The HTTP status of the answer, if there was one.
             body: The answer's body, if there was one.
-            detail: A short fixed reason, added at the end of the message.
+            detail: A short fixed reason, added after the status and any quoted reason.
         """
         self.method = method.upper()
         self.url = redacted_url(url)
@@ -211,9 +207,9 @@ class RequestRefusedError(RequestFailedError):
     hosts (``Client`` says which redirects keep the method); and any redirect answering an
     official Crypto Trading API request, which follows none. ``status`` and ``body`` hold
     Robinhood's answer: for a rejection, its reason, which the message quotes when the body
-    gives it as a ``detail`` text, cut to its first 120 characters (``RequestFailedError`` says
-    what it masks). Not every status is a rejection: the error guide's "When an order may have
-    been placed" section says after which ones an order may have been placed.
+    gives it as a ``detail`` text, cut short (``RequestFailedError`` says what it masks). Not
+    every status is a rejection: the error guide's "When an order may have been placed" section
+    says after which ones an order may have been placed.
     """
 
     _phrase: ClassVar[str] = "Robinhood refused"

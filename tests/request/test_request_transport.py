@@ -16,6 +16,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._request import request
+from greenrobin_stocks._request.attempt import _FAILURE_WORDS, _FAILURES
 from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
@@ -172,6 +173,14 @@ def test_an_undecodable_body_raises_unexpected_without_status_or_body(
         f"unexpected answer: GET {URL}: the answer's content encoding can't be decoded; "
         f"{ANSWER_CLAUSE}"
     )
+
+
+# Every mapped failure has words, so the lookup never runs out
+
+
+@pytest.mark.parametrize("mapped", [raised for raised, _ in _FAILURES], ids=lambda c: c.__name__)
+def test_every_mapped_failure_has_a_words_row(mapped: type[Exception]):
+    assert any(issubclass(mapped, worded) for worded, _ in _FAILURE_WORDS)
 
 
 # Both transport kinds: the message holds the redacted URL only

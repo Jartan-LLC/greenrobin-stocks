@@ -1,8 +1,4 @@
-"""What a message may say about a URL: the redacted URL, or a refused link's scheme and host.
-
-A refusal's quoted reason (``errors.robinhood_reason``) shows what it masks as ``ID_PLACEHOLDER``
-too, so a URL and a reason mark an identifier alike.
-"""
+"""What a message may say about a URL: the redacted URL, or a refused link's scheme and host."""
 
 from typing import Final
 from urllib.parse import urlsplit, urlunsplit
@@ -12,6 +8,7 @@ import httpx2
 # The library's fixed endpoint words that hold a digit: names, never identifiers.
 # ``tests/request/test_redaction_words.py`` keeps the set equal to the source's URLs.
 ENDPOINT_WORDS: Final = frozenset({"oauth2", "sp500", "v1", "v2"})
+# ``errors.py`` marks what it masks in a refusal's quoted reason with it too.
 ID_PLACEHOLDER: Final = "{id}"
 
 
