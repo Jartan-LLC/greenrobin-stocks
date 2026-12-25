@@ -18,8 +18,53 @@ Put a breaking change first under its heading, starting with "Breaking:".
 
 - The README lists what the library can do, area by area, and its quick start is a short program
   that logs in, prints a stock's latest price and lists your holdings, placing no order.
-- The API reference for the stock order methods (placing, cancelling, history and tax lots) is
-  shorter. `StockOrderFilters` lists each keyword `find_stock_orders` matches on, with its meaning.
+- The API reference is shorter for the stock order methods (placing, cancelling, history and tax
+  lots), option orders, accounts, app crypto, the official Crypto Trading API, options, market
+  data, futures and event contracts, documents and watchlists, banking, the CSV order exports,
+  and login and sessions. For an error after which the order may have been placed or the money
+  moved, the order and money transfer methods keep the warning and what to look up before trying
+  again, and link the [error handling] page for the full rules. `StockOrderFilters` lists each
+  keyword `find_stock_orders` matches on, with its meaning.
+- Error messages are reworded for requests and login, the order checks every order method
+  shares, stock, option and app crypto orders, the official Crypto Trading API, accounts,
+  banking, market data, option lookups, futures, quote streams, watchlists, document downloads
+  and models. Messages start in lower case, unless they open with a name such as Robinhood or a
+  code name. Most refused arguments show the value given after ", not", such as
+  `limit_price must be greater than zero, not -0.35`; a refused `order_id`, `ref_id` or
+  `crypto_id` shows it too. A refused value that could be private, such as an account number, a
+  bank id or relationship, an instrument, option or contract id, or a URL, isn't shown: the
+  message says "the value isn't shown" in its place. An error only a bug in the library can
+  raise ends with `this is a bug in greenrobin-stocks: report it at
+  https://github.com/Jartan-LLC/greenrobin-stocks/issues`, and one about an answer of
+  Robinhood's the library can't use ends with `Robinhood may have changed its API: report it at`
+  the same address. A message says the next step where it isn't plain, such as
+  `get_open_stock_positions needs a logged-in client: call login() first`. An exception's
+  message and its notes (`__notes__`) aren't covered by the [support contract] and may change in
+  any release: match on the exception's class and attributes, such as `status` and `ref_id`,
+  not on its text.
+- When Robinhood refuses a request and its answer gives a reason as a `detail`, the error's
+  message quotes it, such as `Robinhood refused: POST https://api.robinhood.com/orders/,
+  status 400, saying 'Not enough buying power.'`. The reason is cut at 120 characters, and each
+  word mixing letters and digits or holding `@`, and each run of six or more digits, reads
+  `{id}`; a word of letters alone, such as a name, and a number of five digits or fewer still
+  show. `RequestFailedError` in the API reference gives the whole rule; `body` holds the answer
+  as Robinhood sent it.
+- When an `order_crypto_api_*` call fails after Robinhood may have taken the order, its
+  `CryptoApiOrderSentError` carries the note "The order may have been placed, so look for its
+  client_order_id in get_all_crypto_api_orders() before placing it again; its client_order_id
+  is <client_order_id>.", as an app order's failure carries one. The note follows the same
+  failures as an app order's, which the [error handling] page lists, and a success answer that
+  isn't JSON. A `CryptoApiOrderUnexpectedResponseError` for any other success answer that can't
+  be read as the order, such as one with no body or `{}`, ends its message with the same clause
+  instead of "; the order may have been placed". A 401, another 4xx or a connection refused
+  before the POST carries neither.
+
+### Fixed
+
+- The API reference and the [error handling] page say that `CryptoApiOrderUnexpectedResponseError`
+  is also raised when Robinhood's success answer to an official Crypto Trading API order holds,
+  in a field the order sent, a value other than the one sent, so the order may have been placed.
+  Before, they left that case out.
 
 ## [4.0.0] - 2026-12-24
 
