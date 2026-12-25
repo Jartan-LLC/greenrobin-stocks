@@ -6,9 +6,9 @@ myst:
 # Public API convention
 
 The rules the public API of greenrobin-stocks 4.0.0 follows: the methods of `Client` and
-`AsyncClient`, the models they return, the exceptions they raise, and what the package exports;
-and the rules for the package's docstrings. Follow them when you add or change a public method
-or a docstring. Where a rule names 3.4.16, it means
+`AsyncClient`, the models they return, the exceptions they raise, and what the package exports.
+The [Docstrings](#docstrings) section adds the rules for the package's docstrings. Follow them
+when you add or change a public method or a docstring. Where a rule names 3.4.16, it means
 greenrobin-stocks 3.4.16, the private build 4.0.0 is compared with.
 
 Other pages cover the rest:
@@ -875,7 +875,7 @@ history, comparisons with robin_stocks, request mechanics a caller doesn't act o
 another docstring tells: it points to that docstring instead. When unsure whether a caller acts
 on a sentence, keep it.
 
-**Applies to:** every docstring other than a module's (D-9) or a private helper's (D-10).
+**Applies to:** every docstring other than a module's (D-9) or a `_`-named helper's (D-10).
 
 **Reason:** the API reference prints every sentence for every caller, and sentences no caller
 acts on bury the ones they must, such as a warning that an order may have been placed. The
@@ -921,8 +921,8 @@ would hit.
 **Applies to:** every public method, and every other docstring with a `Raises:` section.
 
 **Reason:** a caller catches by class (N-6), so a class the section leaves out is one they don't
-know to catch. A failed argument check is a mistake in the calling code (A-7), which the caller
-fixes rather than catches, so one line per class says enough.
+know to catch. A failed argument check is a mistake in the calling code, which the caller fixes
+rather than catches, so one line per class says enough.
 
 **Mark:** Review
 
@@ -975,7 +975,8 @@ A module docstring says in a line or two what the module holds.
 **Applies to:** every module in the package.
 
 **Reason:** every submodule is private (N-7), so its docstring serves a contributor looking for
-where code lives; the classes and functions in it carry their own docstrings.
+where code lives; the classes and functions in it carry their own docstrings. The package's own
+docstring opens the [API reference](reference.md), where it says what the package is.
 
 **Mark:** Review
 
