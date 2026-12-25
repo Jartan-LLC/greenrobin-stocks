@@ -704,9 +704,14 @@ apart:
   there by the error's `ref_id`. Whether Robinhood deduplicates a resent or reused `ref_id` is
   unknown, so don't rely on it: sending the same `ref_id` again may place the order or make the
   transfer a second time.
-- The official Crypto Trading API's order methods, `order_crypto_api_*`, carry no note: a
-  failure once their POST was sent or tried raises a `CryptoApiOrderSentError` subclass, whose
-  `client_order_id` names the order to look for before placing it again.
+- A failure once the POST of an official Crypto Trading API order method, `order_crypto_api_*`,
+  was sent or tried raises a `CryptoApiOrderSentError` subclass, whose `client_order_id` names
+  the order to look for before placing it again. After the same failures as an app order's, it
+  carries the note "The order may have been placed, so look for its client_order_id in
+  get_all_crypto_api_orders() before placing it again; its client_order_id is
+  {client_order_id}.", and a success reply that can't be read as the order ends its message with
+  the same clause. `{client_order_id}` stands for the id the POST was sent with: the caller's
+  `client_order_id` argument, or the one the library drew.
 
 **Applies to:** every public method that sends a POST that may act: one that places or
 cancels an order, makes a deposit, a withdrawal or a transfer between accounts, or unlinks a

@@ -3,7 +3,8 @@
 Each failure raises its exported subclass: catchable as the request path's kind, and as
 ``CryptoApiOrderSentError``, carrying the client order id the POST sent, with the kind's status
 and body kept and nothing chained but the read error of a 2xx answer that can't be read as an
-order. The POST is sent exactly once.
+order. The POST is sent exactly once. A failure after which the order may have been placed says
+so, naming the id: in a note, or at the end of the message for a 2xx answer that isn't the order.
 """
 
 import base64
@@ -52,6 +53,8 @@ from tests.crypto_trading_api.orders_support import (
     keyed,
     methods_sent,
     order,
+    placed_note,
+    placed_outcome,
     serve_pair,
 )
 from tests.crypto_trading_api.support import (
@@ -237,7 +240,6 @@ def test_a_failure_after_the_post_carries_the_client_order_id_and_keeps_its_kind
     assert type(error) is subclass
     assert isinstance(error, CryptoApiOrderSentError)
     assert error.client_order_id == CLIENT_ORDER_ID
-    assert CLIENT_ORDER_ID not in str(error)
     assert error.args == (str(error),)
     assert getattr(error, "status", None) == status
     if "json" in reply and status is not None:
@@ -293,8 +295,8 @@ def test_a_success_answer_that_cant_be_read_as_an_order_keeps_its_status_and_bod
         reply.get("json"),
     )
     assert error.client_order_id == CLIENT_ORDER_ID
-    assert CLIENT_ORDER_ID not in str(error)
-    assert str(error).endswith("; the order may have been placed")
+    assert str(error).endswith(f"; {placed_outcome()}")
+    assert not hasattr(error, "__notes__")
     assert "synthetic" not in str(error)
     # A reply with no body is refused before any build, so nothing chains to it.
     expected_cause = UnreadableFieldError if "json" in reply else None
@@ -304,9 +306,8 @@ def test_a_success_answer_that_cant_be_read_as_an_order_keeps_its_status_and_bod
 
 
 def public_attributes(error: BaseException) -> dict[str, object]:
-    # dir() and getattr() see slots and properties too, which vars() would miss. The
-    # message, and so args, may gain the note that the order may have been placed.
-    names = (name for name in dir(error) if not name.startswith("_") and name != "args")
+    # dir() and getattr() see slots and properties too, which vars() would miss.
+    names = (name for name in dir(error) if not name.startswith("_"))
     return {name: value for name in names if not callable(value := getattr(error, name, None))}
 
 
@@ -352,6 +353,54 @@ def test_a_failure_after_the_post_keeps_every_attribute_of_the_kind_raised(
     kept = public_attributes(raised.value)
     assert kept.pop("client_order_id") == CLIENT_ORDER_ID
     assert kept == public_attributes(kind_raised)
+    assert getattr(raised.value, "__notes__", None) == getattr(kind_raised, "__notes__", None)
+
+
+# Where each failure says the order may have been placed: a note, the message's end, or nowhere
+# (a refusal the library takes as the order not placed, or a connection refused before the POST)
+SAYS_PLACED = {
+    **dict.fromkeys(
+        ["408", "409", "500", "redirect", "503", "timeout", "text-answer", "nested-too-deep"],
+        "note",
+    ),
+    **dict.fromkeys(
+        ["empty-object", "no-order-id", "no-body", "json-list", "unreadable-field"], "message"
+    ),
+    **dict.fromkeys(["400", "422", "429", "transport", "401"], None),
+}
+
+
+@pytest.mark.parametrize(
+    ("failure", "says"),
+    [pytest.param(case.values[0], SAYS_PLACED[str(case.id)], id=case.id) for case in EVERY_FAILURE],
+)
+def test_a_failure_the_order_may_have_followed_says_so_with_the_client_order_id(
+    client: Client,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: tuple[dict[str, Any], type[CryptoApiOrderSentError], type[Exception], int | None],
+    says: str | None,
+):
+    reply, subclass, _, _ = failure
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(PLACEMENT_URL, **reply)
+
+    with pytest.raises(subclass) as raised:
+        place(keyed(client))
+
+    error = raised.value
+    notes = getattr(error, "__notes__", [])
+    assert notes == ([placed_note()] if says == "note" else [])
+    if says == "message":
+        assert str(error).endswith(f"; {placed_outcome()}")
+    else:
+        assert CLIENT_ORDER_ID not in str(error)
+        assert "may have been placed" not in str(error)
+
+
+def test_every_failure_case_says_where_the_order_may_have_been_placed():
+    assert {case.id for case in EVERY_FAILURE} == set(SAYS_PLACED)
 
 
 def pickled(error: Exception) -> Exception:
@@ -414,6 +463,7 @@ def test_a_failure_after_the_post_carries_a_given_client_order_id(client: Client
 
     assert raised.value.client_order_id == given
     assert given not in str(raised.value)
+    assert raised.value.__notes__ == [placed_note(given)]
     assert posts_sent(http) == 1
 
 
@@ -467,7 +517,7 @@ def test_an_unreadable_answer_names_the_model_and_field_without_the_value(
     assert str(raised.value) == (
         "Unexpected answer: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/, "
         "status 201: the reply can't be read as an order (CryptoApiOrder.average_price: "
-        "expected a decimal number); the order may have been placed"
+        f"expected a decimal number); {placed_outcome()}"
     )
     assert "synthetic" not in str(raised.value)
 
@@ -482,8 +532,8 @@ def test_a_text_answer_says_the_order_may_have_been_placed(
     with pytest.raises(CryptoApiOrderUnexpectedResponseError) as raised:
         place(keyed(client))
 
-    assert str(raised.value).endswith("; the order may have been placed")
-    assert CLIENT_ORDER_ID not in str(raised.value)
+    assert "may have been placed" not in str(raised.value)
+    assert raised.value.__notes__ == [placed_note()]
     assert posts_sent(http) == 1
 
 
@@ -500,9 +550,9 @@ def test_a_success_answer_with_no_order_id_says_the_order_may_have_been_placed(
 
     assert str(raised.value) == (
         "Unexpected answer: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/, "
-        "status 201: the reply can't be read as an order (it has no id); the order may have "
-        "been placed"
+        f"status 201: the reply can't be read as an order (it has no id); {placed_outcome()}"
     )
+    assert not hasattr(raised.value, "__notes__")
     assert posts_sent(http) == 1
 
 
@@ -698,10 +748,13 @@ def test_a_placement_catches_every_kind_a_sent_failure_has():
 
 @pytest.mark.parametrize("error", [ValueError("synthetic"), GreenrobinStocksError("synthetic")])
 def test_an_exception_of_no_kind_is_a_bug_not_a_none(error: Exception):
-    with pytest.raises(
-        AssertionError, match=rf"^no sent-error subclass for {type(error).__name__}$"
-    ):
+    with pytest.raises(AssertionError) as raised:
         sent_error(error, CLIENT_ORDER_ID)
+
+    assert str(raised.value) == (
+        f"no sent-error subclass for {type(error).__name__}; this is a bug in greenrobin-stocks: "
+        "report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+    )
 
 
 def test_the_subclass_order_puts_its_kind_before_the_sent_base():

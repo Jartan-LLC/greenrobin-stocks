@@ -149,7 +149,7 @@ def test_an_answer_without_a_results_list_raises_unexpected_response(
     with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).get_crypto_api_best_bid_ask("BTC-USD")
 
-    assert str(raised.value).endswith(": no results list")
+    assert str(raised.value).endswith(": the answer has no results list")
     assert (raised.value.status, raised.value.body) == (None, answer)
 
 

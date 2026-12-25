@@ -3,10 +3,11 @@
 The first page is read alone (its refused ``limit`` is resent), so its link is judged apart:
 by ``pagination.is_signed_link`` under the read's signed mode, then by ``checked_path`` on the
 link's own text. A link the rule accepts and ``checked_path`` passes is followed to
-``OFFICIAL_HOST`` plus that text; any other raises ``next link refused`` with ``status`` ``None``
-and nothing more is sent. ``test_orders_open_pages.py`` holds the links refused before this
-rule; this module holds the spellings of the official origin it follows, and the two links
-``checked_path`` still refuses on the first page though ``paginate`` follows them later.
+``OFFICIAL_HOST`` plus that text; any other raises "the next link isn't one the read follows",
+with ``status`` ``None``, and nothing more is sent. ``test_orders_open_pages.py`` holds the
+links refused before this rule; this module holds the spellings of the official origin it
+follows, and the two links ``checked_path`` still refuses on the first page though ``paginate``
+follows them later.
 """
 
 import httpx2
@@ -94,7 +95,9 @@ def test_the_predicates_verdict_on_the_first_pages_link_decides_whether_it_is_fo
     if verdict:
         assert ids(keyed(client).get_all_open_crypto_api_orders()) == ["o-1", "o-2"]
     else:
-        with pytest.raises(UnexpectedResponseError, match=r"next link refused$"):
+        with pytest.raises(
+            UnexpectedResponseError, match=r": the next link isn't one the read follows$"
+        ):
             keyed(client).get_all_open_crypto_api_orders()
 
     [(parsed, mode)] = asked
@@ -130,7 +133,9 @@ def test_a_first_page_link_checked_path_refuses_is_refused_and_never_sent(
     serve_account(http)
     http.get(ORDERS_URL, query=SIZED, json=page([order()], link))
 
-    with pytest.raises(UnexpectedResponseError, match=r"next link refused$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=r": the next link isn't one the read follows$"
+    ) as raised:
         keyed(client).get_all_open_crypto_api_orders()
 
     assert raised.value.status is None

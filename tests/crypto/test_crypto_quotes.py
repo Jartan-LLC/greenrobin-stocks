@@ -35,7 +35,7 @@ from tests.crypto.support import (
 pytestmark = pytest.mark.unit
 
 # The refusal holds no part of the id given.
-REFUSED_ID_MESSAGE = "crypto_id must be one or more ASCII letters, digits or '-'"
+REFUSED_ID_MESSAGE = "crypto_id must be one or more ASCII letters, digits or '-', not {!r}"
 PRICES = ("ask_price", "bid_price", "mark_price", "high_price", "low_price", "open_price")
 
 
@@ -86,7 +86,7 @@ def test_an_unusable_pair_id_is_refused_before_any_request(
 ):
     watch_logs(caplog)
 
-    with pytest.raises(ValueError, match=rf"^{re.escape(REFUSED_ID_MESSAGE)}$"):
+    with pytest.raises(ValueError, match=rf"^{re.escape(REFUSED_ID_MESSAGE.format(crypto_id))}$"):
         client.get_crypto_quote_by_id(crypto_id)
 
     assert http.calls == []

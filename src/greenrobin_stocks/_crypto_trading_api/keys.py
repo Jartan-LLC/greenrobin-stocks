@@ -51,14 +51,10 @@ class KeyFault:
     reason: str
 
 
-_API_KEY_FAULT = KeyFault(
-    "api_key", "it must be the key Robinhood shows, non-empty visible ASCII characters"
-)
+_API_KEY_FAULT = KeyFault("api_key", "the key Robinhood shows, non-empty visible ASCII characters")
 _PRIVATE_KEY_FAULT = KeyFault(
-    "private_key", "it must be the standard base64 text of a 32-byte Ed25519 private key"
+    "private_key", "the standard base64 text of a 32-byte Ed25519 private key"
 )
-# Each key's article and label, so the TypeError and the ValueError name it alike.
-_LABELS = {"api_key": ("an", "API key"), "private_key": ("a", "private key")}
 
 
 class CryptoTradingApiState:
@@ -128,13 +124,11 @@ def build_keys(api_key: str, private_key: str) -> CryptoApiKeys:
     """
     for name, value in (("api_key", api_key), ("private_key", private_key)):
         if not isinstance(value, str):  # pyright: ignore[reportUnnecessaryIsInstance] -- callers' values are unchecked
-            _, label = _LABELS[name]
-            msg = f"{name} must be a str: pass the {label} as a string, not {type(value).__name__}"
+            msg = f"{name} must be a str, not {type(value).__name__}"
             raise TypeError(msg)
     result = check_keys(api_key, private_key)
     if isinstance(result, KeyFault):
-        article, label = _LABELS[result.name]
-        msg = f"{result.name} is not {article} {label}: {result.reason}"
+        msg = f"{result.name} must be {result.reason}"
         raise ValueError(msg)
     return result
 

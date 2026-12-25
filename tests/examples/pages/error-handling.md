@@ -636,6 +636,13 @@ raised after the POST is one of the kinds below, and also the kind the library r
 failure: `except RequestTimeoutError` still catches a timeout, and one
 `except CryptoApiOrderSentError` catches them all.
 
+After the failures [When an order may have been placed](#when-an-order-may-have-been-placed)
+lists for an app order, the exception carries the note "The order may have been placed, so look
+for its client_order_id in get_all_crypto_api_orders() before placing it again; its
+client_order_id is {client_order_id}.", with the id sent in place of `{client_order_id}`. When
+Robinhood's success answer can't be read as the order, the message ends with the same words
+instead.
+
 A POST sent with `post_crypto_api_raw` raises none of these:
 [When an order may have been placed](#when-an-order-may-have-been-placed) says what it raises.
 

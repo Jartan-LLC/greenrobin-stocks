@@ -347,12 +347,12 @@ def test_no_crypto_account_takes_nothing_and_has_its_message():
     [
         (
             DOGE_PAIR_ID,
-            "cannot place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
+            "can't place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
             f"is absent, zero or negative (pair {DOGE_PAIR_ID})",
         ),
         (
             None,
-            "cannot place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
+            "can't place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
             "is absent, zero or negative",
         ),
     ],

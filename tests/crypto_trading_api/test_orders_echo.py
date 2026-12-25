@@ -32,6 +32,7 @@ from tests.crypto_trading_api.orders_support import (
     SYMBOL,
     fix_client_order_id,
     keyed,
+    placed_outcome,
     serve_pair,
 )
 from tests.support import REMOVED
@@ -346,10 +347,11 @@ def test_a_reply_differing_on_a_field_sent_says_the_order_may_have_been_placed(
     assert error.client_order_id == CLIENT_ORDER_ID
     assert (error.status, error.body) == (201, answer)
     assert str(error).endswith(
-        f"the reply can't be read as an order (its {path} isn't the one sent); "
-        "the order may have been placed"
+        f"the reply can't be read as an order (its {path} isn't the one sent); {placed_outcome()}"
     )
-    assert original not in str(error)
+    # The reason names neither value; the outcome after it names the client order id sent.
+    reason = str(error).removesuffix(placed_outcome())
+    assert original not in reason
     assert other not in str(error)
     assert [call.request.method for call in http.calls] == ["GET", "POST"]
 
