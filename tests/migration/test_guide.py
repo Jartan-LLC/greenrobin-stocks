@@ -7,14 +7,15 @@ authoring comment defines. These tests read those lists and check each name agai
 block imports from the package, and check that every rule ``trial.md``'s rule map names is a
 guide rule heading or an entry kind. They check that each listed entry holds, not that the lists
 are complete: the repository records no 3.4.0 signature to compare with, so a 3.4.0 function or
-argument a list leaves out is for review to catch. A method's ``**`` keywords are read from its
-docstring, so a test checks that list against the keys of the ``Unpack[...]`` TypedDict the
-method types them with. Each removed ``info`` argument's entry is checked against the model it
-names: an entry that lists keys as only in ``.raw`` lists exactly the keys the model's docstring
-keeps there, an entry that lists none is for a model whose docstring keeps none, or points to the
-docstring, and every entry for one model reads the same. The condition the blocks use to tell a
-refused order from one that may have been placed is run against each status that decides it. The
-sdist ships no ``docs/migrating.md``, so the module is skipped there.
+argument a list leaves out is for review to catch. A method whose ``**`` keywords are typed
+``Unpack[...]`` lists that TypedDict's keys, or names it in its ``**`` entry, in which case the
+TypedDict's ``Attributes:`` lists its keys in order. Each removed ``info`` argument's entry is
+checked against the model it names: an entry that lists keys as only in ``.raw`` lists exactly
+the keys the model's docstring keeps there, an entry that lists none is for a model whose
+docstring keeps none, or points to the docstring, and every entry for one model reads the same.
+The condition the blocks use to tell a refused order from one that may have been placed is run
+against each status that decides it. The sdist ships no ``docs/migrating.md``, so the module is
+skipped there.
 """
 
 import ast
@@ -37,6 +38,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._models.base import declared_fields
 from tests.docs_build import WITHOUT_DOCS
+from tests.docstring_attributes import attribute_entries
 from tests.migration.record import RECORD, rule_map
 
 DOCS = Path(__file__).parents[2] / "docs"
@@ -115,13 +117,31 @@ def function_renames() -> dict[str, str]:
     return {m["old"]: m["new"] for m in parsed(FUNCTION, "Functions") if m["new"] is not None}
 
 
+def typed_keywords(param: inspect.Parameter) -> type | None:
+    """The ``TypedDict`` a ``**`` parameter is typed ``Unpack[...]`` with, else ``None``."""
+    if param.kind is not inspect.Parameter.VAR_KEYWORD or (
+        typing.get_origin(param.annotation) is not typing.Unpack
+    ):
+        return None
+    return typing.get_args(param.annotation)[0]
+
+
 def parameters(cls: type, name: str) -> dict[str, inspect.Parameter]:
-    """The method's parameters, and the keywords its docstring lists when it takes ``**``."""
+    """The method's parameters, and the keywords it takes through ``**``, each optional.
+
+    A ``**`` typed ``Unpack[...]`` takes its ``TypedDict``'s keys; any other takes the keywords
+    its docstring lists as "- ``name``:".
+    """
     method = getattr(cls, name)
     params = dict(inspect.signature(method).parameters)
-    if any(param.kind is inspect.Parameter.VAR_KEYWORD for param in params.values()):
-        # Such a method lists each keyword it takes as "- ``name``:", each optional.
-        for keyword in DOC_KEYWORD.findall(inspect.getdoc(method) or ""):
+    for param in list(params.values()):
+        if param.kind is not inspect.Parameter.VAR_KEYWORD:
+            continue
+        if (typed := typed_keywords(param)) is not None:
+            keywords = list(typed.__annotations__)
+        else:
+            keywords = DOC_KEYWORD.findall(inspect.getdoc(method) or "")
+        for keyword in keywords:
             params[keyword] = inspect.Parameter(
                 keyword, inspect.Parameter.KEYWORD_ONLY, default=None
             )
@@ -167,24 +187,39 @@ def package_problems(source: str) -> list[str]:
     return problems
 
 
+def args_entry(doc: str, name: str) -> str:
+    """The text of ``doc``'s Args entry for ``name``, its continuation lines included."""
+    match = re.search(rf"^    {re.escape(name)}: .*(?:\n {{8}}.*)*", doc, re.MULTILINE)
+    return match[0] if match else ""
+
+
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_a_typed_keywords_docstring_list_is_its_typed_dicts_keys(cls: type):
-    # parameters() reads ** keywords from the docstring; an Unpack[...] TypedDict is what
-    # pyright holds a caller to, so the two lists must agree.
-    lists: dict[str, tuple[list[str], list[str]]] = {}
+def test_a_typed_keywords_docstring_lists_its_keys_or_names_a_typed_dict_that_does(cls: type):
+    # An Unpack[...] TypedDict is what pyright holds a caller to: a docstring lists exactly its
+    # keys, or its ** entry points to the TypedDict, whose Attributes: lists them.
+    problems: dict[str, object] = {}
+    checked: list[str] = []
     for name, method in inspect.getmembers(cls, callable):
         if name.startswith("_"):
             continue
         for param in inspect.signature(method).parameters.values():
-            if param.kind is inspect.Parameter.VAR_KEYWORD and (
-                typing.get_origin(param.annotation) is typing.Unpack
-            ):
-                (keywords,) = typing.get_args(param.annotation)
-                listed = DOC_KEYWORD.findall(inspect.getdoc(method) or "")
-                lists[name] = (sorted(listed), sorted(keywords.__annotations__))
+            keywords = typed_keywords(param)
+            if keywords is None:
+                continue
+            doc = inspect.getdoc(method) or ""
+            listed = sorted(DOC_KEYWORD.findall(doc))
+            checked.append(name)
+            keys = list(keywords.__annotations__)
+            if listed:
+                if listed != sorted(keys):
+                    problems[name] = (listed, sorted(keys))
+            elif f"``{keywords.__name__}``" not in args_entry(doc, f"**{param.name}"):
+                problems[name] = f"**{param.name} neither names {keywords.__name__} nor lists keys"
+            elif (entered := [key for key, _ in attribute_entries(keywords)]) != keys:
+                problems[name] = (keywords.__name__, entered, keys)
 
-    assert lists, "no method takes **keywords: Unpack[...]"
-    assert {name: pair for name, pair in lists.items() if pair[0] != pair[1]} == {}
+    assert checked, "no method takes **keywords: Unpack[...]"
+    assert problems == {}
 
 
 def test_both_lists_are_in_3_4_0_name_order():

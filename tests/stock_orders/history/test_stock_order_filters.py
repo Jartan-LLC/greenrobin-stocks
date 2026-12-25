@@ -2,10 +2,13 @@
 
 The keys and their annotations are checked against what ``matching`` derives from the model at
 import, so a field added to or retyped on ``StockOrder`` fails here until the type follows it.
-Each client's ``find_stock_orders`` docstring lists the keys in turn, so it must follow the type.
+The class body names the keys that take only ``None``, so that list must follow the type too.
+Each field key's entry is the field's ``StockOrder`` entry followed by the rule the key's type
+adds, so the two can't drift.
 """
 
 import datetime
+import inspect
 import re
 import typing
 from decimal import Decimal
@@ -14,7 +17,7 @@ from typing import Unpack
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client, StockOrderFilters
+from greenrobin_stocks import AsyncClient, Client, StockOrder, StockOrderFilters
 from greenrobin_stocks._models.base import Model
 from greenrobin_stocks._stock_orders import _history
 from greenrobin_stocks._stock_orders._history.matching import (
@@ -23,10 +26,17 @@ from greenrobin_stocks._stock_orders._history.matching import (
     NONE_ONLY_FIELDS,
     NUMBER_FIELDS,
 )
+from tests.docstring_attributes import attribute_entries
 
 pytestmark = pytest.mark.unit
 
 HINTS = typing.get_type_hints(StockOrderFilters)
+# The rule a key adds to its field's meaning, by the field's value type. A Decimal key's rule is
+# told once in the class body instead.
+KEY_RULES: dict[type, str] = {
+    datetime.datetime: " It needs a time zone.",
+    int: " A ``bool`` is refused.",
+}
 
 
 def test_the_keys_are_the_matchable_names_and_none_is_required():
@@ -71,36 +81,19 @@ def test_find_stock_orders_unpacks_the_filters(cls: type[Client] | type[AsyncCli
     assert hints["filters"] == Unpack[StockOrderFilters]
 
 
-def _documented_type(hint: object) -> str:
-    """The text a ``find_stock_orders`` entry gives for a key typed ``hint``."""
-    if hint == Decimal | str | int | None:
-        return "a number: a ``Decimal``, ``str`` or ``int``."
-    if hint is type(None):
-        return "``None`` only."
-    if hint == datetime.datetime | None:
-        return "a ``datetime`` with a time zone."
-    (value_type,) = [arg for arg in typing.get_args(hint) if arg is not type(None)]
-    article = "an" if value_type is int else "a"
-    return f"{article} ``{value_type.__name__}``."
+def test_the_class_body_names_exactly_the_none_only_keys():
+    body = (inspect.getdoc(StockOrderFilters) or "").partition("Attributes:")[0]
+    (sentence,) = [s for s in " ".join(body.split()).split(". ") if "takes only ``None``" in s]
+
+    assert set(re.findall(r"``(\w+)``", sentence)) - {"None"} == NONE_ONLY_FIELDS
 
 
-@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
-def test_the_docstring_lists_every_key_in_order_with_its_type(
-    cls: type[Client] | type[AsyncClient],
-):
-    filters_entry = (cls.find_stock_orders.__doc__ or "").split("**filters:", 1)[1]
-    entries = re.findall(
-        r"^\s+- ``(\w+)``: (.+)$", filters_entry.split("Returns:", 1)[0], re.MULTILINE
-    )
+@pytest.mark.parametrize("name", sorted(MATCHABLE - {"symbol"}))
+def test_each_field_key_entry_is_the_fields_stock_order_entry_and_its_types_rule(name: str):
+    field_entry = dict(attribute_entries(StockOrder))[name]
+    rule = KEY_RULES.get(_VALUE_TYPES[name], "")
 
-    expected = [
-        (
-            name,
-            "a ticker, matched by its instrument." if name == "symbol" else _documented_type(hint),
-        )
-        for name, hint in HINTS.items()
-    ]
-    assert entries == expected
+    assert dict(attribute_entries(StockOrderFilters))[name] == field_entry + rule
 
 
 def test_the_type_is_exported_from_the_package_and_the_history():
