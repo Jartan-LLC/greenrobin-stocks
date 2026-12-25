@@ -1,5 +1,6 @@
 """The model base's one-field reader: one declared field of a payload, by build's own rule."""
 
+import re
 from collections.abc import Iterator, Mapping
 from decimal import Decimal
 from typing import Any, NoReturn, cast
@@ -22,6 +23,17 @@ pytestmark = pytest.mark.unit
 
 OUTER_ID = "0a7e0000-0000-4000-8000-000000000001"
 INNER_ID = "1aae0000-0000-4000-8000-000000000002"
+# Written out rather than read from the package, so a wrong URL there fails the pins.
+BUG = re.escape(
+    "this is a bug in greenrobin-stocks: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
+UNDECLARED = f"not a field its model declares; {BUG}"
+
+
+def no_further(name: str) -> str:
+    """The pattern of a path refused for going on past a field that isn't a model_field."""
+    return f"not a model_field, so the path can't go on to '{name}'; {BUG}"
 
 
 class Inner(Model):
@@ -221,14 +233,22 @@ def test_unreadable_siblings_don_t_stop_a_top_level_read():
 @pytest.mark.parametrize(
     ("names", "message"),
     [
-        pytest.param((), r"^Outer: ", id="no-names"),
-        pytest.param(("nope",), r"^Outer\.nope: ", id="undeclared"),
-        pytest.param(("inner", "nope"), r"^Outer\.inner\.nope: ", id="undeclared-nested"),
-        pytest.param(("raw",), r"^Outer\.raw: ", id="raw"),
-        pytest.param(("id", "code"), r"^Outer\.id: ", id="through-a-kind-field"),
-        pytest.param(("inners", "code"), r"^Outer\.inners: ", id="through-a-list-field"),
+        pytest.param((), rf"^Outer: name the field to read; {BUG}$", id="no-names"),
+        pytest.param(("nope",), rf"^Outer\.nope: {UNDECLARED}$", id="undeclared"),
         pytest.param(
-            ("inner", "code", "more"), r"^Outer\.inner\.code: ", id="through-a-nested-kind-field"
+            ("inner", "nope"), rf"^Outer\.inner\.nope: {UNDECLARED}$", id="undeclared-nested"
+        ),
+        pytest.param(("raw",), rf"^Outer\.raw: {UNDECLARED}$", id="raw"),
+        pytest.param(
+            ("id", "code"), rf"^Outer\.id: {no_further('code')}$", id="through-a-kind-field"
+        ),
+        pytest.param(
+            ("inners", "code"), rf"^Outer\.inners: {no_further('code')}$", id="through-a-list-field"
+        ),
+        pytest.param(
+            ("inner", "code", "more"),
+            rf"^Outer\.inner\.code: {no_further('more')}$",
+            id="through-a-nested-kind-field",
         ),
     ],
 )

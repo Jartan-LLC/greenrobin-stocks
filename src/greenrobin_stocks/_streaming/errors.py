@@ -21,7 +21,7 @@ class UnknownQuoteSymbolsError(UnknownSymbolError):
         ...     print((error.symbols, error.symbol))
         ...     print(error)
         (('ZZZZ', 'YYYY'), 'ZZZZ')
-        Robinhood doesn't know these symbols, so nothing was subscribed: ZZZZ, YYYY
+        Robinhood doesn't know the symbols 'ZZZZ', 'YYYY'; nothing was subscribed
 
     Attributes:
         symbols: Every unknown symbol, trimmed and upper-cased, in the order first asked.
@@ -36,11 +36,11 @@ class UnknownQuoteSymbolsError(UnknownSymbolError):
         """
         self.symbols = tuple(symbols)
         self.symbol = self.symbols[0]
+        noun = "symbol" if len(self.symbols) == 1 else "symbols"
+        named = ", ".join(repr(symbol) for symbol in self.symbols)
         # UnknownSymbolError's own message names one symbol; this one names them all.
         GreenrobinStocksError.__init__(
-            self,
-            "Robinhood doesn't know these symbols, so nothing was subscribed: "
-            + ", ".join(self.symbols),
+            self, f"Robinhood doesn't know the {noun} {named}; nothing was subscribed"
         )
 
 
@@ -57,6 +57,12 @@ _PHRASES: dict[How, str] = {
     "unreadable": "Robinhood sent a message the library can't read",
     "oversized": "Robinhood sent a message larger than the library reads",
 }
+# The ends where Robinhood sent what the library doesn't expect, so the message asks for a report.
+_REPORTED: frozenset[How] = frozenset({"unreadable", "oversized"})
+_REPORT_ANSWER = (
+    "Robinhood may have changed its API: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
 # dxLink's ERROR types; the message names any other as UNKNOWN.
 _ERROR_TYPES = frozenset(
     {"UNSUPPORTED_PROTOCOL", "TIMEOUT", "UNAUTHORIZED", "INVALID_MESSAGE", "BAD_ACTION", "UNKNOWN"}
@@ -78,8 +84,10 @@ class QuoteStreamEndedError(QuoteStreamError):
     """A quote stream ended without the caller stopping it; its connection is closed.
 
     The library never reconnects or resubscribes. The message says how the stream ended, with
-    the close code and, for a refused message, dxLink's error type; it never holds Robinhood's
-    own text, which is in ``reason``, with the client's access token and stream token masked.
+    the close code and, for a refused message, dxLink's error type; for a message the library
+    can't read or one too large, it ends by saying Robinhood may have changed its API and where
+    to report it. It never holds Robinhood's own text, which is in ``reason``, with the client's
+    access token and stream token masked.
 
     Example:
         >>> from greenrobin_stocks import QuoteStreamEndedError
@@ -127,6 +135,8 @@ class QuoteStreamEndedError(QuoteStreamError):
             message += f", close code {code}"
         if error is not None:
             message += f", error {error if error in _ERROR_TYPES else 'UNKNOWN'}"
+        if how in _REPORTED:
+            message += f"; {_REPORT_ANSWER}"
         super().__init__(message)
 
 
