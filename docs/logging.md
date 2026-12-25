@@ -89,6 +89,10 @@ The library never logs:
 - the device token;
 - a request or response body, at any level.
 
+A refusal's exception message quotes Robinhood's `detail` text from the response body, cut at 120
+characters and masked as [`RequestFailedError`](project:#greenrobin_stocks.RequestFailedError)
+says.
+
 Account numbers appear only redacted, in a record's URL or an exception message. Redaction
 drops a URL's user name and password, query string and fragment, and shows each path segment
 holding a digit as `{id}`, so `https://api.robinhood.com/accounts/5QR00000/?nonzero=true` is

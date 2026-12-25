@@ -120,7 +120,7 @@ NOT_AN_ORDER: list[Any] = [
     pytest.param(200, {"status": "ok"}, (None, r"it has no id"), id="no-order-id"),
     pytest.param(202, {"orderId": ""}, (None, r"it has no id"), id="empty-order-id"),
 ]
-CANCEL_OUTCOME_END = re.escape(f"; {CANCEL_OUTCOME}; {ANSWER_CLAUSE}") + "$"
+CANCEL_OUTCOME_END = re.escape(f"; {ANSWER_CLAUSE}; {CANCEL_OUTCOME}") + "$"
 
 
 @pytest.mark.usefixtures("futures_account")

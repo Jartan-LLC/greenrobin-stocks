@@ -113,8 +113,8 @@ def test_an_order_reply_with_a_non_uuid_id_field_is_a_request_failure(
     error = caught.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error).endswith(
-        f"the reply can't be read as an order ({unreadable(field)}); {PLACED_OUTCOME}"
-        f"; its ref_id is {posted_body(http)['ref_id']}; {ANSWER_CLAUSE}"
+        f"the reply can't be read as an order ({unreadable(field)}); {ANSWER_CLAUSE}; {PLACED_OUTCOME}"
+        f"; its ref_id is {posted_body(http)['ref_id']}"
     )
     assert type(error.__cause__) is UnreadableFieldError
     assert posts(http) == [ORDERS_URL]
@@ -133,8 +133,8 @@ def test_a_cancel_reply_with_a_non_uuid_id_field_is_a_request_failure(
     error = caught.value
     assert (error.method, error.status, error.body) == ("POST", 200, reply)
     assert str(error).endswith(
-        f"the reply can't be read as an order ({unreadable(field)}); {CANCEL_OUTCOME}; "
-        f"{ANSWER_CLAUSE}"
+        f"the reply can't be read as an order ({unreadable(field)}); {ANSWER_CLAUSE}; "
+        f"{CANCEL_OUTCOME}"
     )
     assert type(error.__cause__) is UnreadableFieldError
     assert posts(http) == [order_cancel_url(ORDER_ID_A)]

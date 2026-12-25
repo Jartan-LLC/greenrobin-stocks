@@ -57,8 +57,8 @@ def another_account(ref_id: str) -> str:
     """The whole message of a 200 reply naming another account, for the ``ref_id`` sent."""
     return (
         f"unexpected answer: POST {TRANSFERS_URL}, status 200: the reply can't be read as a "
-        f"BankTransfer (it names an account other than the one asked for); {made(ref_id)}; "
-        f"{ANSWER_CLAUSE}"
+        f"BankTransfer (it names an account other than the one asked for); {ANSWER_CLAUSE}; "
+        f"{made(ref_id)}"
     )
 
 

@@ -288,7 +288,7 @@ def test_an_unreadable_success_reply_carries_the_id_and_ends_with_its_outcome(
 
     assert raised.value.ref_id == REF_ID
     assert str(raised.value).endswith(
-        f"the reply can't be read as an order {reason}; {ID_OUTCOME}; {ANSWER_CLAUSE}"
+        f"the reply can't be read as an order {reason}; {ANSWER_CLAUSE}; {ID_OUTCOME}"
     )
     assert notes(raised.value) == []
     assert len(posted_bodies(http)) == 1

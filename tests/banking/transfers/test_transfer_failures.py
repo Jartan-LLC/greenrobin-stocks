@@ -250,7 +250,7 @@ def assert_unreadable_reply(
     )
     assert str(error) == (
         f"unexpected answer: POST {TRANSFERS_URL}, status 201: the reply can't be read "
-        f"as a BankTransfer ({reason}); {made(sent_ref_id(http))}; {ANSWER_CLAUSE}"
+        f"as a BankTransfer ({reason}); {ANSWER_CLAUSE}; {made(sent_ref_id(http))}"
     )
     assert_one_post(http)
 

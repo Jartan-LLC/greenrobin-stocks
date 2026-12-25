@@ -258,8 +258,8 @@ def test_an_unreadable_reply_to_the_post_is_a_request_failure(  # noqa: PLR0913,
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error) == (
         f"unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
-        f"({field}); {PLACED_OUTCOME}; its ref_id is {posted_body(http)['ref_id']}; "
-        f"{ANSWER_CLAUSE}"
+        f"({field}); {ANSWER_CLAUSE}; {PLACED_OUTCOME}; "
+        f"its ref_id is {posted_body(http)['ref_id']}"
     )
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
@@ -294,8 +294,8 @@ def test_a_reply_to_the_post_with_no_order_id_is_a_request_failure(
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error) == (
         f"unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
-        f"(it has no id); {PLACED_OUTCOME}; its ref_id is {posted_body(http)['ref_id']}; "
-        f"{ANSWER_CLAUSE}"
+        f"(it has no id); {ANSWER_CLAUSE}; {PLACED_OUTCOME}; "
+        f"its ref_id is {posted_body(http)['ref_id']}"
     )
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)

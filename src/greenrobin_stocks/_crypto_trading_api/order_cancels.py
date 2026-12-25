@@ -12,7 +12,7 @@ caller sees.
 
 from functools import partial
 
-from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
+from greenrobin_stocks._core import REPORT_ANSWER, AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
 from greenrobin_stocks._crypto_trading_api.order_echo import differing_field
 from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
@@ -94,7 +94,9 @@ def _send_cancel(
             url=url,
             status=error.status,
             body=error.body,
-            detail=f"the reply can't be read as an order ({reason}); {CANCEL_OUTCOME}",
+            detail=(
+                f"the reply can't be read as an order ({reason}); {REPORT_ANSWER}; {CANCEL_OUTCOME}"
+            ),
         ) from error
     if answer.value is None or answer.value == {} or isinstance(answer.value, str):
         return None

@@ -144,7 +144,7 @@ def test_an_unreadable_unlink_reply_is_a_request_failure_saying_it_may_have_been
 
     assert str(error) == (
         f"unexpected answer: POST {REDACTED_UNLINK_URL}, status 200: the reply "
-        f"can't be read as a BankAccount ({reason}); {MAY_HAVE_BEEN_UNLINKED}; {ANSWER_CLAUSE}"
+        f"can't be read as a BankAccount ({reason}); {ANSWER_CLAUSE}; {MAY_HAVE_BEEN_UNLINKED}"
     )
     assert isinstance(error.__cause__, UnreadableFieldError)
     assert_no_banking_record(caplog)
@@ -169,8 +169,8 @@ def test_an_unlink_reply_with_no_id_is_a_request_failure_saying_it_may_have_been
 
     assert str(error) == (
         f"unexpected answer: POST {REDACTED_UNLINK_URL}, status 200: the reply "
-        f"can't be read as a BankAccount (it has no id); {MAY_HAVE_BEEN_UNLINKED}; "
-        f"{ANSWER_CLAUSE}"
+        f"can't be read as a BankAccount (it has no id); {ANSWER_CLAUSE}; "
+        f"{MAY_HAVE_BEEN_UNLINKED}"
     )
     assert error.__cause__ is None
     assert_no_banking_record(caplog)

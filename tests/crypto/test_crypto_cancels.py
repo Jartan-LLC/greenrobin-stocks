@@ -233,7 +233,7 @@ def test_an_unreadable_cancel_reply_is_a_request_failure(
         reply,
     )
     assert str(error).endswith(
-        f"the reply can't be read as an order ({field}); {CANCEL_OUTCOME}; {ANSWER_CLAUSE}"
+        f"the reply can't be read as an order ({field}); {ANSWER_CLAUSE}; {CANCEL_OUTCOME}"
     )
     assert type(error.__cause__) is UnreadableFieldError
     assert sent_requests(http) == [("POST", order_cancel_url(ORDER_ID_A))]
@@ -270,7 +270,7 @@ def test_a_cancel_reply_with_no_order_id_is_a_request_failure(
         reply,
     )
     assert str(error).endswith(
-        f"the reply can't be read as an order (it has no id); {CANCEL_OUTCOME}; {ANSWER_CLAUSE}"
+        f"the reply can't be read as an order (it has no id); {ANSWER_CLAUSE}; {CANCEL_OUTCOME}"
     )
     assert sent_requests(http) == [("POST", order_cancel_url(ORDER_ID_A))]
     assert_not_logged_instead(caplog)
@@ -560,7 +560,7 @@ def test_cancel_all_counts_an_unreadable_cancel_answer_as_failed(
         reply,
     )
     assert str(cause).endswith(
-        f"the reply can't be read as an order ({reason}); {CANCEL_OUTCOME}; {ANSWER_CLAUSE}"
+        f"the reply can't be read as an order ({reason}); {ANSWER_CLAUSE}; {CANCEL_OUTCOME}"
     )
     assert posts(http) == [
         order_cancel_url(ORDER_ID_A),

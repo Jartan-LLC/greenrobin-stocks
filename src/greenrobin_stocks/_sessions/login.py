@@ -72,7 +72,11 @@ from greenrobin_stocks._request import (
 )
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._sessions import renewal, wire
-from greenrobin_stocks._sessions.errors import FullLoginRequiredError, VerificationTimeoutError
+from greenrobin_stocks._sessions.errors import (
+    RELOGIN_STEP,
+    FullLoginRequiredError,
+    VerificationTimeoutError,
+)
 from greenrobin_stocks._sessions.hook import SessionHookImpl
 from greenrobin_stocks._sessions.locking import locked
 from greenrobin_stocks._sessions.record import SessionRecord, TokenAnswer, text
@@ -92,7 +96,6 @@ logger = logging.getLogger(__name__)
 
 # The pause before each re-login, in seconds: the first, then after each "still processing".
 RELOGIN_WAITS: Final = (3.0, 2.0, 4.0)
-RELOGIN_STEP: Final = "re-login"
 # Robinhood's workflow status for a verification it hasn't finished processing.
 STILL_PROCESSING: Final = "workflow_status_internal_pending"
 VERIFICATION_REFUSED: Final = 403

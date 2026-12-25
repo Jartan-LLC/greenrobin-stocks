@@ -236,7 +236,7 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
 
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
-    assert str(error).endswith(f"; {placed_outcome(http)}; {ANSWER_CLAUSE}")
+    assert str(error).endswith(f"; {ANSWER_CLAUSE}; {placed_outcome(http)}")
     assert requests(http) == SALE_REQUESTS
     assert harness_run.clock.waits == []
 

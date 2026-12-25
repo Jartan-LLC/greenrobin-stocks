@@ -526,7 +526,7 @@ def test_a_create_reply_that_is_not_a_list_raises_after_the_post(
     assert error.method == "POST"
     assert error.status == reply["status"]
     assert error.body == body
-    assert str(error).endswith(f"; {CREATED}; {ANSWER_CLAUSE}")
+    assert str(error).endswith(f"; {ANSWER_CLAUSE}; {CREATED}")
     assert writes(http) == [WRITES["create_watchlist"]]
 
 

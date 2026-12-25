@@ -66,7 +66,7 @@ def test_an_id_less_reply_raises_reply_records_error_ending_with_the_outcome(
         client.cancel_futures_order(ORDER_ID)
 
     assert str(raised.value).endswith(
-        f"the reply can't be read as an order (it has no id); {CANCEL_OUTCOME}; {ANSWER_CLAUSE}"
+        f"the reply can't be read as an order (it has no id); {ANSWER_CLAUSE}; {CANCEL_OUTCOME}"
     )
     assert raised.value.body == answer
     assert len(posts(http)) == 1

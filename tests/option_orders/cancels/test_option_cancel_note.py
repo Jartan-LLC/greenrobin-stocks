@@ -104,8 +104,8 @@ def test_an_unreadable_success_reply_ends_with_the_outcome_and_carries_no_note(
         client.cancel_option_order(ORDER_ID)
 
     assert str(raised.value).endswith(
-        "; the cancel may have been accepted, so read the order back before cancelling it again; "
-        f"{ANSWER_CLAUSE}"
+        f"; {ANSWER_CLAUSE}; the cancel may have been accepted, so read the order back before "
+        "cancelling it again"
     )
     assert not hasattr(raised.value, "__notes__")
 

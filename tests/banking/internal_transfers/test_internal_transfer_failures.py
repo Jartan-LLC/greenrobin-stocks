@@ -292,7 +292,7 @@ def test_a_create_reply_with_no_transfer_id_says_the_transfer_may_have_been_made
     assert (error.method, error.url, error.status, error.body) == ("POST", CREATE_URL, 200, reply)
     assert str(error) == (
         f"unexpected answer: POST {CREATE_URL}, status 200: the reply can't be read as an "
-        f"InternalTransfer (it has no id); {MAY_HAVE}; {ANSWER_CLAUSE}"
+        f"InternalTransfer (it has no id); {ANSWER_CLAUSE}; {MAY_HAVE}"
     )
     assert error.__cause__ is None
     assert requests_sent(http) == ALL_FIVE
@@ -319,7 +319,7 @@ def test_a_create_reply_that_cant_be_read_is_a_request_failure_never_unreadable_
     error = raised.value
     assert (error.url, error.status, error.body) == (CREATE_URL, 200, reply)
     assert str(error).endswith(
-        f"the reply can't be read as an InternalTransfer ({reason}); {MAY_HAVE}; {ANSWER_CLAUSE}"
+        f"the reply can't be read as an InternalTransfer ({reason}); {ANSWER_CLAUSE}; {MAY_HAVE}"
     )
     assert isinstance(error.__cause__, UnreadableFieldError)
 
@@ -334,7 +334,7 @@ def test_a_create_answered_with_no_body_says_the_transfer_may_have_been_made(
         transfer(client, "1")
 
     assert (raised.value.url, raised.value.body) == (CREATE_URL, None)
-    assert str(raised.value).endswith(f"{MAY_HAVE}; {ANSWER_CLAUSE}")
+    assert str(raised.value).endswith(f"{ANSWER_CLAUSE}; {MAY_HAVE}")
     assert notes(raised.value) == []
 
 

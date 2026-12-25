@@ -34,8 +34,8 @@ pytestmark = pytest.mark.unit
 OTHER_ACCOUNT_ID = "tra-0000000000000009"
 ANOTHER_ACCOUNT = (
     f"unexpected answer: POST {CREATE_URL}, status 200: the reply can't be read as an "
-    f"InternalTransfer (it names an account other than the one asked for); {MAY_HAVE}; "
-    f"{ANSWER_CLAUSE}"
+    f"InternalTransfer (it names an account other than the one asked for); {ANSWER_CLAUSE}; "
+    f"{MAY_HAVE}"
 )
 
 

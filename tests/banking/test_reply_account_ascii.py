@@ -63,8 +63,8 @@ FOLDS = [
 ]
 INTERNAL_ANOTHER_ACCOUNT = (
     f"unexpected answer: POST {internal.CREATE_URL}, status 200: the reply can't be read as an "
-    f"InternalTransfer (it names an account other than the one asked for); {internal.MAY_HAVE}; "
-    f"{ANSWER_CLAUSE}"
+    f"InternalTransfer (it names an account other than the one asked for); {ANSWER_CLAUSE}; "
+    f"{internal.MAY_HAVE}"
 )
 
 
@@ -146,5 +146,5 @@ def test_a_bank_transfer_reply_naming_a_non_ascii_fold_of_the_sent_number_raises
         reply,
     )
     assert str(error) == another_account(sent_ref_id(http))
-    assert str(error).endswith(f"{made(sent_ref_id(http))}; {ANSWER_CLAUSE}")
+    assert str(error).endswith(f"{ANSWER_CLAUSE}; {made(sent_ref_id(http))}")
     assert form(the_post(http))["account_id"] == FOLDABLE_NUMBER

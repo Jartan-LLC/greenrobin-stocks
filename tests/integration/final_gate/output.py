@@ -271,7 +271,7 @@ def error_kind(exc: BaseException) -> str:
         else ``<class name>, no status``; then ``, <detail>`` for an
         ``UnexpectedResponseError`` whose message ends with a detail after its URL and status,
         and for an ``UnreadableFieldError``, whose message names the model, the field's path
-        and the kind of value expected; either without the report clause both messages end with.
+        and the kind of value expected; either without the report clause both messages hold.
     """
     status = status_text(exc)
     kind = f"{type(exc).__name__}, {NO_STATUS if status is None else f'status {status}'}"
@@ -281,7 +281,7 @@ def error_kind(exc: BaseException) -> str:
 
 def _fixed_detail(exc: BaseException) -> str | None:
     message = exc.args[0] if exc.args and isinstance(exc.args[0], str) else ""
-    message = message.removesuffix(f"; {REPORT_ANSWER}")
+    message = message.replace(f"; {REPORT_ANSWER}", "")
     if isinstance(exc, UnreadableFieldError):
         return message or None
     if not isinstance(exc, UnexpectedResponseError):

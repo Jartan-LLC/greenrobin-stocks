@@ -277,7 +277,7 @@ def test_an_unreadable_reply_carries_ref_id_then_the_id_outcome_then_the_report_
 
     assert raised.value.ref_id == REF_ID
     assert str(raised.value).endswith(
-        f"the reply can't be read as {RECORD} ({reason}); {ID_OUTCOME}; {ANSWER_CLAUSE}"
+        f"the reply can't be read as {RECORD} ({reason}); {ANSWER_CLAUSE}; {ID_OUTCOME}"
     )
     assert notes(raised.value) == []
 
@@ -294,7 +294,7 @@ def test_a_readers_own_unexpected_response_error_carries_ref_id(client: Client, 
         send(client, reader)
 
     assert raised.value.ref_id == REF_ID
-    assert str(raised.value).endswith(f"(it names another account); {ID_OUTCOME}; {ANSWER_CLAUSE}")
+    assert str(raised.value).endswith(f"(it names another account); {ANSWER_CLAUSE}; {ID_OUTCOME}")
 
 
 def test_a_failed_post_through_the_send_step_carries_the_id_note_and_ref_id(

@@ -10,16 +10,23 @@ _FULL_LOGIN_MESSAGE: Final[str] = (
     "approval in the Robinhood app"
 )
 
-# What ran out at each step a VerificationTimeoutError names, in the user's terms.
+# The step each VerificationTimeoutError names; verification.py and login.py raise with them.
+CHALLENGE_STEP: Final = "challenge read"
+APPROVAL_STEP: Final = "app approval"
+CODE_STEP: Final = "verification code"
+COMPLETION_STEP: Final = "workflow completion"
+RELOGIN_STEP: Final = "re-login"
+
+# What ran out at each step, in the user's terms.
 _STEP_WORDS: Final[dict[str, str]] = {
-    "challenge read": "no verification challenge came to answer",
-    "app approval": (
+    CHALLENGE_STEP: "no verification challenge came to answer",
+    APPROVAL_STEP: (
         "the login wasn't approved in the Robinhood app in time, and no SMS code was offered "
         "in its place"
     ),
-    "verification code": "no verification code was accepted in time",
-    "workflow completion": "Robinhood didn't mark the verification approved in time",
-    "re-login": "Robinhood was still processing the verification at the last login try",
+    CODE_STEP: "no verification code was accepted in time",
+    COMPLETION_STEP: "Robinhood didn't mark the verification approved in time",
+    RELOGIN_STEP: "Robinhood was still processing the verification at the last login try",
 }
 
 

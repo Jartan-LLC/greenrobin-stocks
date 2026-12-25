@@ -9,9 +9,13 @@ from greenrobin_stocks._request.redaction import redacted_url
 
 # The most characters of Robinhood's reason a refusal's message quotes; ``body`` holds the rest.
 REASON_LIMIT: Final = 120
-# A word of the reason that may be an account number, a token or a key: letters and digits
-# mixed, or six digits or more. Shown as ``{id}``, as the URL shows such a path segment.
-_MAYBE_SECRET = re.compile(r"\b(?=\w*[^\W\d_])(?=\w*\d)\w+|\d{6,}")
+# What of the reason may be an account number, a token, a key or an email address, each shown
+# as ``{id}``, as the URL shows such a path segment: a word holding ``@``, a word mixing letters
+# and digits, and digits, alone or in groups joined by ``-`` or a space, six or more in all.
+_AT_WORD = re.compile(r"(?<!\S)\S*@\S*")
+_MAYBE_SECRET = re.compile(r"\b(?=\w*[^\W\d_])(?=\w*\d)\w+|(?<!\w)(\d+(?:[- ]\d+)*)(?!\w)|\d{6,}")
+_SECRET_DIGITS = 6
+_PLACEHOLDER = "{id}"
 
 
 def robinhood_reason(body: object) -> str | None:
@@ -19,10 +23,13 @@ def robinhood_reason(body: object) -> str | None:
 
     The reason is the ``detail`` text of a JSON object body, else the first ``detail`` of its
     ``errors`` list, the official Crypto Trading API's form. Each run of whitespace, line
-    breaks included, becomes one space, and each word that may be an account number, a token
-    or a key, letters and digits mixed or six digits or more, becomes ``{id}``; a reason longer
-    than ``REASON_LIMIT`` characters is then cut there and says so. ``repr`` quotes it, escaping
-    any other control character, so the message stays on one line.
+    breaks included, becomes one space. These then become ``{id}``: each word holding ``@``,
+    each word mixing letters and digits, each run of six digits or more, and each run of digit
+    groups joined by ``-`` or a space that holds six digits or more in all, such as
+    ``1234-5678-9012``. A word of letters alone, such as a name, and a number of five digits or
+    fewer stay as written. A reason longer than ``REASON_LIMIT`` characters is then cut there,
+    before any ``{id}`` the limit would split, and says so. ``repr`` quotes it, escaping any
+    other control character, so the message stays on one line.
 
     Args:
         body: The refusal's body, as ``RequestFailedError.body`` holds it.
@@ -34,18 +41,34 @@ def robinhood_reason(body: object) -> str | None:
     "'Not enough buying power.'"
     >>> robinhood_reason({"errors": [{"attr": None, "detail": "Account 5QR12345 is closed."}]})
     "'Account {id} is closed.'"
+    >>> robinhood_reason({"detail": "Card 1234-5678-9012 for jane@example.com and 12345 shares"})
+    "'Card {id} for {id} and 12345 shares'"
     >>> robinhood_reason("<html>Bad Gateway</html>") is None
     True
     """
     text = _reason_text(body)
     if text is None:
         return None
-    reason = _MAYBE_SECRET.sub("{id}", " ".join(text.split()))
+    # Addresses first, so a digit group can't take part of one and leave the rest.
+    reason = _MAYBE_SECRET.sub(_masked, _AT_WORD.sub(_PLACEHOLDER, " ".join(text.split())))
     if not reason:
         return None
     if len(reason) <= REASON_LIMIT:
         return repr(reason)
-    return f"{reason[:REASON_LIMIT] + '…'!r} (cut short; body holds the whole text)"
+    cut = reason[:REASON_LIMIT]
+    # A placeholder the limit would split is left out whole.
+    edge = len(_PLACEHOLDER) - 1
+    split = reason.find(_PLACEHOLDER, REASON_LIMIT - edge, REASON_LIMIT + edge)
+    if split != -1:
+        cut = reason[:split].rstrip()
+    return f"{cut + '…'!r} (cut short; body holds the whole text)"
+
+
+def _masked(found: re.Match[str]) -> str:
+    groups = found.group(1)
+    if groups is not None and sum(map(str.isdigit, groups)) < _SECRET_DIGITS:
+        return groups
+    return _PLACEHOLDER
 
 
 def _reason_text(body: object) -> str | None:
@@ -74,10 +97,12 @@ class RequestFailedError(GreenrobinStocksError):
     Trading API cancel answered 401 stops ``cancel_all_crypto_api_orders`` with
     ``CryptoApiKeysRefusedError`` instead. The message names the kind, the method, the redacted URL,
     the status when Robinhood answered, and a short reason; a ``RequestRefusedError``'s also
-    quotes Robinhood's own reason when its body gives one, cut to its first 120 characters, with
-    each word that may be an account number, a token or a key shown as ``{id}``. It never holds
-    the rest of the response body, a header value or a query value, so it is safe to log; read
-    the body from ``body``.
+    quotes Robinhood's own reason when its body gives one, cut to its first 120 characters.
+    That quote shows as ``{id}`` each word holding ``@`` or mixing letters and digits, and each
+    run of six digits or more, counting digit groups joined by ``-`` or a space as one run, such
+    as ``1234-5678-9012``; a word of letters alone, such as a name, and a shorter number stay as
+    written. The message never holds the rest of the response body, a header value or a query
+    value, so it is safe to log; read the body from ``body``.
 
     A request sent with the client's session and answered 401 is sent again once, after the session
     is renewed. A method whose Raises section gives a note adds it to ``__notes__`` when its POST
@@ -106,7 +131,8 @@ class RequestFailedError(GreenrobinStocksError):
     _phrase: ClassVar[str] = "request failed"
     # Whether the message quotes Robinhood's reason from ``body`` (``robinhood_reason``).
     _quotes_reason: ClassVar[bool] = False
-    # The clause ending the message, after ``detail``.
+    # The clause ending the message, after ``detail``, unless ``detail`` already holds it:
+    # ``unreadable_reply`` puts it before what Robinhood may have done, so that ends the message.
     _ending: ClassVar[str | None] = None
     ref_id: str | None = None
     # Kept off the public attributes: set by ``mark_unsent``, read by ``unsent``.
@@ -142,7 +168,7 @@ class RequestFailedError(GreenrobinStocksError):
             message += f", saying {reason}"
         if detail is not None:
             message += f": {detail}"
-        if self._ending is not None:
+        if self._ending is not None and (detail is None or self._ending not in detail):
             message += f"; {self._ending}"
         super().__init__(message)
 
@@ -210,7 +236,8 @@ class UnexpectedResponseError(RequestFailedError):
     batched answer whose results don't match the values sent, ``status`` is ``None`` and
     ``body`` holds the answer or the records read from it.
 
-    The message ends by saying Robinhood may have changed its API and where to report it.
+    The message says Robinhood may have changed its API and where to report it: at its end, or
+    before what Robinhood may have done when the message ends with that.
     """
 
     _phrase: ClassVar[str] = "unexpected answer"

@@ -289,7 +289,7 @@ def test_an_unusable_success_reply_gives_the_ref_id_before_its_report_clause(  #
 
     assert str(raised.value) == (
         f"unexpected answer: POST {TRANSFERS_URL}, status {status}: the reply can't be read "
-        f"as a BankTransfer ({reason}); {made(CALLER_ID)}; {ANSWER_CLAUSE}"
+        f"as a BankTransfer ({reason}); {ANSWER_CLAUSE}; {made(CALLER_ID)}"
     )
     assert raised.value.ref_id == CALLER_ID
     assert notes(raised.value) == []

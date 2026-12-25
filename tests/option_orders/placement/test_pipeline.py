@@ -193,9 +193,9 @@ def test_an_answer_that_isnt_an_order_object_raises_unexpected_after_one_post(  
     error = raised.value
     assert (error.method, error.status, error.body) == ("POST", status, body)
     assert str(error).endswith(
-        f"the reply can't be read as an order ({reason}); the order may have been placed, so read "
-        f"the open orders and the recent order history before placing it again; its ref_id is {REF_ID}"
-        f"; {ANSWER_CLAUSE}"
+        f"the reply can't be read as an order ({reason}); {ANSWER_CLAUSE}; the order may have been "
+        "placed, so read the open orders and the recent order history before placing it again; its "
+        f"ref_id is {REF_ID}"
     )
     # A reply with no body is refused before any build, so nothing chains to it.
     expected_cause = None if body is None else UnreadableFieldError

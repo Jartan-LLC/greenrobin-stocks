@@ -72,7 +72,7 @@ def test_a_reply_with_no_body_raises_with_body_none() -> None:
     assert (error.method, error.url, error.status, error.body) == ("POST", URL, 200, None)
     assert str(error) == (
         f"unexpected answer: POST {URL}, status 200: the reply can't be read as a record "
-        f"(it has no body); {OUTCOME}; {ANSWER_CLAUSE}"
+        f"(it has no body); {ANSWER_CLAUSE}; {OUTCOME}"
     )
     assert error.__cause__ is None
 
@@ -86,8 +86,8 @@ def test_a_reply_the_builder_refuses_raises_chained_from_its_error(value: JSONVa
     assert error.body is value
     assert error.status == 201
     assert str(error).endswith(
-        f"the reply can't be read as a record (_Record: expected a JSON object); {OUTCOME}; "
-        f"{ANSWER_CLAUSE}"
+        f"the reply can't be read as a record (_Record: expected a JSON object); {ANSWER_CLAUSE}; "
+        f"{OUTCOME}"
     )
     assert isinstance(error.__cause__, UnreadableFieldError)
 
@@ -100,7 +100,7 @@ def test_a_reply_with_no_id_raises_with_the_reply_as_received(value: JSONValue) 
     error = raised.value
     assert error.body is value
     assert str(error).endswith(
-        f"the reply can't be read as a record (it has no id); {OUTCOME}; {ANSWER_CLAUSE}"
+        f"the reply can't be read as a record (it has no id); {ANSWER_CLAUSE}; {OUTCOME}"
     )
     assert error.__cause__ is None
 
@@ -124,5 +124,5 @@ def test_unreadable_reply_builds_the_one_form_for_a_caller_that_reads_the_reply_
     assert (error.method, error.status, error.body) == ("POST", 202, value)
     assert str(error) == (
         f"unexpected answer: POST {URL}, status 202: the reply can't be read as an order (why); "
-        f"{OUTCOME}; {ANSWER_CLAUSE}"
+        f"{ANSWER_CLAUSE}; {OUTCOME}"
     )

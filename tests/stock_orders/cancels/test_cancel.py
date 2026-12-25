@@ -129,8 +129,8 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
         "the reply can't be read as an order ("
     )
     assert str(error).endswith(
-        "; the cancel may have been accepted, so read the order back before cancelling it again; "
-        f"{ANSWER_CLAUSE}"
+        f"; {ANSWER_CLAUSE}; the cancel may have been accepted, so read the order back before "
+        "cancelling it again"
     )
     assert ORDER_ID not in str(error)
     assert requests(http) == [cancel(ORDER_ID)]

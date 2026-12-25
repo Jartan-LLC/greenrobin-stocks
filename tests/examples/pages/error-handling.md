@@ -175,10 +175,11 @@ sent with, on an exception after which that order may have been placed or that t
 is `None` on every other
 ([When an order may have been placed](#when-an-order-may-have-been-placed)). Read Robinhood's answer from `body`. The message of a
 `RequestRefusedError` quotes Robinhood's own reason when the body gives one, cut to its first 120
-characters, with each word that may be an account number, a token or a key, letters and digits
-mixed or six digits or more, shown as `{id}`. Beyond that, the message never holds the response
-body, a header value or a query value, so it is safe to log
-([Never logged](project:logging.md#never-logged)).
+characters. The quote shows as `{id}` each word holding `@` or mixing letters and digits, and each
+run of six digits or more, counting digit groups joined by `-` or a space as one run, such as
+`1234-5678-9012`. A word of letters alone, such as a name, and a shorter number stay as written.
+Beyond that, the message never holds the response body, a header value or a query value, so it is
+safe to log ([Never logged](project:logging.md#never-logged)).
 
 ### RequestRefusedError
 

@@ -230,7 +230,7 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error) == (
         f"unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
-        f"({reason}); {placed_outcome(http)}; {ANSWER_CLAUSE}"
+        f"({reason}); {ANSWER_CLAUSE}; {placed_outcome(http)}"
     )
     assert requests(http) == PLACEMENT_REQUESTS
     assert harness_run.clock.waits == []

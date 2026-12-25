@@ -202,6 +202,22 @@ def test_a_reason_keeps_the_message_on_one_line_with_control_characters_escaped(
         ),
         pytest.param("Token acc-Tk7Qw2 expired.", "Token acc-{id} expired.", id="token"),
         pytest.param("Account 123456789 is closed.", "Account {id} is closed.", id="digits"),
+        pytest.param("Account 123456 is closed.", "Account {id} is closed.", id="six-digits"),
+        pytest.param("Buy 12345 shares.", "Buy 12345 shares.", id="five-digits-kept"),
+        pytest.param(
+            "Account 1234-5678-9012 is closed.", "Account {id} is closed.", id="dashed-groups"
+        ),
+        pytest.param("Call 555 123 4567 now.", "Call {id} now.", id="spaced-groups"),
+        pytest.param("Lots 12 34 5 left.", "Lots 12 34 5 left.", id="five-grouped-digits-kept"),
+        pytest.param(
+            "Write to jane.doe@example.com.", "Write to {id}", id="email-with-its-punctuation"
+        ),
+        pytest.param("Ref 123 456@example.com.", "Ref 123 {id}", id="email-after-digits"),
+        pytest.param(
+            "Key abcdefghijklmnopqrstuvwxyzABCDEFGH refused for Jane.",
+            "Key abcdefghijklmnopqrstuvwxyzABCDEFGH refused for Jane.",
+            id="letters-only-kept",
+        ),
         pytest.param(
             "You can sell 10 shares of AAPL at $1,000.50 by 12345.",
             "You can sell 10 shares of AAPL at $1,000.50 by 12345.",
@@ -220,6 +236,15 @@ def test_a_reason_is_masked_before_it_is_cut():
 
     assert ACCOUNT_NUMBER not in message
     assert message.endswith(f"{'x' * 115 + ' {id}'!r}")
+
+
+@pytest.mark.parametrize("start", [117, 118, 119])
+def test_a_cut_leaves_out_a_placeholder_it_would_split(start: int):
+    words = "x" * (start - 1) + " " + ACCOUNT_NUMBER + " and more"
+
+    assert refused({"detail": words}).endswith(
+        f", saying {'x' * (start - 1) + '…'!r} (cut short; body holds the whole text)"
+    )
 
 
 def test_a_reason_comes_before_a_refusals_own_detail():

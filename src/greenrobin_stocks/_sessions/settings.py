@@ -139,7 +139,8 @@ def check_keep_alive_age(value: object) -> float | None:
         TypeError: ``value`` is neither ``None`` nor an ``int`` or ``float`` (a ``bool``
             counts as neither); the message names the setting and the type.
         ValueError: ``value`` is zero, negative, NaN or infinite, or an ``int`` too large for
-            a ``float``; the message names the setting and the value.
+            a ``float``; the message names the setting and, except for an ``int`` too large for
+            a ``float``, the value.
     """
     if value is None:
         return None

@@ -314,7 +314,7 @@ def test_an_unreadable_success_reply_carries_the_id_then_its_outcome_then_the_re
 
     assert type(raised.value) is UnexpectedResponseError
     assert raised.value.ref_id == REF_ID
-    assert str(raised.value).endswith(f"{reason}; {ID_OUTCOME}; {ANSWER_CLAUSE}")
+    assert str(raised.value).endswith(f"{reason}; {ANSWER_CLAUSE}; {ID_OUTCOME}")
     assert notes(raised.value) == []
     assert len(posted_bodies(http)) == 1
 

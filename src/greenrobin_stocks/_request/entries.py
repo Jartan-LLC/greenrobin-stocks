@@ -139,7 +139,7 @@ def unreadable_reply(
 
     Returns:
         An ``UnexpectedResponseError`` whose detail is ``the reply can't be read as <record>
-        (<reason>); <outcome>``.
+        (<reason>)``, then with ``outcome`` the report clause and ``<outcome>``.
     """
     detail = f"the reply can't be read as {record} ({reason})"
     return UnexpectedResponseError(
@@ -147,7 +147,7 @@ def unreadable_reply(
         url=url,
         status=answer.status,
         body=answer.value,
-        detail=detail if outcome is None else f"{detail}; {outcome}",
+        detail=detail if outcome is None else f"{detail}; {REPORT_ANSWER}; {outcome}",
     )
 
 
@@ -191,7 +191,7 @@ def reply_record(  # noqa: PLR0913 -- the reply, how to read it, and the error's
     try:
         built = builder(answer.value)
     except UnreadableFieldError as error:
-        # The unexpected answer ends with the same report clause, so it is said once.
+        # The unexpected answer holds the same report clause, so it is said once.
         reason = str(error).removesuffix(f"; {REPORT_ANSWER}")
         raise unreadable_reply(
             answer, url=url, record=record, reason=reason, outcome=outcome
