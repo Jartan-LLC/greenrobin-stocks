@@ -416,7 +416,8 @@ class SyncMethods(SyncCore):
                 Robinhood's hosts; or a lot is of another account than the one read, or names
                 none.
             RequestFailedError: A request failed.
-            RequestRefusedError: The order's lots weren't chosen (a 400).
+            RequestRefusedError: Robinhood refused the read with status 400: the order's lots
+                weren't chosen.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_order_lots(self._state, order_id, account_number, "selected"))
@@ -452,7 +453,8 @@ class SyncMethods(SyncCore):
                 Robinhood's hosts; or a lot is of another account than the one read, or names
                 none.
             RequestFailedError: A request failed.
-            RequestRefusedError: The order's lots weren't chosen (a 400).
+            RequestRefusedError: Robinhood refused the read with status 400: the order's lots
+                weren't chosen.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_order_lots(self._state, order_id, account_number, "closed"))
@@ -532,7 +534,8 @@ class AsyncMethods(AsyncCore):
                 Robinhood's hosts; or a lot is of another account than the one read, or names
                 none.
             RequestFailedError: A request failed.
-            RequestRefusedError: The order's lots weren't chosen (a 400).
+            RequestRefusedError: Robinhood refused the read with status 400: the order's lots
+                weren't chosen.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_order_lots(self._state, order_id, account_number, "selected"))
@@ -568,7 +571,8 @@ class AsyncMethods(AsyncCore):
                 Robinhood's hosts; or a lot is of another account than the one read, or names
                 none.
             RequestFailedError: A request failed.
-            RequestRefusedError: The order's lots weren't chosen (a 400).
+            RequestRefusedError: Robinhood refused the read with status 400: the order's lots
+                weren't chosen.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_order_lots(self._state, order_id, account_number, "closed"))
