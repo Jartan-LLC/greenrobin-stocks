@@ -55,7 +55,7 @@ from tests.futures.support import (
     watch_logs,
 )
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
-from tests.support import REMOVED
+from tests.support import REMOVED, order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -291,31 +291,25 @@ def test_a_cancel_answered_401_twice_raises_after_two_posts(client: Client, http
 # An order id that can't name one order is refused before any request
 
 
-def not_an_id(order_id: str) -> str:
-    """The exact pattern of the refusal of a str that can't be an order id."""
-    shown = f"order_id must be one or more ASCII letters, digits or '-', not {order_id!r}"
-    return f"^{re.escape(shown)}$"
-
-
 @pytest.mark.parametrize(
     ("order_id", "error", "message"),
     [
-        (None, TypeError, r"^order_id must be a str, not NoneType$"),
-        (7, TypeError, r"^order_id must be a str, not int$"),
-        ("", ValueError, not_an_id("")),
-        ("  \t ", ValueError, not_an_id("  \t ")),
-        ("a/b", ValueError, not_an_id("a/b")),
-        ("a?b", ValueError, not_an_id("a?b")),
-        ("a#b", ValueError, not_an_id("a#b")),
-        ("a,b", ValueError, not_an_id("a,b")),
-        (".", ValueError, not_an_id(".")),
-        (" .. ", ValueError, not_an_id(" .. ")),
-        ("%2e%2e", ValueError, not_an_id("%2e%2e")),
-        ("a\\b", ValueError, not_an_id("a\\b")),
-        ("a\nb", ValueError, not_an_id("a\nb")),
-        ("a\tb", ValueError, not_an_id("a\tb")),
-        ("a b", ValueError, not_an_id("a b")),
-        ("a\0b", ValueError, not_an_id("a\0b")),
+        (None, TypeError, "order_id must be a str, not NoneType"),
+        (7, TypeError, "order_id must be a str, not int"),
+        ("", ValueError, order_id_refusal("")),
+        ("  \t ", ValueError, order_id_refusal("  \t ")),
+        ("a/b", ValueError, order_id_refusal("a/b")),
+        ("a?b", ValueError, order_id_refusal("a?b")),
+        ("a#b", ValueError, order_id_refusal("a#b")),
+        ("a,b", ValueError, order_id_refusal("a,b")),
+        (".", ValueError, order_id_refusal(".")),
+        (" .. ", ValueError, order_id_refusal(" .. ")),
+        ("%2e%2e", ValueError, order_id_refusal("%2e%2e")),
+        ("a\\b", ValueError, order_id_refusal("a\\b")),
+        ("a\nb", ValueError, order_id_refusal("a\nb")),
+        ("a\tb", ValueError, order_id_refusal("a\tb")),
+        ("a b", ValueError, order_id_refusal("a b")),
+        ("a\0b", ValueError, order_id_refusal("a\0b")),
     ],
     ids=[
         "none",
@@ -339,9 +333,10 @@ def not_an_id(order_id: str) -> str:
 def test_a_bad_order_id_is_refused_before_any_request(
     client: Client, http: HttpMock, order_id: Any, error: type[Exception], message: str
 ):
-    with pytest.raises(error, match=message):
+    with pytest.raises(error) as raised:
         client.cancel_futures_order(order_id)
 
+    assert str(raised.value) == message
     assert http.calls == []
 
 

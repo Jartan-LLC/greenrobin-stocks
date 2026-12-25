@@ -21,20 +21,19 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks._orders import increments
 from greenrobin_stocks._orders.increments import (
+    by_dollar_quantity,
     exact_context,
     finite_exponent,
     is_multiple,
     places,
     sized_context,
 )
+from tests.support import BUG_CLAUSE
 
 pytestmark = pytest.mark.unit
 
 # Ends every refusal here: order code passes only checked operands, so one is a library bug.
-BUG = re.escape(
-    "; this is a bug in greenrobin-stocks: report it at "
-    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-)
+BUG = re.escape(f"; {BUG_CLAUSE}")
 
 PACKAGE = Path(greenrobin_stocks.__file__).parent
 
@@ -120,6 +119,26 @@ def test_exact_context_sets_every_field_and_reads_none_from_the_defaults(
 def test_sized_context_refuses_a_non_finite_operand() -> None:
     with pytest.raises(ValueError, match=rf"^value must be finite, not Infinity{BUG}$"):
         sized_context(Decimal(1), Decimal("Infinity"))
+
+
+def test_by_dollar_quantity_reports_a_failed_bound_check_as_a_bug(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Checked operands never fail the bound check, so the test shadows the module's divmod: a
+    # quotient of 19 in place of 20 sizes 1.9, worth 0.95 at 0.5, below the amount of 1.
+    def one_short(*_: Decimal) -> tuple[Decimal, Decimal]:
+        return Decimal(19), Decimal(0)
+
+    monkeypatch.setattr(increments, "divmod", one_short, raising=False)
+
+    with pytest.raises(
+        ArithmeticError,
+        match=(
+            "^the by-dollar quantity isn't the smallest multiple of the step worth at least the "
+            f"amount{BUG}$"
+        ),
+    ):
+        by_dollar_quantity(Decimal(1), Decimal("0.5"), Decimal("0.1"))
 
 
 def test_sized_context_traps_every_inexact_or_impossible_step() -> None:

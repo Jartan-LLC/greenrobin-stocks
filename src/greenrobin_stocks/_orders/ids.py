@@ -91,10 +91,11 @@ def check_ref_id(value: object) -> str:
 
     >>> check_ref_id("1b4e28ba-2fa1-41d2-883f-0016d3cca427")
     '1b4e28ba-2fa1-41d2-883f-0016d3cca427'
-    >>> check_ref_id("1B4E28BA-2FA1-41D2-883F-0016D3CCA427")  # doctest: +ELLIPSIS
+    >>> check_ref_id("1B4E28BA-2FA1-41D2-883F-0016D3CCA427")  # doctest: +NORMALIZE_WHITESPACE
     Traceback (most recent call last):
     ...
-    ValueError: ref_id must be a UUID in lower case with hyphens, ..., not '1B4E28BA-2FA1-...'
+    ValueError: ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it,
+    not '1B4E28BA-2FA1-41D2-883F-0016D3CCA427'
     """
     if value is None:
         return str(uuid.uuid4())

@@ -6,6 +6,7 @@ The fake area's cancels yield no effect, so a run is driven by one ``next``: it 
 
 import asyncio
 import inspect
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, TypeVar, cast
@@ -30,10 +31,13 @@ from greenrobin_stocks._request import (
     RequestRefusedError,
     UnexpectedResponseError,
 )
+from tests.support import BUG_CLAUSE
 
 pytestmark = pytest.mark.unit
 
 _T = TypeVar("_T")
+
+BUG = re.escape(BUG_CLAUSE)
 
 URL = "https://api.robinhood.com/orders/"
 STATE = cast("ClientState", object())
@@ -468,7 +472,7 @@ def test_the_note_counts_the_cancel_it_stopped_during_in_none(
 
 
 def test_the_progress_has_no_note_before_its_run_starts() -> None:
-    with pytest.raises(RuntimeError, match="hasn't started"):
+    with pytest.raises(RuntimeError, match=f"^the cancel-all run hasn't started; {BUG}$"):
         CancelAllProgress().note()
 
 

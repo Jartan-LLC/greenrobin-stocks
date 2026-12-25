@@ -6,6 +6,9 @@
 - The lettered-account set: synthetic account numbers holding letters, as some Robinhood
   accounts are numbered. Fixture files and expected requests hold these values, so they stay.
 - ``documentation_url``: the published guide's base URL, read when a test runs, not at import.
+- ``BUG_CLAUSE``: the clause ending a message only a bug in the library can raise.
+- ``order_id_refusal`` and ``ref_id_refusal``: the exact message refusing an order id or a
+  ``ref_id``.
 """
 
 import importlib.metadata
@@ -22,6 +25,12 @@ LETTERED_LOWER = "5qr00002"
 LETTERED_QR1 = "5QR00001"
 LETTERED_QR9 = "5QR90001"
 LETTERED_RX = "5RX00001"
+
+# Written out rather than read from the package's constant, so a wrong URL there fails the pins.
+BUG_CLAUSE = (
+    "this is a bug in greenrobin-stocks: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
 
 
 def edited(payload: dict[str, Any], /, **fields: object) -> dict[str, Any]:
@@ -50,3 +59,18 @@ def documentation_url() -> str:
         entry.split(", ", 1)
         for entry in importlib.metadata.metadata("greenrobin-stocks").get_all("Project-URL", [])
     )["Documentation"]
+
+
+def order_id_refusal(order_id: str) -> str:
+    """Return the exact message refusing a ``str`` that can't be an order id."""
+    return f"order_id must be one or more ASCII letters, digits or '-', not {order_id!r}"
+
+
+def ref_id_refusal(value: object) -> str:
+    """Return the exact message refusing a ``ref_id``: its type for a non-str, else its value."""
+    if isinstance(value, str):
+        return (
+            "ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it, "
+            f"not {value!r}"
+        )
+    return f"ref_id must be a str or None, not {type(value).__name__}"

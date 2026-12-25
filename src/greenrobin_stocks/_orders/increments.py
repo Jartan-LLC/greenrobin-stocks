@@ -164,8 +164,8 @@ def by_dollar_quantity(amount: Decimal, reference: Decimal, step: Decimal) -> De
         quantity = (quotient + (1 if remainder else 0)) * step
         if not (quantity * reference >= amount > (quantity - step) * reference):
             msg = (
-                "the by-dollar quantity isn't the fewest steps worth at least the amount; "
-                f"{REPORT_BUG}"
+                "the by-dollar quantity isn't the smallest multiple of the step worth at least "
+                f"the amount; {REPORT_BUG}"
             )
             raise ArithmeticError(msg)
         return quantity

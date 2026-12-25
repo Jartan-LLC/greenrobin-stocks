@@ -39,6 +39,7 @@ from tests.conftest import HttpMock
 from tests.option_orders.placement import support as placement
 from tests.option_orders.spreads import support as spreads
 from tests.request.support import RecordingHook, renew
+from tests.support import ref_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -181,16 +182,6 @@ def test_each_option_order_method_takes_ref_id_last_and_keyword_only(cls: type, 
 # A refused ref_id raises before any request, with the check's exact message
 
 
-def refusal(value: object) -> str:
-    """The exact message for a refused ref_id: its type for a non-str, the value for a str."""
-    if isinstance(value, str):
-        return (
-            "ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it, "
-            f"not {value!r}"
-        )
-    return f"ref_id must be a str or None, not {type(value).__name__}"
-
-
 @pytest.mark.parametrize(("value", "error"), REFUSED)
 @pytest.mark.parametrize("name", METHODS)
 def test_a_refused_ref_id_raises_naming_it_with_no_request(
@@ -203,7 +194,7 @@ def test_a_refused_ref_id_raises_naming_it_with_no_request(
         call(client, name, ref_id=value)
 
     assert type(raised.value) is error
-    assert str(raised.value) == refusal(value)
+    assert str(raised.value) == ref_id_refusal(value)
     assert http.calls == []
 
 

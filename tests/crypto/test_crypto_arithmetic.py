@@ -17,10 +17,11 @@ from greenrobin_stocks._crypto import arithmetic
 from greenrobin_stocks._crypto.arithmetic import is_multiple, shortest
 from greenrobin_stocks._orders import increments
 from greenrobin_stocks._orders.increments import by_dollar_quantity, round_down, round_up
+from tests.support import BUG_CLAUSE
 
 pytestmark = pytest.mark.unit
 
-BUG = re.escape(increments.REPORT_BUG)
+BUG = re.escape(BUG_CLAUSE)
 
 # Each grid value, step and amount is a nonnegative or positive Decimal string; the grid
 # mixes sub-$1 values, values with as many places as Robinhood writes its increments,
@@ -293,7 +294,7 @@ ARGUMENTS = [
 @pytest.mark.parametrize(("function", "name"), ARGUMENTS)
 @pytest.mark.parametrize("text", NON_FINITE)
 def test_non_finite_operand_refused(function: str, name: str, text: str) -> None:
-    with pytest.raises(ValueError, match=rf"^{name} must be finite"):
+    with pytest.raises(ValueError, match=rf"^{name} must be finite, not {text}; {BUG}$"):
         _call(function, name, Decimal(text))
 
 
