@@ -14,6 +14,14 @@ Say what they must do to upgrade, if anything.
 Put a breaking change first under its heading, starting with "Breaking:".
 -->
 
+### Changed
+
+- The README lists what the library can do, area by area, and its quick start is a short program
+  that logs in, prints a stock's latest price and lists your holdings, placing no order.
+- The API reference's entries for `find_stock_orders`, `get_all_stock_orders`,
+  `get_stock_order_info`, `StockOrder` and `StockOrderFilters` are shorter and keep what a caller
+  acts on. `StockOrderFilters` lists each keyword `find_stock_orders` takes, with its meaning.
+
 ## [4.0.0] - 2026-12-24
 
 First release on PyPI, forked from robin_stocks 3.4.0; versions 3.4.1-3.4.16 were private
