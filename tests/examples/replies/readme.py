@@ -1,12 +1,13 @@
 """Replies for ``README.md``'s quick look, and the first program the getting-started page runs.
 
-The quick look logs in, with the runner answering the password prompt, reads one latest price and builds the default account's
-holdings, so it is answered by the token POST, the quote read, then the account listing and the
-holdings reads. The first program, whose two blocks on the getting-started page take
-``answer_first_program`` from here, logs in, reads one latest price and places one limit buy, so
-it is answered by the token POST, the quote read, then the order's account listing, instrument
-and quote reads and the order POST. Every value is made up, taken from the suite's synthetic
-token answer and the holdings and stock placement tests' scrubbed fixtures.
+The quick look logs in, with the runner answering the password prompt, reads one latest price
+and builds the default account's holdings, so it is answered by the token POST, the quote read,
+then the account listing and the holdings reads. The first program, whose two blocks on the
+getting-started page take ``answer_first_program`` from here, logs in, reads one latest price
+and places one limit buy, so it is answered by the token POST, the quote read, then the order's
+account listing, instrument and quote reads and the order POST. Every value is made up, taken
+from the suite's synthetic token answer and the holdings and stock placement tests' scrubbed
+fixtures.
 """
 
 from collections.abc import Mapping
