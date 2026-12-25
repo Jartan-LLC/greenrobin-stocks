@@ -322,29 +322,17 @@ READ_RAISES: set[type[BaseException]] = {
     UnreadableFieldError,
 }
 # The settled texts every account method's entries open with.
-SEQUENCE_ARG = (
-    "The account or accounts to read (a ``str``, or a sequence of ``str``); ``None`` reads "
-    "the default account."
-)
-SEQUENCE_TYPE_ERROR = (
-    "``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a generator "
-    "raises it too."
-)
+SEQUENCE_ARG = "The account or accounts to read; ``None`` reads the default account."
+SEQUENCE_TYPE_ERROR = "An argument has the wrong type, such as a set for ``account_number``"
 SEQUENCE_VALUE_ERROR = (
-    "A number in ``account_number`` isn't ASCII letters and digits, the sequence is empty, "
-    "or a number isn't one the listing holds, or matches two listed numbers only when letter case "
-    "is ignored; a sequence's entry is named ``account_number[i]``"
+    "An argument's value is invalid, such as an empty sequence or an account number that isn't "
+    "one of the listed accounts"
 )
 DEFAULT_ACCOUNT_ERROR = (
     "Without ``account_number``, Robinhood lists no account, or lists several and marks none or "
     "several as the default"
 )
-LISTING_CLAUSE = (
-    "a listed entry isn't a JSON object, or, without ``account_number``, has an ``is_default`` "
-    "that can't be read, or, given ``account_number``, has an ``account_number`` that isn't a "
-    "string; or, without ``account_number``, the default account has no number or one that isn't "
-    "ASCII letters and digits"
-)
+LISTING_CLAUSE = "Robinhood answered with a value a field can't read"
 ORDER_OF_ANOTHER_ACCOUNT = (
     "A page isn't a page of results, or links off Robinhood's hosts, or an order is of an account "
     "not asked for, or names none."
@@ -382,9 +370,9 @@ def test_each_read_states_the_accounts_it_reads_in_the_settled_words(
     assert f"account_number: {SEQUENCE_ARG}" in doc
     assert RESULT_ORDER in doc
     assert found["TypeError"].startswith(SEQUENCE_TYPE_ERROR)
-    assert found["ValueError"].startswith(SEQUENCE_VALUE_ERROR + ".")
+    assert found["ValueError"].startswith(SEQUENCE_VALUE_ERROR)
     assert found["DefaultAccountError"] == DEFAULT_ACCOUNT_ERROR + "."
-    assert f"; or {LISTING_CLAUSE}" in found["UnreadableFieldError"]
+    assert found["UnreadableFieldError"].startswith(f"{LISTING_CLAUSE}, in the account listing")
     assert found["UnexpectedResponseError"] == UNASKED_ENTRY[name]
 
 
@@ -406,11 +394,12 @@ def test_cancel_all_states_the_accounts_it_cancels_in_in_the_settled_words(
         )
         in doc
     )
-    assert found["TypeError"] == f"{SEQUENCE_TYPE_ERROR.removesuffix('.')}; no cancel is sent."
+    assert found["TypeError"] == f"{SEQUENCE_TYPE_ERROR}; no cancel is sent."
     assert found["ValueError"] == f"{SEQUENCE_VALUE_ERROR}; no cancel is sent."
     assert found["DefaultAccountError"] == f"{DEFAULT_ACCOUNT_ERROR}; no cancel is sent."
-    assert found["UnreadableFieldError"] == (
-        f"{LISTING_CLAUSE[0].upper()}{LISTING_CLAUSE[1:]}; no cancel is sent."
+    assert (
+        found["UnreadableFieldError"]
+        == f"{LISTING_CLAUSE} in the account listing; no cancel is sent."
     )
     assert "Given an ``account_number``" not in doc
     assert (

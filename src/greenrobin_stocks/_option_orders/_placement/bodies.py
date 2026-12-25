@@ -1,12 +1,8 @@
 """The option-order request body: one builder for single-leg orders and spreads.
 
-The body holds the account URL, the direction, the time in force, the legs, the order type
-and trigger, the prices given, the quantity, both override flags set to ``false`` and the
-``ref_id`` the method resolved before any request; the builder draws none. Every number the
-caller gave is written by ``plain_decimal`` from its checked value, as the caller wrote it, and
-never rounded; ``ratio_quantity`` is a JSON integer. The builder checks nothing: the caller of
-it has already checked every value, and chosen ``order_type``, ``trigger`` and the prices to
-match.
+Every number the caller gave is written by ``plain_decimal`` from its checked value, as the caller
+wrote it, and never rounded. The builder checks nothing: its caller has already checked every
+value, and chosen ``order_type``, ``trigger`` and the prices to match.
 """
 
 from collections.abc import Sequence
@@ -56,8 +52,8 @@ def build_order_body(  # noqa: PLR0913 -- one argument per order body field
         direction: ``"credit"`` or ``"debit"``.
         time_in_force: The checked time in force.
         legs: The legs, in the order they are sent.
-        order_type: ``"limit"`` or ``"market"``.
-        trigger: ``"immediate"``, or ``"stop"`` for a stop-limit order.
+        order_type: The order's type.
+        trigger: ``"stop"`` for a stop-limit order, else ``"immediate"``.
         quantity: The checked number of contracts, or of spreads for a spread.
         price: The limit price; ``None`` leaves the field out, as for a market order.
         stop_price: The stop price; ``None`` leaves the field out.

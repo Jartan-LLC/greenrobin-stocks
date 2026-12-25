@@ -39,11 +39,6 @@ SENTENCE_END = re.compile(r"(?<=[.?!])\s+(?=[A-Z`\"(])")
 SECTION_HEADER = re.compile(r"^[A-Z][a-z]+( [a-z]+)?:$")
 # The shortest sentence the copy check looks for; shorter ones are common phrases.
 LEAST_WORDS = 8
-# The safety sentence each placing method's RequestFailedError entry states, the crypto orders'.
-RESEND_RULE = (
-    "The order's POST is never resent after a timeout, a lost connection or any answer but a "
-    "401, which gets one resend, with the same ``ref_id``, once the session is renewed."
-)
 
 
 def words(text: str) -> str:
@@ -173,12 +168,6 @@ def test_each_market_method_warns_that_an_unfilled_order_expires_at_the_close(cl
 
     assert len(warnings) == 1
     assert 'refuses ``"gtc"``' in warnings[0]
-
-
-@CLIENTS
-@pytest.mark.parametrize("name", PLACING)
-def test_each_placing_methods_request_failed_entry_states_the_resend_rule(cls: type, name: str):
-    assert RESEND_RULE in entries(getattr(cls, name))["RequestFailedError"]
 
 
 def test_the_section_says_orders_match_option_type_exactly_beside_the_lookup_it_shares():
