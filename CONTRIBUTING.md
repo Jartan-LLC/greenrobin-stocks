@@ -88,13 +88,13 @@ from mocked Robinhood endpoints.
     type. A `**` argument typed with `Unpack` names its `TypedDict`.
   - `Returns:` or `Yields:` says what comes back, the empty case included. A property has none:
     its summary says what it is.
-  - `Raises:` names every exception class the call raises, one line each saying when. The input
-    checks take one `TypeError` line and one `ValueError` line, naming the cases a caller would
-    hit.
+  - `Raises:` names every exception class the call raises, one line each saying when. A call's
+    argument checks take one `TypeError` line and one `ValueError` line, naming the cases a
+    caller would hit.
   - `Attributes:` lists every field with its meaning and any rule its type can't show, never the
     type, which the API reference prints beside it. A `TypedDict` whose keys are a model's
-    fields repeats the model's entry for each, rather than pointing to it, plus only the key's
-    own rule. A model also names the keys it leaves only in `.raw`.
+    fields repeats the model's entry for each, rather than pointing to it, so its page reads on
+    its own, plus only the key's own rule. A model also names the keys it leaves only in `.raw`.
   - Each `AsyncClient` method's docstring equals its `Client` twin's, apart from what
     `tests/client/test_docstring_twins.py` allows to differ.
   - A module docstring says in a line or two what the module holds.
