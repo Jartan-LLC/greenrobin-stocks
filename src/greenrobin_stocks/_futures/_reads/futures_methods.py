@@ -91,7 +91,7 @@ class SyncMethods(SyncCore):
         contract_ids: str | Iterable[str] | None = None,
         product_ids: str | Iterable[str] | None = None,
     ) -> list[FuturesContract]:
-        """List the futures contracts with the contract ids, or the product ids, given.
+        """List the futures contracts by contract ids or by product ids.
 
         Give exactly one of the two: one that isn't ``None`` counts as given, even when it holds no
         id. The ids go in one request per page, and every page is read.
@@ -353,7 +353,7 @@ class AsyncMethods(AsyncCore):
         contract_ids: str | Iterable[str] | None = None,
         product_ids: str | Iterable[str] | None = None,
     ) -> list[FuturesContract]:
-        """List the futures contracts with the contract ids, or the product ids, given.
+        """List the futures contracts by contract ids or by product ids.
 
         Give exactly one of the two: one that isn't ``None`` counts as given, even when it holds no
         id. The ids go in one request per page, and every page is read.

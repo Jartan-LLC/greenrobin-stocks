@@ -79,7 +79,7 @@ def checked_contract_id(contract_id: object, argument: str = "contract_id") -> s
 
 
 def checked_contract_ids(contract_ids: object, argument: str = "contract_ids") -> list[str]:
-    """Return the distinct ids asked, each as ``checked_contract_id`` sends it, in the order asked.
+    """Return the distinct ids asked, each as ``checked_contract_id`` sends it, in first-asked order.
 
     A ``str`` is one id; any other iterable is read once.
 
