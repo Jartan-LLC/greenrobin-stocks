@@ -14,15 +14,15 @@ from greenrobin_stocks._models.base import build
 from tests.banking.support import assert_refused_quietly, watch_logs
 from tests.banking.transfers.support import (
     NOT_POSITIVE,
-    PLACES_MESSAGE,
     RELATIONSHIP_ID,
-    RELATIONSHIP_MESSAGE,
     RELATIONSHIP_URL,
     TOO_PRECISE,
     TRANSFER_NAMES,
-    ZERO_MESSAGE,
+    places_message,
     relationship,
+    relationship_message,
     transfer,
+    zero_message,
 )
 from tests.conftest import API, HttpMock
 
@@ -59,8 +59,8 @@ def test_a_relationship_that_is_not_a_linked_accounts_url_is_refused(
     with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
         transfer(client, name, value, "100")
 
-    assert str(raised.value) == RELATIONSHIP_MESSAGE
-    assert raised.value.args == (RELATIONSHIP_MESSAGE,)
+    assert str(raised.value) == relationship_message(value)
+    assert raised.value.args == (relationship_message(value),)
     assert_refused_quietly(raised.value, http, caplog)
 
 
@@ -135,7 +135,7 @@ def test_an_amount_not_greater_than_zero_is_refused(
     with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
         transfer(client, name, RELATIONSHIP_URL, amount)
 
-    assert raised.value.args == (ZERO_MESSAGE,)
+    assert raised.value.args == (zero_message(amount),)
     assert_refused_quietly(raised.value, http, caplog)
 
 
@@ -149,7 +149,7 @@ def test_an_amount_with_more_than_two_places_is_refused_not_rounded(
     with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
         transfer(client, name, RELATIONSHIP_URL, amount)
 
-    assert raised.value.args == (PLACES_MESSAGE,)
+    assert raised.value.args == (places_message(amount),)
     assert_refused_quietly(raised.value, http, caplog)
 
 
@@ -160,7 +160,7 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context(
 ):
     caller = decimal.Context(prec=3, rounding=decimal.ROUND_UP, traps=[decimal.Inexact])
     caller.traps[decimal.InvalidOperation] = False
-    expected = (PLACES_MESSAGE,) if amount in TOO_PRECISE else (ZERO_MESSAGE,)
+    expected = (places_message(amount),) if amount in TOO_PRECISE else (zero_message(amount),)
 
     with (
         decimal.localcontext(caller),

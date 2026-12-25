@@ -112,8 +112,8 @@ REFUSED_SEQUENCES = [
     pytest.param(lambda: (FIRST, "a/b"), ValueError, "account_number[1] must be ", id="bad-entry"),
 ]
 NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/tax_lots/open/{id}/{id}/: a lot is of an "
-    "account not asked for, or names none"
+    "Unexpected answer: GET https://api.robinhood.com/tax_lots/open/{id}/{id}/: a lot names no "
+    "account, or an account not asked for"
 )
 ORDER_READS = [
     pytest.param(("get_selected_tax_lots", "selected"), id="selected"),

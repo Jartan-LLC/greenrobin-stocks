@@ -77,9 +77,9 @@ UNREADABLE = [
 
 def message(listed: int, count: int) -> str:
     if listed == 0:
-        return "No default account: Robinhood lists no account for this login"
+        return "no default account: Robinhood lists no account for this login"
     return (
-        f"No single default account: Robinhood listed {listed} account(s) and marked {count} "
+        f"no single default account: Robinhood listed {listed} account(s) and marked {count} "
         "as the default; pass account_number to choose one"
     )
 

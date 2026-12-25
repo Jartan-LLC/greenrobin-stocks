@@ -837,8 +837,8 @@ def test_an_open_order_outside_the_account_given_refuses_the_run_before_any_canc
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", ORDERS_URL, None, second)
     assert str(error) == (
-        f"Unexpected answer: GET {ORDERS_URL}: an open order is of an account not asked for,"
-        " or names none; no order was cancelled"
+        f"Unexpected answer: GET {ORDERS_URL}: an open order names no account, or an account"
+        " not asked for; no order was cancelled"
     )
     assert requests(http) == [LISTING_READ, full_read(query)]
 

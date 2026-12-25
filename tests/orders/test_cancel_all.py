@@ -251,7 +251,7 @@ def test_an_open_order_of_an_account_not_asked_for_refuses_the_run_before_any_ca
     assert raised.value.body == stray
     assert raised.value.url == URL
     assert str(raised.value).endswith(
-        "an open order is of an account not asked for, or names none; no order was cancelled"
+        "an open order names no account, or an account not asked for; no order was cancelled"
     )
     assert ACCOUNT not in str(raised.value)
 

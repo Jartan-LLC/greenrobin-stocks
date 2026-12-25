@@ -28,13 +28,13 @@ from greenrobin_stocks import (
 from greenrobin_stocks._request import install_session_hook
 from tests.banking.support import assert_refused_quietly, watch_logs
 from tests.banking.transfers.support import (
-    BANK_ID_MESSAGE,
     RELATIONSHIP_ID,
     RELATIONSHIP_URL,
     SENT_FAILURES,
     UNNOTED_FAILURES,
     assert_no_banking_record,
     assert_not_sent_again,
+    bank_id_message,
     cancel_once_sent,
     notes,
     only_call,
@@ -203,8 +203,8 @@ def test_a_bank_id_of_anything_but_letters_digits_and_hyphens_is_refused(
     with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
         unlink(client, bank_id)
 
-    assert str(raised.value) == BANK_ID_MESSAGE
-    assert raised.value.args == (BANK_ID_MESSAGE,)
+    assert str(raised.value) == bank_id_message(bank_id)
+    assert raised.value.args == (bank_id_message(bank_id),)
     assert_refused_quietly(raised.value, http, caplog)
 
 

@@ -239,7 +239,7 @@ def test_a_number_naming_no_account_raises_before_any_request(
 ):
     with pytest.raises(
         ValueError,
-        match=r"^account_number must be a non-empty string of ASCII letters and digits only$",
+        match=r"^account_number must be one or more ASCII letters and digits$",
     ):
         client.get_documents(account_number=number)
 
@@ -253,7 +253,7 @@ def test_a_number_naming_no_account_raises_before_any_request(
             {ACCOUNT_A},
             TypeError,
             r"^account_number must be a string of ASCII letters and digits, or a sequence "
-            r"of them$",
+            r"of them, not set$",
             id="set",
         ),
         pytest.param(
@@ -265,7 +265,7 @@ def test_a_number_naming_no_account_raises_before_any_request(
         pytest.param(
             [ACCOUNT_A, "12-34"],
             ValueError,
-            r"^account_number\[1\] must be a non-empty string of ASCII letters and digits only$",
+            r"^account_number\[1\] must be one or more ASCII letters and digits$",
             id="malformed-entry",
         ),
     ],
@@ -459,15 +459,17 @@ def test_a_record_whose_account_cant_be_read_raises(
         client.get_documents(**options)
 
 
-@pytest.mark.parametrize("number", [123456789, b"123456789"], ids=["int", "bytes"])
+@pytest.mark.parametrize(
+    ("number", "type_name"), [(123456789, "int"), (b"123456789", "bytes")], ids=["int", "bytes"]
+)
 def test_a_number_that_is_not_a_string_raises_before_any_request(
-    client: Client, http: HttpMock, number: object
+    client: Client, http: HttpMock, number: object, type_name: str
 ):
     with pytest.raises(
         TypeError,
         match=(
             r"^account_number must be a string of ASCII letters and digits, or a sequence "
-            r"of them$"
+            rf"of them, not {type_name}$"
         ),
     ):
         client.get_documents(account_number=number)  # pyright: ignore[reportArgumentType]

@@ -34,20 +34,20 @@ from tests.banking.transfers.listing import (
 from tests.banking.transfers.support import (
     ACCEPTED,
     NOT_POSITIVE,
-    PLACES_MESSAGE,
     RELATIONSHIP_URL,
     SENT_FAILURES,
     TOO_PRECISE,
     TRANSFER_NAMES,
     TRANSFERS_URL,
     UNNOTED_FAILURES,
-    ZERO_MESSAGE,
     assert_no_banking_record,
     assert_not_sent_again,
     form,
     made_note,
+    places_message,
     sent_ref_id,
     transfer_reply,
+    zero_message,
 )
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
@@ -85,8 +85,8 @@ def test_an_accepted_amount_is_sent_as_its_plain_string_after_the_listing(
         (True, TypeError, r"^amount "),
         ("abc", ValueError, r"^amount must be a finite decimal number"),
         ("NaN", ValueError, r"^amount must be a finite decimal number"),
-        *((a, ValueError, f"^{re.escape(ZERO_MESSAGE)}$") for a in NOT_POSITIVE),
-        *((a, ValueError, f"^{re.escape(PLACES_MESSAGE)}$") for a in TOO_PRECISE),
+        *((a, ValueError, f"^{re.escape(zero_message(a))}$") for a in NOT_POSITIVE),
+        *((a, ValueError, f"^{re.escape(places_message(a))}$") for a in TOO_PRECISE),
     ],
     ids=repr,
 )
@@ -114,7 +114,7 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context_with_an_
 ):
     caller = decimal.Context(prec=3, rounding=decimal.ROUND_UP, traps=[decimal.Inexact])
     caller.traps[decimal.InvalidOperation] = False
-    expected = (PLACES_MESSAGE,) if amount in TOO_PRECISE else (ZERO_MESSAGE,)
+    expected = (places_message(amount),) if amount in TOO_PRECISE else (zero_message(amount),)
 
     with (
         decimal.localcontext(caller),

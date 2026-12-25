@@ -181,8 +181,8 @@ def test_a_second_request_answered_with_the_first_ones_orders_raises_and_never_r
 
     assert raised.value.body == first
     assert str(raised.value) == (
-        f"Unexpected answer: GET {ORDERS_URL}: an order is of an account not asked for,"
-        " or names none"
+        f"Unexpected answer: GET {ORDERS_URL}: an order names no account, or an account"
+        " not asked for"
     )
     assert requests(http) == [
         LISTING_REQUEST,
@@ -205,13 +205,15 @@ REFUSED_FORMS: list[Any] = [
     pytest.param(
         {A},
         TypeError,
-        "account_number must be a string of ASCII letters and digits, or a sequence of them",
+        "account_number must be a string of ASCII letters and digits, or a sequence of them, "
+        "not set",
         id="set",
     ),
     pytest.param(
         (number for number in [A]),
         TypeError,
-        "account_number must be a string of ASCII letters and digits, or a sequence of them",
+        "account_number must be a string of ASCII letters and digits, or a sequence of them, "
+        "not generator",
         id="generator",
     ),
     pytest.param(
@@ -223,7 +225,7 @@ REFUSED_FORMS: list[Any] = [
     pytest.param(
         [A, "9-1"],
         ValueError,
-        "account_number[1] must be a non-empty string of ASCII letters and digits only",
+        "account_number[1] must be one or more ASCII letters and digits",
         id="malformed-entry",
     ),
 ]
@@ -335,7 +337,7 @@ def test_an_order_of_an_account_not_asked_for_raises_naming_no_account(
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", ORDERS_URL, None, other)
     assert str(error) == (
-        f"Unexpected answer: GET {ORDERS_URL}: an order is of an account not asked for,"
-        " or names none"
+        f"Unexpected answer: GET {ORDERS_URL}: an order names no account, or an account"
+        " not asked for"
     )
     assert requests(http) == [LISTING_REQUEST, orders_read(A)]

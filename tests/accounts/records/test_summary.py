@@ -63,8 +63,8 @@ def firsts() -> list[dict[str, Any]]:
 
 
 NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend is of an account "
-    "not asked for, or names none"
+    "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend names no account, or "
+    "an account not asked for"
 )
 
 

@@ -52,8 +52,8 @@ AMBIGUOUS = (
     "hold the symbol with different instruments"
 )
 NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/positions/: a position is of an account "
-    "not asked for, or names none"
+    "Unexpected answer: GET https://api.robinhood.com/positions/: a position names no account, or "
+    "an account not asked for"
 )
 
 

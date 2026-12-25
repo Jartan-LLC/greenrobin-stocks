@@ -79,7 +79,7 @@ def portfolio_history(
     # no error. With no span listed, the check is skipped on purpose: the history doesn't need
     # the list, and raising would fail every call if Robinhood dropped it.
     if listed and checked not in listed:
-        raise _unexpected(url, answer, "the span asked isn't listed")
+        raise _unexpected(url, answer, "the answer's span list doesn't hold the span asked for")
     return series
 
 
@@ -100,24 +100,24 @@ def _returns_points(url: str, answer: dict[str, JSONValue]) -> list[JSONValue]:
     """
     lines = answer.get("lines")
     if not isinstance(lines, list):
-        raise _unexpected(url, answer, "no lines list")
+        raise _unexpected(url, answer, "the answer holds no lines list")
     if not all(isinstance(line, dict) for line in lines):
-        raise _unexpected(url, answer, "a line that isn't an object")
+        raise _unexpected(url, answer, "a line of the answer isn't an object")
     found = [
         line for line in lines if isinstance(line, dict) and line.get("identifier") == "returns"
     ]
     if not found:
-        raise _unexpected(url, answer, "no returns line")
+        raise _unexpected(url, answer, "the answer holds no returns line")
     if len(found) > 1:
-        raise _unexpected(url, answer, "more than one returns line")
+        raise _unexpected(url, answer, "the answer holds more than one returns line")
     segments = found[0].get("segments")
     if not isinstance(segments, list):
-        raise _unexpected(url, answer, "no segments list")
+        raise _unexpected(url, answer, "the returns line holds no segments list")
     points: list[JSONValue] = []
     for segment in segments:
         listed = segment.get("points") if isinstance(segment, dict) else None
         if not isinstance(listed, list):
-            raise _unexpected(url, answer, "a segment without a points list")
+            raise _unexpected(url, answer, "a segment of the returns line holds no points list")
         points.extend(listed)
     return points
 

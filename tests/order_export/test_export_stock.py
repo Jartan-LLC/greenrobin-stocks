@@ -582,8 +582,8 @@ def test_a_written_order_of_an_account_not_asked_for_raises(
     with pytest.raises(
         UnexpectedResponseError,
         match=(
-            rf"^Unexpected answer: GET {ORDERS_URL}: an order is of an account not asked for, "
-            r"or names none$"
+            rf"^Unexpected answer: GET {ORDERS_URL}: an order names no account, or an account "
+            r"not asked for$"
         ),
     ) as raised:
         export(client, tmp_path)

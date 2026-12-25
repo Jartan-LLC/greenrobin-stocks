@@ -66,7 +66,7 @@ ACCOUNT_METHODS = (
 )
 ACCOUNT_ONLY_METHODS = ("get_all_open_option_orders", "cancel_all_option_orders")
 NOT_A_SEQUENCE = (
-    r"^account_number must be a string of ASCII letters and digits, or a sequence of them$"
+    r"^account_number must be a string of ASCII letters and digits, or a sequence of them, not {}$"
 )
 RETURNS: dict[str, object] = {
     "get_all_option_orders": list[OptionOrder],
@@ -166,7 +166,7 @@ def test_an_empty_account_number_is_refused_and_sends_nothing(
 ):
     with pytest.raises(
         ValueError,
-        match=r"^account_number must be a non-empty string of ASCII letters and digits only$",
+        match=r"^account_number must be one or more ASCII letters and digits$",
     ):
         getattr(client, name)(account_number="")
 
@@ -188,7 +188,7 @@ def test_an_account_number_of_anything_but_ascii_letters_and_digits_is_refused_a
 ):
     with pytest.raises(
         ValueError,
-        match=r"^account_number must be a non-empty string of ASCII letters and digits only$",
+        match=r"^account_number must be one or more ASCII letters and digits$",
     ):
         getattr(client, name)(account_number=account_number)
 
@@ -199,7 +199,7 @@ def test_an_account_number_of_anything_but_ascii_letters_and_digits_is_refused_a
 def test_an_account_number_that_isnt_a_string_is_refused_and_sends_nothing(
     client: Client, http: HttpMock, name: str
 ):
-    with pytest.raises(TypeError, match=NOT_A_SEQUENCE) as raised:
+    with pytest.raises(TypeError, match=NOT_A_SEQUENCE.format("int")) as raised:
         getattr(client, name)(account_number=900000001)
 
     assert "900000001" not in str(raised.value)
@@ -208,8 +208,10 @@ def test_an_account_number_that_isnt_a_string_is_refused_and_sends_nothing(
 
 # Each refused form: the argument, the error and its message.
 REFUSED_FORMS = [
-    pytest.param(({ACCOUNT_1}, TypeError, NOT_A_SEQUENCE), id="set"),
-    pytest.param(((n for n in [ACCOUNT_1]), TypeError, NOT_A_SEQUENCE), id="generator"),
+    pytest.param(({ACCOUNT_1}, TypeError, NOT_A_SEQUENCE.format("set")), id="set"),
+    pytest.param(
+        ((n for n in [ACCOUNT_1]), TypeError, NOT_A_SEQUENCE.format("generator")), id="generator"
+    ),
     pytest.param(
         (
             list[str](),
@@ -222,7 +224,7 @@ REFUSED_FORMS = [
         (
             [ACCOUNT_1, "90000 0002"],
             ValueError,
-            r"^account_number\[1\] must be a non-empty string of ASCII letters and digits only$",
+            r"^account_number\[1\] must be one or more ASCII letters and digits$",
         ),
         id="malformed-entry",
     ),
@@ -230,7 +232,7 @@ REFUSED_FORMS = [
         (
             (ACCOUNT_1, 900000002),
             TypeError,
-            r"^account_number\[1\] must be a string of ASCII letters and digits$",
+            r"^account_number\[1\] must be a string of ASCII letters and digits, not int$",
         ),
         id="entry-not-str",
     ),

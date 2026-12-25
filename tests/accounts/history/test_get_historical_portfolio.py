@@ -275,27 +275,39 @@ SHAPES = [
     pytest.param([], "the answer isn't an object", id="list"),
     pytest.param("chart", "the answer isn't an object", id="string"),
     pytest.param(5, "the answer isn't an object", id="number"),
-    pytest.param(chart_with(lines=...), "no lines list", id="no-lines"),
-    pytest.param(chart_with(lines=None), "no lines list", id="null-lines"),
-    pytest.param(chart_with(lines={}), "no lines list", id="object-lines"),
-    pytest.param(lines_with(5), "a line that isn't an object", id="line-number"),
-    pytest.param(lines_with(None), "a line that isn't an object", id="line-null"),
-    pytest.param(lines_with(), "no returns line", id="no-line"),
-    pytest.param(lines_with(benchmark_line()), "no returns line", id="other-line-only"),
+    pytest.param(chart_with(lines=...), "the answer holds no lines list", id="no-lines"),
+    pytest.param(chart_with(lines=None), "the answer holds no lines list", id="null-lines"),
+    pytest.param(chart_with(lines={}), "the answer holds no lines list", id="object-lines"),
+    pytest.param(lines_with(5), "a line of the answer isn't an object", id="line-number"),
+    pytest.param(lines_with(None), "a line of the answer isn't an object", id="line-null"),
+    pytest.param(lines_with(), "the answer holds no returns line", id="no-line"),
+    pytest.param(
+        lines_with(benchmark_line()), "the answer holds no returns line", id="other-line-only"
+    ),
     pytest.param(
         lines_with(returns_line(chart()), returns_line(chart())),
-        "more than one returns line",
+        "the answer holds more than one returns line",
         id="two-returns-lines",
     ),
-    pytest.param(returns_with(segments=...), "no segments list", id="no-segments"),
-    pytest.param(returns_with(segments={}), "no segments list", id="object-segments"),
     pytest.param(
-        returns_with(segments=[5]), "a segment without a points list", id="segment-number"
+        returns_with(segments=...), "the returns line holds no segments list", id="no-segments"
     ),
-    pytest.param(returns_with(segments=[{}]), "a segment without a points list", id="no-points"),
+    pytest.param(
+        returns_with(segments={}), "the returns line holds no segments list", id="object-segments"
+    ),
+    pytest.param(
+        returns_with(segments=[5]),
+        "a segment of the returns line holds no points list",
+        id="segment-number",
+    ),
+    pytest.param(
+        returns_with(segments=[{}]),
+        "a segment of the returns line holds no points list",
+        id="no-points",
+    ),
     pytest.param(
         returns_with(segments=[{"points": {}}]),
-        "a segment without a points list",
+        "a segment of the returns line holds no points list",
         id="object-points",
     ),
 ]
@@ -359,7 +371,11 @@ def test_a_span_list_without_the_asked_span_raises(client: Client, http: HttpMoc
 
     assert raised.value.status is None
     assert raised.value.body == answer
-    assert str(raised.value) == f"Unexpected answer: GET {CHART_URL}: the span asked isn't listed"
+    assert (
+        str(raised.value)
+        == f"Unexpected answer: GET {CHART_URL}: the answer's span list doesn't hold the span "
+        "asked for"
+    )
     assert sent(http) == [LISTING_REQUEST, history_request(OTHER, query_for(span))]
 
 

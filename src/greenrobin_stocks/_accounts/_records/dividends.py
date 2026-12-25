@@ -236,15 +236,19 @@ def check_dividend_data(value: object) -> list[Dividend]:
     Raises:
         TypeError: ``value`` isn't an iterable of ``Dividend`` models.
     """
-    message = (
-        "dividend_data must be an iterable of Dividend models: pass what get_dividends() returns"
-    )
+    remedy = "pass what get_dividends() returns"
     if not isinstance(value, Iterable):
-        raise TypeError(message)
+        msg = (
+            f"dividend_data must be an iterable of Dividend models, not {type(value).__name__}; "
+            f"{remedy}"
+        )
+        raise TypeError(msg)
+    items = cast("Iterable[object]", value)
     dividends: list[Dividend] = []
-    for item in value:  # pyright: ignore[reportUnknownVariableType] -- each item is checked below
+    for index, item in enumerate(items):
         if not isinstance(item, Dividend):
-            raise TypeError(message)
+            msg = f"dividend_data[{index}] must be a Dividend, not {type(item).__name__}; {remedy}"
+            raise TypeError(msg)
         dividends.append(item)
     return dividends
 

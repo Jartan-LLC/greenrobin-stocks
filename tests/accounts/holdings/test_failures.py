@@ -360,8 +360,8 @@ def test_a_position_without_an_instrument_id_raises_before_any_further_request(
 
 
 NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/positions/: a position is of an account "
-    "not asked for, or names none"
+    "Unexpected answer: GET https://api.robinhood.com/positions/: a position names no account, or "
+    "an account not asked for"
 )
 
 
@@ -438,8 +438,8 @@ def test_a_position_of_the_account_listed_in_the_other_letter_case_raises(
 
 # The URL's account number is masked, as every error masks it.
 PORTFOLIO_NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/portfolios/{id}/: the portfolio is of "
-    "an account not asked for, or names none"
+    "Unexpected answer: GET https://api.robinhood.com/portfolios/{id}/: the portfolio names no "
+    "account, or an account not asked for"
 )
 
 
