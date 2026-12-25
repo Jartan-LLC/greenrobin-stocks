@@ -3,10 +3,11 @@
 Both pipelines, ``place_single_leg`` here and the spreads' ``place_spread``, call
 :func:`find_option`, which finds an order's or leg's option and applies the opening rule to an
 opening one, and :func:`place_order`, which reads the account, writes the body and sends it. A
-single-leg placement sends, in this order, the lookup's reads, the account read and one POST, and
-nothing else; the opening rule or the tick check stops it after the lookup, with no account read
-and no POST. Nothing is caught. The body carries the ``ref_id`` the method checked before any
-request; no stage draws another.
+single-leg placement sends, in this order, the lookup's reads, the account read and one POST,
+and nothing else; the opening rule or the tick check stops it after the lookup, with no account
+read and no POST. Nothing is caught: an exception raised after the POST may follow an order
+Robinhood accepted. The body carries the ``ref_id`` the method checked before any request; no
+stage draws another.
 """
 
 from collections.abc import Sequence
