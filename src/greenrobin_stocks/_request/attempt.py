@@ -13,8 +13,8 @@ own setting, so ``send_following`` checks each hop before it is sent. No hop is 
 httpx2 client's own ``auth``.
 
 Once the client's close has begun, every pass is refused with ``ConnectionFailedError``
-holding ``CLIENT_CLOSED`` before anything of it is sent, as ``attempt_with`` and
-``send_attempt`` say.
+holding ``CLIENT_CLOSED`` before it sends anything, as ``attempt_with`` and ``send_attempt``
+say.
 
 The logging page (``docs/logging.md``) lists the records this module's logger emits: one per
 send, and one before each resend or retry. Redirect hops, hook calls and exceptions the path
