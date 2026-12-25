@@ -49,6 +49,11 @@ LOST: Final = "the connection was lost"
 
 How: TypeAlias = Literal["robinhood", "lost", "session", "refused", "unreadable", "oversized"]
 
+# The ends where Robinhood sent what the library doesn't expect, so the message asks for a report.
+_REPORTED_PHRASES: dict[How, str] = {
+    "unreadable": "Robinhood sent a message the library can't read",
+    "oversized": "Robinhood sent a message larger than the library reads",
+}
 _PHRASES: dict[How, str] = {
     "robinhood": "Robinhood ended it",
     "lost": LOST,
@@ -57,11 +62,8 @@ _PHRASES: dict[How, str] = {
         " subscribing again renews the session if Robinhood refuses its access token"
     ),
     "refused": "Robinhood refused a message",
-    "unreadable": "Robinhood sent a message the library can't read",
-    "oversized": "Robinhood sent a message larger than the library reads",
+    **_REPORTED_PHRASES,
 }
-# The ends where Robinhood sent what the library doesn't expect, so the message asks for a report.
-_REPORTED: frozenset[How] = frozenset({"unreadable", "oversized"})
 _REPORT_ANSWER = (
     "Robinhood may have changed its API: report it at "
     "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
@@ -138,7 +140,7 @@ class QuoteStreamEndedError(QuoteStreamError):
             message += f", close code {code}"
         if error is not None:
             message += f", error {error if error in _ERROR_TYPES else 'UNKNOWN'}"
-        if how in _REPORTED:
+        if how in _REPORTED_PHRASES:
             message += f"; {_REPORT_ANSWER}"
         super().__init__(message)
 

@@ -744,6 +744,9 @@ def test_a_connection_lost_during_the_opening_raises_connection_failed(subscribe
         subscriber.subscribe()
 
     assert str(excinfo.value).endswith(": the connection was lost")
+    # The open stream's end names the same failure in the same words.
+    lost_end = str(QuoteStreamEndedError("lost")).removeprefix("the quote stream ended: ")
+    assert str(excinfo.value).endswith(f": {lost_end}")
     assert excinfo.value.__cause__ is None
     assert excinfo.value.__context__ is None
 
