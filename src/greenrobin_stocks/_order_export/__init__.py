@@ -210,8 +210,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument has the wrong type.
-            ValueError: ``dir_path`` is empty or holds a NUL character, or ``file_name`` is
-                refused as ``export_completed_stock_orders`` refuses it.
+            ValueError: An argument's value is invalid, such as an empty ``dir_path`` or a
+                ``file_name`` that ``export_completed_stock_orders`` refuses.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
             OSError: Before any request, the path names a directory (``IsADirectoryError``), a
@@ -424,8 +424,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument has the wrong type.
-            ValueError: ``dir_path`` is empty or holds a NUL character, or ``file_name`` is
-                refused as ``export_completed_stock_orders`` refuses it.
+            ValueError: An argument's value is invalid, such as an empty ``dir_path`` or a
+                ``file_name`` that ``export_completed_stock_orders`` refuses.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
             OSError: Before any request, the path names a directory (``IsADirectoryError``), a

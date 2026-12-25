@@ -91,9 +91,8 @@ class SyncMethods(SyncCore):
                 its ``id`` null or absent names none, and any other value that isn't ASCII
                 counts as another), raises it with the reply as ``body``, and
                 its message, not a note, says the transfer may have been made.
-            UnreadableFieldError: A listed entry isn't a JSON object, or has an
-                ``account_number`` that isn't a string, or an account's entry holds a value its
-                model can't read; only the listing was read.
+            UnreadableFieldError: The account listing holds a value that can't be read, such
+                as an ``account_number`` that isn't a string; only the listing was read.
         """
         return self._run(
             transfer_between_accounts(self._state, amount, from_account_number, to_account_number)
@@ -177,9 +176,8 @@ class AsyncMethods(AsyncCore):
                 its ``id`` null or absent names none, and any other value that isn't ASCII
                 counts as another), raises it with the reply as ``body``, and
                 its message, not a note, says the transfer may have been made.
-            UnreadableFieldError: A listed entry isn't a JSON object, or has an
-                ``account_number`` that isn't a string, or an account's entry holds a value its
-                model can't read; only the listing was read.
+            UnreadableFieldError: The account listing holds a value that can't be read, such
+                as an ``account_number`` that isn't a string; only the listing was read.
         """
         return await self._run(
             transfer_between_accounts(self._state, amount, from_account_number, to_account_number)
