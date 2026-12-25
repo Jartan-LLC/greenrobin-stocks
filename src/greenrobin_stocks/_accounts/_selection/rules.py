@@ -31,8 +31,8 @@ def check_account_number(value: object, *, name: str = "account_number") -> str:
     """Check an ``account_number`` before it goes into a request's path.
 
     Only ASCII letters and digits are accepted, so a value can't change the path or the
-    query it is put in. The errors name the argument and the rule, never the value, and the
-    ``ValueError`` says so; the ``TypeError`` also names the type given.
+    query it is put in. The errors name the argument and the rule, never the value. The
+    ``ValueError`` says the value isn't shown. The ``TypeError`` names the type given.
 
     Args:
         value: The caller's ``account_number``.
