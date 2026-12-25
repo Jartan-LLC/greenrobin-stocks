@@ -1,7 +1,7 @@
 """The exceptions a quote subscription raises."""
 
 from collections.abc import Sequence
-from typing import Literal, TypeAlias
+from typing import Final, Literal, TypeAlias
 
 from greenrobin_stocks._core import GreenrobinStocksError
 from greenrobin_stocks._market_data import UnknownSymbolError
@@ -44,11 +44,14 @@ class UnknownQuoteSymbolsError(UnknownSymbolError):
         )
 
 
+# Also how a ConnectionFailedError ends when the connection is lost while the stream opens.
+LOST: Final = "the connection was lost"
+
 How: TypeAlias = Literal["robinhood", "lost", "session", "refused", "unreadable", "oversized"]
 
 _PHRASES: dict[How, str] = {
     "robinhood": "Robinhood ended it",
-    "lost": "the connection was lost",
+    "lost": LOST,
     "session": (
         "the session no longer authorizes the stream;"
         " subscribing again renews the session if Robinhood refuses its access token"

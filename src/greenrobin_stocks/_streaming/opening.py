@@ -60,14 +60,13 @@ from greenrobin_stocks._request import (
     response_body,
 )
 from greenrobin_stocks._streaming import protocol
-from greenrobin_stocks._streaming.errors import UnknownQuoteSymbolsError
+from greenrobin_stocks._streaming.errors import LOST, UnknownQuoteSymbolsError
 from greenrobin_stocks._streaming.owner import StreamOwner, try_send
 from greenrobin_stocks._streaming.protocol import Kind
 
 EMPTY_SET: Final = "input_symbols must not be empty"
 NOT_SWITCHED: Final = "Robinhood didn't switch the connection to a WebSocket"
 NO_HANDSHAKE: Final = "the stream didn't open within the timeout"
-LOST: Final = "the connection was lost"
 _TOKEN_PATH: Final = ("data", "data", "token")
 _TOKEN_FIELD: Final = ".".join(_TOKEN_PATH)
 _STREAM_ANSWER: Final = "stream token answer"
