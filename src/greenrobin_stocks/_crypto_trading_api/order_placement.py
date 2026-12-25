@@ -241,7 +241,8 @@ def _send(
     """Send the order's POST once and read its answer, mapping failures to carry the id.
 
     A failure Robinhood may have acted on says so with ``placed_outcome``: as a note, or at the
-    end of the message for a success answer that isn't the order sent.
+    end of the message for a JSON success answer that isn't the order sent. A success answer
+    whose body can't be decoded as JSON gets the note.
 
     Raises:
         CryptoApiOrderSentError: The POST or reading its answer failed, or the answer is no

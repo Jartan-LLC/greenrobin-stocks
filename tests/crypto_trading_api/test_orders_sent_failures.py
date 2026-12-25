@@ -4,7 +4,8 @@ Each failure raises its exported subclass: catchable as the request path's kind,
 ``CryptoApiOrderSentError``, carrying the client order id the POST sent, with the kind's status
 and body kept and nothing chained but the read error of a 2xx answer that can't be read as an
 order. The POST is sent exactly once. A failure after which the order may have been placed says
-so, naming the id: in a note, or at the end of the message for a 2xx answer that isn't the order.
+so, naming the id: in a note, or at the end of the message for a 2xx JSON answer that isn't the
+order.
 """
 
 import base64
@@ -149,6 +150,15 @@ FAILURES = [
             None,
         ),
         id="transport",
+    ),
+    pytest.param(
+        (
+            {"body": httpx2.RemoteProtocolError("synthetic")},
+            CryptoApiOrderConnectionFailedError,
+            ConnectionFailedError,
+            None,
+        ),
+        id="dropped",
     ),
     pytest.param(
         (
@@ -360,7 +370,17 @@ def test_a_failure_after_the_post_keeps_every_attribute_of_the_kind_raised(
 # (a refusal the library takes as the order not placed, or a connection refused before the POST)
 SAYS_PLACED = {
     **dict.fromkeys(
-        ["408", "409", "500", "redirect", "503", "timeout", "text-answer", "nested-too-deep"],
+        [
+            "408",
+            "409",
+            "500",
+            "redirect",
+            "503",
+            "timeout",
+            "dropped",
+            "text-answer",
+            "nested-too-deep",
+        ],
         "note",
     ),
     **dict.fromkeys(
