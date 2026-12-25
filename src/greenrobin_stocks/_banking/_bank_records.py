@@ -6,8 +6,9 @@
 sub-packages import them from here. Each argument check raises before anything is sent.
 ``check_bank_id`` and ``check_relationship_url`` never show a refused value, and their messages
 say so: a bank account number typed with a space or a mask fails the id rule, and a URL may carry
-a query or userinfo; their ``TypeError`` names only the type. ``check_amount``'s messages follow
-the numeric-input rule, and its own messages show the refused amount.
+a query or userinfo; their ``TypeError`` names only the type. ``check_amount``'s type and value
+refusals come from ``check_number`` and follow the numeric-input rule; its own two, for an amount
+not greater than zero or with more than two places, show the refused amount in plain form.
 ``refuse_ira`` is no argument check: it runs on listing entries already read, with the caller's
 messages, and ``refusal_messages`` words the IRA and untyped refusals every transfer gives for an
 argument. ``names_another_account`` is the one rule every transfer applies to the account its

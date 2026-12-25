@@ -26,6 +26,15 @@ REFUSED_BANK_IDS = ["", RELATIONSHIP_URL, "../transfers", "ab/cd", "ab?x=1", "ab
 REFUSED_DIRECTIONS = ["", "RECEIVED", "receive", "deposit", "withdraw"]
 
 
+class _ShownAsReceived(str):
+    """A ``str`` whose own ``__repr__`` gives other text than its value."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "'received'"
+
+
 @pytest.fixture(autouse=True)
 def logs_watched(caplog: pytest.LogCaptureFixture) -> None:
     """Capture every record of the package, from DEBUG up."""
@@ -77,6 +86,16 @@ def test_a_direction_other_than_none_or_received_is_refused_showing_it(
 
     assert caught.value.args == (direction_message(direction),)
     assert str(caught.value) == direction_message(direction)
+    assert_refused_quietly(caught.value, http, caplog)
+
+
+def test_a_refused_str_subclass_direction_is_shown_by_its_value_not_its_repr(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
+):
+    with pytest.raises(ValueError) as caught:  # noqa: PT011 -- the message is compared whole
+        client.get_bank_transfers(direction=_ShownAsReceived("deposit"))  # pyright: ignore[reportArgumentType]
+
+    assert caught.value.args == (direction_message("deposit"),)
     assert_refused_quietly(caught.value, http, caplog)
 
 

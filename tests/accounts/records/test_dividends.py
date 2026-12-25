@@ -8,7 +8,6 @@ runs through the harness's ``run_routine``, so both drivers run it.
 import datetime
 from collections.abc import Callable
 from decimal import Decimal
-from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -538,6 +537,32 @@ def test_no_matching_dividend_gives_none(
 
 
 @pytest.mark.parametrize(
+    "dividend_data",
+    [
+        pytest.param("", id="str"),
+        pytest.param(b"", id="bytes"),
+        pytest.param(bytearray(), id="bytearray"),
+        pytest.param({}, id="dict"),
+    ],
+)
+def test_empty_data_of_any_iterable_type_gives_none(
+    client: Client, http: HttpMock, dividend_data: Any
+):
+    assert client.get_dividends_by_instrument(shared_instrument(), dividend_data) is None
+    assert http.calls == []
+
+
+def test_a_mapping_keyed_by_dividend_models_is_read_as_its_keys(client: Client, http: HttpMock):
+    summary = client.get_dividends_by_instrument(
+        shared_instrument(), dict.fromkeys(models(dividends()), "ignored")
+    )
+
+    assert summary is not None
+    assert summary.amount_paid_to_date == Decimal("0.12")
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(
     ("dividend_data", "message"),
     [
         pytest.param(
@@ -576,15 +601,8 @@ def test_no_matching_dividend_gives_none(
         ),
         pytest.param(
             {"a": 1},
-            "dividend_data must be an iterable of Dividend models, not dict; pass what "
-            "get_dividends() returns",
+            "dividend_data[0] must be a Dividend, not str; pass what get_dividends() returns",
             id="dict",
-        ),
-        pytest.param(
-            MappingProxyType({"a": 1}),
-            "dividend_data must be an iterable of Dividend models, not mappingproxy; pass what "
-            "get_dividends() returns",
-            id="mapping",
         ),
     ],
 )
