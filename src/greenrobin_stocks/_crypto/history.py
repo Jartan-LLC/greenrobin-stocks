@@ -131,8 +131,8 @@ def cancel_open_orders(
         order was cancelled.
 
     Raises:
-        CancelAllError: At least one cancel failed, or at least one open order was counted, as
-            the run raises it after the last cancel.
+        CancelAllError: At least one cancel failed, or at least one open order couldn't be named
+            or read; ``_orders.cancel_all``'s run raises it after the last cancel.
         MultipleProductAccountsError: The crypto account listing holds more than one account;
             no cancel is sent.
     """

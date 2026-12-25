@@ -2,8 +2,8 @@
 
 :func:`place_order` sends, in this order and each only if no refusal stopped it: the crypto account
 read, the currency pairs read, the quote read (market orders only) and one POST of the order.
-Nothing is caught. The body carries the ``ref_id`` the method checked before any request; no part
-draws another, and the package docstring states the one resend.
+No part swallows a request's exception. The body carries the ``ref_id`` the method checked before
+any request; no part draws another, and the package docstring states the one resend.
 """
 
 from decimal import Decimal, localcontext

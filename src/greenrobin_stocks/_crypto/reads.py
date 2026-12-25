@@ -1,12 +1,12 @@
 """The crypto read routines, their URLs and the argument checks that run before them.
 
 Each read is a routine over a client's ``ClientState``, composed with ``yield from``, so a
-call's requests go out in the order of its ``yield from`` lines. ``checked_crypto_id`` runs in
-``get_crypto_quote_by_id`` before ``read_quote_by_id``, not inside it, because order placement
-passes that routine the id Robinhood sent; the other checks run at the top of their routines,
-before the first request. A pair id Robinhood sent is checked when the pair is built
-(``CryptoCurrencyPair.id`` is an ``id_field``), so only a hyphenated UUID reaches the quote or
-historicals URL. The package docstring states what no routine does.
+call's requests go out in the order of its ``yield from`` lines. ``checked_crypto_id`` runs at
+the top of ``read_pair_by_id`` and in ``get_crypto_quote_by_id``, before ``read_quote_by_id``, not
+inside it, because order placement passes that routine the id Robinhood sent; the other checks
+run at the top of their routines, before the first request. A pair id Robinhood sent is checked
+when the pair is built (``CryptoCurrencyPair.id`` is an ``id_field``), so only a hyphenated UUID
+reaches the quote or historicals URL. The package docstring states what no routine does.
 """
 
 from dataclasses import dataclass
