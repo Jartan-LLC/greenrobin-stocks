@@ -101,8 +101,8 @@ class SyncMethods(SyncCore):
             product_ids: One product id or several, such as a ``FuturesContract``'s ``product_id``.
 
         Returns:
-            The contracts, in Robinhood's order; ``[]`` when none matches, or with nothing sent when
-            the ids given are none.
+            The contracts, in Robinhood's order; ``[]`` when none matches, or for no ids, with
+            nothing sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -363,8 +363,8 @@ class AsyncMethods(AsyncCore):
             product_ids: One product id or several, such as a ``FuturesContract``'s ``product_id``.
 
         Returns:
-            The contracts, in Robinhood's order; ``[]`` when none matches, or with nothing sent when
-            the ids given are none.
+            The contracts, in Robinhood's order; ``[]`` when none matches, or for no ids, with
+            nothing sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
