@@ -2,8 +2,9 @@
 
 A caller's price or quantity is never rounded here: ``_orders.increments.places``, :func:`on_band`
 and :func:`on_tick` only tell whether it is on an increment Robinhood accepts. Values the library
-computes itself are put on an increment by :func:`shape_price`. The below-$1 band applies at or
-below $0.01 too, and places are counted on the value, so ``0.38000`` has 2.
+computes itself are put on an increment by :func:`shape_price`. The below-$1 band
+(``BELOW_ONE_PLACES``) applies at or below $0.01 too, and places are counted on the value, so
+``0.38000`` has 2.
 
 Every step runs in a decimal context of its own from ``_orders.increments``, sized from its operands
 so that products, sums and remainders are exact, and trapping ``Inexact``: the caller's decimal

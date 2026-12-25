@@ -55,7 +55,8 @@ def open_orders(state: ClientState, account_number: object) -> Routine[list[Stoc
         account_number: ``None`` for the default account, one number, or a sequence of them.
 
     Returns:
-        The orders whose ``cancel`` is set, as ``list_stock_orders`` orders them; ``[]`` for none.
+        The orders whose ``cancel`` is set, in the order of the accounts given, each account's
+        records in Robinhood's order; ``[]`` for none.
 
     Raises:
         TypeError: An argument has the wrong type, such as a set; nothing is sent.
