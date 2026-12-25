@@ -980,10 +980,11 @@ docstring opens the [API reference](reference.md), where it says what the packag
 
 **Mark:** Review
 
-### D-10 A private helper's docstring keeps why it exists and its traps
+### D-10 An internal routine's docstring keeps what its code can't say
 
 A `_`-named helper's docstring keeps only why it exists and its traps. A routine the package
-doesn't export but names without `_` keeps short `Args:`, `Returns:` and `Raises:` sections.
+doesn't export but names without `_` follows D-2 and keeps short `Args:`, `Returns:` and
+`Raises:` sections.
 
 **Applies to:** every function, method and class named with a leading `_`, and every routine
 named without `_` that the package doesn't export.
