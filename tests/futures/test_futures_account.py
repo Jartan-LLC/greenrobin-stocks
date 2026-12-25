@@ -258,7 +258,7 @@ def test_an_entry_that_isnt_an_object_raises(client: Client, http: HttpMock, bef
     entries = [not_an_account, account()] if before else [account(), not_an_account]
     http.get(ACCOUNTS_URL, json=page(*entries))
 
-    with pytest.raises(UnexpectedResponseError, match="not an object"):
+    with pytest.raises(UnexpectedResponseError, match=r": an account isn't an object$"):
         client.load_futures_profile()
 
 

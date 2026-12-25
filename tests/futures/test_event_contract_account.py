@@ -124,7 +124,7 @@ def test_an_entry_after_the_event_contract_account_that_isnt_an_object_raises(
     not_an_account: Any = "not an account"
     http.get(ACCOUNTS_URL, json=page(account(), not_an_account))
 
-    with pytest.raises(UnexpectedResponseError, match="not an object"):
+    with pytest.raises(UnexpectedResponseError, match=r": an account isn't an object$"):
         client.load_event_contract_profile()
 
 

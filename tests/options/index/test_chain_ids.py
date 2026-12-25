@@ -75,6 +75,8 @@ def test_a_record_of_the_index_in_another_case_is_accepted(client: Client, http:
 
 # Refused before any request
 
+INDEX_LIST = "'SPX', 'NDX', 'VIX', 'RUT', 'XSP'"
+
 
 @pytest.mark.parametrize(
     ("symbol", "error", "pattern"),
@@ -82,8 +84,8 @@ def test_a_record_of_the_index_in_another_case_is_accepted(client: Client, http:
         (5, TypeError, r"^symbol must be a str"),
         (None, TypeError, r"^symbol must be a str"),
         ("  ", ValueError, r"^symbol"),
-        ("AAPL", ValueError, r"^symbol must be one of SPX, NDX, VIX, RUT, XSP, got 'AAPL'$"),
-        ("SPXW", ValueError, r"^symbol must be one of SPX, NDX, VIX, RUT, XSP, got 'SPXW'$"),
+        ("AAPL", ValueError, rf"^symbol must be one of {INDEX_LIST}, not 'AAPL'$"),
+        ("SPXW", ValueError, rf"^symbol must be one of {INDEX_LIST}, not 'SPXW'$"),
     ],
 )
 def test_a_symbol_that_is_not_an_index_is_refused_before_any_request(
@@ -112,10 +114,10 @@ def test_no_record_is_an_unknown_symbol(client: Client, http: HttpMock):
     [
         (
             [index_record("SPX", [CHAIN_A]), index_record("SPX", [CHAIN_B])],
-            "more than one index record",
+            "the answer holds more than one index record",
         ),
         (["not an object"], "a result isn't an object"),
-        ([index_record("NDX", [CHAIN_A])], "the record of another index"),
+        ([index_record("NDX", [CHAIN_A])], "the answer holds the record of another index"),
     ],
     ids=["two-records", "not-an-object", "another-index"],
 )

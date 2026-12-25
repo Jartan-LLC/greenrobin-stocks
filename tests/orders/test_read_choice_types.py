@@ -211,11 +211,11 @@ KEPT_MESSAGES: list[tuple[str, Call, str]] = [
         "span must be one of 'day', 'week', 'month', '3month', 'ytd', 'year', 'all', not 'Zz'",
     ),
     ("bank-direction", bank, 'direction must be None or "received"'),
-    ("price-price_type", price, "price_type must be 'ask_price', 'bid_price' or None"),
+    ("price-price_type", price, "price_type must be 'ask_price', 'bid_price' or None, not 'Zz'"),
     (
         "profitability-type_profit",
         profit,
-        "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long'",
+        "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long', not 'Zz'",
     ),
 ]
 

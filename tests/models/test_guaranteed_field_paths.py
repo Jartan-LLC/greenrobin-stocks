@@ -30,7 +30,7 @@ from tests.support import REMOVED, edited
 pytestmark = pytest.mark.unit
 
 INSTRUMENT = "https://api.robinhood.com/instruments/a0a0a0a0-0000-4000-8000-000000000001/"
-MISMATCH = r"quotes don't match the ids sent$"
+MISMATCH = r": the quotes don't match the ids sent$"
 
 
 @pytest.mark.parametrize(

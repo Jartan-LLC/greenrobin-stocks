@@ -70,7 +70,9 @@ def _contract(
     if payload is None or payload == {}:
         raise error
     if not isinstance(payload, dict):
-        raise UnexpectedResponseError(method="GET", url=url, body=answer, detail="no contract")
+        raise UnexpectedResponseError(
+            method="GET", url=url, body=answer, detail="the answer holds no contract"
+        )
     contract = build(FuturesContract, payload)
     if contract.id is None:
         raise IncompleteResponseError("id", subject=error.symbol or error.contract_id)
@@ -92,7 +94,9 @@ def read_futures_contract(state: ClientState, symbol: object) -> Routine[Futures
     error = UnknownContractError(product=PRODUCT, symbol=sent)
     answer = yield from _lookup(state, url, error)
     if not isinstance(answer, dict):
-        raise UnexpectedResponseError(method="GET", url=url, body=answer, detail="not an object")
+        raise UnexpectedResponseError(
+            method="GET", url=url, body=answer, detail="the answer isn't an object"
+        )
     return _contract(answer.get("result"), url=url, answer=answer, error=error)
 
 

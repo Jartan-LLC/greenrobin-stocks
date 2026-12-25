@@ -360,10 +360,10 @@ def test_a_share_class_symbol_is_subscribed_as_the_stream_spells_it(subscriber: 
         pytest.param(
             ["AAPL", " "],
             ValueError,
-            r"input_symbols\[1\] is empty after trimming",
+            r"input_symbols\[1\] must not be empty or blank",
             id="blank-item",
         ),
-        pytest.param("  ", ValueError, "input_symbols is empty after trimming", id="blank-str"),
+        pytest.param("  ", ValueError, "input_symbols must not be empty or blank", id="blank-str"),
         pytest.param(
             ["AAPL", "BRK,B"], ValueError, r"input_symbols\[1\] holds a comma", id="comma"
         ),

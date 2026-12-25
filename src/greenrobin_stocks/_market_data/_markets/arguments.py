@@ -1,7 +1,7 @@
 """The markets' argument rules, checked before anything is sent.
 
-Each refusal names the argument; ``direction`` refusals also give the value as passed and
-the values accepted. A ``date`` is a calendar day, checked by ``check_day`` in
+Each refusal names the argument; a refused ``market`` or ``direction`` also shows the value as
+passed. A ``date`` is a calendar day, checked by ``check_day`` in
 :mod:`greenrobin_stocks._inputs.time_input`.
 """
 
@@ -47,12 +47,13 @@ def checked_market(value: object) -> str:
         ValueError: ``value`` is empty after trimming, or holds anything but ASCII letters
             and digits.
     """
-    market = _require_str(value, "market").strip()
+    given = _require_str(value, "market")
+    market = given.strip()
     if not market:
-        msg = "market is empty after trimming"
+        msg = "market must not be empty or blank"
         raise ValueError(msg)
     if not _MARKET.fullmatch(market):
-        msg = "market must hold only letters and digits"
+        msg = f"market must hold only ASCII letters and digits, not {given!r}"
         raise ValueError(msg)
     return normalized_mic(market)
 

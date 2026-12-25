@@ -146,7 +146,7 @@ def test_a_floor_above_the_ceiling_is_refused_before_any_request(
     with pytest.raises(
         ValueError,
         match=r"^find_options_by_specific_profitability\(\): "
-        r"profit_floor must not be above profit_ceiling",
+        r"profit_floor must not be above profit_ceiling, 0\.5, not 0\.6$",
     ):
         profitable(client, profit_floor=floor, profit_ceiling=ceiling)
 

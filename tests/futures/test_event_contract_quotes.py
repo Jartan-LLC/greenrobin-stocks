@@ -150,7 +150,7 @@ def test_a_left_out_or_null_contract_gets_its_report(client: Client, http: HttpM
 def test_a_batch_answer_not_one_to_one_raises(client: Client, http: HttpMock, items: list[Any]):
     register_quotes(http, f"{CONTRACT_ID},{SECOND_ID}", *items)
 
-    with pytest.raises(UnexpectedResponseError, match=r"quotes don't match the ids sent$"):
+    with pytest.raises(UnexpectedResponseError, match=r": the quotes don't match the ids sent$"):
         client.get_event_contract_quotes_by_id([CONTRACT_ID, SECOND_ID])
 
 
@@ -177,22 +177,22 @@ def test_no_ids_return_an_empty_list_and_send_nothing(client: Client, http: Http
 REFUSALS: list[Any] = [
     pytest.param(
         on_client(lambda c: c.get_event_contract_quotes_by_id([CONTRACT_ID, ""])),
-        r"^contract_ids\[1\] is empty after trimming$",
+        r"^contract_ids\[1\] must not be empty or blank$",
         id="batch",
     ),
     pytest.param(
         on_client(lambda c: c.get_event_contract_quote_by_id(f"{CONTRACT_ID}#x")),
-        r"^contract_id must not hold",
+        r"^contract_id must hold none of / \? # , % \\; the value isn't shown$",
         id="single",
     ),
     pytest.param(
         on_client(lambda c: c.get_event_contract_quote_by_id(".")),
-        r"^contract_id must not be \. or \.\.$",
+        r"^contract_id must not be '\.' or '\.\.'$",
         id="single-dot",
     ),
     pytest.param(
         on_client(lambda c: c.get_event_contract_quote_by_id("%2e%2e")),
-        r"^contract_id must not hold",
+        r"^contract_id must hold none of / \? # , % \\; the value isn't shown$",
         id="single-encoded-dot-dot",
     ),
 ]

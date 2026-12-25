@@ -237,7 +237,7 @@ def test_a_time_in_force_outside_the_four_raises_and_sends_nothing(
     "refusal",
     [
         pytest.param((5, TypeError, "symbol must be a str, not int"), id="int"),
-        pytest.param(("  ", ValueError, "symbol is empty after trimming"), id="blank"),
+        pytest.param(("  ", ValueError, "symbol must not be empty or blank"), id="blank"),
     ],
 )
 @pytest.mark.parametrize("method", DEFAULTS)

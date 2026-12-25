@@ -240,7 +240,7 @@ def test_the_news_symbol_is_one_percent_encoded_path_segment(client: Client, htt
 def test_a_dot_segment_news_symbol_is_refused_before_any_request(
     client: Client, http: HttpMock, symbol: str
 ):
-    with pytest.raises(ValueError, match=r"^symbol can't be '\.' or '\.\.'$"):
+    with pytest.raises(ValueError, match=r"^symbol must not be '\.' or '\.\.'$"):
         client.get_news(symbol)
 
     assert http.calls == []
@@ -385,7 +385,7 @@ def test_the_empty_answers_lookup_needs_no_instrument_id(
     "case",
     [
         (5, TypeError, "symbol must be a str, not int"),
-        ("  ", ValueError, "symbol is empty after trimming"),
+        ("  ", ValueError, "symbol must not be empty or blank"),
     ],
     ids=["not-a-str", "blank"],
 )

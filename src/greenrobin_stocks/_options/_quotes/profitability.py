@@ -109,13 +109,19 @@ def check_profitability(keywords: Mapping[str, object]) -> ProfitRule:
     given = {**_PROFIT_DEFAULTS, **keywords}
     field = match_choice(given["type_profit"], "type_profit", tuple(_CHANCES))
     if field is None:
-        msg = "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long'"
+        msg = (
+            "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long', "
+            f"not {given['type_profit']!r}"
+        )
         raise ValueError(msg)
     floor = _check_bound(given["profit_floor"], "profit_floor")
     ceiling = _check_bound(given["profit_ceiling"], "profit_ceiling")
     # An empty range would read as "no option matches" after every request was sent.
     if floor > ceiling:
-        msg = f"profit_floor must not be above profit_ceiling, got {floor} and {ceiling}"
+        msg = (
+            f"profit_floor must not be above profit_ceiling, {plain_decimal(ceiling)}, "
+            f"not {plain_decimal(floor)}"
+        )
         raise ValueError(msg)
     return ProfitRule(_CHANCES[field], floor, ceiling)
 

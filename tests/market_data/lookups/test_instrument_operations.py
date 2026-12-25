@@ -74,7 +74,9 @@ def test_two_instruments_for_one_symbol_raise(client: Client, http: HttpMock):
     answer = page(aapl(), msft())
     http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r": more than one instrument$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=r": the answer holds more than one instrument$"
+    ) as raised:
         run_routine(client, instrument_for_symbol(client._state, "AAPL"))
 
     assert (raised.value.url, raised.value.status, raised.value.body) == (INSTRUMENTS, None, answer)
@@ -238,7 +240,7 @@ def test_records_not_one_to_one_with_the_ids_raise(client: Client, http: HttpMoc
     http.get(INSTRUMENTS, query={"ids": f"{AAPL_ID},{MSFT_ID}"}, json=page(aapl()))
 
     with pytest.raises(
-        UnexpectedResponseError, match=r": results don't match the values sent one to one$"
+        UnexpectedResponseError, match=r": the results don't match the values sent one to one$"
     ) as raised:
         run_routine(client, instruments_for_ids(client._state, [AAPL_ID, MSFT_ID]))
 

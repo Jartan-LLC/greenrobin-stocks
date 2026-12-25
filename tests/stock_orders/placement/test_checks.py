@@ -63,7 +63,7 @@ def test_a_symbol_that_isnt_a_string_raises_type_error_naming_it(
 
 @pytest.mark.parametrize("value", ["", "  "])
 def test_an_empty_symbol_raises_value_error_naming_it(value: str) -> None:
-    with _raises_exactly(ValueError, "symbol is empty after trimming") as caught:
+    with _raises_exactly(ValueError, "symbol must not be empty or blank") as caught:
         normalize_symbol(value)
     assert type(caught.value) is ValueError
 

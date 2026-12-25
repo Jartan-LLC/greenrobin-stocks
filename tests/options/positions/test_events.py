@@ -214,7 +214,7 @@ def test_an_event_whose_account_isnt_an_account_url_raises(
     "case",
     [
         (5, TypeError, "symbol must be a str, not int"),
-        ("  ", ValueError, "symbol is empty after trimming"),
+        ("  ", ValueError, "symbol must not be empty or blank"),
     ],
     ids=["not-a-str", "blank"],
 )

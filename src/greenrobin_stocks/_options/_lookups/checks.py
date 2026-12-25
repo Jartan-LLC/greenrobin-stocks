@@ -72,7 +72,7 @@ def led_by(method: str) -> Generator[None, None, None]:
     >>> with led_by("find_tradable_options"):
     ...     check_filters(option_type="both")
     Traceback (most recent call last):
-    ValueError: find_tradable_options(): option_type must be 'call' or 'put'
+    ValueError: find_tradable_options(): option_type must be 'call' or 'put', not 'both'
     """
     try:
         yield
@@ -114,7 +114,7 @@ def _option_type(value: object) -> str:
         raise TypeError(msg)
     normalized = value.strip().lower()
     if normalized not in _OPTION_TYPES:
-        msg = "option_type must be 'call' or 'put'"
+        msg = f"option_type must be 'call' or 'put', not {value!r}"
         raise ValueError(msg)
     return normalized
 
