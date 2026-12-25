@@ -1,4 +1,4 @@
-"""The lookup methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
+"""The lookup methods of ``Client`` and ``AsyncClient``."""
 
 from decimal import Decimal
 
@@ -31,9 +31,9 @@ class SyncMethods(SyncCore):
     ) -> list[StockInstrument | UnknownSymbol]:
         """Read the instrument of each symbol, with ``?symbols=`` requests of a few symbols each.
 
-        Each symbol is trimmed and upper-cased, and sent once. The symbols go out in
-        ``instruments/?symbols=`` requests of a few symbols each, one after another, and none
-        follows a request that fails. Nothing is remembered: every call asks Robinhood.
+        Each symbol is trimmed and upper-cased, and sent once. The requests go out one after
+        another, and none follows one that fails. Nothing is remembered: every call asks
+        Robinhood.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -45,11 +45,10 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma.
-            UnexpectedResponseError: An answer isn't an object or has no ``results`` list,
-                has a ``next`` link, holds more items than its request's symbols, an item
-                that isn't an object, or one naming a symbol its request didn't send or one
-                already named; its ``body`` is that answer.
-            RequestFailedError: Any other request failure, a 400 with another body included.
+            UnexpectedResponseError: An answer doesn't match its request's symbols, such as one
+                with a ``next`` link or an item naming a symbol not sent; its ``body`` is that
+                answer.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(instruments_by_symbols(self._state, input_symbols))
@@ -66,8 +65,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``.
-            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
-                ``/instruments/<id>/`` path, or has a query, fragment, user name or password.
+            ValueError: ``url`` isn't an ``https`` URL on a Robinhood host with the path
+                ``/instruments/<id>/``, or has a query or fragment.
             RequestRefusedError: Robinhood answered with an error status, such as 404 for
                 an instrument it doesn't know; ``status`` and ``body`` hold its answer.
             RequestFailedError: A request failed.
@@ -107,8 +106,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``.
-            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
-                ``/instruments/<id>/`` path, or has a query, fragment, user name or password.
+            ValueError: ``url`` isn't an ``https`` URL on a Robinhood host with the path
+                ``/instruments/<id>/``, or has a query or fragment.
             IncompleteResponseError: The instrument has neither name.
             RequestRefusedError: Robinhood answered with an error status, such as 404 for
                 an instrument it doesn't know; ``status`` and ``body`` hold its answer.
@@ -128,8 +127,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``.
-            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
-                ``/instruments/<id>/`` path, or has a query, fragment, user name or password.
+            ValueError: ``url`` isn't an ``https`` URL on a Robinhood host with the path
+                ``/instruments/<id>/``, or has a query or fragment.
             IncompleteResponseError: The instrument has no symbol.
             RequestRefusedError: Robinhood answered with an error status, such as 404 for
                 an instrument it doesn't know; ``status`` and ``body`` hold its answer.
@@ -201,9 +200,7 @@ class SyncMethods(SyncCore):
         return self._run(stock_quote_by_id(self._state, stock_id))
 
     def get_stock_quote_by_symbol(self, symbol: str) -> StockQuote:
-        """Read one stock's quote by its symbol, with two requests.
-
-        The first reads the symbol's instrument id, the second the quote by that id.
+        """Read one stock's quote by its symbol, with two requests: its instrument, then its quote.
 
         Args:
             symbol: The ticker; trimmed and upper-cased before it is sent.
@@ -247,8 +244,6 @@ class SyncMethods(SyncCore):
     def get_pricebook_by_symbol(self, symbol: str) -> Pricebook:
         """Read one stock's pricebook (Level II market data) by its symbol, with two requests.
 
-        The first reads the symbol's instrument id, the second the pricebook by that id.
-
         Args:
             symbol: The ticker; trimmed and upper-cased before it is sent.
 
@@ -278,18 +273,16 @@ class SyncMethods(SyncCore):
     ) -> list[Decimal | UnknownSymbol | NoPrice]:
         """Read the latest price of several symbols, with one quotes request per 500 symbols.
 
-        By default each price is a last trade price: ``last_non_reg_trade_price`` when the
-        quote's times show it is later than ``last_trade_price``, else ``last_trade_price``;
-        with no ``last_trade_price``, ``last_non_reg_trade_price``, with or without a time;
-        and only when the quote has neither, ``last_extended_hours_trade_price``, which carries
-        no time. With ``include_extended_hours=False`` it is ``last_trade_price``; with
-        ``price_type`` it is that price. A symbol whose quote has
-        no value for that price gets a ``NoPrice`` entry, and the others keep their prices.
+        By default each price is the latest trade: ``last_non_reg_trade_price`` when there is
+        no ``last_trade_price`` or the quote's times show it is later, else
+        ``last_trade_price``; ``last_extended_hours_trade_price``, which carries no time, only
+        when the quote has neither. With ``include_extended_hours=False`` it is
+        ``last_trade_price``; with ``price_type``, that price.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
-            price_type: ``"ask_price"`` or ``"bid_price"`` for that price, whatever
-                ``include_extended_hours`` says; ``None`` for the last trade.
+            price_type: The quote price to read, whatever ``include_extended_hours`` says;
+                ``None`` for the latest trade.
             include_extended_hours: Whether a trade outside regular hours counts.
 
         Returns:
@@ -298,11 +291,10 @@ class SyncMethods(SyncCore):
             quote has no value for the price read. ``[]`` for no symbols.
 
         Raises:
-            ValueError: ``price_type`` is a ``str`` other than the values accepted, or a
-                symbol is empty after trimming or holds a comma.
-            TypeError: ``input_symbols`` or an item of it isn't a ``str``, ``price_type``
-                is neither ``None`` nor a ``str``, or ``include_extended_hours`` isn't a
-                ``bool`` (``0`` and ``1`` included).
+            ValueError: A symbol is empty after trimming or holds a comma, or ``price_type``
+                isn't one of its values.
+            TypeError: ``input_symbols`` or an item of it, or ``price_type``, isn't a ``str``,
+                or ``include_extended_hours`` isn't a ``bool`` (``0`` and ``1`` included).
             UnexpectedResponseError: A request's quotes don't match its symbols one to one.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -325,9 +317,9 @@ class AsyncMethods(AsyncCore):
     ) -> list[StockInstrument | UnknownSymbol]:
         """Read the instrument of each symbol, with ``?symbols=`` requests of a few symbols each.
 
-        Each symbol is trimmed and upper-cased, and sent once. The symbols go out in
-        ``instruments/?symbols=`` requests of a few symbols each, one after another, and none
-        follows a request that fails. Nothing is remembered: every call asks Robinhood.
+        Each symbol is trimmed and upper-cased, and sent once. The requests go out one after
+        another, and none follows one that fails. Nothing is remembered: every call asks
+        Robinhood.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -339,11 +331,10 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma.
-            UnexpectedResponseError: An answer isn't an object or has no ``results`` list,
-                has a ``next`` link, holds more items than its request's symbols, an item
-                that isn't an object, or one naming a symbol its request didn't send or one
-                already named; its ``body`` is that answer.
-            RequestFailedError: Any other request failure, a 400 with another body included.
+            UnexpectedResponseError: An answer doesn't match its request's symbols, such as one
+                with a ``next`` link or an item naming a symbol not sent; its ``body`` is that
+                answer.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(instruments_by_symbols(self._state, input_symbols))
@@ -360,8 +351,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``.
-            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
-                ``/instruments/<id>/`` path, or has a query, fragment, user name or password.
+            ValueError: ``url`` isn't an ``https`` URL on a Robinhood host with the path
+                ``/instruments/<id>/``, or has a query or fragment.
             RequestRefusedError: Robinhood answered with an error status, such as 404 for
                 an instrument it doesn't know; ``status`` and ``body`` hold its answer.
             RequestFailedError: A request failed.
@@ -401,8 +392,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``.
-            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
-                ``/instruments/<id>/`` path, or has a query, fragment, user name or password.
+            ValueError: ``url`` isn't an ``https`` URL on a Robinhood host with the path
+                ``/instruments/<id>/``, or has a query or fragment.
             IncompleteResponseError: The instrument has neither name.
             RequestRefusedError: Robinhood answered with an error status, such as 404 for
                 an instrument it doesn't know; ``status`` and ``body`` hold its answer.
@@ -422,8 +413,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``.
-            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
-                ``/instruments/<id>/`` path, or has a query, fragment, user name or password.
+            ValueError: ``url`` isn't an ``https`` URL on a Robinhood host with the path
+                ``/instruments/<id>/``, or has a query or fragment.
             IncompleteResponseError: The instrument has no symbol.
             RequestRefusedError: Robinhood answered with an error status, such as 404 for
                 an instrument it doesn't know; ``status`` and ``body`` hold its answer.
@@ -495,9 +486,7 @@ class AsyncMethods(AsyncCore):
         return await self._run(stock_quote_by_id(self._state, stock_id))
 
     async def get_stock_quote_by_symbol(self, symbol: str) -> StockQuote:
-        """Read one stock's quote by its symbol, with two requests.
-
-        The first reads the symbol's instrument id, the second the quote by that id.
+        """Read one stock's quote by its symbol, with two requests: its instrument, then its quote.
 
         Args:
             symbol: The ticker; trimmed and upper-cased before it is sent.
@@ -541,8 +530,6 @@ class AsyncMethods(AsyncCore):
     async def get_pricebook_by_symbol(self, symbol: str) -> Pricebook:
         """Read one stock's pricebook (Level II market data) by its symbol, with two requests.
 
-        The first reads the symbol's instrument id, the second the pricebook by that id.
-
         Args:
             symbol: The ticker; trimmed and upper-cased before it is sent.
 
@@ -572,18 +559,16 @@ class AsyncMethods(AsyncCore):
     ) -> list[Decimal | UnknownSymbol | NoPrice]:
         """Read the latest price of several symbols, with one quotes request per 500 symbols.
 
-        By default each price is a last trade price: ``last_non_reg_trade_price`` when the
-        quote's times show it is later than ``last_trade_price``, else ``last_trade_price``;
-        with no ``last_trade_price``, ``last_non_reg_trade_price``, with or without a time;
-        and only when the quote has neither, ``last_extended_hours_trade_price``, which carries
-        no time. With ``include_extended_hours=False`` it is ``last_trade_price``; with
-        ``price_type`` it is that price. A symbol whose quote has
-        no value for that price gets a ``NoPrice`` entry, and the others keep their prices.
+        By default each price is the latest trade: ``last_non_reg_trade_price`` when there is
+        no ``last_trade_price`` or the quote's times show it is later, else
+        ``last_trade_price``; ``last_extended_hours_trade_price``, which carries no time, only
+        when the quote has neither. With ``include_extended_hours=False`` it is
+        ``last_trade_price``; with ``price_type``, that price.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
-            price_type: ``"ask_price"`` or ``"bid_price"`` for that price, whatever
-                ``include_extended_hours`` says; ``None`` for the last trade.
+            price_type: The quote price to read, whatever ``include_extended_hours`` says;
+                ``None`` for the latest trade.
             include_extended_hours: Whether a trade outside regular hours counts.
 
         Returns:
@@ -592,11 +577,10 @@ class AsyncMethods(AsyncCore):
             quote has no value for the price read. ``[]`` for no symbols.
 
         Raises:
-            ValueError: ``price_type`` is a ``str`` other than the values accepted, or a
-                symbol is empty after trimming or holds a comma.
-            TypeError: ``input_symbols`` or an item of it isn't a ``str``, ``price_type``
-                is neither ``None`` nor a ``str``, or ``include_extended_hours`` isn't a
-                ``bool`` (``0`` and ``1`` included).
+            ValueError: A symbol is empty after trimming or holds a comma, or ``price_type``
+                isn't one of its values.
+            TypeError: ``input_symbols`` or an item of it, or ``price_type``, isn't a ``str``,
+                or ``include_extended_hours`` isn't a ``bool`` (``0`` and ``1`` included).
             UnexpectedResponseError: A request's quotes don't match its symbols one to one.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.

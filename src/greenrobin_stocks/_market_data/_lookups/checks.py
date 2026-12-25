@@ -1,10 +1,7 @@
-"""Checks on the URLs and ids a caller passes, made before anything is sent.
+"""Checks on the instrument URLs and ids a caller passes, made before anything is sent.
 
-A URL argument must lead to an instrument on a Robinhood host, using ``is_robinhood_url``
-from the request package, so the session's ``Authorization`` header never reaches another
-host. Each refusal names the argument and the rule broken, never the value.
-``instrument_id_of_url`` reads an answer's instrument URL by the same
-``/instruments/<id>/`` rule.
+A URL must be an instrument's on a Robinhood host, so the session's ``Authorization`` header
+never reaches another host. A refusal names the argument and the rule broken, never the value.
 """
 
 import re

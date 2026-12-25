@@ -1,4 +1,4 @@
-"""The company-data methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
+"""The company-data methods of ``Client`` and ``AsyncClient``."""
 
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._market_data._company.arguments import Bounds, Interval, Span
@@ -22,10 +22,9 @@ class SyncMethods(SyncCore):
     def get_fundamentals(self, input_symbols: Symbols) -> list[Fundamentals | UnknownSymbol]:
         """Read the fundamentals of several symbols, with two requests for up to 100 of them.
 
-        One quotes request per 500 symbols reads each symbol's instrument; one fundamentals
-        request per 100 known instruments then reads their fundamentals, matched to them by
-        instrument. The requests go out one after another. Each symbol is trimmed and
-        upper-cased, and asked once, and each instrument is sent once. Nothing is remembered.
+        One quotes request per 500 symbols reads each symbol's instrument, then one fundamentals
+        request per 100 known instruments reads their fundamentals, one request after another.
+        Each symbol is trimmed and upper-cased, and asked once. Nothing is remembered.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -56,19 +55,16 @@ class SyncMethods(SyncCore):
     ) -> list[StockHistoricalSeries | UnknownSymbol]:
         """Read the price history of several symbols, with one request per 75 symbols.
 
-        The requests go out one after another. After the last, the symbols whose entries
-        have no bars, from every request, are looked up with one quotes request per 500 of
-        them, to tell a symbol Robinhood doesn't know from a stock with no trade in the span.
-        Each symbol is trimmed and upper-cased, and asked once.
+        The requests go out one after another. The symbols whose series has no bars then cost
+        one quotes request per 500 of them, to tell a symbol Robinhood doesn't know from a stock
+        with no trade in the span. Each symbol is trimmed and upper-cased, and asked once.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
-            interval: The length of each bar: ``"5minute"``, ``"10minute"``, ``"hour"``,
-                ``"day"`` or ``"week"``.
-            span: The period the bars cover: ``"day"``, ``"week"``, ``"month"``,
-                ``"3month"``, ``"year"`` or ``"5year"``.
-            bounds: The trading hours: ``"regular"``, or ``"extended"`` or ``"trading"``
-                with ``span="day"``.
+            interval: The length of each bar.
+            span: The period the bars cover.
+            bounds: The trading hours the bars cover; ``"extended"`` and ``"trading"`` need
+                ``span="day"``.
 
         Returns:
             One entry per distinct symbol, in the order first asked: its series of bars,
@@ -76,8 +72,7 @@ class SyncMethods(SyncCore):
             ``[]`` for no symbols.
 
         Raises:
-            TypeError: ``input_symbols`` or an item of it, or an ``interval``, ``span`` or
-                ``bounds``, isn't a ``str``.
+            TypeError: ``input_symbols`` or an item of it, or an option, isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma, an option isn't one
                 of its values, or ``bounds`` needs ``span="day"``.
             UnexpectedResponseError: An answer doesn't match its request's symbols one to one.
@@ -191,10 +186,9 @@ class AsyncMethods(AsyncCore):
     async def get_fundamentals(self, input_symbols: Symbols) -> list[Fundamentals | UnknownSymbol]:
         """Read the fundamentals of several symbols, with two requests for up to 100 of them.
 
-        One quotes request per 500 symbols reads each symbol's instrument; one fundamentals
-        request per 100 known instruments then reads their fundamentals, matched to them by
-        instrument. The requests go out one after another. Each symbol is trimmed and
-        upper-cased, and asked once, and each instrument is sent once. Nothing is remembered.
+        One quotes request per 500 symbols reads each symbol's instrument, then one fundamentals
+        request per 100 known instruments reads their fundamentals, one request after another.
+        Each symbol is trimmed and upper-cased, and asked once. Nothing is remembered.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -225,19 +219,16 @@ class AsyncMethods(AsyncCore):
     ) -> list[StockHistoricalSeries | UnknownSymbol]:
         """Read the price history of several symbols, with one request per 75 symbols.
 
-        The requests go out one after another. After the last, the symbols whose entries
-        have no bars, from every request, are looked up with one quotes request per 500 of
-        them, to tell a symbol Robinhood doesn't know from a stock with no trade in the span.
-        Each symbol is trimmed and upper-cased, and asked once.
+        The requests go out one after another. The symbols whose series has no bars then cost
+        one quotes request per 500 of them, to tell a symbol Robinhood doesn't know from a stock
+        with no trade in the span. Each symbol is trimmed and upper-cased, and asked once.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
-            interval: The length of each bar: ``"5minute"``, ``"10minute"``, ``"hour"``,
-                ``"day"`` or ``"week"``.
-            span: The period the bars cover: ``"day"``, ``"week"``, ``"month"``,
-                ``"3month"``, ``"year"`` or ``"5year"``.
-            bounds: The trading hours: ``"regular"``, or ``"extended"`` or ``"trading"``
-                with ``span="day"``.
+            interval: The length of each bar.
+            span: The period the bars cover.
+            bounds: The trading hours the bars cover; ``"extended"`` and ``"trading"`` need
+                ``span="day"``.
 
         Returns:
             One entry per distinct symbol, in the order first asked: its series of bars,
@@ -245,8 +236,7 @@ class AsyncMethods(AsyncCore):
             ``[]`` for no symbols.
 
         Raises:
-            TypeError: ``input_symbols`` or an item of it, or an ``interval``, ``span`` or
-                ``bounds``, isn't a ``str``.
+            TypeError: ``input_symbols`` or an item of it, or an option, isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma, an option isn't one
                 of its values, or ``bounds`` needs ``span="day"``.
             UnexpectedResponseError: An answer doesn't match its request's symbols one to one.

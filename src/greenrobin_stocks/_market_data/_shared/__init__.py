@@ -1,11 +1,8 @@
 """The names the market-data sub-packages share and none of them owns.
 
-The lookup vocabulary (markers, the unknown-symbol exception, the symbol input rules),
-``InstrumentRef``, the id-list reader ``id_list``, and the batched read with its matching
-value. This layer sits below ``_lookups``, ``_company`` and ``_markets`` and imports none of
-them, nor the slot root, so each can import it without reaching into a sibling's package. It
-exports nothing from the package itself: ``_lookups`` re-exports the ones its ``__all__``
-lists, and other code imports the rest from here or from the slot root.
+It imports none of ``_lookups``, ``_company`` and ``_markets``, nor the slot root, so each can
+import it without reaching into a sibling's package. ``_lookups`` re-exports the ones the package
+exports.
 """
 
 from greenrobin_stocks._market_data._shared.assembly import (

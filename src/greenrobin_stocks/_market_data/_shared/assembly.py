@@ -1,8 +1,4 @@
-"""Batched assembly: a list answer matched to the values sent, one entry per value.
-
-Also the batched symbol read: ``?symbols=`` requests of at most the size its endpoint gives,
-each answer assembled so.
-"""
+"""Batched reads: ``?symbols=`` requests, each list answer matched to the values sent."""
 
 import dataclasses
 from collections.abc import Callable, Mapping
@@ -31,10 +27,9 @@ class Matching(Generic[_T, _M]):
         read: Reads that field's value as the value it names, or ``None`` when it names none.
         build: Turns a value sent and the item matched to it into its record.
         missing: Makes the marker for a value no item matches.
-        omitted_is_missing: Whether an answer may leave a value out, as it may answer it
-            ``null``: fewer items than values sent are then read with ``missing`` for each
-            value no item names, and a batched read refuses an answer with a ``next`` link,
-            which may have been cut short. Otherwise the items match the values one to one.
+        omitted_is_missing: Whether an answer may leave a value out, read as ``missing``; a
+            batched read then refuses an answer with a ``next`` link, which may have been cut
+            short. Otherwise the items match the values one to one.
     """
 
     field: str

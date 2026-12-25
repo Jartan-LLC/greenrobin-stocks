@@ -1,9 +1,4 @@
-"""The shared lookup vocabulary: markers, the unknown-symbol exception and the symbol input rules.
-
-``_lookups`` re-exports the ones its ``__all__`` lists, which are exported from the package;
-the rest serve this slot's sub-packages and other areas, which import them from ``_shared`` or
-from the slot root.
-"""
+"""The lookup vocabulary: markers, the unknown-symbol exception and the symbol input rules."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
