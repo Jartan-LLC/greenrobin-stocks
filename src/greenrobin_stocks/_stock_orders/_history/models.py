@@ -77,19 +77,19 @@ class StockOrder(Model):
         ref_id: The reference id the order was placed with.
         instrument_id: The id of the stock's instrument.
         url: The order's URL.
-        account: The URL of the account it was placed in.
+        account: The URL of the account the order was placed in.
         instrument: The URL of the stock's instrument.
-        cancel: The URL that cancels it, while Robinhood still lets the caller cancel it.
-        position: The URL of the position it trades.
-        state: Its state, such as ``"filled"``, ``"cancelled"`` or ``"unconfirmed"``.
-        derived_state: The state Robinhood shows for it.
+        cancel: The URL that cancels the order, while Robinhood still lets the caller cancel it.
+        position: The URL of the position the order trades.
+        state: The order's state, such as ``"filled"``, ``"cancelled"`` or ``"unconfirmed"``.
+        derived_state: The state Robinhood shows for the order.
         side: ``"buy"`` or ``"sell"``.
         type: ``"market"`` or ``"limit"``.
-        time_in_force: How long it stays open, such as ``"gfd"`` or ``"gtc"``.
+        time_in_force: How long the order stays open, such as ``"gfd"`` or ``"gtc"``.
         trigger: ``"immediate"``, or ``"stop"`` for a stop order.
-        market_hours: The session it may fill in, such as ``"regular_hours"``.
-        position_effect: Whether it opens or closes a position.
-        extended_hours: Whether it may fill outside regular hours.
+        market_hours: The session the order may fill in, such as ``"regular_hours"``.
+        position_effect: Whether the order opens or closes a position.
+        extended_hours: Whether the order may fill outside regular hours.
         quantity: The shares ordered.
         cumulative_quantity: The shares filled so far.
         average_price: The average fill price per share.
@@ -100,13 +100,13 @@ class StockOrder(Model):
         sec_fees: The order's SEC fees.
         taf_fees: The order's trading activity fees.
         cat_fees: The order's consolidated audit trail fees.
-        executions: Its fills, in Robinhood's order.
+        executions: The order's fills, in Robinhood's order.
         executed_notional: The dollar amount filled.
         dollar_based_amount: The dollar amount asked, for an order by dollars.
         total_notional: The order's total dollar amount.
-        created_at: When it was placed.
-        updated_at: When it last changed.
-        last_transaction_at: When it last filled or changed state.
+        created_at: When the order was placed.
+        updated_at: When the order last changed.
+        last_transaction_at: When the order last filled or changed state.
         account_number_rhs: Robinhood's ``account_number_rhs`` value.
         has_ipo_access_custom_price_limit: Robinhood's ``has_ipo_access_custom_price_limit`` value.
         ipo_access_cancellation_reason: Robinhood's ``ipo_access_cancellation_reason`` value.

@@ -55,9 +55,9 @@ class StockOrderFilters(TypedDict, total=False):
         url: The order's URL.
         account: The URL of the account the order was placed in.
         instrument: The URL of the stock's instrument.
-        cancel: The URL that cancels the order.
+        cancel: The URL that cancels the order, while Robinhood still lets the caller cancel it.
         position: The URL of the position the order trades.
-        state: The order's state, such as ``"filled"`` or ``"cancelled"``.
+        state: The order's state, such as ``"filled"``, ``"cancelled"`` or ``"unconfirmed"``.
         derived_state: The state Robinhood shows for the order.
         side: ``"buy"`` or ``"sell"``.
         type: ``"market"`` or ``"limit"``.
@@ -76,13 +76,13 @@ class StockOrderFilters(TypedDict, total=False):
         sec_fees: The order's SEC fees.
         taf_fees: The order's trading activity fees.
         cat_fees: The order's consolidated audit trail fees.
-        executions: The order's fills.
+        executions: The order's fills, in Robinhood's order.
         executed_notional: The dollar amount filled.
         dollar_based_amount: The dollar amount asked, for an order by dollars.
         total_notional: The order's total dollar amount.
-        created_at: When the order was placed; it needs a time zone.
-        updated_at: When the order last changed; it needs a time zone.
-        last_transaction_at: When the order last filled or changed state; it needs a time zone.
+        created_at: When the order was placed. It needs a time zone.
+        updated_at: When the order last changed. It needs a time zone.
+        last_transaction_at: When the order last filled or changed state. It needs a time zone.
         account_number_rhs: Robinhood's ``account_number_rhs`` value.
         has_ipo_access_custom_price_limit: Robinhood's ``has_ipo_access_custom_price_limit`` value.
         ipo_access_cancellation_reason: Robinhood's ``ipo_access_cancellation_reason`` value.
@@ -91,9 +91,9 @@ class StockOrderFilters(TypedDict, total=False):
         is_ipo_access_price_finalized: Robinhood's ``is_ipo_access_price_finalized`` value.
         is_primary_account: Robinhood's ``is_primary_account`` value.
         is_visible_to_user: Robinhood's ``is_visible_to_user`` value.
-        last_update_version: Robinhood's ``last_update_version`` value; not a ``bool``.
+        last_update_version: Robinhood's ``last_update_version`` value. A ``bool`` is refused.
         order_form_type: Robinhood's ``order_form_type`` value.
-        order_form_version: Robinhood's ``order_form_version`` value; not a ``bool``.
+        order_form_version: Robinhood's ``order_form_version`` value. A ``bool`` is refused.
         override_day_trade_checks: Robinhood's ``override_day_trade_checks`` value.
         override_dtbp_checks: Robinhood's ``override_dtbp_checks`` value.
         placed_agent: Robinhood's ``placed_agent`` value.
