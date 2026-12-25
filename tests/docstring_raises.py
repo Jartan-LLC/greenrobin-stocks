@@ -7,7 +7,9 @@ safety sentence an entry states, such as "nothing is sent", and reads ``Args`` t
 ``tests/test_failure_raises.py``. The ``PLACEMENT_`` entries are the account entries every order
 placement's ``Raises:`` states, pinned by each placement family's docstring tests.
 ``STOCK_PLACEMENT_REQUEST_FAILED`` is the whole ``RequestFailedError`` entry of every stock order
-placement, the tax-lot sell included: its may-have-been-placed warning.
+placement, the tax-lot sell included: its may-have-been-placed warning, which links the error
+guide's section by ``MAY_HAVE_BEEN_PLACED_FRAGMENT``, the anchor
+``tests/request/test_request_failure_docs.py`` holds to the section's heading.
 """
 
 import builtins
@@ -21,10 +23,10 @@ import greenrobin_stocks
 # The stars let an ``Args`` entry name ``*args`` or ``**kwargs``.
 ENTRY = re.compile(r"^    (\*{0,2}\w+):(.*)$")
 
-# The sentence each placement's ValueError entry ends with, and its other two entries whole.
+# The words each placement's ValueError entry ends with, in the cancels' wording, and its other
+# two entries whole.
 PLACEMENT_UNLISTED_NUMBER = (
-    "``account_number`` isn't one of the listed accounts, or matches two of them only when "
-    "letter case is ignored; no order is sent."
+    "an account number that isn't one of the listed accounts; no order is sent."
 )
 PLACEMENT_UNEXPECTED_RESPONSE = (
     "A page of the account listing isn't a page of results, or links off Robinhood's hosts; "
@@ -37,6 +39,7 @@ PLACEMENT_UNREADABLE_FIELD = (
     "A read before the order's POST answered with a value that can't be read, such as an "
     "account with no URL or no number; no order is sent."
 )
+MAY_HAVE_BEEN_PLACED_FRAGMENT = "when-an-order-may-have-been-placed"
 # On one line, as ``entries`` gives it.
 STOCK_PLACEMENT_REQUEST_FAILED = (
     "A request failed. After some failures, such as a timeout or a 5xx, the order may have been "
@@ -45,7 +48,7 @@ STOCK_PLACEMENT_REQUEST_FAILED = (
     "before placing it again; don't rely on Robinhood deduplicating a resent ``ref_id``. The "
     "Error handling page gives the full rules: "
     "https://jartan-llc.github.io/greenrobin-stocks/error-handling.html"
-    "#when-an-order-may-have-been-placed"
+    f"#{MAY_HAVE_BEEN_PLACED_FRAGMENT}"
 )
 
 

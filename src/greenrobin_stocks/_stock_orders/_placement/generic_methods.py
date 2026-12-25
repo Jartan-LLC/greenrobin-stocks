@@ -63,9 +63,7 @@ class SyncMethods(SyncCore):
             time_in_force: ``"gfd"`` (good for the day) or ``"gtc"`` (good till cancelled).
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
             ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
-                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one. An error
-                after which the order may have been placed holds it as ``ref_id`` and in its note or
-                message.
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
             The order Robinhood accepted.
@@ -75,10 +73,9 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
                 nothing is sent.
             ValueError: An argument's value is invalid, such as a fractional quantity on any kind
-                but a market order, a price off its increment or the instrument's tick, or
-                ``time_in_force`` ``"gtc"`` on a market order; no order is sent. ``account_number``
-                isn't one of the listed accounts, or matches two of them only when letter case is
-                ignored; no order is sent.
+                but a market order, a price off its increment or the instrument's tick,
+                ``time_in_force`` ``"gtc"`` on a market order, or an account number that isn't one
+                of the listed accounts; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -164,9 +161,7 @@ class AsyncMethods(AsyncCore):
             time_in_force: ``"gfd"`` (good for the day) or ``"gtc"`` (good till cancelled).
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
             ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
-                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one. An error
-                after which the order may have been placed holds it as ``ref_id`` and in its note or
-                message.
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
             The order Robinhood accepted.
@@ -176,10 +171,9 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
                 nothing is sent.
             ValueError: An argument's value is invalid, such as a fractional quantity on any kind
-                but a market order, a price off its increment or the instrument's tick, or
-                ``time_in_force`` ``"gtc"`` on a market order; no order is sent. ``account_number``
-                isn't one of the listed accounts, or matches two of them only when letter case is
-                ignored; no order is sent.
+                but a market order, a price off its increment or the instrument's tick,
+                ``time_in_force`` ``"gtc"`` on a market order, or an account number that isn't one
+                of the listed accounts; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.

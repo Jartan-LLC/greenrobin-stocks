@@ -4,7 +4,8 @@ The may-have-acted status rule is the one ``noting_outcome`` applies: the status
 refusal gets the note are read from it here, folded into classes such as ``5xx``, and the error
 guide's "When an order may have been placed" names each class in one paragraph, the only
 paragraph of the guide's request passages that names ``408``. R-9 and the two exceptions point
-to that section and name no status. ``CLIENT_DOC``, ``RequestRefusedError`` and
+to that section and name no status. The section's anchor, which every stock placement's
+docstring links, is its heading's. ``CLIENT_DOC``, ``RequestRefusedError`` and
 ``UnexpectedResponseError`` name each case the request path raises.
 These are structure checks: names and numbers, not phrasing.
 """
@@ -24,6 +25,7 @@ from greenrobin_stocks._core import Routine
 from greenrobin_stocks._request.attempt import _BODY_METHODS  # pyright: ignore[reportPrivateUsage]
 from greenrobin_stocks._request.entries import noting_outcome
 from greenrobin_stocks._request.settings import CLIENT_DOC
+from tests.docstring_raises import MAY_HAVE_BEEN_PLACED_FRAGMENT
 from tests.request.support import URL
 
 pytestmark = pytest.mark.unit
@@ -33,7 +35,7 @@ GUIDE = ROOT / "tests" / "examples" / "pages" / "error-handling.md"
 CONVENTION = ROOT / "docs" / "api-convention.md"
 
 RULE_HEADING = "When an order may have been placed"
-RULE_ANCHOR = "error-handling.md#when-an-order-may-have-been-placed"
+RULE_ANCHOR = f"error-handling.md#{MAY_HAVE_BEEN_PLACED_FRAGMENT}"
 # The guide's request passages, by heading.
 REQUEST_HEADINGS = (
     "Which exception to catch",
@@ -93,6 +95,22 @@ def _section(lines: list[str], heading: str) -> list[str]:
     return body
 
 
+def _anchored_headings(lines: list[str]) -> dict[str, str]:
+    """Each heading MyST gives an anchor (``myst_heading_anchors = 3``), by its anchor.
+
+    The anchor is GitHub's slug, as ``myst_parser.slugs.github_slugify`` writes it.
+    """
+    anchors: dict[str, str] = {}
+    fenced = False
+    for line in lines:
+        if line.startswith("```"):
+            fenced = not fenced
+        elif (heading := re.fullmatch(r"#{1,3} (.+)", line)) and not fenced:
+            text = heading.group(1)
+            anchors[re.sub(r"[^\w\- ]", "", text.lower().replace(" ", "-"))] = text
+    return anchors
+
+
 def _paragraphs(lines: list[str]) -> list[str]:
     """The blank-line separated blocks of ``lines``, each flattened; a list is one block."""
     return [_flat(block) for block in "\n".join(lines).split("\n\n") if block.strip()]
@@ -110,6 +128,13 @@ def test_the_noted_classes_are_the_rule_statuses_and_redirects() -> None:
     # GIVEN the statuses noting_outcome notes, folded into classes
     # THEN they are the redirects and the rule statuses, so the guide's check below names each
     assert _noted_classes() == {"3xx", *RULE_STATUSES}
+
+
+def test_the_rule_anchor_is_the_guide_headings() -> None:
+    # GIVEN the guide's headings, by anchor
+    anchors = _anchored_headings(GUIDE.read_text(encoding="utf-8").splitlines())
+    # THEN the anchor the docstrings and R-9 link is the rule heading's
+    assert anchors.get(MAY_HAVE_BEEN_PLACED_FRAGMENT) == RULE_HEADING
 
 
 def test_the_guide_states_the_status_rule_in_one_paragraph() -> None:
