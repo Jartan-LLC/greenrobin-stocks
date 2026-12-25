@@ -624,14 +624,15 @@ def test_order_lots_refuse_a_bad_number_before_any_request(
 
 
 @pytest.mark.parametrize(("value", "error"), REFUSED_ORDER_IDS)
-def test_check_order_id_refuses_without_the_value(value: Any, error: type[Exception]):
+def test_check_order_id_refuses_showing_the_value_or_its_type(value: Any, error: type[Exception]):
     with pytest.raises(error) as excinfo:
         check_order_id(value)
 
-    message = str(excinfo.value)
-    assert message.startswith("order_id must be ")
-    if value:
-        assert value not in message
+    if isinstance(value, str):
+        expected = f"order_id must be one or more ASCII letters, digits or '-', not {value!r}"
+    else:
+        expected = f"order_id must be a str, not {type(value).__name__}"
+    assert str(excinfo.value) == expected
 
 
 @pytest.mark.parametrize("value", [ORDER_ID, ORDER_ID.upper(), "ABC-123", "-"])

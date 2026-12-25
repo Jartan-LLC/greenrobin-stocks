@@ -10,7 +10,7 @@ sizing helpers, :func:`round_up`, :func:`round_down` and :func:`by_dollar_quanti
 their own through :func:`check_value` and :func:`check_positive`: each operand must be
 finite, a step or reference greater than zero, a value or amount zero or greater, and anything
 else raises the built-in ``ValueError`` naming the argument. Order code passes only checked
-values, so that refusal marks a library defect.
+values, so that refusal marks a library defect, and its message says so.
 
 >>> places(Decimal("0.38000")), places(Decimal("1E+3"))
 (2, 0)
@@ -31,6 +31,12 @@ from decimal import (
     InvalidOperation,
     Overflow,
     localcontext,
+)
+
+# Ends the message of a check that fails only through a defect in this library.
+REPORT_BUG = (
+    "this is a bug in greenrobin-stocks: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
 )
 
 
@@ -157,7 +163,11 @@ def by_dollar_quantity(amount: Decimal, reference: Decimal, step: Decimal) -> De
         quotient, remainder = divmod(amount, step * reference)
         quantity = (quotient + (1 if remainder else 0)) * step
         if not (quantity * reference >= amount > (quantity - step) * reference):
-            raise ArithmeticError("by-dollar quantity bound failed")
+            msg = (
+                "the by-dollar quantity isn't the fewest steps worth at least the amount; "
+                f"{REPORT_BUG}"
+            )
+            raise ArithmeticError(msg)
         return quantity
 
 
@@ -173,7 +183,8 @@ def check_value(name: str, operand: Decimal) -> None:
     """
     _check_finite(name, operand)
     if operand < 0:
-        raise ValueError(f"{name} must be zero or greater; got {operand}")
+        msg = f"{name} must be zero or greater, not {operand}; {REPORT_BUG}"
+        raise ValueError(msg)
 
 
 def check_positive(name: str, operand: Decimal) -> None:
@@ -188,7 +199,8 @@ def check_positive(name: str, operand: Decimal) -> None:
     """
     _check_finite(name, operand)
     if operand <= 0:
-        raise ValueError(f"{name} must be greater than zero; got {operand}")
+        msg = f"{name} must be greater than zero, not {operand}; {REPORT_BUG}"
+        raise ValueError(msg)
 
 
 def sized_context(*operands: Decimal) -> Context:
@@ -250,7 +262,7 @@ def finite_exponent(value: Decimal, name: str) -> int:
     """
     exponent = value.as_tuple().exponent
     if not isinstance(exponent, int):
-        msg = f"{name} must be finite, not {value}"
+        msg = f"{name} must be finite, not {value}; {REPORT_BUG}"
         raise ValueError(msg)
     return exponent
 
@@ -270,4 +282,5 @@ def _precision(*operands: Decimal) -> int:
 
 def _check_finite(name: str, operand: Decimal) -> None:
     if not operand.is_finite():
-        raise ValueError(f"{name} must be finite; got {operand}")
+        msg = f"{name} must be finite, not {operand}; {REPORT_BUG}"
+        raise ValueError(msg)

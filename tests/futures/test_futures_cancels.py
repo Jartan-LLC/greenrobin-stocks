@@ -290,7 +290,11 @@ def test_a_cancel_answered_401_twice_raises_after_two_posts(client: Client, http
 
 # An order id that can't name one order is refused before any request
 
-NOT_AN_ID = r"^order_id must be one or more ASCII letters, digits or '-'$"
+
+def not_an_id(order_id: str) -> str:
+    """The exact pattern of the refusal of a str that can't be an order id."""
+    shown = f"order_id must be one or more ASCII letters, digits or '-', not {order_id!r}"
+    return f"^{re.escape(shown)}$"
 
 
 @pytest.mark.parametrize(
@@ -298,20 +302,20 @@ NOT_AN_ID = r"^order_id must be one or more ASCII letters, digits or '-'$"
     [
         (None, TypeError, r"^order_id must be a str, not NoneType$"),
         (7, TypeError, r"^order_id must be a str, not int$"),
-        ("", ValueError, NOT_AN_ID),
-        ("  \t ", ValueError, NOT_AN_ID),
-        ("a/b", ValueError, NOT_AN_ID),
-        ("a?b", ValueError, NOT_AN_ID),
-        ("a#b", ValueError, NOT_AN_ID),
-        ("a,b", ValueError, NOT_AN_ID),
-        (".", ValueError, NOT_AN_ID),
-        (" .. ", ValueError, NOT_AN_ID),
-        ("%2e%2e", ValueError, NOT_AN_ID),
-        ("a\\b", ValueError, NOT_AN_ID),
-        ("a\nb", ValueError, NOT_AN_ID),
-        ("a\tb", ValueError, NOT_AN_ID),
-        ("a b", ValueError, NOT_AN_ID),
-        ("a\0b", ValueError, NOT_AN_ID),
+        ("", ValueError, not_an_id("")),
+        ("  \t ", ValueError, not_an_id("  \t ")),
+        ("a/b", ValueError, not_an_id("a/b")),
+        ("a?b", ValueError, not_an_id("a?b")),
+        ("a#b", ValueError, not_an_id("a#b")),
+        ("a,b", ValueError, not_an_id("a,b")),
+        (".", ValueError, not_an_id(".")),
+        (" .. ", ValueError, not_an_id(" .. ")),
+        ("%2e%2e", ValueError, not_an_id("%2e%2e")),
+        ("a\\b", ValueError, not_an_id("a\\b")),
+        ("a\nb", ValueError, not_an_id("a\nb")),
+        ("a\tb", ValueError, not_an_id("a\tb")),
+        ("a b", ValueError, not_an_id("a b")),
+        ("a\0b", ValueError, not_an_id("a\0b")),
     ],
     ids=[
         "none",

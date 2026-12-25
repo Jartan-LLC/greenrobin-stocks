@@ -198,11 +198,13 @@ def test_an_accepted_order_id_is_returned_as_the_same_object(order_id: str):
 
 
 @pytest.mark.parametrize("order_id", REFUSED_IDS)
-def test_an_order_id_that_could_change_the_path_raises_without_the_value(order_id: str):
+def test_an_order_id_that_could_change_the_path_raises_showing_the_value(order_id: str):
     with pytest.raises(ValueError, match=r"^order_id ") as raised:
         check_order_id(order_id)
 
-    assert str(raised.value) == "order_id must be one or more ASCII letters, digits or '-'"
+    assert str(raised.value) == (
+        f"order_id must be one or more ASCII letters, digits or '-', not {order_id!r}"
+    )
 
 
 @pytest.mark.parametrize(

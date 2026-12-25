@@ -7,6 +7,7 @@ crypto account listing first; no read touches the pairs or a quote, except the t
 ``export_reads``, which reads the orders and then the pairs once.
 """
 
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -469,9 +470,8 @@ def test_an_unusable_order_id_is_refused_before_any_request(
 ):
     watch_logs(caplog)
 
-    with pytest.raises(
-        ValueError, match=r"^order_id must be one or more ASCII letters, digits or '-'$"
-    ):
+    shown = f"order_id must be one or more ASCII letters, digits or '-', not {order_id!r}"
+    with pytest.raises(ValueError, match=f"^{re.escape(shown)}$"):
         call(client, order_id)
 
     assert http.calls == []

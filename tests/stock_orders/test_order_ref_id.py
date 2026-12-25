@@ -184,7 +184,17 @@ def test_each_order_method_takes_ref_id_last_and_keyword_only(cls: type, name: s
     assert typing.get_type_hints(method)["ref_id"] == str | None
 
 
-# A refused ref_id raises before any request, naming ref_id and not holding the value
+# A refused ref_id raises before any request, with the check's exact message
+
+
+def refusal(value: object) -> str:
+    """The exact message for a refused ref_id: its type for a non-str, the value for a str."""
+    if isinstance(value, str):
+        return (
+            "ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it, "
+            f"not {value!r}"
+        )
+    return f"ref_id must be a str or None, not {type(value).__name__}"
 
 
 @pytest.mark.parametrize(("value", "error"), REFUSED)
@@ -199,10 +209,7 @@ def test_a_refused_ref_id_raises_naming_it_with_no_request(
         call(client, name, ref_id=value)
 
     assert type(raised.value) is error
-    message = str(raised.value)
-    assert message.startswith("ref_id must be ")
-    assert REF_ID not in message.lower()
-    assert REF_ID.replace("-", "") not in message.lower()
+    assert str(raised.value) == refusal(value)
     assert http.calls == []
 
 

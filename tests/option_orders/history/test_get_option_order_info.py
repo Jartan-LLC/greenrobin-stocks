@@ -55,8 +55,9 @@ def test_an_order_id_that_would_change_the_url_raises_and_sends_nothing(
     with pytest.raises(ValueError, match=r"^order_id ") as raised:
         client.get_option_order_info(order_id)
 
-    if order_id:
-        assert order_id not in str(raised.value)
+    assert str(raised.value) == (
+        f"order_id must be one or more ASCII letters, digits or '-', not {order_id!r}"
+    )
     assert http.calls == []
 
 

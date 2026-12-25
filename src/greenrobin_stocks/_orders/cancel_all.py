@@ -25,6 +25,7 @@ from greenrobin_stocks._accounts import account_of_read
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError
 from greenrobin_stocks._orders.ids import is_order_id
+from greenrobin_stocks._orders.increments import REPORT_BUG
 from greenrobin_stocks._request import (
     CancelAllError,
     JSONValue,
@@ -242,7 +243,7 @@ class CancelAllProgress:
             RuntimeError: The run hasn't started.
         """
         if self._names is None:
-            msg = "the cancel-all run hasn't started"
+            msg = f"the cancel-all run hasn't started; {REPORT_BUG}"
             raise RuntimeError(msg)
         return _stopped_note(
             self._names,
@@ -345,7 +346,7 @@ def run(
             method="GET",
             url=names.orders_url,
             body=list(open_orders.unnamed_records),
-            detail="open orders that can't be cancelled",
+            detail="open orders with an id or record that can't be read weren't cancelled",
         )
     if failure is not None:
         raise CancelAllError(

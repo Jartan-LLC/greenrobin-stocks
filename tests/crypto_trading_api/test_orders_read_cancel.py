@@ -390,7 +390,11 @@ REFUSALS = [
     pytest.param((None, TypeError, "order_id must be a str, not NoneType"), id="none"),
     *[
         pytest.param(
-            (order_id, ValueError, "order_id must be one or more ASCII letters, digits or '-'"),
+            (
+                order_id,
+                ValueError,
+                f"order_id must be one or more ASCII letters, digits or '-', not {order_id!r}",
+            ),
             id=label,
         )
         for label, order_id in (

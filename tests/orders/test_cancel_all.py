@@ -298,7 +298,9 @@ def test_unnamed_records_end_the_run_with_their_records_in_the_failure() -> None
     cause = raised.value.__cause__
     assert isinstance(cause, UnexpectedResponseError)
     assert (cause.method, cause.url, cause.body) == ("GET", URL, [no_id, unreadable])
-    assert str(cause).endswith("open orders that can't be cancelled")
+    assert str(cause).endswith(
+        ": open orders with an id or record that can't be read weren't cancelled"
+    )
 
 
 def test_without_accounts_an_unnamed_order_listed_twice_counts_once_and_is_the_body_once() -> None:

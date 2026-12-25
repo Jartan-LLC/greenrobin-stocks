@@ -8,7 +8,9 @@ from greenrobin_stocks._orders import ids
 
 pytestmark = pytest.mark.unit
 
-VALUE_MESSAGE = "ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it"
+VALUE_MESSAGE = (
+    "ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it, not {!r}"
+)
 CANONICAL = "1b4e28ba-2fa1-41d2-883f-0016d3cca427"
 
 NOT_STR = [
@@ -60,10 +62,8 @@ def test_a_non_str_raises_a_type_error_naming_ref_id_and_its_type_not_its_value(
 
 
 @pytest.mark.parametrize("value", REFUSED)
-def test_a_refused_str_raises_the_one_value_error_naming_ref_id_without_the_value(value: str):
+def test_a_refused_str_raises_the_one_value_error_naming_ref_id_and_showing_the_value(value: str):
     with pytest.raises(ValueError, match=r"^ref_id must be") as raised:
         ids.check_ref_id(value)
 
-    assert str(raised.value) == VALUE_MESSAGE
-    if value.strip():
-        assert value.strip() not in str(raised.value)
+    assert str(raised.value) == VALUE_MESSAGE.format(value)

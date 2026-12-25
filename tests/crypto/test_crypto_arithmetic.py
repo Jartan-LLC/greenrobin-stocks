@@ -5,6 +5,7 @@ import decimal
 import inspect
 import math
 import random
+import re
 import sys
 from collections.abc import Callable, Iterator
 from decimal import ROUND_CEILING, ROUND_DOWN, Context, Decimal
@@ -18,6 +19,8 @@ from greenrobin_stocks._orders import increments
 from greenrobin_stocks._orders.increments import by_dollar_quantity, round_down, round_up
 
 pytestmark = pytest.mark.unit
+
+BUG = re.escape(increments.REPORT_BUG)
 
 # Each grid value, step and amount is a nonnegative or positive Decimal string; the grid
 # mixes sub-$1 values, values with as many places as Robinhood writes its increments,
@@ -299,7 +302,7 @@ def test_non_finite_operand_refused(function: str, name: str, text: str) -> None
 )
 @pytest.mark.parametrize("text", ["0", "-0", "-0.1", "-1"])
 def test_non_positive_step_or_reference_refused(function: str, name: str, text: str) -> None:
-    with pytest.raises(ValueError, match=rf"^{name} must be greater than zero; got {text}$"):
+    with pytest.raises(ValueError, match=rf"^{name} must be greater than zero, not {text}; {BUG}$"):
         _call(function, name, Decimal(text))
 
 
@@ -308,7 +311,7 @@ def test_non_positive_step_or_reference_refused(function: str, name: str, text: 
 )
 @pytest.mark.parametrize("text", ["-0.000001", "-1"])
 def test_negative_value_or_amount_refused(function: str, name: str, text: str) -> None:
-    with pytest.raises(ValueError, match=rf"^{name} must be zero or greater; got {text}$"):
+    with pytest.raises(ValueError, match=rf"^{name} must be zero or greater, not {text}; {BUG}$"):
         _call(function, name, Decimal(text))
 
 

@@ -6,6 +6,7 @@ with the cancel outcome, so an object with no ``orderId`` raises the same messag
 option and app crypto cancels raise.
 """
 
+import re
 from typing import Any
 
 import pytest
@@ -18,7 +19,11 @@ from tests.futures.fixtures.futures_payloads import ACCOUNTS_URL, ORDER_ID, acco
 
 pytestmark = pytest.mark.unit
 
-NOT_AN_ID = r"^order_id must be one or more ASCII letters, digits or '-'$"
+
+def not_an_id(order_id: str) -> str:
+    """The exact pattern of the refusal of a str that can't be an order id."""
+    shown = f"order_id must be one or more ASCII letters, digits or '-', not {order_id!r}"
+    return f"^{re.escape(shown)}$"
 
 
 @pytest.fixture
@@ -38,7 +43,7 @@ def futures_account(http: HttpMock) -> None:
 def test_an_id_check_order_id_refuses_raises_value_error_with_nothing_sent(
     client: Client, http: HttpMock, order_id: str
 ):
-    with pytest.raises(ValueError, match=NOT_AN_ID):
+    with pytest.raises(ValueError, match=not_an_id(order_id)):
         client.cancel_futures_order(order_id)
 
     assert http.calls == []
