@@ -8,7 +8,7 @@ It also holds the methods of both clients that read the dividends.
 """
 
 import datetime
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal
 from typing import cast
 
@@ -237,11 +237,10 @@ def check_dividend_data(value: object) -> list[Dividend]:
         TypeError: ``value`` isn't an iterable of ``Dividend`` models.
     """
     remedy = "pass what get_dividends() returns"
-    if not isinstance(value, Iterable):
-        msg = (
-            f"dividend_data must be an iterable of Dividend models, not {type(value).__name__}; "
-            f"{remedy}"
-        )
+    kind = type(value).__name__
+    # Refused whole: iterating one would blame a character, a byte or a key for the mistake.
+    if isinstance(value, str | bytes | bytearray | Mapping) or not isinstance(value, Iterable):
+        msg = f"dividend_data must be an iterable of Dividend models, not {kind}; {remedy}"
         raise TypeError(msg)
     items = cast("Iterable[object]", value)
     dividends: list[Dividend] = []

@@ -42,13 +42,13 @@ from tests.banking.transfers.listing import (
 )
 from tests.banking.transfers.support import (
     RELATIONSHIP_ID,
+    RELATIONSHIP_MESSAGE,
     RELATIONSHIP_URL,
     TRANSFER_NAMES,
     TRANSFERS_URL,
     assert_no_banking_record,
     notes,
     places_message,
-    relationship_message,
     transfer_reply,
     zero_message,
 )
@@ -125,7 +125,7 @@ def test_a_refused_relationship_is_reported_before_a_refused_number(
     with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
         transfer_with_account(client, name, RELATIONSHIP_ID, "100", "12-34")
 
-    assert raised.value.args == (relationship_message(RELATIONSHIP_ID),)
+    assert raised.value.args == (RELATIONSHIP_MESSAGE,)
     assert_refused_quietly(raised.value, http, caplog)
 
 

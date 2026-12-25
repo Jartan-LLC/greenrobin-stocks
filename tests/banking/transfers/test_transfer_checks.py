@@ -1,7 +1,8 @@
 """Transfer arguments refused before anything is sent.
 
-Each refusal raises before the first request, logs nothing and chains nothing. The area's
-own messages are fixed texts that never hold the value given.
+Each refusal raises before the first request, logs nothing and chains nothing. A refused
+relationship's message is a fixed text that never holds the value given; a refused amount's
+shows the amount.
 """
 
 import decimal
@@ -15,12 +16,12 @@ from tests.banking.support import assert_refused_quietly, watch_logs
 from tests.banking.transfers.support import (
     NOT_POSITIVE,
     RELATIONSHIP_ID,
+    RELATIONSHIP_MESSAGE,
     RELATIONSHIP_URL,
     TOO_PRECISE,
     TRANSFER_NAMES,
     places_message,
     relationship,
-    relationship_message,
     transfer,
     zero_message,
 )
@@ -59,9 +60,24 @@ def test_a_relationship_that_is_not_a_linked_accounts_url_is_refused(
     with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
         transfer(client, name, value, "100")
 
-    assert str(raised.value) == relationship_message(value)
-    assert raised.value.args == (relationship_message(value),)
+    assert str(raised.value) == RELATIONSHIP_MESSAGE
+    assert raised.value.args == (RELATIONSHIP_MESSAGE,)
     assert_refused_quietly(raised.value, http, caplog)
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_refused_relationship_shows_no_part_of_its_userinfo_or_query(
+    client: Client, http: HttpMock, name: str
+):
+    value = f"https://synthetic-user:synthetic-secret@{RELATIONSHIP_URL[8:]}?x=1"
+
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is searched below
+        transfer(client, name, value, "100")
+
+    assert "synthetic" not in str(raised.value)
+    assert "x=1" not in str(raised.value)
+    assert RELATIONSHIP_ID not in str(raised.value)
+    assert http.calls == []
 
 
 def not_strings() -> list[object]:

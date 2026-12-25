@@ -557,8 +557,21 @@ def test_no_matching_dividend_gives_none(
         ),
         pytest.param(
             "dividends",
-            "dividend_data[0] must be a Dividend, not str; pass what get_dividends() returns",
+            "dividend_data must be an iterable of Dividend models, not str; pass what "
+            "get_dividends() returns",
             id="str",
+        ),
+        pytest.param(
+            b"dividends",
+            "dividend_data must be an iterable of Dividend models, not bytes; pass what "
+            "get_dividends() returns",
+            id="bytes",
+        ),
+        pytest.param(
+            {"a": 1},
+            "dividend_data must be an iterable of Dividend models, not dict; pass what "
+            "get_dividends() returns",
+            id="dict",
         ),
     ],
 )

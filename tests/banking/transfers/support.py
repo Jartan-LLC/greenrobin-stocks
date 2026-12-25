@@ -64,20 +64,10 @@ def another_account(ref_id: str) -> str:
 REPLY_REF_ID = "77777777-7777-4777-8777-777777777777"
 
 
-def relationship_message(ach_relationship: str) -> str:
-    """The ``ValueError`` a refused ``ach_relationship`` raises, showing it."""
-    return (
-        "ach_relationship must be a linked bank account's url (BankAccount.url), "
-        f"https://api.robinhood.com/ach/relationships/<id>/, not {ach_relationship!r}"
-    )
-
-
-def bank_id_message(bank_id: str) -> str:
-    """The ``ValueError`` a refused ``bank_id`` raises, showing it."""
-    return (
-        "bank_id must be a linked bank account's id, one or more ASCII letters, digits or '-', "
-        f"not {bank_id!r}"
-    )
+RELATIONSHIP_MESSAGE = (
+    "ach_relationship must be a linked bank account's url (BankAccount.url), "
+    "https://api.robinhood.com/ach/relationships/<id>/; the value isn't shown"
+)
 
 
 def zero_message(amount: object) -> str:

@@ -23,7 +23,6 @@ from greenrobin_stocks._request import request
 
 RECEIVED_TRANSFERS_URL: Final[str] = "https://api.robinhood.com/ach/received/transfers/"
 UNIFIED_TRANSFERS_URL: Final[str] = "https://bonfire.robinhood.com/paymenthub/unified_transfers/"
-DIRECTION_MESSAGE: Final[str] = "direction must be None or 'received', not {value}"
 
 
 def transfers_url(direction: object) -> str:
@@ -45,7 +44,10 @@ def transfers_url(direction: object) -> str:
     if direction is None:
         return TRANSFERS_URL
     if match_choice(direction, "direction", ("received",)) is None:
-        raise ValueError(DIRECTION_MESSAGE.format(value=str.__repr__(cast("str", direction))))
+        # str's own __repr__, so a str subclass can't change the message or raise.
+        shown = str.__repr__(cast("str", direction))
+        msg = f"direction must be None or 'received', not {shown}"
+        raise ValueError(msg)
     return RECEIVED_TRANSFERS_URL
 
 

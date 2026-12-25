@@ -4,8 +4,10 @@
 ``check_relationship_url``, ``check_amount``, ``refuse_ira``, ``refusal_messages``,
 ``names_another_account``, ``ANOTHER_ACCOUNT_REASON`` and the URLs are package-private: the
 sub-packages import them from here. Each argument check raises before anything is sent.
-``check_bank_id``'s, ``check_relationship_url``'s and ``check_amount``'s messages show a refused
-value, as the numeric-input rule does.
+``check_bank_id`` and ``check_relationship_url`` never show a refused value, and their messages
+say so: a bank account number typed with a space or a mask fails the id rule, and a URL may carry
+a query or userinfo; their ``TypeError`` names only the type. ``check_amount``'s messages follow
+the numeric-input rule, and its own two show the refused amount.
 ``refuse_ira`` is no argument check: it runs on listing entries already read, with the caller's
 messages, and ``refusal_messages`` words the IRA and untyped refusals every transfer gives for an
 argument. ``names_another_account`` is the one rule every transfer applies to the account its
@@ -137,8 +139,8 @@ def check_bank_id(value: object) -> str:
         raise TypeError(f"bank_id must be a str, not {type(value).__name__}")
     if re.fullmatch(BANK_ID_RULE, value) is None:
         msg = (
-            "bank_id must be a linked bank account's id, one or more ASCII letters, digits or '-', "
-            f"not {str.__repr__(value)}"
+            "bank_id must be a linked bank account's id, one or more ASCII letters, digits or '-'; "
+            "the value isn't shown"
         )
         raise ValueError(msg)
     return value
@@ -169,7 +171,7 @@ def check_relationship_url(value: object) -> str:
     if re.fullmatch(_RELATIONSHIP_URL_RULE, value) is None:
         msg = (
             "ach_relationship must be a linked bank account's url (BankAccount.url), "
-            f"https://api.robinhood.com/ach/relationships/<id>/, not {str.__repr__(value)}"
+            "https://api.robinhood.com/ach/relationships/<id>/; the value isn't shown"
         )
         raise ValueError(msg)
     return value

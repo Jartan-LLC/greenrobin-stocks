@@ -28,12 +28,11 @@ def direction_message(direction: str) -> str:
     return f"direction must be None or 'received', not {direction!r}"
 
 
-def bank_id_message(bank_id: str) -> str:
-    """The ``ValueError`` a refused ``bank_id`` raises, showing it."""
-    return (
-        "bank_id must be a linked bank account's id, one or more ASCII letters, digits or '-', "
-        f"not {bank_id!r}"
-    )
+# The ValueError a refused bank_id raises, for the bank reads and the unlink alike.
+BANK_ID_MESSAGE = (
+    "bank_id must be a linked bank account's id, one or more ASCII letters, digits or '-'; "
+    "the value isn't shown"
+)
 
 
 # A synthetic ref_id for transfer records.
