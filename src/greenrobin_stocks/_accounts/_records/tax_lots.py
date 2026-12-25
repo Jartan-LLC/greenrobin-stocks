@@ -371,7 +371,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: No account read holds ``symbol``, and Robinhood doesn't know it.
             IncompleteResponseError: The instrument looked up has no id.
             TypeError: ``symbol`` isn't a ``str``, or ``account_number`` isn't a ``str`` or a
-                sequence of ``str``, such as a set.
+                sequence of ``str``; a set raises it too.
             ValueError: ``symbol`` is empty after trimming or holds a comma; or an account number
                 isn't ASCII letters and digits or isn't one of the listed accounts, or the sequence
                 is empty.
@@ -489,7 +489,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: No account read holds ``symbol``, and Robinhood doesn't know it.
             IncompleteResponseError: The instrument looked up has no id.
             TypeError: ``symbol`` isn't a ``str``, or ``account_number`` isn't a ``str`` or a
-                sequence of ``str``, such as a set.
+                sequence of ``str``; a set raises it too.
             ValueError: ``symbol`` is empty after trimming or holds a comma; or an account number
                 isn't ASCII letters and digits or isn't one of the listed accounts, or the sequence
                 is empty.

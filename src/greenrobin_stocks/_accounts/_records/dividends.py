@@ -1,4 +1,4 @@
-"""Dividends: the models, the reads, and the total and per-stock summary, which send nothing."""
+"""Dividends: the models, the reads, and the total and per-stock summaries (no request)."""
 
 import datetime
 from collections.abc import Iterable, Sequence
@@ -356,7 +356,8 @@ class SyncMethods(SyncCore):
             Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``, such as a set.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
             ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
                 accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
@@ -384,7 +385,8 @@ class SyncMethods(SyncCore):
             The exact total; ``Decimal(0)`` when no dividend counts.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``, such as a set.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
             ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
                 accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
@@ -446,7 +448,8 @@ class AsyncMethods(AsyncCore):
             Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``, such as a set.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
             ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
                 accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
@@ -476,7 +479,8 @@ class AsyncMethods(AsyncCore):
             The exact total; ``Decimal(0)`` when no dividend counts.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``, such as a set.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
             ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
                 accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists

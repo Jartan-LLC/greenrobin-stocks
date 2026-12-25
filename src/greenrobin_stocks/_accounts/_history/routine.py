@@ -46,9 +46,9 @@ def portfolio_history(
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results, or links off
-            Robinhood's hosts; or the chart's answer has no single ``returns`` line with a
-            ``points`` list in each segment, names another account than the one read or none, or its
-            span list doesn't hold ``span``.
+            Robinhood's hosts; or the chart's answer has no ``lines`` list of objects holding one
+            ``returns`` line whose segments each hold a ``points`` list, names another account than
+            the one read or none, or its span list doesn't hold ``span``.
         UnreadableFieldError: A value can't be read.
     """
     checked = check_history_arguments(span)

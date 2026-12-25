@@ -37,9 +37,9 @@ class SyncMethods(SyncCore):
                 several and marks none or several as the default.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
-                off Robinhood's hosts; or the chart's answer has no single ``returns`` line with a
-                ``points`` list in each segment, names another account than the one read or none, or
-                its span list doesn't hold ``span``.
+                off Robinhood's hosts; or the chart's answer has no ``lines`` list of objects
+                holding one ``returns`` line whose segments each hold a ``points`` list, names
+                another account than the one read or none, or its span list doesn't hold ``span``.
             UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
                 listing or the history.
             LoginRequiredError: The client isn't logged in.
@@ -78,9 +78,9 @@ class AsyncMethods(AsyncCore):
                 several and marks none or several as the default.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page of the account listing isn't a page of results, or links
-                off Robinhood's hosts; or the chart's answer has no single ``returns`` line with a
-                ``points`` list in each segment, names another account than the one read or none, or
-                its span list doesn't hold ``span``.
+                off Robinhood's hosts; or the chart's answer has no ``lines`` list of objects
+                holding one ``returns`` line whose segments each hold a ``points`` list, names
+                another account than the one read or none, or its span list doesn't hold ``span``.
             UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
                 listing or the history.
             LoginRequiredError: The client isn't logged in.

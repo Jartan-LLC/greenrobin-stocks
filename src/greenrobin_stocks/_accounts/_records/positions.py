@@ -270,7 +270,8 @@ class SyncMethods(SyncCore):
             Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``, such as a set.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
             ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
                 accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
@@ -301,7 +302,8 @@ class SyncMethods(SyncCore):
             in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``, such as a set.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
             ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
                 accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
@@ -336,7 +338,8 @@ class AsyncMethods(AsyncCore):
             Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``, such as a set.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
             ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
                 accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
@@ -367,7 +370,8 @@ class AsyncMethods(AsyncCore):
             in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``, such as a set.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
             ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
                 accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists

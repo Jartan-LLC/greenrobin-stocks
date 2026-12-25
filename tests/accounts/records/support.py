@@ -189,7 +189,7 @@ def in_order(names: list[str], wanted: list[str]) -> bool:
 # are joined.
 COLLECTION_TEXTS = (
     "account_number: The account or accounts to read; ``None`` reads the default account.",
-    "``account_number`` isn't a ``str`` or a sequence of ``str``, such as a set.",
+    "``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it too.",
     "account number isn't ASCII letters and digits or isn't one of the listed accounts, or the "
     "sequence is empty.",
     "DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists "
