@@ -279,7 +279,6 @@ STATED_RANGE = re.compile(r"\bfrom (-?\d+(?:\.\d+)?) to (-?\d+(?:\.\d+)?)\b")
     [
         (ProfitabilityKeywords, "Attributes", "profit_floor", 1),
         (ProfitabilityKeywords, "Attributes", "profit_ceiling", 1),
-        (Client.find_options_by_specific_profitability, "Args", "**options", 2),
         (Client.find_options_by_specific_profitability, "Raises", "ValueError", 1),
         (OptionQuote, "Attributes", "chance_of_profit_long", 1),
         (OptionQuote, "Attributes", "chance_of_profit_short", 1),

@@ -1,12 +1,6 @@
-"""Option positions, option events and price history.
+"""Option positions, option events and price history: their methods and models.
 
-Where it imports the shared option vocabulary and operations from is set in the
-``greenrobin_stocks._options`` docstring.
-
-This sub-package holds the option position reads, ``get_events`` and
-``get_option_historicals`` of ``SyncMethods`` and ``AsyncMethods``, and the position, event
-and history models. No operation here is re-imported for other slots; only the classes in
-``__all__`` reach the package.
+Only the classes in ``__all__`` reach the package; no routine here is used by another slot.
 """
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.

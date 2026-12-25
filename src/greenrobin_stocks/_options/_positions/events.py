@@ -25,9 +25,7 @@ def option_events(
 ) -> Routine[list[OptionEvent]]:
     """Read one stock's option events of the default account, or of the accounts given.
 
-    Requests go out in this order: the account listing's pages, the instrument lookup, then
-    every page of the events, once. The symbol and the accounts are checked first, before
-    anything is sent.
+    The symbol and the accounts are checked before anything is sent.
 
     Args:
         state: The client's state.
@@ -40,12 +38,11 @@ def option_events(
         order.
 
     Raises:
-        TypeError: ``symbol`` isn't a ``str``, or ``account_number`` isn't a ``str``, or a sequence
-            of ``str``; nothing is sent.
-        ValueError: ``symbol`` is empty after trimming or holds a comma, or a number in
-            ``account_number`` isn't ASCII letters and digits, or the sequence is empty, with
-            nothing sent; or a number isn't one the listing holds, or matches two listed numbers
-            only when letter case is ignored.
+        TypeError: ``symbol`` isn't a ``str``, or ``account_number`` isn't a ``str`` or a
+            sequence of ``str``; nothing is sent.
+        ValueError: ``symbol`` is empty after trimming or holds a comma, or an account number
+            isn't ASCII letters and digits or isn't one of the listed accounts, or the sequence
+            is empty.
         DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
             lists several and marks none or several as the default.
         UnknownSymbolError: Robinhood doesn't know the symbol.
@@ -54,7 +51,7 @@ def option_events(
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
             hosts; the instrument lookup's answer isn't the shape it reads; or an event's
             ``account`` isn't an account URL, absent, null and ``""`` included.
-        RequestFailedError: A request failed; no partial list is returned.
+        RequestFailedError: A request failed.
     """
     sent = normalize_symbol(symbol)
     numbers = checked_account_numbers(account_number)

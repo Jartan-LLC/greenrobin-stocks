@@ -175,10 +175,7 @@ RAISES: dict[str, set[str]] = {
     **dict.fromkeys(POSITION_READS, LISTING_RAISES),
     "get_events": {*LISTING_RAISES, "UnknownSymbolError", "IncompleteResponseError"},
 }
-ACCOUNT_ARG = (
-    "The account or accounts to read (a ``str``, or a sequence of ``str``); ``None`` "
-    "reads the default account."
-)
+ACCOUNT_ARG = "The account or accounts to read; ``None`` reads the default account."
 RETURNS_ORDER = (
     "in the order of the accounts given, each account's records in Robinhood's order; "
     "``[]`` when there is none."

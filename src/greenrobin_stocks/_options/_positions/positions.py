@@ -1,9 +1,7 @@
 """The routines the option position reads share.
 
 The reads differ only in endpoint, open flag and model, so their account rule, paging and
-failures can't drift apart. The accounts are checked and matched against the account
-listing before the first position read; each account is then read on its own, named in the
-``account_numbers`` query value, and every position is checked to be of an account asked.
+failures can't drift apart.
 """
 
 from typing import TypeVar
@@ -51,16 +49,15 @@ def account_positions(
         Robinhood's order.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; nothing is sent.
-        ValueError: A number in ``account_number`` isn't ASCII letters and digits, or the sequence
-            is empty, with nothing sent; or a number isn't one the listing holds, or matches two
-            listed numbers only when letter case is ignored.
+        TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; nothing is sent.
+        ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
+            accounts, or the sequence is empty.
         DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
             lists several and marks none or several as the default.
         UnreadableFieldError: A listing entry or an entry can't be read.
         UnexpectedResponseError: As ``position_list``; or a page of the account listing isn't
             a page of results.
-        RequestFailedError: A request failed; no partial list is returned.
+        RequestFailedError: A request failed.
     """
     numbers = checked_account_numbers(account_number)
     accounts = yield from read_accounts_asked(state, numbers)
@@ -93,7 +90,7 @@ def position_list(
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
             hosts, or an entry is of another account than the one its read was for, or
             names none.
-        RequestFailedError: A page failed; no partial list is returned.
+        RequestFailedError: A request failed.
     """
     found: list[_P] = []
     for number in accounts.asked:

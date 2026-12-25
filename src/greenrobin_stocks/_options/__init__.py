@@ -1,28 +1,13 @@
-"""The options package: option chains, instruments, market data, positions, events and history.
+"""The options slot: option chains, instruments, market data, positions, events and history.
 
-The slot adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It
-fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
-``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
+It composes its sub-packages ``_lookups``, ``_quotes`` and ``_positions``, in that order, into
+the slot names ``greenrobin_stocks._core.seam`` describes: ``SyncMethods``, ``AsyncMethods``,
+``__all__``, ``construct`` and ``CLIENT_DOC``. Other slots import the option lookups from here;
+``_quotes`` and ``_positions`` import them from ``_lookups``, since this module imports them.
 
-The slot is composed from sub-packages, each with its own mixins and ``__all__``:
-``_lookups`` (option chain and option lookups and the shared vocabulary), ``_quotes``
-(option market data and finders) and ``_positions`` (option positions, option events and
-price history).
-This module is their only composition: the mixins derive from the sub-packages' in that
-order, and ``__all__`` merges theirs in the same order. At import, a member two
-sub-packages define, or one defines beside the core base, and a class two of them export,
-fail naming it.
-
-A ``Raises:`` entry in this package's routines that reads "As ``f``", "As ``f`` or ``g``"
-or "also as ``f``" points to the routines it names, or to a step its docstring names,
-such as "the lookup": the exception comes from that routine or step, for the reasons its
-own ``Raises:`` entry gives.
-
-Other slots import the option operations, and the contract check and search core the
-option orders build on, from this package, which re-imports them from ``_lookups``. Beside
-the index checks it also offers ``INDEX_SYMBOLS``, the index symbols they accept, though no
-other slot imports it. ``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since this module
-imports those two, and their importing this module would be a cycle.
+A ``Raises:`` entry in this package's routines that reads "As ``f``" or "also as ``f``" means
+the exception comes from ``f``, or from the step named, such as "the lookup", for the reasons
+its own ``Raises:`` entry gives.
 """
 
 from greenrobin_stocks._core import (

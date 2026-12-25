@@ -1,10 +1,8 @@
 """The option search, the match rule, and the lookups by contract built on them.
 
 One search serves both the tradable-option list and the one-option lookup, so the two ask
-Robinhood the same question. Neither trusts the search answer to apply the filters sent:
-both keep only the records that have the expiration date, strike and type asked, the chain
-id of the chain searched, and the state ``active``. The lookup sends nothing after the
-search.
+Robinhood the same question. Neither trusts the answer to apply the filters sent: both keep
+only the records ``was_asked`` accepts.
 """
 
 from collections.abc import Callable
@@ -45,9 +43,9 @@ def search_options(
 
     Raises:
         UnreadableFieldError: A result can't be read as an option.
-        UnexpectedResponseError: As ``paginate``: a page isn't a page of results, or its
-            ``next`` link is refused or would read a page again; no partial list is returned.
-        RequestFailedError: A page failed; no partial list is returned.
+        UnexpectedResponseError: A page isn't a page of results, or its ``next`` link is
+            refused or would read a page again.
+        RequestFailedError: A request failed.
     """
     params: dict[str, str] = {"chain_id": chain.id, "chain_symbol": chain.symbol, "state": _ACTIVE}
     if filters.expiration_date is not None:
@@ -132,20 +130,19 @@ def tradable_options(
         option_type: ``"call"`` or ``"put"``, or ``None``.
 
     Returns:
-        Every option the search answers for each of the symbol's chains that fits the
-        filters, is ``active`` and carries that chain's id, in chain and page order; ``[]``
-        when none. Any other result is dropped.
+        The options ``was_asked`` accepts on each of the symbol's chains, in chain and page
+        order; ``[]`` when none.
 
     Raises:
-        TypeError: An argument of a type its rule refuses; nothing is sent.
-        ValueError: An argument its rule can't read; nothing is sent.
+        TypeError: An argument has the wrong type; nothing is sent.
+        ValueError: An argument's value is invalid; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol, or, for an index, no
             index record.
-        NoTradableChainError: The symbol has no tradable chain, after one request.
+        NoTradableChainError: The symbol has no tradable chain.
         UnexpectedResponseError: As ``resolve_chains`` or ``search_options``.
         IncompleteResponseError: As ``resolve_chains``.
         UnreadableFieldError: A result can't be read as an option; also as ``resolve_chains``.
-        RequestFailedError: A request failed; no partial list is returned.
+        RequestFailedError: A request failed.
     """
     with led_by("find_tradable_options"):
         sent = normalize_symbol(symbol)
@@ -171,11 +168,11 @@ def search_symbol(
     Raises:
         UnknownSymbolError: Robinhood has no instrument for the symbol, or, for an index, no
             index record.
-        NoTradableChainError: The symbol has no tradable chain, after one request.
+        NoTradableChainError: The symbol has no tradable chain.
         UnexpectedResponseError: As ``resolve_chains`` or ``search_options``.
         IncompleteResponseError: As ``resolve_chains``.
         UnreadableFieldError: A result can't be read as an option; also as ``resolve_chains``.
-        RequestFailedError: A request failed; no partial list is returned.
+        RequestFailedError: A request failed.
     """
     return (
         yield from _search_chains(
@@ -192,8 +189,8 @@ def _search_chains(
 ) -> Routine[list[OptionInstrument]]:
     """Read every page of each of the symbol's chains, keeping the results ``keep`` accepts.
 
-    ``keep`` is called with each result and the chain it was searched on. Raises what
-    ``search_symbol`` raises.
+    ``keep`` takes each result and the chain it was searched on. Raises what ``search_symbol``
+    raises.
     """
     refs = yield from resolve_chains(state, symbol)
     kept: list[OptionInstrument] = []
@@ -228,11 +225,11 @@ def option_for_contract(  # noqa: PLR0913 -- the method's arguments, and its nam
         The found option: the match as the search answered it, with its ``id`` and ``url``.
 
     Raises:
-        TypeError: An argument of a type its rule refuses; nothing is sent.
-        ValueError: An argument its rule can't read; nothing is sent.
+        TypeError: An argument has the wrong type; nothing is sent.
+        ValueError: An argument's value is invalid; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol, or, for an index, no
             index record.
-        NoTradableChainError: The symbol has no tradable chain, after one request.
+        NoTradableChainError: The symbol has no tradable chain.
         OptionNotFoundError: No search result matches.
         AmbiguousOptionError: Several search results match.
         UnexpectedResponseError: As ``resolve_chains`` or ``search_options``.
@@ -264,7 +261,7 @@ def find_contract(
     Raises:
         UnknownSymbolError: Robinhood has no instrument for the symbol, or, for an index, no
             index record.
-        NoTradableChainError: The symbol has no tradable chain, after one request.
+        NoTradableChainError: The symbol has no tradable chain.
         OptionNotFoundError: No search result matches.
         AmbiguousOptionError: Several search results match.
         UnexpectedResponseError: As ``resolve_chains`` or ``search_options``.

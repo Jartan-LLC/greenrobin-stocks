@@ -35,10 +35,8 @@ def _asked(
 class NoTradableChainError(GreenrobinStocksError):
     """The symbol has no tradable option chain, so no option of it can be looked up.
 
-    Raised after the symbol's instrument or index record is read, before any chain request
-    or option search for that symbol. The multi-ticker finders, such as
-    ``find_options_by_expiration``, give a ``NoTradableChain`` entry in the symbol's place
-    instead.
+    The multi-ticker finders, such as ``find_options_by_expiration``, give a
+    ``NoTradableChain`` in the symbol's place instead.
 
     Attributes:
         symbol: The symbol as it was sent: trimmed and upper-cased.
@@ -72,8 +70,8 @@ class OptionNotFoundError(GreenrobinStocksError):
 
     Attributes:
         symbol: The symbol as it was sent, or ``None``.
-        expiration_date: The expiration date asked, a ``datetime.date``, or ``None``.
-        strike_price: The strike as checked, or ``None``.
+        expiration_date: The expiration date asked, or ``None``.
+        strike_price: The strike asked, or ``None``.
         option_type: ``"call"`` or ``"put"``, or ``None``.
         option_id: The option id, lower-cased, or ``None``.
     """
@@ -115,10 +113,9 @@ class OptionNotFoundError(GreenrobinStocksError):
 def no_market_data(option_id: str, *, null_entry: bool) -> OptionNotFoundError:
     """``OptionNotFoundError`` for an option a market-data answer gives no quote for.
 
-    The constructor's message is the one for an option that doesn't exist; this one names
-    the market-data cause instead, with the attributes the constructor sets. A factory, not
-    a constructor parameter or a subclass: either would be new public surface on this
-    exported exception.
+    Its message names the market-data cause rather than a missing option. A factory, not a
+    constructor parameter or a subclass: either would be new public surface on this exported
+    exception.
 
     Args:
         option_id: The option's id, lower-cased.
@@ -147,8 +144,8 @@ class AmbiguousOptionError(GreenrobinStocksError):
 
     Attributes:
         symbol: The symbol as it was sent.
-        expiration_date: The expiration date asked, a ``datetime.date``, or ``None``.
-        strike_price: The strike asked for, or ``None``.
+        expiration_date: The expiration date asked, or ``None``.
+        strike_price: The strike asked, or ``None``.
         option_type: The option type asked for, or ``None``.
         candidate_ids: The ids of the matching candidates, in the order found.
         candidate_symbols: Each candidate's chain symbol, ``None`` where it has none, in
@@ -199,7 +196,7 @@ class InactiveOptionError(GreenrobinStocksError):
 
     Raised by a single-leg ``_by_id`` order method with ``position_effect="open"``, and by a
     spread method for a leg that gives ``option_id`` with ``effect`` ``"open"``, once the
-    option is read and before any further request.
+    option is read; no order is sent.
 
     Attributes:
         option_id: The option id, lower-cased.
