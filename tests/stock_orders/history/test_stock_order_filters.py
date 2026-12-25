@@ -2,9 +2,12 @@
 
 The keys and their annotations are checked against what ``matching`` derives from the model at
 import, so a field added to or retyped on ``StockOrder`` fails here until the type follows it.
+The class body names the keys that take only ``None``, so that list must follow the type too.
 """
 
 import datetime
+import inspect
+import re
 import typing
 from decimal import Decimal
 from typing import Unpack
@@ -67,6 +70,13 @@ def test_find_stock_orders_unpacks_the_filters(cls: type[Client] | type[AsyncCli
     hints = typing.get_type_hints(cls.find_stock_orders)
 
     assert hints["filters"] == Unpack[StockOrderFilters]
+
+
+def test_the_class_body_names_exactly_the_none_only_keys():
+    body = (inspect.getdoc(StockOrderFilters) or "").partition("Attributes:")[0]
+    (sentence,) = [s for s in " ".join(body.split()).split(". ") if "takes only ``None``" in s]
+
+    assert set(re.findall(r"``(\w+)``", sentence)) - {"None"} == NONE_ONLY_FIELDS
 
 
 def test_the_type_is_exported_from_the_package_and_the_history():

@@ -35,7 +35,7 @@ class SyncMethods(SyncCore):
             account_number: The account or accounts to read; ``None`` reads the default account.
             start_date: Only the orders updated at or after this point in time. A ``datetime``
                 needs a time zone; a ``datetime.date`` means midnight UTC that day; a ``str``,
-                such as ``"2026-01-02"``, is sent as given, trimmed.
+                such as ``"2026-01-02"``, is sent with surrounding whitespace removed.
 
         Returns:
             Every order, in the order of the accounts given, each account's records in
@@ -149,7 +149,7 @@ class AsyncMethods(AsyncCore):
             account_number: The account or accounts to read; ``None`` reads the default account.
             start_date: Only the orders updated at or after this point in time. A ``datetime``
                 needs a time zone; a ``datetime.date`` means midnight UTC that day; a ``str``,
-                such as ``"2026-01-02"``, is sent as given, trimmed.
+                such as ``"2026-01-02"``, is sent with surrounding whitespace removed.
 
         Returns:
             Every order, in the order of the accounts given, each account's records in
