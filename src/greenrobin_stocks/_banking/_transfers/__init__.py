@@ -88,9 +88,10 @@ class SyncMethods(SyncCore):
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, ASCII letter case ignored; a null or absent value names
                 none, and any other value that isn't ASCII counts as another) raises it too, and
-                the transfer may have been made: see ``RequestFailedError``. A success reply with
-                no body, a 204 included, can't be read, nor can one that isn't a JSON object or
-                holds a value a field can't read; the error's ``body`` is the reply.
+                the transfer may have been made and its ``ref_id`` holds the one sent: see
+                ``RequestFailedError``. A success reply with no body, a 204 included, can't be read,
+                nor can one that isn't a JSON object or holds a value a field can't read; the
+                error's ``body`` is the reply.
             UnreadableFieldError: A read before the transfer's POST answered with a value that
                 can't be read, such as an account with no number; no money has moved.
         """
@@ -175,9 +176,10 @@ class SyncMethods(SyncCore):
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, ASCII letter case ignored; a null or absent value names
                 none, and any other value that isn't ASCII counts as another) raises it too, and
-                the transfer may have been made: see ``RequestFailedError``. A success reply with
-                no body, a 204 included, can't be read, nor can one that isn't a JSON object or
-                holds a value a field can't read; the error's ``body`` is the reply.
+                the transfer may have been made and its ``ref_id`` holds the one sent: see
+                ``RequestFailedError``. A success reply with no body, a 204 included, can't be read,
+                nor can one that isn't a JSON object or holds a value a field can't read; the
+                error's ``body`` is the reply.
             UnreadableFieldError: A read before the transfer's POST answered with a value that
                 can't be read, such as an account with no number; no money has moved.
         """
@@ -301,9 +303,10 @@ class AsyncMethods(AsyncCore):
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, ASCII letter case ignored; a null or absent value names
                 none, and any other value that isn't ASCII counts as another) raises it too, and
-                the transfer may have been made: see ``RequestFailedError``. A success reply with
-                no body, a 204 included, can't be read, nor can one that isn't a JSON object or
-                holds a value a field can't read; the error's ``body`` is the reply.
+                the transfer may have been made and its ``ref_id`` holds the one sent: see
+                ``RequestFailedError``. A success reply with no body, a 204 included, can't be read,
+                nor can one that isn't a JSON object or holds a value a field can't read; the
+                error's ``body`` is the reply.
             UnreadableFieldError: A read before the transfer's POST answered with a value that
                 can't be read, such as an account with no number; no money has moved.
         """
@@ -388,9 +391,10 @@ class AsyncMethods(AsyncCore):
                 than the one asked for (its ``account_id``, or the account segment of its
                 ``account`` URL as sent, ASCII letter case ignored; a null or absent value names
                 none, and any other value that isn't ASCII counts as another) raises it too, and
-                the transfer may have been made: see ``RequestFailedError``. A success reply with
-                no body, a 204 included, can't be read, nor can one that isn't a JSON object or
-                holds a value a field can't read; the error's ``body`` is the reply.
+                the transfer may have been made and its ``ref_id`` holds the one sent: see
+                ``RequestFailedError``. A success reply with no body, a 204 included, can't be read,
+                nor can one that isn't a JSON object or holds a value a field can't read; the
+                error's ``body`` is the reply.
             UnreadableFieldError: A read before the transfer's POST answered with a value that
                 can't be read, such as an account with no number; no money has moved.
         """

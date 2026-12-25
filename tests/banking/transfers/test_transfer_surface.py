@@ -100,7 +100,7 @@ ACCOUNT_PHRASES = [
     "account other than the one asked for (its ``account_id``, or the account segment of its "
     "``account`` URL as sent, ASCII letter case ignored; a null or absent value names none, and "
     "any other value that isn't ASCII counts as another) raises it too, and the transfer may have "
-    "been made: see ``RequestFailedError``.",
+    "been made and its ``ref_id`` holds the one sent: see ``RequestFailedError``.",
 ]
 # The page case before the POST stands first in its entry, before the reply case after it.
 LISTING_PAGE_CASE = (
