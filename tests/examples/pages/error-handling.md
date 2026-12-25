@@ -74,7 +74,7 @@ Each stock, option and app crypto order method, and
 and [`withdraw_funds_to_bank_account`](project:#greenrobin_stocks.Client.withdraw_funds_to_bank_account),
 takes a keyword-only `ref_id`: a UUID in lower case with hyphens, as `str(uuid.uuid4())` writes it.
 The POST carries yours, or a fresh one the library draws when you pass none. After one of the
-failures above, the exception's `ref_id` holds the id sent, and its note or message gives it too.
+failures above, the exception's `ref_id` holds the id sent, and its note or message ends with it.
 An order's note reads "The order may have been placed, so read the open orders and the recent
 order history before placing it again; its ref_id is {ref_id}." and a deposit's or withdrawal's
 "The transfer may have been made: read the bank transfers before trying again; its ref_id is
@@ -219,8 +219,8 @@ refresh.
 `RequestFailedError`. Robinhood answered with a success status and a body the call can't use,
 such as one that isn't JSON or a page without its `results` list; the reference entry lists more
 cases. `status` and `body` hold that answer when there is one. It points to a change on
-Robinhood's side: the message ends by saying so and where to report it, with the method and URL
-the message gives.
+Robinhood's side: the message says so and where to report it, with the method and URL the
+message gives.
 
 A success reply with no body to an order's POST, the app's crypto orders included, or to a
 deposit's or a withdrawal's POST raises it too, and the order may have been placed or the

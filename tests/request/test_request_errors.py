@@ -170,7 +170,7 @@ def test_a_detail_text_takes_precedence_over_an_errors_list():
 
 def test_a_reason_over_the_limit_is_cut_and_says_so():
     words = "word " * 40
-    cut = words[:120]
+    cut = words[:119]
 
     assert refused({"detail": words}) == (
         f"Robinhood refused: POST {URL}, status 400, saying "
@@ -238,12 +238,20 @@ def test_a_reason_is_masked_before_it_is_cut():
     assert message.endswith(f"{'x' * 115 + ' {id}'!r}")
 
 
-@pytest.mark.parametrize("start", [117, 118, 119])
-def test_a_cut_leaves_out_a_placeholder_it_would_split(start: int):
+@pytest.mark.parametrize("start", [117, 118, 119, 120])
+def test_a_cut_leaves_out_a_placeholder_it_would_split_and_the_space_before_it(start: int):
     words = "x" * (start - 1) + " " + ACCOUNT_NUMBER + " and more"
 
     assert refused({"detail": words}).endswith(
         f", saying {'x' * (start - 1) + '…'!r} (cut short; body holds the whole text)"
+    )
+
+
+def test_a_cut_keeps_a_placeholder_that_fits_whole():
+    words = "x" * 115 + " " + ACCOUNT_NUMBER + " and more"
+
+    assert refused({"detail": words}).endswith(
+        f", saying {'x' * 115 + ' {id}…'!r} (cut short; body holds the whole text)"
     )
 
 
@@ -263,6 +271,14 @@ def test_only_a_refusal_quotes_the_reason(cls: type[RequestFailedError]):
         exc = cls(method="GET", url=URL, status=200, body=REFUSAL)
 
     assert "buying power" not in str(exc)
+
+
+def test_a_detail_that_holds_the_report_clause_keeps_it_once():
+    detail = f"the reply can't be read as an order (why); {ANSWER_CLAUSE}; the order may be placed"
+
+    exc = UnexpectedResponseError(method="POST", url=URL, status=201, detail=detail)
+
+    assert str(exc) == f"unexpected answer: POST {URL}, status 201: {detail}"
 
 
 def test_a_url_already_redacted_stays_the_same():

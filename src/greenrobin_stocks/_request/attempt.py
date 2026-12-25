@@ -101,7 +101,9 @@ _FAILURES: tuple[tuple[type[Exception], type[RequestFailedError]], ...] = (
     (httpx2.DecodingError, UnexpectedResponseError),
 )
 _MAPPED: tuple[type[Exception], ...] = tuple(raised for raised, _ in _FAILURES)
-# What failed, in words, ending the message; first match wins.
+# What failed, in words, ending the message; first match wins. Apart from ``_FAILURES`` because
+# the kind keys on broad classes and the words on fine ones: one table would repeat the kind on
+# each fine row.
 _FAILURE_WORDS: tuple[tuple[type[Exception], str], ...] = (
     (httpx2.ConnectTimeout, "the connection wasn't made within the timeout"),
     (httpx2.WriteTimeout, "the request wasn't sent within the timeout"),

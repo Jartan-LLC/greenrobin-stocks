@@ -12,7 +12,7 @@ caller sees.
 
 from functools import partial
 
-from greenrobin_stocks._core import REPORT_ANSWER, AsyncCore, ClientState, Routine, SyncCore
+from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
 from greenrobin_stocks._crypto_trading_api.order_echo import differing_field
 from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
@@ -34,6 +34,7 @@ from greenrobin_stocks._request.entries import (
     CANCEL_OUTCOME,
     noting_outcome,
     reply_record,
+    unreadable_detail,
     unreadable_reply,
 )
 
@@ -86,17 +87,15 @@ def _send_cancel(
         answer = yield from (noting_outcome(post, url, CANCEL_OUTCOME) if noted else post)
     except UnexpectedResponseError as error:
         # The request path raises before there is an ``Answer`` for ``unreadable_reply``, so
-        # its one form is written out here. With no status, httpx2 couldn't decode the
-        # answer's content encoding.
+        # the error is built here. With no status, httpx2 couldn't decode the answer's content
+        # encoding.
         reason = "it can't be decoded" if error.status is None else "it isn't JSON"
         raise UnexpectedResponseError(
             method="POST",
             url=url,
             status=error.status,
             body=error.body,
-            detail=(
-                f"the reply can't be read as an order ({reason}); {REPORT_ANSWER}; {CANCEL_OUTCOME}"
-            ),
+            detail=unreadable_detail("an order", reason, CANCEL_OUTCOME),
         ) from error
     if answer.value is None or answer.value == {} or isinstance(answer.value, str):
         return None

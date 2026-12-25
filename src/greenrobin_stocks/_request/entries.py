@@ -96,7 +96,7 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
 
 
 # Each outcome is a lowercase clause with no full stop, the start of the note: ``noting_outcome``
-# capitalises it and adds one, and ``unreadable_reply`` puts it after a semicolon. An order
+# capitalises it and adds one, and ``unreadable_detail`` puts it after a semicolon. An order
 # placement's POST, and a bank deposit's or withdrawal's, extends its outcome with
 # ``outcome_with_ref_id`` through ``post_with_ref_id``.
 PLACED_OUTCOME = (
@@ -124,6 +124,26 @@ def outcome_with_ref_id(outcome: str, ref_id: str) -> str:
     return f"{outcome}; its ref_id is {ref_id}"
 
 
+def unreadable_detail(record: str, reason: str, outcome: str | None) -> str:
+    """Return the detail of the error for a POST's success reply that can't be read as ``record``.
+
+    Args:
+        record: What the reply should hold, with its article, such as ``"an order"``.
+        reason: Why it can't be read.
+        outcome: What Robinhood may have done and what to read before trying again, ending
+            the message; ``None`` ends the detail at the reason.
+
+    Returns:
+        ``the reply can't be read as <record> (<reason>)``, then with ``outcome`` the report
+        clause and ``<outcome>``, so the clause comes before what the caller must act on.
+
+    >>> unreadable_detail("an order", "it has no id", None)
+    "the reply can't be read as an order (it has no id)"
+    """
+    detail = f"the reply can't be read as {record} ({reason})"
+    return detail if outcome is None else f"{detail}; {REPORT_ANSWER}; {outcome}"
+
+
 def unreadable_reply(
     answer: Answer, *, url: str, record: str, reason: str, outcome: str | None
 ) -> UnexpectedResponseError:
@@ -138,16 +158,14 @@ def unreadable_reply(
             the message; ``None`` ends it at the reason.
 
     Returns:
-        An ``UnexpectedResponseError`` whose detail is ``the reply can't be read as <record>
-        (<reason>)``, then with ``outcome`` the report clause and ``<outcome>``.
+        An ``UnexpectedResponseError`` whose detail ``unreadable_detail`` writes.
     """
-    detail = f"the reply can't be read as {record} ({reason})"
     return UnexpectedResponseError(
         method="POST",
         url=url,
         status=answer.status,
         body=answer.value,
-        detail=detail if outcome is None else f"{detail}; {REPORT_ANSWER}; {outcome}",
+        detail=unreadable_detail(record, reason, outcome),
     )
 
 
@@ -191,7 +209,9 @@ def reply_record(  # noqa: PLR0913 -- the reply, how to read it, and the error's
     try:
         built = builder(answer.value)
     except UnreadableFieldError as error:
-        # The unexpected answer holds the same report clause, so it is said once.
+        # The unexpected answer holds the same report clause, so it is said once. The suffix is
+        # matched rather than kept apart in a private attribute, which every pickle and copy of
+        # an ``UnreadableFieldError`` would carry for this one caller.
         reason = str(error).removesuffix(f"; {REPORT_ANSWER}")
         raise unreadable_reply(
             answer, url=url, record=record, reason=reason, outcome=outcome
