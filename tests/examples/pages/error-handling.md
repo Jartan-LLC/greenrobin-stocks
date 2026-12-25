@@ -590,8 +590,8 @@ closed. `how` says how:
 
 `code` holds the close code Robinhood sent, or `None`, and `reason` Robinhood's own text with the
 client's tokens masked; the message never holds that text. An `"unreadable"` or `"oversized"` end
-points to a change on Robinhood's side, so report it at the address the message gives; after any
-other end, subscribe again.
+may point to a change on Robinhood's side, so report it at the address the message gives; after
+any other end, subscribe again.
 
 ### QuoteStreamTimeoutError
 
