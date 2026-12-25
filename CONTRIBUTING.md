@@ -77,20 +77,27 @@ from mocked Robinhood endpoints.
 - Docstrings are Google style and hold what a caller acts on:
   - The summary line says what the call does, or what the object is.
   - The body holds only what changes how a caller uses it: an order placed or money moved, a
-    side effect such as a request sent or a file written, and behaviour that would surprise a
-    competent caller. A warning that an order or transfer may have gone through stays.
-  - `Args:` gives each argument's meaning and the values it accepts, never its type, which the
-    signature shows. What a type declares, such as a `TypedDict`'s keys or a `Literal`'s values,
+    side effect such as a request sent or a file written, behaviour that would surprise a
+    competent caller, and when to use the call rather than a sibling. A warning that an order or
+    transfer may have gone through stays. Leave out the change history, comparisons with
+    robin_stocks, request mechanics a caller doesn't act on, and a fact another docstring tells:
+    point to it.
+  - `Args:` gives each argument's meaning and the values it accepts, not its type, which the
+    signature shows, unless the annotation is wider than what the call accepts. What a type declares, such as a `TypedDict`'s keys or a `Literal`'s values,
     isn't listed again: name the type.
+  - `Returns:` or `Yields:` says what comes back, the empty case included. A property has none:
+    its summary says what it is.
   - `Raises:` names every exception class the call raises, one line each saying when. The input
     checks take one `TypeError` line and one `ValueError` line, naming the cases a caller would
     hit.
   - `Attributes:` lists every field with its meaning and any rule its type can't show, never the
     type, which the API reference prints beside it. A `TypedDict` whose keys are a model's
     fields repeats the model's entry for each, plus only the key's own rule.
-  - Each `AsyncClient` method's docstring equals its `Client` twin's, apart from the paragraphs
-    `tests/client/test_docstring_twins.py` lists.
-  - A private (`_`-named) helper's docstring keeps only why it exists and its traps.
+  - Each `AsyncClient` method's docstring equals its `Client` twin's, apart from what
+    `tests/client/test_docstring_twins.py` allows to differ.
+  - A module docstring says in a line or two what the module holds.
+  - A private (`_`-named) helper's docstring keeps only why it exists and its traps. An
+    unexported routine named without `_` keeps short `Args:`, `Returns:` and `Raises:` sections.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code. An exported
   exception's or stream's example shows what a caller reads from it by catching it from a
