@@ -75,7 +75,8 @@ def on_tick(value: Decimal, tick: Decimal) -> bool:
         ``True`` when ``value`` divided by ``tick`` leaves an exact remainder of zero.
 
     Raises:
-        ValueError: ``tick`` isn't greater than zero, a library defect.
+        ValueError: ``tick`` isn't greater than zero, which only a bug in greenrobin-stocks
+            causes.
     """
     _check_tick(tick)
     return is_multiple(value, tick)
@@ -100,7 +101,8 @@ def shape_price(value: Decimal, rounding: Rounding, *, tick: Decimal | None = No
         The price, written with exactly its band's decimal places (``0.3800``, ``1.00``).
 
     Raises:
-        ValueError: ``tick`` is given and isn't greater than zero, a library defect.
+        ValueError: ``tick`` is given and isn't greater than zero, which only a bug in
+            greenrobin-stocks causes.
 
     >>> str(shape_price(Decimal("10.01"), "up", tick=Decimal("0.05")))
     '10.05'
@@ -158,7 +160,8 @@ def trailing_buy_limit(stop: Decimal, *, tick: Decimal | None) -> Decimal:
         ``stop`` times the buy-limit factor, shaped up.
 
     Raises:
-        ValueError: ``tick`` is given and isn't greater than zero, a library defect.
+        ValueError: ``tick`` is given and isn't greater than zero, which only a bug in
+            greenrobin-stocks causes.
 
     >>> str(trailing_buy_limit(Decimal("0.5716"), tick=None))
     '0.6002'

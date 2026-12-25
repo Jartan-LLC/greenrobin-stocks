@@ -95,7 +95,8 @@ def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockO
         The order Robinhood answered with.
 
     Raises:
-        TypeError: ``body`` has no ``str`` ``ref_id``, a library defect; nothing is sent.
+        TypeError: ``body`` has no ``str`` ``ref_id``, which only a bug in greenrobin-stocks
+            causes; nothing is sent.
         RequestFailedError: Robinhood refused the order or the POST failed. A failure that
             ``noting_outcome`` notes carries ``PLACED_OUTCOME`` naming the body's ``ref_id`` as
             its note, and that ``ref_id`` as its ``ref_id``.
