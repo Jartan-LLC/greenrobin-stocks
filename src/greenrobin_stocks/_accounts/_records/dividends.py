@@ -244,13 +244,14 @@ def check_dividend_data(value: object) -> list[Dividend]:
     if not isinstance(value, Iterable):
         raise TypeError(whole)
     items = cast("Iterable[object]", value)
+    # A text is named whole, since its first character or byte is no entry the caller passed.
+    is_text = isinstance(value, str | bytes | bytearray)
     dividends: list[Dividend] = []
     for index, item in enumerate(items):
         if not isinstance(item, Dividend):
-            # A text is named whole, since its first character or byte is no entry the caller
-            # passed. Checked here, not before the loop, so an empty one gives [] as any empty
-            # iterable does.
-            if isinstance(value, str | bytes | bytearray):
+            # Refused here, not before the loop, so an empty text gives [] as any empty iterable
+            # does.
+            if is_text:
                 raise TypeError(whole)
             msg = (
                 f"entry {index} of dividend_data must be a Dividend, not {type(item).__name__}; "
