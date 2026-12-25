@@ -1,19 +1,11 @@
 """Stages 2 to 6 of stock placement: the reads, the tick check, the body and the one POST.
 
 A placement sends, in this order and nothing else: the account listing's pages, one instrument GET,
-one quotes GET, and one POST to ``ORDERS_URL``. The tick check runs after the instrument read and
-before the quote read. Nothing is caught: each provider's and the request path's exceptions reach
-the caller as raised, and a POST Robinhood refuses or that fails raises after that one POST.
+one quotes GET, and one POST to ``ORDERS_URL``. Nothing is caught. The body carries the ``ref_id``
+the method checked before any request; no stage draws another.
 
-The body carries the ``ref_id`` the method resolved with ``check_ref_id`` before any request; no
-stage draws another. The POST goes through ``post_with_ref_id``, so a failure of it that
-``noting_outcome`` notes carries a note that the order may have been placed, naming that
-``ref_id``, and holds it as ``ref_id``. A success reply to the POST is read with
-``order_of_reply``: one that holds no order with an id raises ``UnexpectedResponseError``, since the
-order may have been placed, with the same outcome ending its message and the same ``ref_id``.
-
-The tax-lot sell calls :func:`prepare_order` for the matching sell's body, extends
-it, and sends it with :func:`send_order`.
+The tax-lot sell calls :func:`prepare_order` for the matching sell's body, extends it, and sends it
+with :func:`send_order`.
 """
 
 from greenrobin_stocks._accounts import resolve_account
@@ -58,11 +50,9 @@ def prepare_order(
 
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent, or
-            isn't one of the listed accounts, or matches two of them only when letter case is
-            ignored; a caller price isn't a multiple of the instrument's tick; a trailing
-            sell's stop price would be at or below zero; or a trailing stop's rounded stop
-            price isn't below the last trade price for a sell or above it for a buy.
+        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent, or isn't
+            one of the listed accounts; a caller price isn't a multiple of the instrument's tick; or
+            a trailing stop's computed stop price is refused.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
         UnknownSymbolError: Robinhood doesn't know the symbol.

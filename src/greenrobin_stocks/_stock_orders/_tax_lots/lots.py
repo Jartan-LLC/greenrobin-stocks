@@ -47,8 +47,7 @@ class TaxLotToSell(TypedDict):
 
     Attributes:
         open_lot_id: The lot's ``open_lot_id`` as ``get_tax_lots`` returns it; sent trimmed.
-        quantity: The number of shares to sell from the lot, greater than zero, as a
-            ``Decimal``, ``str`` or ``int``.
+        quantity: The number of shares to sell from the lot, greater than zero.
     """
 
     open_lot_id: str
