@@ -50,7 +50,7 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``.
             ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
                 listed accounts.
-            UnreadableFieldError: Robinhood answered with a value a field can't read in the account
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
                 listing.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts.
@@ -127,7 +127,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``.
             ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
                 listed accounts.
-            UnreadableFieldError: Robinhood answered with a value a field can't read in the account
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
                 listing.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts.

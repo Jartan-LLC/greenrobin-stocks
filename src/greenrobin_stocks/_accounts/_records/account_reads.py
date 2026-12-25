@@ -1,6 +1,7 @@
 """The per-account record read the positions, the open tax lots and the dividends share.
 
-Each read says where a record's account is read from: a dividend's from the entry before it is
+It reads each asked account in order, every page, and checks each record with
+``account_of_read``. Each read says where a record's account is read from: a dividend's from the entry before it is
 built, a position's and a lot's from the built record. So a foreign record holding an unreadable
 value raises ``UnexpectedResponseError`` from the first and ``UnreadableFieldError`` from the
 second.

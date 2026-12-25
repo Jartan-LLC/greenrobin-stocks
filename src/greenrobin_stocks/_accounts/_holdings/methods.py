@@ -54,10 +54,10 @@ class SyncMethods(SyncCore):
                 another account, or names none; or, with ``with_dividends=True``, a dividend is of
                 another account, or names none.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A value can't be read, a position has no instrument id, or two
-                holdings would be keyed alike; or, with ``with_dividends=True``, a paid or
-                reinvested dividend has no amount, or a dividend isn't a JSON object or its
-                ``account`` isn't text.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or another read; or a position has no instrument id, or two holdings would
+                be keyed alike; or, with ``with_dividends=True``, a paid or reinvested dividend has
+                no amount, or a dividend isn't a JSON object or its ``account`` isn't text.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(holdings_of_account(self._state, account_number, with_dividends))
@@ -102,10 +102,10 @@ class SyncMethods(SyncCore):
                 one account is of another, or names none; or, with ``with_dividends=True``, a
                 dividend read for one account is of another, or names none.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A value can't be read, a listed account has no number or one
-                that isn't ASCII letters and digits, or a position has no instrument id; or,
-                with ``with_dividends=True``, a paid or reinvested dividend has no amount, or a
-                dividend isn't a JSON object or its ``account`` isn't text.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or another read; or a position has no instrument id; or, with
+                ``with_dividends=True``, a paid or reinvested dividend has no amount, or a dividend
+                isn't a JSON object or its ``account`` isn't text.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(holdings_of_every_account(self._state, with_dividends))
@@ -157,10 +157,10 @@ class AsyncMethods(AsyncCore):
                 another account, or names none; or, with ``with_dividends=True``, a dividend is of
                 another account, or names none.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A value can't be read, a position has no instrument id, or two
-                holdings would be keyed alike; or, with ``with_dividends=True``, a paid or
-                reinvested dividend has no amount, or a dividend isn't a JSON object or its
-                ``account`` isn't text.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or another read; or a position has no instrument id, or two holdings would
+                be keyed alike; or, with ``with_dividends=True``, a paid or reinvested dividend has
+                no amount, or a dividend isn't a JSON object or its ``account`` isn't text.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(holdings_of_account(self._state, account_number, with_dividends))
@@ -205,10 +205,10 @@ class AsyncMethods(AsyncCore):
                 one account is of another, or names none; or, with ``with_dividends=True``, a
                 dividend read for one account is of another, or names none.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A value can't be read, a listed account has no number or one
-                that isn't ASCII letters and digits, or a position has no instrument id; or,
-                with ``with_dividends=True``, a paid or reinvested dividend has no amount, or a
-                dividend isn't a JSON object or its ``account`` isn't text.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or another read; or a position has no instrument id; or, with
+                ``with_dividends=True``, a paid or reinvested dividend has no amount, or a dividend
+                isn't a JSON object or its ``account`` isn't text.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(holdings_of_every_account(self._state, with_dividends))

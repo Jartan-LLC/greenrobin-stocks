@@ -2,9 +2,9 @@
 
 It composes its sub-packages ``_selection``, ``_records``, ``_holdings`` and ``_history``, in
 that order, into the slot names ``greenrobin_stocks._core.seam`` describes: ``SyncMethods``,
-``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``. At import, a member or an export
-two of them define fails naming it. Other slots import the account selection from here;
-the sub-packages import it from ``_selection``, since this module imports them.
+``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``. Other slots import the account
+selection from here; the sub-packages import it from ``_selection``, since this module imports
+them.
 """
 
 from greenrobin_stocks._accounts import _history, _holdings, _records, _selection
