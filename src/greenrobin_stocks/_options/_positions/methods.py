@@ -201,8 +201,9 @@ class SyncMethods(SyncCore):
         read once, whatever the number of accounts, and an event of another account is left out.
         Whether that read covers accounts other than the default isn't known: if it doesn't, their
         events are missing, with no error. The Limitations page's "Reads of several accounts"
-        section says more. Only ``account`` and ``type`` are modelled; every other key stays in
-        ``.raw``.
+        section says more.
+
+        Only ``account`` and ``type`` are modelled; every other key stays in ``.raw``.
 
         Args:
             symbol: The ticker; trimmed and upper-cased before it is sent.
@@ -473,8 +474,9 @@ class AsyncMethods(AsyncCore):
         read once, whatever the number of accounts, and an event of another account is left out.
         Whether that read covers accounts other than the default isn't known: if it doesn't, their
         events are missing, with no error. The Limitations page's "Reads of several accounts"
-        section says more. Only ``account`` and ``type`` are modelled; every other key stays in
-        ``.raw``.
+        section says more.
+
+        Only ``account`` and ``type`` are modelled; every other key stays in ``.raw``.
 
         Args:
             symbol: The ticker; trimmed and upper-cased before it is sent.
