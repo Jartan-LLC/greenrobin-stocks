@@ -111,7 +111,7 @@ def test_the_list_reads_each_account_given_with_its_filter(client: Client, http:
         pytest.param(
             {"account_number": ""},
             ValueError,
-            "account_number must be one or more ASCII letters and digits",
+            "account_number must be one or more ASCII letters and digits; the value isn't shown",
             id="empty-account",
         ),
         pytest.param(

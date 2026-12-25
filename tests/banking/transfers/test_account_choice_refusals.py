@@ -56,7 +56,7 @@ pytestmark = pytest.mark.unit
 
 REFUSED_STRINGS = ["", "12-34", "ab cd", "12/34", "1234\n", "١٢٣"]
 REFUSED_TYPES = [(123, "int"), (True, "bool"), (b"123", "bytes")]
-VALUE_MESSAGE = "account_number must be one or more ASCII letters and digits"
+VALUE_MESSAGE = "account_number must be one or more ASCII letters and digits; the value isn't shown"
 TYPE_MESSAGE = "account_number must be a string of ASCII letters and digits, not {}"
 # Past account_id's 64-character schema limit, so it can't be a listed account's.
 LONG_NUMBER = "A1" * 32 + "B"

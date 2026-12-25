@@ -573,12 +573,12 @@ def test_a_mapping_keyed_by_dividend_models_is_read_as_its_keys(client: Client, 
         ),
         pytest.param(
             dividends(),
-            "dividend_data[0] must be a Dividend, not dict; pass what get_dividends() returns",
+            "entry 0 of dividend_data must be a Dividend, not dict; pass what get_dividends() returns",
             id="dictionaries",
         ),
         pytest.param(
             [*models(dividends()[:1]), dividends()[1]],
-            "dividend_data[1] must be a Dividend, not dict; pass what get_dividends() returns",
+            "entry 1 of dividend_data must be a Dividend, not dict; pass what get_dividends() returns",
             id="model-then-dictionary",
         ),
         pytest.param(
@@ -601,7 +601,7 @@ def test_a_mapping_keyed_by_dividend_models_is_read_as_its_keys(client: Client, 
         ),
         pytest.param(
             {"a": 1},
-            "dividend_data[0] must be a Dividend, not str; pass what get_dividends() returns",
+            "entry 0 of dividend_data must be a Dividend, not str; pass what get_dividends() returns",
             id="dict",
         ),
     ],

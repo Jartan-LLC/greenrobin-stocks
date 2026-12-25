@@ -85,7 +85,7 @@ ACCEPTED = [
     ("1e3", "1000"),
     (Decimal("1E+2"), "100"),
 ]
-NOT_POSITIVE = [0, "0.00", "-0", "-5", Decimal("-0.01")]
+NOT_POSITIVE = [0, "0.00", "-0", "-5", Decimal("-0.01"), "-1E-3"]
 TOO_PRECISE = ["0.001", "10.005", "10.500", Decimal("1E-3")]
 
 READ_URL = f"{API}/user/"

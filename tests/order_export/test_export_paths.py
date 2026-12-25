@@ -399,7 +399,8 @@ def test_an_empty_account_number_raises_before_any_request(
     client: Client, http: HttpMock, tmp_path: Path, kind: Export
 ):
     with pytest.raises(
-        ValueError, match=r"^account_number must be one or more ASCII letters and digits$"
+        ValueError,
+        match=r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
     ):
         export(client, kind, tmp_path, account_number="")
 
@@ -445,7 +446,7 @@ def test_an_account_number_that_isnt_letters_and_digits_raises_before_any_reques
         pytest.param(
             ["987650001", "12/34"],
             ValueError,
-            r"^account_number\[1\] must be one or more ASCII letters and digits$",
+            r"^account_number\[1\] must be one or more ASCII letters and digits; the value isn't shown$",
             id="malformed-entry",
         ),
     ],

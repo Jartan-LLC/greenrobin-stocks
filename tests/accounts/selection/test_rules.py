@@ -32,7 +32,7 @@ from greenrobin_stocks._models.base import build
 pytestmark = pytest.mark.unit
 
 TYPE_MESSAGE = "account_number must be a string of ASCII letters and digits, not {}"
-VALUE_MESSAGE = "account_number must be one or more ASCII letters and digits"
+VALUE_MESSAGE = "account_number must be one or more ASCII letters and digits; the value isn't shown"
 MARKER_MESSAGE = "Account.is_default: expected true or false"
 UNLISTED_MESSAGE = "account_number isn't one of the accounts Robinhood lists for this login"
 CASE_MESSAGE = "account_number matches more than one listed account when letter case is ignored"

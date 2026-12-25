@@ -167,6 +167,28 @@ def test_an_amount_with_more_than_two_places_is_refused_not_rounded(
     assert_refused_quietly(raised.value, http, caplog)
 
 
+@pytest.mark.parametrize(
+    ("amount", "message"),
+    [
+        pytest.param("-1E-3", "amount must be greater than zero, not -0.001", id="not-positive"),
+        pytest.param(
+            Decimal("1E-3"),
+            "amount is 0.001, but a transfer amount takes at most 2 decimal places as written; "
+            "the library doesn't round it",
+            id="places",
+        ),
+    ],
+)
+def test_a_refused_amount_reads_in_plain_form(
+    client: Client, http: HttpMock, amount: object, message: str
+):
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
+        transfer(client, TRANSFER_NAMES[0], RELATIONSHIP_URL, amount)
+
+    assert raised.value.args == (message,)
+    assert http.calls == []
+
+
 @pytest.mark.parametrize("amount", TOO_PRECISE + NOT_POSITIVE, ids=repr)
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_the_amount_checks_answer_the_same_under_a_small_caller_context(

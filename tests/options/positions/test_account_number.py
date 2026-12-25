@@ -221,7 +221,7 @@ def test_an_account_number_that_isnt_ascii_letters_and_digits_raises_before_any_
 
     with pytest.raises(
         ValueError,
-        match=r"^account_number must be one or more ASCII letters and digits$",
+        match=r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
     ):
         read(account_number=account)
 
@@ -245,7 +245,7 @@ def numbers() -> Iterator[str]:
         (
             [ACCOUNT_A, "a/b"],
             ValueError,
-            r"account_number\[1\] must be one or more ASCII letters and digits$",
+            r"account_number\[1\] must be one or more ASCII letters and digits; the value isn't shown$",
         ),
         (
             (ACCOUNT_A, 5),

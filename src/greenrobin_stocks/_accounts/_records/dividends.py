@@ -252,7 +252,10 @@ def check_dividend_data(value: object) -> list[Dividend]:
             # iterable does.
             if isinstance(value, str | bytes | bytearray):
                 raise TypeError(whole)
-            msg = f"dividend_data[{index}] must be a Dividend, not {type(item).__name__}; {remedy}"
+            msg = (
+                f"entry {index} of dividend_data must be a Dividend, not {type(item).__name__}; "
+                f"{remedy}"
+            )
             raise TypeError(msg)
         dividends.append(item)
     return dividends

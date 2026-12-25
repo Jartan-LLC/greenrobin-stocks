@@ -225,7 +225,7 @@ REFUSED_FORMS: list[Any] = [
     pytest.param(
         [A, "9-1"],
         ValueError,
-        "account_number[1] must be one or more ASCII letters and digits",
+        "account_number[1] must be one or more ASCII letters and digits; the value isn't shown",
         id="malformed-entry",
     ),
 ]

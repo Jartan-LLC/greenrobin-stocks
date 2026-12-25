@@ -166,7 +166,7 @@ def test_an_empty_account_number_is_refused_and_sends_nothing(
 ):
     with pytest.raises(
         ValueError,
-        match=r"^account_number must be one or more ASCII letters and digits$",
+        match=r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
     ):
         getattr(client, name)(account_number="")
 
@@ -188,7 +188,7 @@ def test_an_account_number_of_anything_but_ascii_letters_and_digits_is_refused_a
 ):
     with pytest.raises(
         ValueError,
-        match=r"^account_number must be one or more ASCII letters and digits$",
+        match=r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
     ):
         getattr(client, name)(account_number=account_number)
 
@@ -224,7 +224,7 @@ REFUSED_FORMS = [
         (
             [ACCOUNT_1, "90000 0002"],
             ValueError,
-            r"^account_number\[1\] must be one or more ASCII letters and digits$",
+            r"^account_number\[1\] must be one or more ASCII letters and digits; the value isn't shown$",
         ),
         id="malformed-entry",
     ),

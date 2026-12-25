@@ -66,7 +66,7 @@ def type_message(side: str, type_name: str) -> str:
 
 def format_message(side: str) -> str:
     """The ``ValueError`` an account number of the wrong form raises, naming ``side``."""
-    return f"{side} must be one or more ASCII letters and digits"
+    return f"{side} must be one or more ASCII letters and digits; the value isn't shown"
 
 
 def unlisted_message(side: str) -> str:

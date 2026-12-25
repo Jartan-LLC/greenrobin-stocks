@@ -239,7 +239,7 @@ def test_a_number_naming_no_account_raises_before_any_request(
 ):
     with pytest.raises(
         ValueError,
-        match=r"^account_number must be one or more ASCII letters and digits$",
+        match=r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
     ):
         client.get_documents(account_number=number)
 
@@ -265,7 +265,7 @@ def test_a_number_naming_no_account_raises_before_any_request(
         pytest.param(
             [ACCOUNT_A, "12-34"],
             ValueError,
-            r"^account_number\[1\] must be one or more ASCII letters and digits$",
+            r"^account_number\[1\] must be one or more ASCII letters and digits; the value isn't shown$",
             id="malformed-entry",
         ),
     ],

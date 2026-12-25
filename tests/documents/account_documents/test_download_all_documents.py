@@ -638,7 +638,7 @@ def test_a_type_of_letters_digits_underscores_and_dashes_is_saved(
         pytest.param(
             {"account_number": ""},
             ValueError,
-            r"^account_number must be one or more ASCII letters and digits$",
+            r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
             id="account-number-empty",
         ),
         pytest.param(

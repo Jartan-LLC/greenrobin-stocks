@@ -31,8 +31,8 @@ def check_account_number(value: object, *, name: str = "account_number") -> str:
     """Check an ``account_number`` before it goes into a request's path.
 
     Only ASCII letters and digits are accepted, so a value can't change the path or the
-    query it is put in. The errors name the argument and the rule, and the ``TypeError`` the
-    type given, never the value.
+    query it is put in. The errors name the argument and the rule, never the value, and the
+    ``ValueError`` says so; the ``TypeError`` also names the type given.
 
     Args:
         value: The caller's ``account_number``.
@@ -50,7 +50,7 @@ def check_account_number(value: object, *, name: str = "account_number") -> str:
         msg = f"{name} must be a string of ASCII letters and digits, not {type(value).__name__}"
         raise TypeError(msg)
     if not is_account_number(value):
-        msg = f"{name} must be one or more ASCII letters and digits"
+        msg = f"{name} must be one or more ASCII letters and digits; the value isn't shown"
         raise ValueError(msg)
     return value
 
