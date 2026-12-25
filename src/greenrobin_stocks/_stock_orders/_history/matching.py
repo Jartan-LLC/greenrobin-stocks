@@ -214,7 +214,11 @@ def find_orders(
         elif isinstance(value, datetime.datetime) and value.utcoffset() is None:
             # The model reads every timestamp with a time zone, and a naive datetime never
             # equals an aware one, so the match would read as "none".
-            msg = f"{name} must be a datetime with a time zone, not a naive datetime"
+            msg = (
+                f"{name} must be a datetime with a time zone, not a naive datetime; the moment "
+                "a naive datetime names depends on the time zone it is read in, so give it a "
+                "tzinfo"
+            )
             raise TypeError(msg)
     numbers = checked_account_numbers(account_number)
     instrument_id = None
