@@ -306,7 +306,7 @@ class SyncMethods(SyncCore):
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the account read or a page with another status;
-                the first page's 400 or 422 is sent again once without ``limit``.
+                after a 400 or 422, the first page is sent again once without ``limit``.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a ``next``
                 link leaves the official API or repeats a page, or the account answer isn't a JSON
                 object.
@@ -442,7 +442,7 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the account read or a page with another status;
-                the first page's 400 or 422 is sent again once without ``limit``.
+                after a 400 or 422, the first page is sent again once without ``limit``.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a ``next``
                 link leaves the official API or repeats a page, or the account answer isn't a JSON
                 object.

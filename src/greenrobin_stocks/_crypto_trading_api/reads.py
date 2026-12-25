@@ -449,7 +449,7 @@ class SyncMethods(SyncCore):
         Robinhood refuses a whole request for a symbol it doesn't list, with a 400 validation
         error on ``symbol`` that doesn't say which. The read then searches the request, asking
         again for half of the symbols in doubt at a time: one such symbol costs at most log2 of
-        the request's size, rounded up, plus one more requests.
+        the request's size, rounded up, plus one more request.
 
         Args:
             input_symbols: One pair symbol, or an iterable of them.
@@ -634,7 +634,7 @@ class AsyncMethods(AsyncCore):
         Robinhood refuses a whole request for a symbol it doesn't list, with a 400 validation
         error on ``symbol`` that doesn't say which. The read then searches the request, asking
         again for half of the symbols in doubt at a time: one such symbol costs at most log2 of
-        the request's size, rounded up, plus one more requests.
+        the request's size, rounded up, plus one more request.
 
         Args:
             input_symbols: One pair symbol, or an iterable of them.
