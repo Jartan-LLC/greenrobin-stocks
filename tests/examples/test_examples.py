@@ -30,12 +30,11 @@ def test_example(block: Block, http: HttpMock) -> None:
     run_block(block, http)
 
 
-def test_the_pages_have_runnable_blocks_and_the_readme_none() -> None:
-    # With no blocks, test_example is reported as skipped rather than failed. The README's
-    # quick start points to the getting-started page, which holds the first program.
+def test_the_readme_and_the_pages_have_runnable_blocks() -> None:
+    # With no blocks, test_example is reported as skipped rather than failed.
     paths = {block.path for block in BLOCKS}
 
-    assert "README.md" not in paths
+    assert "README.md" in paths
     assert any(path.startswith(f"{PAGES}/") for path in paths)
 
 
