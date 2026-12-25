@@ -1,8 +1,8 @@
 """The bank reads' URLs, the ``direction`` check and their routines.
 
-Each routine checks its input on its first step, before its first request, so a refused
-call sends nothing on either client. A caller's bank id enters a URL only after
-``check_bank_id``; a ``direction`` never enters one, it only picks one of two constants.
+Each routine checks its input before its first request, so a refused call sends nothing. A
+caller's bank id enters a URL only after ``check_bank_id``; a ``direction`` only picks one of
+two constants.
 """
 
 from typing import Final

@@ -1,7 +1,6 @@
-"""Transfers between the login's own accounts: cash from one individual account to another.
+"""Transfers of cash between the login's own individual accounts, on both clients.
 
-The method is on both clients, guarded and run over the routine of ``routine``. The rules
-every banking sub-package follows are in ``greenrobin_stocks._banking``.
+``greenrobin_stocks._banking`` states the rules every banking sub-package follows.
 """
 
 from decimal import Decimal
@@ -41,18 +40,14 @@ class SyncMethods(SyncCore):
         As of December 2026, Robinhood's help article on transfers between accounts
         (https://robinhood.com/us/en/support/articles/internal-assets-transfer/) gives three
         rules: settled cash only, a cutoff at 8 PM Eastern time for the same day, and 10
-        transfers a day. The library checks none of them itself; a transfer Robinhood refuses
-        raises as Raises says.
-
-        The call returns once Robinhood answers with the transfer's id; it doesn't wait for the
-        transfer to complete. The transfer's record is the ``UnifiedTransfer`` in
-        ``get_unified_transfers()`` whose ``id`` equals ``transfer_id``.
+        transfers a day. The library checks none of them itself.
 
         After a timeout, a dropped connection, a 5xx or an unreadable reply, the transfer may
         have been made: read ``get_unified_transfers()`` before calling again, or the money may
         move twice. The same holds for an ``AsyncClient`` call cancelled once its first POST
         was sent, under ``asyncio.timeout`` for example: the ``CancelledError`` carries no
-        note.
+        note. The Error handling page says how to find the transfer:
+        https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
 
         Args:
             amount: The amount in dollars, greater than zero, with at most two decimal places
@@ -61,30 +56,29 @@ class SyncMethods(SyncCore):
             to_account_number: The account the cash reaches (``Account.account_number``).
 
         Returns:
-            The ``InternalTransfer`` Robinhood sends back, whose ``transfer_id`` is never
-            empty. A return means Robinhood answered with this transfer id, not that the
-            transfer completed or needs no approval: find its record in
-            ``get_unified_transfers()`` and check its ``state``. If no record with that id
-            appears, don't call again until the app's history shows what happened.
+            Robinhood's answer, whose ``transfer_id`` is never empty. A return means Robinhood
+            answered with this transfer id, not that the transfer completed or needs no
+            approval: find its record, the ``UnifiedTransfer`` in ``get_unified_transfers()``
+            whose ``id`` equals ``transfer_id``, and check its ``state``. If no record with that
+            id appears, don't call again until the app's history shows what happened.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``amount`` isn't a ``Decimal``, ``str`` or ``int``, or is a ``bool``, or
-                an account number isn't a ``str``; nothing is sent.
-            ValueError: ``amount`` isn't a finite number greater than zero with at most two
-                decimal places, an account number isn't ASCII letters and digits, or both
-                numbers are the same; nothing is sent. Also when an account number isn't one of
-                the listed accounts, matches two of them only when letter case is ignored, or
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool``
+                ``amount``; nothing is sent.
+            ValueError: An argument's value is invalid, such as an ``amount`` with more than two
+                decimal places, or both numbers are the same; nothing is sent. After the listing
+                is read, also raised when an account number isn't one of the listed accounts or
                 names an account whose ``brokerage_account_type`` isn't ``"individual"``, or
-                when both numbers name the same listed account; only the listing was read. Also
-                when Robinhood doesn't offer an account for transfers between accounts; no
-                money has moved.
-            RequestFailedError: A request failed. Once a POST was sent, every failure of it except a
-                4xx refusal other than a 408 or 409 carries a note saying the transfer may have been
-                made; such failures include a 5xx, a read or write timeout, a dropped connection and
-                a success answer whose body is neither empty nor JSON. After one, read
-                ``get_unified_transfers()`` before calling again. An empty or JSON success answer
-                the call can't use carries no note: it raises ``UnexpectedResponseError``.
+                both numbers name the same listed account; only the listing was read. Also when
+                Robinhood doesn't offer an account for transfers between accounts; no money has
+                moved.
+            RequestFailedError: A request failed. After some failures of a POST, such as a
+                timeout, a 5xx or a success answer whose body is neither empty nor JSON, the
+                transfer may have been made: the error's note then says so. Look for the
+                transfer in ``get_unified_transfers()`` before calling again. An empty or JSON
+                success answer the call can't use carries no note: it raises
+                ``UnexpectedResponseError``.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or a page of the accounts offered for transfers
                 isn't a page of results, or links off Robinhood's hosts, or an offered account
@@ -132,18 +126,14 @@ class AsyncMethods(AsyncCore):
         As of December 2026, Robinhood's help article on transfers between accounts
         (https://robinhood.com/us/en/support/articles/internal-assets-transfer/) gives three
         rules: settled cash only, a cutoff at 8 PM Eastern time for the same day, and 10
-        transfers a day. The library checks none of them itself; a transfer Robinhood refuses
-        raises as Raises says.
-
-        The call returns once Robinhood answers with the transfer's id; it doesn't wait for the
-        transfer to complete. The transfer's record is the ``UnifiedTransfer`` in
-        ``get_unified_transfers()`` whose ``id`` equals ``transfer_id``.
+        transfers a day. The library checks none of them itself.
 
         After a timeout, a dropped connection, a 5xx or an unreadable reply, the transfer may
         have been made: read ``get_unified_transfers()`` before calling again, or the money may
         move twice. The same holds for an ``AsyncClient`` call cancelled once its first POST
         was sent, under ``asyncio.timeout`` for example: the ``CancelledError`` carries no
-        note.
+        note. The Error handling page says how to find the transfer:
+        https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
 
         Args:
             amount: The amount in dollars, greater than zero, with at most two decimal places
@@ -152,30 +142,29 @@ class AsyncMethods(AsyncCore):
             to_account_number: The account the cash reaches (``Account.account_number``).
 
         Returns:
-            The ``InternalTransfer`` Robinhood sends back, whose ``transfer_id`` is never
-            empty. A return means Robinhood answered with this transfer id, not that the
-            transfer completed or needs no approval: find its record in
-            ``get_unified_transfers()`` and check its ``state``. If no record with that id
-            appears, don't call again until the app's history shows what happened.
+            Robinhood's answer, whose ``transfer_id`` is never empty. A return means Robinhood
+            answered with this transfer id, not that the transfer completed or needs no
+            approval: find its record, the ``UnifiedTransfer`` in ``get_unified_transfers()``
+            whose ``id`` equals ``transfer_id``, and check its ``state``. If no record with that
+            id appears, don't call again until the app's history shows what happened.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``amount`` isn't a ``Decimal``, ``str`` or ``int``, or is a ``bool``, or
-                an account number isn't a ``str``; nothing is sent.
-            ValueError: ``amount`` isn't a finite number greater than zero with at most two
-                decimal places, an account number isn't ASCII letters and digits, or both
-                numbers are the same; nothing is sent. Also when an account number isn't one of
-                the listed accounts, matches two of them only when letter case is ignored, or
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool``
+                ``amount``; nothing is sent.
+            ValueError: An argument's value is invalid, such as an ``amount`` with more than two
+                decimal places, or both numbers are the same; nothing is sent. After the listing
+                is read, also raised when an account number isn't one of the listed accounts or
                 names an account whose ``brokerage_account_type`` isn't ``"individual"``, or
-                when both numbers name the same listed account; only the listing was read. Also
-                when Robinhood doesn't offer an account for transfers between accounts; no
-                money has moved.
-            RequestFailedError: A request failed. Once a POST was sent, every failure of it except a
-                4xx refusal other than a 408 or 409 carries a note saying the transfer may have been
-                made; such failures include a 5xx, a read or write timeout, a dropped connection and
-                a success answer whose body is neither empty nor JSON. After one, read
-                ``get_unified_transfers()`` before calling again. An empty or JSON success answer
-                the call can't use carries no note: it raises ``UnexpectedResponseError``.
+                both numbers name the same listed account; only the listing was read. Also when
+                Robinhood doesn't offer an account for transfers between accounts; no money has
+                moved.
+            RequestFailedError: A request failed. After some failures of a POST, such as a
+                timeout, a 5xx or a success answer whose body is neither empty nor JSON, the
+                transfer may have been made: the error's note then says so. Look for the
+                transfer in ``get_unified_transfers()`` before calling again. An empty or JSON
+                success answer the call can't use carries no note: it raises
+                ``UnexpectedResponseError``.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or a page of the accounts offered for transfers
                 isn't a page of results, or links off Robinhood's hosts, or an offered account

@@ -1,19 +1,12 @@
 """The export's columns, which orders it writes, and their rows as text.
 
-Each cell but a stock or crypto order's symbol, which the caller supplies, is read from a
-model's ``.raw``, the payload as Robinhood sent it, and is ``str()`` of the value: a string as
-received (``0.00000000``, never ``0E-8``), except the stock and option CSVs' last column,
-``account_number``: the account a stock order's ``account`` URL or an option order's
-``account_number`` names, as the account listing spells it, which the caller supplies. A field
-that is absent or ``null`` is an empty cell, as ``csv.writer`` writes ``None``. Two cells
-differ: a cancelled stock order's fill rows after the first have the ``fees`` cell ``0``, so the
-order's fee is written once, and a crypto order's ``fees``, absent or an empty list, is ``0.0``;
-a non-empty list raises.
-Which orders are written is decided on fields of an order record read by the order model's
-rules (``read_field``) before the order is built: its ``state`` and cancel link, and, for an
-option order that isn't filled, its ``processed_quantity``. So an order the export leaves out is
-never built, and one whose deciding field can't be read raises rather than drop out. Every
-function is pure.
+A cell is ``str()`` of the value in a model's ``.raw``, the payload as Robinhood sent it, so a
+string stays as received (``0.00000000``, never ``0E-8``), and an absent or ``null`` field is an
+empty cell; the caller supplies the symbol and ``account_number`` cells, and
+``LATER_FILL_FEES`` and ``MISSING_CRYPTO_FEES`` give two ``fees`` cells. Which orders are written
+is decided on a record's fields read by the order model's rules (``read_field``) before the
+order is built, so a left-out order is never built and one whose deciding field can't be read
+raises rather than drop out. Every function is pure.
 """
 
 from collections.abc import Mapping

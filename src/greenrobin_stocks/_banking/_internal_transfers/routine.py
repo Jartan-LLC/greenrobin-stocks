@@ -1,10 +1,7 @@
 """The routine of a transfer between the login's accounts: the checks, three reads, then two POSTs.
 
-Every check of an argument runs before the first request, so a refused argument sends
-nothing. The listing is read once for both accounts, and every check it serves runs before
-anything else is sent. Then the transfer accounts are read, for each side's ``account_id``,
-and the transfer is validated; pre-create and create follow with the same body, and create's
-reply naming another account than a side sent raises. The routine logs and remembers nothing.
+Every argument check runs before the first request, so a refused argument sends nothing, and
+every check the listing serves runs before anything else is sent.
 """
 
 from collections.abc import Sequence
@@ -70,7 +67,7 @@ def transfer_between_accounts(
 
     Args:
         state: The client's state.
-        amount: The amount, a ``Decimal``, ``str`` or ``int``.
+        amount: The amount.
         from_account_number: The account the cash leaves.
         to_account_number: The account the cash reaches.
 
@@ -87,10 +84,8 @@ def transfer_between_accounts(
         UnexpectedResponseError: A transfer account holding an asked number can't be read,
             the validation isn't ``isSuccess`` true, pre-create's answer asks for an action or
             can't be used, or create's reply has no usable transfer id, or its ``source`` or
-            ``sink`` names an account other than the one sent (an ``id`` compared with ASCII
-            letter case ignored; a side or an ``id`` that is null or absent names none, and a
-            side that isn't an object, or any other ``id`` that isn't an ASCII string, counts as
-            another).
+            ``sink`` names an account other than the one sent; a side that isn't an object
+            counts as another.
         RequestFailedError: A request failed. Which failures carry the note that the transfer
             may have been made is in ``transfer_funds_between_accounts``' docstring.
     """
@@ -254,8 +249,8 @@ def check_pre_create(answer: Answer) -> None:
 def transfer_of(answer: Answer) -> InternalTransfer:
     """Read create's reply as an ``InternalTransfer`` with a transfer id.
 
-    Robinhood may have acted on create, so it reads the reply with ``reply_record``, whose
-    docstring gives the rule; the record's id is its ``transfer_id``.
+    Robinhood may have acted on create, so the reply is read as ``reply_record`` reads it; the
+    record's id is its ``transfer_id``.
 
     Raises:
         UnexpectedResponseError: The reply has no body, isn't a JSON object, holds a

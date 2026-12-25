@@ -1,15 +1,9 @@
 """What the banking sub-packages share: bank records, input checks and URLs.
 
-``BankAccount`` and ``BankTransfer`` are exported. ``check_bank_id``,
-``check_relationship_url``, ``check_amount``, ``refuse_ira``, ``refusal_messages``,
-``names_another_account``, ``ANOTHER_ACCOUNT_REASON`` and the URLs are package-private: the
-sub-packages import them from here. Each argument check raises before anything is sent.
-``check_bank_id`` and ``check_relationship_url`` raise with a fixed message that never holds the
-value; ``check_amount``'s messages follow the numeric-input rule, which quotes a refused value.
-``refuse_ira`` is no argument check: it runs on listing entries already read, with the caller's
-messages, and ``refusal_messages`` words the IRA and untyped refusals every transfer gives for an
-argument. ``names_another_account`` is the one rule every transfer applies to the account its
-reply names.
+``BankAccount`` and ``BankTransfer`` are exported; the rest is for the sub-packages. Each
+argument check raises before anything is sent. ``check_bank_id`` and ``check_relationship_url``
+never put the value in their message; ``check_amount`` follows the numeric-input rule, which
+quotes a refused value.
 """
 
 import re
@@ -81,12 +75,11 @@ class BankAccount(Model):
         unlink: The URL that unlinks it.
         verification_method: How the bank account was verified.
         bank_account_nickname: The bank account's nickname.
-        bank_account_number: The bank account's number as Robinhood sends it, kept as
-            text so a leading zero survives.
+        bank_account_number: The bank account's number as Robinhood sends it, leading zeros
+            kept.
         bank_account_type: The bank account's type.
         bank_account_holder_name: The name of the bank account's holder.
-        bank_routing_number: The bank's routing number, kept as text so a leading zero
-            survives.
+        bank_routing_number: The bank's routing number, leading zeros kept.
         source_type: Where the link came from.
         verified: Whether the bank account is verified.
         has_outgoing_wire_details: Whether it holds details for outgoing wires.
@@ -244,10 +237,10 @@ def refusal_messages(name: str) -> tuple[str, str]:
 def names_another_account(value: JSONValue | None, sent: str) -> bool:
     """Whether a reply's account value names an account other than ``sent``.
 
-    ``None`` names none. An ASCII string names the account it holds, ASCII letter case
-    ignored, as a listed number is matched. Any other value, a string that isn't ASCII
-    included, can't be shown to name ``sent``, so it counts as another; and so does every value
-    when ``sent`` isn't ASCII.
+    Every transfer applies this rule to the account its reply names. ``None`` names none. An
+    ASCII string names the account it holds, ASCII letter case ignored, as a listed number is
+    matched. Any other value, a string that isn't ASCII included, can't be shown to name
+    ``sent``, so it counts as another; and so does every value when ``sent`` isn't ASCII.
 
     >>> names_another_account("5rx00001", "5RX00001"), names_another_account(None, "1")
     (False, False)

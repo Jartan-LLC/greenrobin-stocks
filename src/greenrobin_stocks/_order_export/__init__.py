@@ -1,12 +1,7 @@
-"""The completed-orders export: completed stock, option and crypto orders as CSV.
+"""The completed-orders export slot: completed stock, option and crypto orders as CSV.
 
-This slot adds to ``Client`` and ``AsyncClient`` from this package only, and exports nothing.
 It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
-``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
-
-This slot holds the export methods of ``SyncMethods`` and ``AsyncMethods``, each guarded and
-one line over a routine of ``routines.py``. ``files.py`` decides where the CSV goes and holds
-the one callable that writes it; ``rows.py`` decides which orders are written and their cells.
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states, and exports nothing.
 """
 
 import os
@@ -64,22 +59,21 @@ class SyncMethods(SyncCore):
         Args:
             dir_path: The directory to write in, which must exist.
             file_name: The file's name; ``None`` for the dated default.
-            account_number: The account or accounts to export (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to export; ``None`` exports the default
+                account.
 
         Returns:
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too. Also when another argument is of the wrong type.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``dir_path`` is empty, ``dir_path`` or ``file_name`` holds a NUL
-                character, or ``file_name`` has a root, a drive or a ``..`` part, or no name to put
-                ``.csv`` on: ``"."``, ``".."``, ``".csv"`` in any letter case, or one ending in a
-                separator.
+            TypeError: An argument has the wrong type, such as an ``account_number`` that is a set
+                or a generator.
+            ValueError: An argument's value is invalid, such as an empty ``account_number``
+                sequence, an empty ``dir_path``, or a ``file_name`` with a root, a drive or a ``..``
+                part, or with no name to put ``.csv`` on: ``"."``, ``".."``, ``".csv"`` in any
+                letter case, or one ending in a separator. Also raised, once the listing is read,
+                for an account number that isn't one of the listed accounts; a sequence's entry is
+                named ``account_number[i]``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
@@ -91,19 +85,15 @@ class SyncMethods(SyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An order's ``state`` or ``cancel`` isn't text, or a ``filled`` or
-                ``cancelled`` order the export may write holds a value a field can't read; or a
-                listed entry isn't a JSON object, or, without ``account_number``, has an
-                ``is_default`` that can't be read, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the default
-                account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: An order the export may write, or the account listing, holds a
+                value that can't be read, such as an order's ``state`` that isn't text or a
+                default account with no number.
             IncompleteResponseError: A matched instrument has no ``symbol``, or an order
                 to read by URL has no ``instrument``.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
                 or an order it writes is of an account not asked for, or names none; or a batch of
-                instruments doesn't match its ids one to one; or an order to read by URL has an
-                ``instrument`` that isn't an ``https`` instrument URL on a Robinhood host with no
-                query, fragment or user name, raised before that URL is read, with the order as
+                instruments doesn't match its ids one to one; or an order's ``instrument`` isn't a
+                Robinhood instrument URL, raised before that URL is read, with the order as
                 ``body``.
         """
         return self._run(
@@ -146,20 +136,20 @@ class SyncMethods(SyncCore):
         Args:
             dir_path: The directory to write in, which must exist.
             file_name: The file's name; ``None`` for the dated default.
-            account_number: The account or accounts to export (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to export; ``None`` exports the default
+                account.
 
         Returns:
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too. Also when another argument is of the wrong type.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``dir_path`` is empty or holds a NUL character, or ``file_name`` is
-                refused as ``export_completed_stock_orders`` refuses it.
+            TypeError: An argument has the wrong type, such as an ``account_number`` that is a set
+                or a generator.
+            ValueError: An argument's value is invalid, such as an empty ``account_number``
+                sequence, an empty ``dir_path``, or a ``file_name`` that
+                ``export_completed_stock_orders`` refuses. Also raised, once the listing is read,
+                for an account number that isn't one of the listed accounts; a sequence's entry is
+                named ``account_number[i]``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
@@ -171,14 +161,9 @@ class SyncMethods(SyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An order's ``state`` isn't text; or one that isn't ``filled``
-                has a ``cancel_url`` that isn't text or, with no ``cancel_url``, a
-                ``processed_quantity`` that isn't a decimal number; or an order the export writes
-                holds a value a field can't read; or a listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` that can't be read, or, given
-                ``account_number``, has an ``account_number`` that isn't a string; or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits.
+            UnreadableFieldError: An order the export may write, or the account listing, holds a
+                value that can't be read, such as an order's ``state`` that isn't text or a
+                default account with no number.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
                 or an order it writes is of an account not asked for, or names none.
         """
@@ -224,7 +209,7 @@ class SyncMethods(SyncCore):
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type.
+            TypeError: An argument has the wrong type.
             ValueError: ``dir_path`` is empty or holds a NUL character, or ``file_name`` is
                 refused as ``export_completed_stock_orders`` refuses it.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
@@ -239,9 +224,9 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
-            UnreadableFieldError: An order's ``state`` or ``cancel_url`` isn't text, a
-                pair's ``id`` can't be read, or an order written or its pair holds a value
-                a field can't read, or an order written has a ``fees`` list that isn't empty.
+            UnreadableFieldError: An order the export may write, or a pair, holds a value that
+                can't be read, such as an order's ``state`` that isn't text or a ``fees`` list that
+                isn't empty.
             IncompleteResponseError: An order has no ``currency_pair_id``.
             UnknownCryptoPairError: No pair has an order's ``currency_pair_id``, or its
                 pair lacks an asset or quote code.
@@ -288,22 +273,21 @@ class AsyncMethods(AsyncCore):
         Args:
             dir_path: The directory to write in, which must exist.
             file_name: The file's name; ``None`` for the dated default.
-            account_number: The account or accounts to export (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to export; ``None`` exports the default
+                account.
 
         Returns:
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too. Also when another argument is of the wrong type.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``dir_path`` is empty, ``dir_path`` or ``file_name`` holds a NUL
-                character, or ``file_name`` has a root, a drive or a ``..`` part, or no name to put
-                ``.csv`` on: ``"."``, ``".."``, ``".csv"`` in any letter case, or one ending in a
-                separator.
+            TypeError: An argument has the wrong type, such as an ``account_number`` that is a set
+                or a generator.
+            ValueError: An argument's value is invalid, such as an empty ``account_number``
+                sequence, an empty ``dir_path``, or a ``file_name`` with a root, a drive or a ``..``
+                part, or with no name to put ``.csv`` on: ``"."``, ``".."``, ``".csv"`` in any
+                letter case, or one ending in a separator. Also raised, once the listing is read,
+                for an account number that isn't one of the listed accounts; a sequence's entry is
+                named ``account_number[i]``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
@@ -315,19 +299,15 @@ class AsyncMethods(AsyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An order's ``state`` or ``cancel`` isn't text, or a ``filled`` or
-                ``cancelled`` order the export may write holds a value a field can't read; or a
-                listed entry isn't a JSON object, or, without ``account_number``, has an
-                ``is_default`` that can't be read, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the default
-                account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: An order the export may write, or the account listing, holds a
+                value that can't be read, such as an order's ``state`` that isn't text or a
+                default account with no number.
             IncompleteResponseError: A matched instrument has no ``symbol``, or an order
                 to read by URL has no ``instrument``.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
                 or an order it writes is of an account not asked for, or names none; or a batch of
-                instruments doesn't match its ids one to one; or an order to read by URL has an
-                ``instrument`` that isn't an ``https`` instrument URL on a Robinhood host with no
-                query, fragment or user name, raised before that URL is read, with the order as
+                instruments doesn't match its ids one to one; or an order's ``instrument`` isn't a
+                Robinhood instrument URL, raised before that URL is read, with the order as
                 ``body``.
         """
         return await self._run(
@@ -370,20 +350,20 @@ class AsyncMethods(AsyncCore):
         Args:
             dir_path: The directory to write in, which must exist.
             file_name: The file's name; ``None`` for the dated default.
-            account_number: The account or accounts to export (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to export; ``None`` exports the default
+                account.
 
         Returns:
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too. Also when another argument is of the wrong type.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``dir_path`` is empty or holds a NUL character, or ``file_name`` is
-                refused as ``export_completed_stock_orders`` refuses it.
+            TypeError: An argument has the wrong type, such as an ``account_number`` that is a set
+                or a generator.
+            ValueError: An argument's value is invalid, such as an empty ``account_number``
+                sequence, an empty ``dir_path``, or a ``file_name`` that
+                ``export_completed_stock_orders`` refuses. Also raised, once the listing is read,
+                for an account number that isn't one of the listed accounts; a sequence's entry is
+                named ``account_number[i]``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
@@ -395,14 +375,9 @@ class AsyncMethods(AsyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An order's ``state`` isn't text; or one that isn't ``filled``
-                has a ``cancel_url`` that isn't text or, with no ``cancel_url``, a
-                ``processed_quantity`` that isn't a decimal number; or an order the export writes
-                holds a value a field can't read; or a listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` that can't be read, or, given
-                ``account_number``, has an ``account_number`` that isn't a string; or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits.
+            UnreadableFieldError: An order the export may write, or the account listing, holds a
+                value that can't be read, such as an order's ``state`` that isn't text or a
+                default account with no number.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
                 or an order it writes is of an account not asked for, or names none.
         """
@@ -448,7 +423,7 @@ class AsyncMethods(AsyncCore):
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type.
+            TypeError: An argument has the wrong type.
             ValueError: ``dir_path`` is empty or holds a NUL character, or ``file_name`` is
                 refused as ``export_completed_stock_orders`` refuses it.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
@@ -463,9 +438,9 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts.
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
-            UnreadableFieldError: An order's ``state`` or ``cancel_url`` isn't text, a
-                pair's ``id`` can't be read, or an order written or its pair holds a value
-                a field can't read, or an order written has a ``fees`` list that isn't empty.
+            UnreadableFieldError: An order the export may write, or a pair, holds a value that
+                can't be read, such as an order's ``state`` that isn't text or a ``fees`` list that
+                isn't empty.
             IncompleteResponseError: An order has no ``currency_pair_id``.
             UnknownCryptoPairError: No pair has an order's ``currency_pair_id``, or its
                 pair lacks an asset or quote code.
