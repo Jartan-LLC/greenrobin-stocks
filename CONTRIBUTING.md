@@ -74,6 +74,23 @@ from mocked Robinhood endpoints.
   behaviour, so judge a change to those yourself: a type-only change follows
   [Type-only changes](docs/support.md#type-only-changes), and a behaviour change is judged by
   its runtime effect.
+- Docstrings are Google style and hold what a caller acts on:
+  - The summary line says what the call does, or what the object is.
+  - The body holds only what changes how a caller uses it: an order placed or money moved, a
+    side effect such as a request sent or a file written, and behaviour that would surprise a
+    competent caller. A warning that an order or transfer may have gone through stays.
+  - `Args:` gives each argument's meaning and the values it accepts, never its type, which the
+    signature shows. What a type declares, such as a `TypedDict`'s keys or a `Literal`'s values,
+    isn't listed again: name the type.
+  - `Raises:` names every exception class the call raises, one line each saying when. The input
+    checks take one `TypeError` line and one `ValueError` line, naming the cases a caller would
+    hit.
+  - `Attributes:` lists every field with its meaning and any rule its type can't show, never the
+    type, which the API reference prints beside it. A `TypedDict` whose keys are a model's
+    fields repeats the model's entry for each, plus only the key's own rule.
+  - Each `AsyncClient` method's docstring equals its `Client` twin's, apart from the paragraphs
+    `tests/client/test_docstring_twins.py` lists.
+  - A private (`_`-named) helper's docstring keeps only why it exists and its traps.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code. An exported
   exception's or stream's example shows what a caller reads from it by catching it from a
