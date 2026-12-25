@@ -18,9 +18,10 @@ Put a breaking change first under its heading, starting with "Breaking:".
 
 - The README lists what the library can do, area by area, and its quick start is a short program
   that logs in, prints a stock's latest price and lists your holdings, placing no order.
-- Much of the API reference is shorter. For an error after which the order may have been placed
-  or the money moved, the order and money transfer methods keep the warning and what to look up
-  before trying again, and link the [error handling] page for the full rules.
+- For an error after which the order may have been placed or the money moved, the order and money
+  transfer methods in the API reference still give the warning and what to look up before trying
+  again, and link the [error handling] page for the full rules, though much of the reference is
+  shorter.
 - `StockOrderFilters` in the API reference lists each keyword `find_stock_orders` matches on,
   with its meaning.
 - Most error messages are reworded. They start in lower case, unless they open with a name such
@@ -30,8 +31,9 @@ Put a breaking change first under its heading, starting with "Breaking:".
   `limit_price must be greater than zero, not -0.35`; a refused `order_id`, `ref_id` or
   `crypto_id` shows it too. A refused value that could be private, such as an account number, a
   bank id or relationship, an instrument, option or contract id, or a URL, isn't shown: the
-  message ends with "; the value isn't shown" instead or, for a futures or event contract id or a
-  futures product id that is blank, `.` or `..`, says so.
+  message ends with "; the value isn't shown" instead. A futures or event contract id or a
+  futures product id that is blank, `.` or `..` is refused with
+  `<name> must not be empty or blank` or `<name> must not be '.' or '..'`.
 - Once the package is imported, an error only a bug in the library can raise ends with
   `this is a bug in greenrobin-stocks: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues`.
   One about an answer or a stream message from Robinhood that the library can't use says
@@ -55,11 +57,12 @@ Put a breaking change first under its heading, starting with "Breaking:".
   client_order_id in get_all_crypto_api_orders() before placing it again; its client_order_id
   is <client_order_id>.", as an app order's failure carries one. The note follows the same
   failures as an app order's, which the [error handling] page lists, and a success answer that
-  isn't JSON or is nested too deeply to decode. A `CryptoApiOrderUnexpectedResponseError` for
-  any other success answer that can't be read as the order, such as one with no body or `{}`,
-  ends its message with the same clause instead of "; the order may have been placed". A 4xx
-  answer other than a 408 or 409, a 401 and a 429 included, or a connection that failed before
-  the POST went out, carries neither.
+  isn't JSON or is nested too deeply to decode. No note is added after a 401, a 429 or any other
+  4xx answer except a 408 or 409, or after a connection that failed before the POST went out.
+- When Robinhood's success answer to an `order_crypto_api_*` call can't be read as the order in
+  any other way, such as an answer with no body or `{}`, the
+  `CryptoApiOrderUnexpectedResponseError` ends its message with the note's words instead of
+  "; the order may have been placed".
 
 ### Fixed
 
