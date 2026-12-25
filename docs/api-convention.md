@@ -709,9 +709,11 @@ apart:
   the order to look for before placing it again. After the same failures as an app order's, it
   carries the note "The order may have been placed, so look for its client_order_id in
   get_all_crypto_api_orders() before placing it again; its client_order_id is
-  {client_order_id}.", and a success reply that can't be read as the order ends its message with
-  the same clause. `{client_order_id}` stands for the id the POST was sent with: the caller's
-  `client_order_id` argument, or the one the library drew.
+  {client_order_id}.", a success reply whose body isn't JSON or is nested too deeply to decode
+  included. Any other success reply that can't be read as the order, such as one with no body
+  or `{}`, carries no note: its message ends with the same clause. `{client_order_id}` stands
+  for the id the POST was sent with: the caller's `client_order_id` argument, or the one the
+  library drew.
 
 **Applies to:** every public method that sends a POST that may act: one that places or
 cancels an order, makes a deposit, a withdrawal or a transfer between accounts, or unlinks a

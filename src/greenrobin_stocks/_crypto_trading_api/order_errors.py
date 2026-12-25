@@ -6,9 +6,9 @@ request path raises, and the ``UnexpectedResponseError`` a 2xx answer that isn't
 order raises, is raised as its subclass here: catchable as that kind, as on any request, and
 as ``CryptoApiOrderSentError``, with the kind's message, notes and attributes kept and the id
 added as ``client_order_id``. A failure after which the order may have been placed says so as
-an app order's does: a note built from ``CRYPTO_API_PLACED_OUTCOME``, or, for a JSON success
-answer that can't be read as the order, the end of its message. A success answer whose body
-can't be decoded as JSON, because it isn't JSON or is nested too deeply, gets the note.
+an app order's does: a note built from ``CRYPTO_API_PLACED_OUTCOME``, a success answer whose
+body isn't JSON or is nested too deeply to decode included, or, for any other success answer
+that can't be read as the order, such as one with no body or ``{}``, the end of its message.
 """
 
 from collections.abc import Callable
@@ -76,9 +76,9 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     failed before the POST went out, the exception carries no note. After any other failure it
     carries the note "The order may have been placed, so look for its client_order_id in
     get_all_crypto_api_orders() before placing it again; its client_order_id is
-    <client_order_id>.", a success answer that isn't JSON or is nested too deeply to decode
-    included. A success answer that is JSON but can't be read as the order carries no note: its
-    message ends with those words instead.
+    <client_order_id>.", a success answer whose body isn't JSON or is nested too deeply to decode
+    included. Any other success answer that can't be read as the order, such as one with no body
+    or ``{}``, carries no note: its message ends with those words instead.
 
     Attributes:
         client_order_id: The client order id the POST carried.
