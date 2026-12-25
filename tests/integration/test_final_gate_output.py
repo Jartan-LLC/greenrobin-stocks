@@ -443,9 +443,13 @@ PLANTED_PRICE = "PLANTED-9.87"
     [
         pytest.param(
             UnexpectedResponseError(
-                method="POST", url=ORDERS_URL, status=201, body=MESSAGE, detail="body is not JSON"
+                method="POST",
+                url=ORDERS_URL,
+                status=201,
+                body=MESSAGE,
+                detail="the body isn't JSON",
             ),
-            "UnexpectedResponseError, status 201, body is not JSON",
+            "UnexpectedResponseError, status 201, the body isn't JSON",
             id="a-body-not-json",
         ),
         pytest.param(

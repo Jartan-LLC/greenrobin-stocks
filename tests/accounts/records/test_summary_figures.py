@@ -7,6 +7,7 @@ and ``build_from_figures`` gives what writing a figure out and reading it back g
 """
 
 import decimal
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -29,11 +30,12 @@ from tests.accounts.records.support import (
     two_account_dividends,
 )
 from tests.conftest import HttpMock
-from tests.support import edited
+from tests.support import ANSWER_CLAUSE, edited
 
 pytestmark = pytest.mark.unit
 
 PAST_BOUND = "9E+1000"
+CLAUSE = re.escape(ANSWER_CLAUSE)
 
 
 def summarize(client: Client, http: HttpMock, *, equity: str, amounts: tuple[str, str]) -> Any:
@@ -74,7 +76,7 @@ def test_an_account_figure_with_a_positive_exponent_reads_as_its_plain_form(
 def test_an_account_figure_past_the_exponent_bound_is_refused_naming_the_field(
     client: Client, http: HttpMock
 ):
-    message = r"^AccountSummary\.dividend_total: expected a decimal number$"
+    message = rf"^AccountSummary\.dividend_total: expected a decimal number; {CLAUSE}$"
 
     with pytest.raises(UnreadableFieldError, match=message):
         summarize(client, http, equity="1.00", amounts=(PAST_BOUND, PAST_BOUND))
@@ -100,7 +102,7 @@ def test_dividend_figures_with_a_positive_exponent_read_as_their_plain_form():
 
 
 def test_a_dividend_total_past_the_exponent_bound_is_refused_naming_the_field():
-    message = r"^DividendSummary\.amount_paid_to_date: expected a decimal number$"
+    message = rf"^DividendSummary\.amount_paid_to_date: expected a decimal number; {CLAUSE}$"
 
     with pytest.raises(UnreadableFieldError, match=message):
         summarize_dividends(instrument(), paid_dividends(PAST_BOUND, PAST_BOUND))
@@ -175,7 +177,7 @@ def test_text_and_absent_values_pass_through_in_the_order_given():
 
 @pytest.mark.parametrize("figure", ["NaN", "Infinity", "-Infinity"])
 def test_a_figure_that_is_not_finite_is_refused_naming_the_field(figure: str):
-    message = r"^DividendSummary\.dividend_rate: expected a decimal number$"
+    message = rf"^DividendSummary\.dividend_rate: expected a decimal number; {CLAUSE}$"
 
     with pytest.raises(UnreadableFieldError, match=message):
         figures.build_from_figures(DividendSummary, {"dividend_rate": Decimal(figure)})

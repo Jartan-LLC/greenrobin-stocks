@@ -37,6 +37,7 @@ from tests.futures.fixtures.futures_payloads import (
     page as futures_page,
 )
 from tests.stock_orders.cancels import support as stock
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -190,7 +191,7 @@ def test_an_unreadable_success_reply_ends_with_the_outcome_and_carries_no_note(
     with pytest.raises(UnexpectedResponseError) as raised:
         cancel.call(client)
 
-    assert str(raised.value).endswith(f"; {CANCEL_OUTCOME}")
+    assert str(raised.value).endswith(f"; {CANCEL_OUTCOME}; {ANSWER_CLAUSE}")
     assert not hasattr(raised.value, "__notes__")
     assert post_urls(http) == [cancel.url]
 
@@ -220,7 +221,7 @@ def test_the_official_cancels_non_json_success_reply_has_no_note_and_its_cause_h
     with pytest.raises(UnexpectedResponseError) as raised:
         API_CANCEL.call(client)
 
-    assert str(raised.value).endswith(f"; {CANCEL_OUTCOME}")
+    assert str(raised.value).endswith(f"; {CANCEL_OUTCOME}; {ANSWER_CLAUSE}")
     assert not hasattr(raised.value, "__notes__")
     assert isinstance(raised.value.__cause__, UnexpectedResponseError)
     assert raised.value.__cause__.__notes__ == [CANCEL_NOTE]

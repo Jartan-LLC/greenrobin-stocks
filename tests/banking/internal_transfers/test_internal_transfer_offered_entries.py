@@ -34,6 +34,7 @@ from tests.banking.internal_transfers.support import (
     transfer,
 )
 from tests.conftest import HttpMock
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -101,7 +102,9 @@ def test_a_matched_entry_still_refuses_with_the_whole_page_a_skipped_entry_inclu
     error = raised.value
     assert (error.method, error.url, error.status) == ("GET", TRANSFER_ACCOUNTS_URL, None)
     assert error.body == page["results"]
-    assert str(error) == f"Unexpected answer: GET {TRANSFER_ACCOUNTS_URL}: {OFFERED_DETAIL}"
+    assert str(error) == (
+        f"unexpected answer: GET {TRANSFER_ACCOUNTS_URL}: {OFFERED_DETAIL}; {ANSWER_CLAUSE}"
+    )
     assert requests_sent(http) == [LISTING_GET, OFFERED_GET]
 
 

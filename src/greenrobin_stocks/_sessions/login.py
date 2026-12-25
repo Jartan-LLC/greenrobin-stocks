@@ -489,7 +489,10 @@ def _token_record(
     if fields.access_token is None or fields.token_type is None:
         missing = "access_token" if fields.access_token is None else "token_type"
         raise UnexpectedResponseError(
-            method="POST", url=wire.TOKEN_URL, status=answer.status, detail=f"no {missing}"
+            method="POST",
+            url=wire.TOKEN_URL,
+            status=answer.status,
+            detail=f"the token answer has no {missing}",
         )
     return fields.record(
         token_type=fields.token_type,

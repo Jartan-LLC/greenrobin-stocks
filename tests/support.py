@@ -2,6 +2,8 @@
 
 - ``REMOVED`` and ``edited``: a payload field set to ``REMOVED`` is left out.
 - ``posix_only``: the one marker that skips a test on Windows.
+- ``ANSWER_CLAUSE``: the clause ending a message about an answer of Robinhood's the library can't
+  use.
 - ``encoded_last``: an account number spelled with its last character percent-encoded.
 - The lettered-account set: synthetic account numbers holding letters, as some Robinhood
   accounts are numbered. Fixture files and expected requests hold these values, so they stay.
@@ -16,6 +18,12 @@ import pytest
 
 # Passed to a payload builder for a key it leaves out.
 REMOVED: Any = object()
+
+# Written out rather than read from the package's constant, so a wrong URL there fails the pins.
+ANSWER_CLAUSE = (
+    "Robinhood may have changed its API: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
 
 LETTERED = "5QR00002"
 LETTERED_LOWER = "5qr00002"

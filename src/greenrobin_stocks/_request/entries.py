@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from http import HTTPStatus
 from typing import TypeVar
 
-from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._core import REPORT_ANSWER, ClientState, Routine
 from greenrobin_stocks._models.errors import UnreadableFieldError
 from greenrobin_stocks._request.attempt import attempt
 from greenrobin_stocks._request.errors import RequestFailedError, UnexpectedResponseError, unsent
@@ -191,8 +191,10 @@ def reply_record(  # noqa: PLR0913 -- the reply, how to read it, and the error's
     try:
         built = builder(answer.value)
     except UnreadableFieldError as error:
+        # The unexpected answer ends with the same report clause, so it is said once.
+        reason = str(error).removesuffix(f"; {REPORT_ANSWER}")
         raise unreadable_reply(
-            answer, url=url, record=record, reason=str(error), outcome=outcome
+            answer, url=url, record=record, reason=reason, outcome=outcome
         ) from error
     if not record_id(built):
         raise unreadable_reply(

@@ -30,6 +30,7 @@ from tests.request.support import (
     OWN,
     PDF,
     REFUSAL,
+    SAID,
     SYNTHETIC_AUTHORIZATION,
     CountingAuth,
     Make,
@@ -119,7 +120,7 @@ def test_a_redirect_ending_in_a_refusal_raises_naming_the_routines_own_url(
         run(build, client, harness_run.kind, asking(method))
 
     assert (raised.value.status, raised.value.body, raised.value.url) == (400, REFUSAL, START)
-    assert str(raised.value) == f"Robinhood refused: {method} {START}, status 400"
+    assert str(raised.value) == f"Robinhood refused: {method} {START}, status 400{SAID}"
 
 
 # A redirect to another host carries no Authorization there
@@ -164,7 +165,7 @@ def test_a_redirect_loop_raises_connection_failed(
     with pytest.raises(ConnectionFailedError) as raised:
         run(build, client, harness_run.kind, asking("GET"))
 
-    assert str(raised.value) == f"Connection failed: GET {START}: TooManyRedirects"
+    assert str(raised.value) == f"connection failed: GET {START}: too many redirects"
     assert (raised.value.status, raised.value.body) == (None, None)
     assert_unchained(raised.value)
     # httpx2 sends the first request and 20 redirects before giving up; so does the path.

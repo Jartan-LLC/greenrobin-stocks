@@ -33,6 +33,7 @@ from tests.crypto_trading_api.orders_support import (
     page,
     serve_account,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -112,7 +113,7 @@ def test_a_cancel_answered_with_another_orders_id_raises_in_the_reply_form(
     assert type(error) is UnexpectedResponseError
     assert (error.method, error.status, error.body) == ("POST", 200, answer)
     assert str(error) == reply_form(UPPER_ID, answer, "it names another order")
-    assert str(error).endswith(f"(it names another order); {CANCEL_OUTCOME}")
+    assert str(error).endswith(f"(it names another order); {CANCEL_OUTCOME}; {ANSWER_CLAUSE}")
     assert OTHER_ID not in str(error)
     assert methods_sent(http) == cancel_requests(UPPER_ID)
 
@@ -138,7 +139,7 @@ def test_a_text_plain_cancel_reply_raises_with_the_cancel_outcome(
         SUBMITTED,
     )
     assert str(error) == reply_form(ORDER_ID, SUBMITTED, "it isn't JSON")
-    assert str(error).endswith(f"(it isn't JSON); {CANCEL_OUTCOME}")
+    assert str(error).endswith(f"(it isn't JSON); {CANCEL_OUTCOME}; {ANSWER_CLAUSE}")
     assert type(error.__cause__) is UnexpectedResponseError
     assert methods_sent(http) == cancel_requests(ORDER_ID)
 
@@ -175,7 +176,7 @@ def test_cancel_all_counts_a_text_plain_cancel_reply_as_failed(client: Client, h
     assert (raised.value.failed_ids, raised.value.cancelled_ids) == (("A",), ("B",))
     cause = raised.value.__cause__
     assert type(cause) is UnexpectedResponseError
-    assert str(cause).endswith(f"(it isn't JSON); {CANCEL_OUTCOME}")
+    assert str(cause).endswith(f"(it isn't JSON); {CANCEL_OUTCOME}; {ANSWER_CLAUSE}")
     assert methods_sent(http) == [
         ACCOUNT_READ,
         ("GET", on_account(ORDERS)),

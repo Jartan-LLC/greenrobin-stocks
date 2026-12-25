@@ -33,6 +33,7 @@ from greenrobin_stocks._request.values import JSONValue
 from tests.conftest import HttpMock
 from tests.harness import run_routine
 from tests.request.support import API, JSON_PAYLOAD, REFUSAL, URL, RecordingHook, renew
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -266,7 +267,7 @@ def test_a_readable_reply_returns_the_readers_record_given_the_id_outcome(
     ],
     ids=["no-body", "no-id"],
 )
-def test_an_unreadable_reply_carries_ref_id_and_ends_with_the_id_outcome(
+def test_an_unreadable_reply_carries_ref_id_then_the_id_outcome_then_the_report_clause(
     client: Client, http: HttpMock, reply: dict[str, Any], reason: str
 ):
     http.post(URL, **reply)
@@ -276,7 +277,7 @@ def test_an_unreadable_reply_carries_ref_id_and_ends_with_the_id_outcome(
 
     assert raised.value.ref_id == REF_ID
     assert str(raised.value).endswith(
-        f"the reply can't be read as {RECORD} ({reason}); {ID_OUTCOME}"
+        f"the reply can't be read as {RECORD} ({reason}); {ID_OUTCOME}; {ANSWER_CLAUSE}"
     )
     assert notes(raised.value) == []
 
@@ -293,7 +294,7 @@ def test_a_readers_own_unexpected_response_error_carries_ref_id(client: Client, 
         send(client, reader)
 
     assert raised.value.ref_id == REF_ID
-    assert str(raised.value).endswith(f"(it names another account); {ID_OUTCOME}")
+    assert str(raised.value).endswith(f"(it names another account); {ID_OUTCOME}; {ANSWER_CLAUSE}")
 
 
 def test_a_failed_post_through_the_send_step_carries_the_id_note_and_ref_id(

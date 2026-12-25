@@ -55,7 +55,7 @@ from tests.crypto.support import (
 )
 from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 # The outcome an unreadable reply's message ends with, before the ref_id: placed_note's clause.
 PLACED_OUTCOME = (
@@ -77,13 +77,28 @@ def register(http: HttpMock, branch: Branch) -> None:
 @pytest.mark.parametrize(
     ("raised", "error", "detail", "note"),
     [
-        (httpx2.ReadTimeout("synthetic timeout"), RequestTimeoutError, "ReadTimeout", True),
-        (httpx2.WriteTimeout("synthetic timeout"), RequestTimeoutError, "WriteTimeout", True),
-        (httpx2.ConnectError("synthetic"), ConnectionFailedError, "ConnectError", False),
+        (
+            httpx2.ReadTimeout("synthetic timeout"),
+            RequestTimeoutError,
+            "no answer came within the timeout",
+            True,
+        ),
+        (
+            httpx2.WriteTimeout("synthetic timeout"),
+            RequestTimeoutError,
+            "the request wasn't sent within the timeout",
+            True,
+        ),
+        (
+            httpx2.ConnectError("synthetic"),
+            ConnectionFailedError,
+            "the connection couldn't be made",
+            False,
+        ),
         (
             httpx2.RemoteProtocolError("synthetic"),
             ConnectionFailedError,
-            "RemoteProtocolError",
+            "the server broke HTTP or closed the connection without an answer",
             True,
         ),
     ],
@@ -107,7 +122,9 @@ def test_a_post_that_times_out_or_fails_is_sent_once(  # noqa: PLR0913, PLR0917 
     with pytest.raises(error) as caught:
         branch.call(client)
 
-    assert re.fullmatch(rf"[A-Za-z ]+: POST {re.escape(ORDERS_URL)}: {detail}", str(caught.value))
+    assert re.fullmatch(
+        rf"[a-z ]+: POST {re.escape(ORDERS_URL)}: {re.escape(detail)}", str(caught.value)
+    )
     assert notes(caught.value) == ([placed_note(posted_body(http)["ref_id"])] if note else [])
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
@@ -240,8 +257,9 @@ def test_an_unreadable_reply_to_the_post_is_a_request_failure(  # noqa: PLR0913,
     error = caught.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error) == (
-        f"Unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
-        f"({field}); {PLACED_OUTCOME}; its ref_id is {posted_body(http)['ref_id']}"
+        f"unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
+        f"({field}); {PLACED_OUTCOME}; its ref_id is {posted_body(http)['ref_id']}; "
+        f"{ANSWER_CLAUSE}"
     )
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
@@ -275,8 +293,9 @@ def test_a_reply_to_the_post_with_no_order_id_is_a_request_failure(
     error = caught.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error) == (
-        f"Unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
-        f"(it has no id); {PLACED_OUTCOME}; its ref_id is {posted_body(http)['ref_id']}"
+        f"unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
+        f"(it has no id); {PLACED_OUTCOME}; its ref_id is {posted_body(http)['ref_id']}; "
+        f"{ANSWER_CLAUSE}"
     )
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
@@ -375,7 +394,7 @@ def test_a_failed_quote_read_sends_no_post(
 def test_an_unanswered_order_fails_on_the_mock(client: Client, http: HttpMock):
     register_order_reads(http)
 
-    with pytest.raises(ConnectionFailedError, match=r"ConnectError$"):
+    with pytest.raises(ConnectionFailedError, match=r"the connection couldn't be made$"):
         client.order_buy_crypto_limit("DOGE", "10", "0.01")
 
     assert http.unmatched() == [f"POST {ORDERS_URL}"]

@@ -27,13 +27,15 @@ from tests.banking.internal_transfers.support import (
     transfer,
 )
 from tests.conftest import HttpMock
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
 OTHER_ACCOUNT_ID = "tra-0000000000000009"
 ANOTHER_ACCOUNT = (
-    f"Unexpected answer: POST {CREATE_URL}, status 200: the reply can't be read as an "
-    f"InternalTransfer (it names an account other than the one asked for); {MAY_HAVE}"
+    f"unexpected answer: POST {CREATE_URL}, status 200: the reply can't be read as an "
+    f"InternalTransfer (it names an account other than the one asked for); {MAY_HAVE}; "
+    f"{ANSWER_CLAUSE}"
 )
 
 

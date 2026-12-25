@@ -13,6 +13,7 @@ from greenrobin_stocks._request.entries import (
     reply_record,
     unreadable_reply,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -70,8 +71,8 @@ def test_a_reply_with_no_body_raises_with_body_none() -> None:
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("POST", URL, 200, None)
     assert str(error) == (
-        f"Unexpected answer: POST {URL}, status 200: the reply can't be read as a record "
-        f"(it has no body); {OUTCOME}"
+        f"unexpected answer: POST {URL}, status 200: the reply can't be read as a record "
+        f"(it has no body); {OUTCOME}; {ANSWER_CLAUSE}"
     )
     assert error.__cause__ is None
 
@@ -85,7 +86,8 @@ def test_a_reply_the_builder_refuses_raises_chained_from_its_error(value: JSONVa
     assert error.body is value
     assert error.status == 201
     assert str(error).endswith(
-        f"the reply can't be read as a record (_Record: expected a JSON object); {OUTCOME}"
+        f"the reply can't be read as a record (_Record: expected a JSON object); {OUTCOME}; "
+        f"{ANSWER_CLAUSE}"
     )
     assert isinstance(error.__cause__, UnreadableFieldError)
 
@@ -97,15 +99,19 @@ def test_a_reply_with_no_id_raises_with_the_reply_as_received(value: JSONValue) 
 
     error = raised.value
     assert error.body is value
-    assert str(error).endswith(f"the reply can't be read as a record (it has no id); {OUTCOME}")
+    assert str(error).endswith(
+        f"the reply can't be read as a record (it has no id); {OUTCOME}; {ANSWER_CLAUSE}"
+    )
     assert error.__cause__ is None
 
 
-def test_no_outcome_ends_the_message_at_the_reason() -> None:
+def test_no_outcome_puts_the_report_clause_right_after_the_reason() -> None:
     with pytest.raises(UnexpectedResponseError) as raised:
         _read(Answer(201, {}), outcome=None)
 
-    assert str(raised.value).endswith("the reply can't be read as a record (it has no id)")
+    assert str(raised.value).endswith(
+        f"the reply can't be read as a record (it has no id); {ANSWER_CLAUSE}"
+    )
 
 
 def test_unreadable_reply_builds_the_one_form_for_a_caller_that_reads_the_reply_itself() -> None:
@@ -117,6 +123,6 @@ def test_unreadable_reply_builds_the_one_form_for_a_caller_that_reads_the_reply_
 
     assert (error.method, error.status, error.body) == ("POST", 202, value)
     assert str(error) == (
-        f"Unexpected answer: POST {URL}, status 202: the reply can't be read as an order (why); "
-        f"{OUTCOME}"
+        f"unexpected answer: POST {URL}, status 202: the reply can't be read as an order (why); "
+        f"{OUTCOME}; {ANSWER_CLAUSE}"
     )

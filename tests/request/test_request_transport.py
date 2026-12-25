@@ -1,7 +1,8 @@
 """Requests that get no usable response: timeouts, transport errors, an undecodable body.
 
 The suite mock raises the httpx2 exception a real transport would; the path raises its own
-kind, with no status or body, naming the request and the httpx2 class, and chains nothing.
+kind, with no status or body, naming the request and saying in words what failed, and chains
+nothing.
 """
 
 import httpx2
@@ -27,15 +28,39 @@ from tests.request.support import (
     assert_unchained,
     fail_in_a_request_hook,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
-TIMEOUTS = (httpx2.ConnectTimeout, httpx2.ReadTimeout, httpx2.WriteTimeout, httpx2.PoolTimeout)
+# What each timeout's message says ran out.
+TIMEOUTS = {
+    httpx2.ConnectTimeout: "the connection wasn't made within the timeout",
+    httpx2.ReadTimeout: "no answer came within the timeout",
+    httpx2.WriteTimeout: "the request wasn't sent within the timeout",
+    httpx2.PoolTimeout: "no connection came free within the timeout",
+    httpx2.TimeoutException: "a wait ran past the timeout",
+}
+# What each other transport error's message says failed.
 CONNECTION_ERRORS = (
-    httpx2.ConnectError("[Errno 111] Connection refused"),
-    httpx2.ConnectError("[Errno -2] Name or service not known"),
-    httpx2.RemoteProtocolError("Server disconnected without sending a response."),
-    httpx2.ReadError("synthetic read error"),
+    (httpx2.ConnectError("[Errno 111] Connection refused"), "the connection couldn't be made"),
+    (
+        httpx2.ConnectError("[Errno -2] Name or service not known"),
+        "the connection couldn't be made",
+    ),
+    (
+        httpx2.RemoteProtocolError("Server disconnected without sending a response."),
+        "the server broke HTTP or closed the connection without an answer",
+    ),
+    (httpx2.LocalProtocolError("synthetic"), "the request broke HTTP"),
+    (httpx2.ProtocolError("synthetic"), "the exchange broke HTTP"),
+    (httpx2.ReadError("synthetic read error"), "the connection broke while reading the answer"),
+    (httpx2.WriteError("synthetic"), "the connection broke while sending the request"),
+    (httpx2.CloseError("synthetic"), "the connection broke while closing"),
+    (httpx2.NetworkError("synthetic"), "the connection broke"),
+    (httpx2.ProxyError("synthetic"), "the proxy failed"),
+    (httpx2.UnsupportedProtocol("synthetic"), "the URL's scheme isn't supported"),
+    (httpx2.TransportError("synthetic"), "the transport failed"),
+    (httpx2.TooManyRedirects("synthetic"), "too many redirects"),
 )
 
 
@@ -62,21 +87,25 @@ def test_a_timeout_raises_timed_out_naming_the_request_and_the_timeout(
 
     exc = failing(client, RequestTimeoutError, method)
 
-    assert str(exc) == f"Timed out: {method} {URL}: {timeout.__name__}"
+    assert str(exc) == f"timed out: {method} {URL}: {TIMEOUTS[timeout]}"
 
 
 # Any other transport error raises "connection failed"
 
 
-@pytest.mark.parametrize("error", CONNECTION_ERRORS, ids=lambda e: f"{type(e).__name__}-{e}")
+@pytest.mark.parametrize(
+    ("error", "words"),
+    CONNECTION_ERRORS,
+    ids=lambda value: f"{type(value).__name__}-{value}" if isinstance(value, Exception) else "",
+)
 def test_a_transport_error_raises_connection_failed_naming_the_request_and_the_error(
-    client: Client, http: HttpMock, error: httpx2.TransportError
+    client: Client, http: HttpMock, error: httpx2.TransportError, words: str
 ):
     http.get(URL, body=error)
 
     exc = failing(client, ConnectionFailedError)
 
-    assert str(exc) == f"Connection failed: GET {URL}: {type(error).__name__}"
+    assert str(exc) == f"connection failed: GET {URL}: {words}"
 
 
 # Only a failure before the connection is made is marked unsent: nothing reached Robinhood
@@ -123,7 +152,7 @@ def test_a_connect_error_from_an_event_hook_is_mapped_but_not_marked_unsent(clie
     with pytest.raises(ConnectionFailedError) as raised:
         run_routine(client, request(client._state, "POST", URL))
 
-    assert str(raised.value) == f"Connection failed: POST {URL}: ConnectError"
+    assert str(raised.value) == f"connection failed: POST {URL}: the connection couldn't be made"
     assert not unsent(raised.value)
     assert_unchained(raised.value)
 
@@ -139,7 +168,10 @@ def test_an_undecodable_body_raises_unexpected_without_status_or_body(
 
     exc = failing(client, UnexpectedResponseError)
 
-    assert str(exc) == f"Unexpected answer: GET {URL}: DecodingError"
+    assert str(exc) == (
+        f"unexpected answer: GET {URL}: the answer's content encoding can't be decoded; "
+        f"{ANSWER_CLAUSE}"
+    )
 
 
 # Both transport kinds: the message holds the redacted URL only

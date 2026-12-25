@@ -1,10 +1,68 @@
 """The exceptions a request to Robinhood raises when it fails, or its answer lacks a field."""
 
+import re
 from collections.abc import Sequence
-from typing import ClassVar
+from typing import ClassVar, Final, cast
 
-from greenrobin_stocks._core import GreenrobinStocksError
+from greenrobin_stocks._core import REPORT_ANSWER, GreenrobinStocksError
 from greenrobin_stocks._request.redaction import redacted_url
+
+# The most characters of Robinhood's reason a refusal's message quotes; ``body`` holds the rest.
+REASON_LIMIT: Final = 120
+# A word of the reason that may be an account number, a token or a key: letters and digits
+# mixed, or six digits or more. Shown as ``{id}``, as the URL shows such a path segment.
+_MAYBE_SECRET = re.compile(r"\b(?=\w*[^\W\d_])(?=\w*\d)\w+|\d{6,}")
+
+
+def robinhood_reason(body: object) -> str | None:
+    """Return Robinhood's own reason in a refused request's ``body``, quoted for the message.
+
+    The reason is the ``detail`` text of a JSON object body, else the first ``detail`` of its
+    ``errors`` list, the official Crypto Trading API's form. Each run of whitespace, line
+    breaks included, becomes one space, and each word that may be an account number, a token
+    or a key, letters and digits mixed or six digits or more, becomes ``{id}``; a reason longer
+    than ``REASON_LIMIT`` characters is then cut there and says so. ``repr`` quotes it, escaping
+    any other control character, so the message stays on one line.
+
+    Args:
+        body: The refusal's body, as ``RequestFailedError.body`` holds it.
+
+    Returns:
+        The quoted reason, or ``None`` when the body holds no such text or only whitespace.
+
+    >>> robinhood_reason({"detail": "Not enough buying power."})
+    "'Not enough buying power.'"
+    >>> robinhood_reason({"errors": [{"attr": None, "detail": "Account 5QR12345 is closed."}]})
+    "'Account {id} is closed.'"
+    >>> robinhood_reason("<html>Bad Gateway</html>") is None
+    True
+    """
+    text = _reason_text(body)
+    if text is None:
+        return None
+    reason = _MAYBE_SECRET.sub("{id}", " ".join(text.split()))
+    if not reason:
+        return None
+    if len(reason) <= REASON_LIMIT:
+        return repr(reason)
+    return f"{reason[:REASON_LIMIT] + '…'!r} (cut short; body holds the whole text)"
+
+
+def _reason_text(body: object) -> str | None:
+    if not isinstance(body, dict):
+        return None
+    record = cast("dict[str, object]", body)
+    detail = record.get("detail")
+    if isinstance(detail, str):
+        return detail
+    errors = record.get("errors")
+    if not isinstance(errors, list) or not errors:
+        return None
+    first = cast("list[object]", errors)[0]
+    if not isinstance(first, dict):
+        return None
+    detail = cast("dict[str, object]", first).get("detail")
+    return detail if isinstance(detail, str) else None
 
 
 class RequestFailedError(GreenrobinStocksError):
@@ -15,8 +73,11 @@ class RequestFailedError(GreenrobinStocksError):
     an open order it couldn't cancel, raises ``CancelAllError``, except that an official Crypto
     Trading API cancel answered 401 stops ``cancel_all_crypto_api_orders`` with
     ``CryptoApiKeysRefusedError`` instead. The message names the kind, the method, the redacted URL,
-    the status when Robinhood answered, and a short reason. It never holds the response body, a
-    header value or a query value, so it is safe to log; read the body from ``body``.
+    the status when Robinhood answered, and a short reason; a ``RequestRefusedError``'s also
+    quotes Robinhood's own reason when its body gives one, cut to its first 120 characters, with
+    each word that may be an account number, a token or a key shown as ``{id}``. It never holds
+    the rest of the response body, a header value or a query value, so it is safe to log; read
+    the body from ``body``.
 
     A request sent with the client's session and answered 401 is sent again once, after the session
     is renewed. A method whose Raises section gives a note adds it to ``__notes__`` when its POST
@@ -42,7 +103,11 @@ class RequestFailedError(GreenrobinStocksError):
             is also in its note or message. ``None`` on every other error.
     """
 
-    _phrase: ClassVar[str] = "Request failed"
+    _phrase: ClassVar[str] = "request failed"
+    # Whether the message quotes Robinhood's reason from ``body`` (``robinhood_reason``).
+    _quotes_reason: ClassVar[bool] = False
+    # The clause ending the message, after ``detail``.
+    _ending: ClassVar[str | None] = None
     ref_id: str | None = None
     # Kept off the public attributes: set by ``mark_unsent``, read by ``unsent``.
     _unsent: bool = False
@@ -72,8 +137,13 @@ class RequestFailedError(GreenrobinStocksError):
         message = f"{self._phrase}: {self.method} {self.url}"
         if status is not None:
             message += f", status {status}"
+        reason = robinhood_reason(body) if self._quotes_reason else None
+        if reason is not None:
+            message += f", saying {reason}"
         if detail is not None:
             message += f": {detail}"
+        if self._ending is not None:
+            message += f"; {self._ending}"
         super().__init__(message)
 
 
@@ -109,12 +179,14 @@ class RequestRefusedError(RequestFailedError):
     hop would carry a POST, PATCH or DELETE, with its body, to a URL off Robinhood's HTTPS
     hosts (``Client`` says which redirects keep the method); and any redirect answering an
     official Crypto Trading API request, which follows none. ``status`` and ``body`` hold
-    Robinhood's answer: for a rejection, its reason. Not every status is a rejection: the error
-    guide's "When an order may have been placed" section says after which ones an order may
-    have been placed.
+    Robinhood's answer: for a rejection, its reason, which the message quotes when the body
+    gives it as a ``detail`` text, cut to its first 120 characters (``RequestFailedError`` says
+    what it masks). Not every status is a rejection: the error guide's "When an order may have
+    been placed" section says after which ones an order may have been placed.
     """
 
     _phrase: ClassVar[str] = "Robinhood refused"
+    _quotes_reason: ClassVar[bool] = True
 
 
 class UnexpectedResponseError(RequestFailedError):
@@ -137,9 +209,12 @@ class UnexpectedResponseError(RequestFailedError):
     can't be decoded. When the call finds the answer isn't the shape it reads, such as a
     batched answer whose results don't match the values sent, ``status`` is ``None`` and
     ``body`` holds the answer or the records read from it.
+
+    The message ends by saying Robinhood may have changed its API and where to report it.
     """
 
-    _phrase: ClassVar[str] = "Unexpected answer"
+    _phrase: ClassVar[str] = "unexpected answer"
+    _ending: ClassVar[str | None] = REPORT_ANSWER
 
 
 class IncompleteResponseError(GreenrobinStocksError):
@@ -150,7 +225,7 @@ class IncompleteResponseError(GreenrobinStocksError):
     such as a zero or negative price, as missing; its docstring says which. It isn't a
     ``RequestFailedError``: the request succeeded, and the exception has no method, URL,
     status or body. The message names the field and what was asked about, never a value from
-    the answer.
+    the answer, and ends by saying Robinhood may have changed its API and where to report it.
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError
@@ -160,7 +235,7 @@ class IncompleteResponseError(GreenrobinStocksError):
         ...     print((error.field, error.subject))
         ...     print(error)
         ('name', 'AAPL')
-        Robinhood's answer for 'AAPL' has no name
+        Robinhood's answer for 'AAPL' has no name; Robinhood may have changed its API: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues
 
     Attributes:
         field: The missing field, such as ``"name"`` or ``"id"``.
@@ -177,17 +252,17 @@ class IncompleteResponseError(GreenrobinStocksError):
         self.field = field
         self.subject = subject
         about = "" if subject is None else f" for {subject!r}"
-        super().__init__(f"Robinhood's answer{about} has no {field}")
+        super().__init__(f"Robinhood's answer{about} has no {field}; {REPORT_ANSWER}")
 
 
 class RequestTimeoutError(RequestFailedError):
     """The request timed out: connecting, sending, waiting for the answer or for a connection.
 
-    There is no answer, so ``status`` and ``body`` are ``None``; the message ends with the
-    httpx2 timeout's class name.
+    There is no answer, so ``status`` and ``body`` are ``None``; the message ends by saying
+    which wait ran out, such as ``no answer came within the timeout``.
     """
 
-    _phrase: ClassVar[str] = "Timed out"
+    _phrase: ClassVar[str] = "timed out"
 
 
 class ConnectionFailedError(RequestFailedError):
@@ -195,11 +270,11 @@ class ConnectionFailedError(RequestFailedError):
 
     Raised for a refused connection, a host name that doesn't resolve, a protocol error,
     too many redirects, and a request or stream opening after the client's ``close()``,
-    which sends nothing. ``status`` and ``body`` are ``None``; the message ends with the
-    httpx2 error's class name, or with a fixed text saying the client was closed.
+    which sends nothing. ``status`` and ``body`` are ``None``; the message ends by saying what
+    failed, such as ``the connection couldn't be made``, or that the client was closed.
     """
 
-    _phrase: ClassVar[str] = "Connection failed"
+    _phrase: ClassVar[str] = "connection failed"
 
 
 class RetryLaterError(RequestRefusedError):
@@ -219,7 +294,7 @@ class RetryLaterError(RequestRefusedError):
             renewal held off, the seconds left of the wait.
     """
 
-    _phrase: ClassVar[str] = "Retry later"
+    _phrase: ClassVar[str] = "retry later"
 
     def __init__(  # noqa: PLR0913 -- the request failure's keywords, plus the wait
         self,
@@ -242,7 +317,11 @@ class RetryLaterError(RequestRefusedError):
             retry_after: The seconds ``Retry-After`` asked for, if it was readable.
         """
         self.retry_after = retry_after
-        wait = "no wait given" if retry_after is None else f"retry after {retry_after:g} s"
+        wait = (
+            "Robinhood didn't say how long to wait"
+            if retry_after is None
+            else f"retry after {retry_after:g} s"
+        )
         super().__init__(
             method=method,
             url=url,
@@ -285,7 +364,7 @@ class CancelAllError(RequestFailedError):
             can't be read; ``0`` when every open order was tried.
     """
 
-    _phrase: ClassVar[str] = "Cancel-all failed"
+    _phrase: ClassVar[str] = "cancel-all failed"
 
     def __init__(
         self,

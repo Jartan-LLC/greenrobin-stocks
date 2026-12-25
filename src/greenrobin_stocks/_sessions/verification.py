@@ -110,7 +110,10 @@ def _start_workflow(state: ClientState, *, device_token: str, workflow_id: str) 
     machine_id = text(answer.value, "id")
     if machine_id is None:
         raise UnexpectedResponseError(
-            method="POST", url=wire.MACHINE_URL, status=answer.status, detail="no machine id"
+            method="POST",
+            url=wire.MACHINE_URL,
+            status=answer.status,
+            detail="the answer has no machine id",
         )
     return machine_id
 
@@ -137,7 +140,7 @@ def _read_challenge(state: ClientState, inquiries: str) -> Routine[Challenge]:
                 method="GET",
                 url=inquiries,
                 status=answer.status,
-                detail=f"challenge type {challenge.kind!r} is not one the login answers",
+                detail=f"the challenge type {challenge.kind!r} isn't one the login can answer",
             )
         if challenge.kind == PROMPT or challenge.status in {ISSUED, VALIDATED}:
             return challenge

@@ -48,6 +48,7 @@ from tests.banking.internal_transfers.support import (
 )
 from tests.banking.transfers.support import SENT_FAILURES, UNNOTED_FAILURES
 from tests.conftest import HttpMock
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -104,7 +105,9 @@ def test_a_validation_answer_that_isnt_success_raises_before_any_post(
         None,
         answer,
     )
-    assert str(error) == f"Unexpected answer: GET {VALIDATION_URL}: {VALIDATION_DETAIL}"
+    assert str(error) == (
+        f"unexpected answer: GET {VALIDATION_URL}: {VALIDATION_DETAIL}; {ANSWER_CLAUSE}"
+    )
     assert notes(error) == []
     assert requests_sent(http) == READS
 
@@ -142,7 +145,9 @@ def test_a_pre_create_asking_for_an_action_raises_and_create_isnt_sent(
         200,
         answer,
     )
-    assert str(error) == f"Unexpected answer: POST {PRE_CREATE_URL}, status 200: {ACTION_DETAIL}"
+    assert str(error) == (
+        f"unexpected answer: POST {PRE_CREATE_URL}, status 200: {ACTION_DETAIL}; {ANSWER_CLAUSE}"
+    )
     assert notes(error) == []
     assert requests_sent(http) == UP_TO_PRE_CREATE
 
@@ -162,7 +167,7 @@ def test_a_pre_create_answer_of_another_shape_raises_and_create_isnt_sent(
 
     error = raised.value
     assert (error.url, error.status, error.body) == (PRE_CREATE_URL, 200, answer)
-    assert str(error).endswith(PRE_CREATE_DETAIL)
+    assert str(error).endswith(f"{PRE_CREATE_DETAIL}; {ANSWER_CLAUSE}")
     assert notes(error) == []
     assert requests_sent(http) == UP_TO_PRE_CREATE
 
@@ -177,7 +182,7 @@ def test_a_pre_create_answered_with_no_body_raises_and_create_isnt_sent(
         transfer(client, "1")
 
     assert (raised.value.url, raised.value.status, raised.value.body) == (PRE_CREATE_URL, 200, None)
-    assert str(raised.value).endswith(PRE_CREATE_DETAIL)
+    assert str(raised.value).endswith(f"{PRE_CREATE_DETAIL}; {ANSWER_CLAUSE}")
     assert notes(raised.value) == []
     assert requests_sent(http) == UP_TO_PRE_CREATE
 
@@ -286,8 +291,8 @@ def test_a_create_reply_with_no_transfer_id_says_the_transfer_may_have_been_made
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("POST", CREATE_URL, 200, reply)
     assert str(error) == (
-        f"Unexpected answer: POST {CREATE_URL}, status 200: the reply can't be read as an "
-        f"InternalTransfer (it has no id); {MAY_HAVE}"
+        f"unexpected answer: POST {CREATE_URL}, status 200: the reply can't be read as an "
+        f"InternalTransfer (it has no id); {MAY_HAVE}; {ANSWER_CLAUSE}"
     )
     assert error.__cause__ is None
     assert requests_sent(http) == ALL_FIVE
@@ -314,7 +319,7 @@ def test_a_create_reply_that_cant_be_read_is_a_request_failure_never_unreadable_
     error = raised.value
     assert (error.url, error.status, error.body) == (CREATE_URL, 200, reply)
     assert str(error).endswith(
-        f"the reply can't be read as an InternalTransfer ({reason}); {MAY_HAVE}"
+        f"the reply can't be read as an InternalTransfer ({reason}); {MAY_HAVE}; {ANSWER_CLAUSE}"
     )
     assert isinstance(error.__cause__, UnreadableFieldError)
 
@@ -329,7 +334,7 @@ def test_a_create_answered_with_no_body_says_the_transfer_may_have_been_made(
         transfer(client, "1")
 
     assert (raised.value.url, raised.value.body) == (CREATE_URL, None)
-    assert str(raised.value).endswith(MAY_HAVE)
+    assert str(raised.value).endswith(f"{MAY_HAVE}; {ANSWER_CLAUSE}")
     assert notes(raised.value) == []
 
 

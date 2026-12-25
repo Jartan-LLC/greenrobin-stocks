@@ -31,6 +31,7 @@ from tests.option_orders.history.fixtures import (
     register_listing,
     requests,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -103,7 +104,8 @@ def test_an_unreadable_success_reply_ends_with_the_outcome_and_carries_no_note(
         client.cancel_option_order(ORDER_ID)
 
     assert str(raised.value).endswith(
-        "; the cancel may have been accepted, so read the order back before cancelling it again"
+        "; the cancel may have been accepted, so read the order back before cancelling it again; "
+        f"{ANSWER_CLAUSE}"
     )
     assert not hasattr(raised.value, "__notes__")
 

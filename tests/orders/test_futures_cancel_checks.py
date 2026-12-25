@@ -15,6 +15,7 @@ from greenrobin_stocks._request.entries import CANCEL_OUTCOME
 from tests.conftest import HttpMock, posts
 from tests.futures.fixtures.futures_cancels import cancel_url
 from tests.futures.fixtures.futures_payloads import ACCOUNTS_URL, ORDER_ID, account, page
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -65,7 +66,7 @@ def test_an_id_less_reply_raises_reply_records_error_ending_with_the_outcome(
         client.cancel_futures_order(ORDER_ID)
 
     assert str(raised.value).endswith(
-        f"the reply can't be read as an order (it has no id); {CANCEL_OUTCOME}"
+        f"the reply can't be read as an order (it has no id); {CANCEL_OUTCOME}; {ANSWER_CLAUSE}"
     )
     assert raised.value.body == answer
     assert len(posts(http)) == 1

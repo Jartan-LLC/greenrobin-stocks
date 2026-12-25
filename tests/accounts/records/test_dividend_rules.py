@@ -7,6 +7,7 @@ that the hostile context reached the routine on both drivers.
 """
 
 import decimal
+import re
 from collections.abc import Callable, Iterator
 from decimal import Decimal
 from typing import Any
@@ -42,11 +43,14 @@ from tests.accounts.records.support import (
 )
 from tests.conftest import HttpMock
 from tests.harness import run_routine
-from tests.support import REMOVED, edited
+from tests.support import ANSWER_CLAUSE, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
-UNATTRIBUTABLE = r"^Unexpected answer: GET \S+: a dividend's account isn't an account URL$"
+UNATTRIBUTABLE = (
+    rf"^unexpected answer: GET \S+: a dividend's account isn't an account URL; "
+    rf"{re.escape(ANSWER_CLAUSE)}$"
+)
 
 
 def models(entries: list[dict[str, Any]]) -> list[Dividend]:

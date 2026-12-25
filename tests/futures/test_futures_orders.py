@@ -6,6 +6,7 @@ camelCase orders in a ``results`` list, and ``next`` a cursor token sent back as
 """
 
 import inspect
+import re
 
 import pytest
 
@@ -43,6 +44,7 @@ from tests.futures.support import (
     watch_logs,
 )
 from tests.harness import run_routine
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -140,7 +142,8 @@ def test_the_routine_refuses_an_account_without_an_id(client: Client, http: Http
     given = build(FuturesAccount, account(id=None))
 
     with pytest.raises(
-        IncompleteResponseError, match=r"^Robinhood's answer for 'futures account' has no id$"
+        IncompleteResponseError,
+        match=rf"^Robinhood's answer for 'futures account' has no id; {re.escape(ANSWER_CLAUSE)}$",
     ):
         run_routine(client, read_futures_orders(client._state, given))
     assert http.calls == []
@@ -176,7 +179,7 @@ def test_a_failing_later_orders_page_raises(client: Client, http: HttpMock):
 def test_a_cursor_that_isnt_text_raises(client: Client, http: HttpMock):
     http.get(orders_url(), json={"next": 7, "results": [order()]})
 
-    with pytest.raises(UnexpectedResponseError, match="next cursor refused"):
+    with pytest.raises(UnexpectedResponseError, match="the next cursor isn't a non-empty string"):
         client.get_all_futures_orders()
 
 

@@ -6,9 +6,21 @@ from typing import Final
 from greenrobin_stocks._core import GreenrobinStocksError, LoginRequiredError
 
 _FULL_LOGIN_MESSAGE: Final[str] = (
-    "The session can't be renewed, so a full login is needed: call login(), which may need "
-    "approval in the Robinhood app."
+    "the session can't be renewed, so a full login is needed: call login(), which may need "
+    "approval in the Robinhood app"
 )
+
+# What ran out at each step a VerificationTimeoutError names, in the user's terms.
+_STEP_WORDS: Final[dict[str, str]] = {
+    "challenge read": "no verification challenge came to answer",
+    "app approval": (
+        "the login wasn't approved in the Robinhood app in time, and no SMS code was offered "
+        "in its place"
+    ),
+    "verification code": "no verification code was accepted in time",
+    "workflow completion": "Robinhood didn't mark the verification approved in time",
+    "re-login": "Robinhood was still processing the verification at the last login try",
+}
 
 
 class VerificationTimeoutError(GreenrobinStocksError):
@@ -23,17 +35,20 @@ class VerificationTimeoutError(GreenrobinStocksError):
             answer), ``"app approval"``, ``"verification code"``, ``"workflow completion"``
             (Robinhood didn't mark the workflow approved) and ``"re-login"`` (the login posted
             again after the verification was still processing at its last try); the message
-            names it too.
+            says what ran out, in words, and to log in again.
     """
 
     def __init__(self, step: str) -> None:
-        """Build the exception and its message, naming the step that ran out.
+        """Build the exception and its message, saying what ran out at ``step``.
 
         Args:
             step: The verification step that ran out of time.
         """
         self.step = step
-        super().__init__(f"The login's verification was not completed in time: {step} step")
+        words = _STEP_WORDS.get(step, f"the {step} step ran out of time")
+        super().__init__(
+            f"the login's verification timed out: {words}; log in again to start a new one"
+        )
 
 
 class FullLoginRequiredError(LoginRequiredError):
@@ -87,6 +102,6 @@ class SessionUsernameMismatchError(GreenrobinStocksError):
         """
         self.session_file = session_file
         super().__init__(
-            f"The session file {session_file} holds a session that isn't this username's: give "
+            f"the session file {session_file} holds a session that isn't this username's: give "
             "each account its own session file, with a different session_name or session_dir"
         )

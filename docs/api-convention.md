@@ -679,7 +679,7 @@ apart:
   ref_id is {ref_id}." `{ref_id}` stands for the `ref_id` the POST was sent with: the caller's
   `ref_id` argument, or the one the library drew. The error's `ref_id` attribute holds that id,
   and so does an `UnexpectedResponseError` for an order's or a bank transfer's success reply that
-  can't be read, whose message ends with the same clause. On every other `RequestFailedError`,
+  can't be read, whose message holds the same clause. On every other `RequestFailedError`,
   those carrying one of the notes below included, `ref_id` is `None`; an exception that isn't a
   `RequestFailedError` has no `ref_id` attribute. A transfer between accounts carries
   "The transfer may have been made: read get_unified_transfers() before trying again." A POST

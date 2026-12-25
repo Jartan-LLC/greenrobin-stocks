@@ -33,6 +33,7 @@ from tests.banking.transfers.support import (
     transfer_reply,
 )
 from tests.conftest import HttpMock
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -73,7 +74,7 @@ def assert_raised_after_the_listing(
     error: BaseException, message: str, http: HttpMock, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The model's message, only the listing read, nothing chained or logged."""
-    assert error.args == (message,)
+    assert error.args == (f"{message}; {ANSWER_CLAUSE}",)
     assert requests_sent(http) == [LISTING_GET]
     assert error.__cause__ is None
     assert error.__context__ is None

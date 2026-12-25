@@ -34,6 +34,7 @@ from tests.crypto.support import (
     register_order_reads,
     sent_requests,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -73,7 +74,9 @@ def test_an_order_read_by_id_with_a_non_uuid_id_field_is_unreadable(
 ):
     http.get(order_url(ORDER_ID_A), json=open_order(ORDER_ID_A, **{field: value}))
 
-    with pytest.raises(UnreadableFieldError, match=f"^{re.escape(unreadable(field))}$"):
+    with pytest.raises(
+        UnreadableFieldError, match=f"^{re.escape(unreadable(field))}; {re.escape(ANSWER_CLAUSE)}$"
+    ):
         client.get_crypto_order_info(ORDER_ID_A)
 
     assert sent_requests(http) == [("GET", order_url(ORDER_ID_A))]
@@ -86,7 +89,9 @@ def test_the_order_history_with_a_non_uuid_id_field_is_unreadable(
     register_crypto_account(http)
     http.get(ORDERS_URL, query={}, json=page(history_order(ORDER_ID_A, **{field: value})))
 
-    with pytest.raises(UnreadableFieldError, match=f"^{re.escape(unreadable(field))}$"):
+    with pytest.raises(
+        UnreadableFieldError, match=f"^{re.escape(unreadable(field))}; {re.escape(ANSWER_CLAUSE)}$"
+    ):
         client.get_all_crypto_orders()
 
 
@@ -109,7 +114,7 @@ def test_an_order_reply_with_a_non_uuid_id_field_is_a_request_failure(
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error).endswith(
         f"the reply can't be read as an order ({unreadable(field)}); {PLACED_OUTCOME}"
-        f"; its ref_id is {posted_body(http)['ref_id']}"
+        f"; its ref_id is {posted_body(http)['ref_id']}; {ANSWER_CLAUSE}"
     )
     assert type(error.__cause__) is UnreadableFieldError
     assert posts(http) == [ORDERS_URL]
@@ -128,7 +133,8 @@ def test_a_cancel_reply_with_a_non_uuid_id_field_is_a_request_failure(
     error = caught.value
     assert (error.method, error.status, error.body) == ("POST", 200, reply)
     assert str(error).endswith(
-        f"the reply can't be read as an order ({unreadable(field)}); {CANCEL_OUTCOME}"
+        f"the reply can't be read as an order ({unreadable(field)}); {CANCEL_OUTCOME}; "
+        f"{ANSWER_CLAUSE}"
     )
     assert type(error.__cause__) is UnreadableFieldError
     assert posts(http) == [order_cancel_url(ORDER_ID_A)]

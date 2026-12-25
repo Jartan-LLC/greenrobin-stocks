@@ -1,6 +1,6 @@
 """The exception raised for a response field the library can't read."""
 
-from greenrobin_stocks._core import GreenrobinStocksError
+from greenrobin_stocks._core import REPORT_ANSWER, GreenrobinStocksError
 
 
 class UnreadableFieldError(GreenrobinStocksError):
@@ -13,9 +13,10 @@ class UnreadableFieldError(GreenrobinStocksError):
     read, so ``except RequestFailedError`` doesn't catch it.
 
     The message names the model, the field's path and the kind of value expected, such as
-    ``StockOrder.executions[1].price: expected a decimal number``, and the two attributes hold
-    its two names. It never holds the value or the rest of the response, which may be account
-    data, and chains no other exception, so a logged traceback holds none of it either.
+    ``StockOrder.executions[1].price: expected a decimal number``, then says Robinhood may have
+    changed its API and where to report it; the two attributes hold its two names. It never
+    holds the value or the rest of the response, which may be account data, and chains no other
+    exception, so a logged traceback holds none of it either.
 
     Attributes:
         model: The name the message leads with: the model being read, the outermost one for a
@@ -36,4 +37,4 @@ class UnreadableFieldError(GreenrobinStocksError):
         self.model = model
         self.path = path
         where = model if path is None else f"{model}.{path}"
-        super().__init__(f"{where}: expected {expected}")
+        super().__init__(f"{where}: expected {expected}; {REPORT_ANSWER}")

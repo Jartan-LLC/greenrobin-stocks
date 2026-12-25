@@ -54,7 +54,7 @@ from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 from tests.sessions import support as sessions
 from tests.sessions.renewal_support import refresh_posts
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -232,7 +232,9 @@ def test_an_unreadable_cancel_reply_is_a_request_failure(
         201,
         reply,
     )
-    assert str(error).endswith(f"the reply can't be read as an order ({field}); {CANCEL_OUTCOME}")
+    assert str(error).endswith(
+        f"the reply can't be read as an order ({field}); {CANCEL_OUTCOME}; {ANSWER_CLAUSE}"
+    )
     assert type(error.__cause__) is UnreadableFieldError
     assert sent_requests(http) == [("POST", order_cancel_url(ORDER_ID_A))]
     assert_not_logged_instead(caplog)
@@ -268,7 +270,7 @@ def test_a_cancel_reply_with_no_order_id_is_a_request_failure(
         reply,
     )
     assert str(error).endswith(
-        f"the reply can't be read as an order (it has no id); {CANCEL_OUTCOME}"
+        f"the reply can't be read as an order (it has no id); {CANCEL_OUTCOME}; {ANSWER_CLAUSE}"
     )
     assert sent_requests(http) == [("POST", order_cancel_url(ORDER_ID_A))]
     assert_not_logged_instead(caplog)
@@ -415,7 +417,7 @@ def test_an_order_filled_between_the_read_and_its_cancel_is_named_failed(
         REFUSAL,
     )
     assert str(error) == (
-        f"Cancel-all failed: POST {REDACTED_CANCEL_URL}, status 400: "
+        f"cancel-all failed: POST {REDACTED_CANCEL_URL}, status 400: "
         "1 of 3 cancels failed, the first with RequestRefusedError"
     )
     for order_id in (ORDER_ID_A, ORDER_ID_B, ORDER_ID_C):
@@ -557,7 +559,9 @@ def test_cancel_all_counts_an_unreadable_cancel_answer_as_failed(
         200,
         reply,
     )
-    assert str(cause).endswith(f"the reply can't be read as an order ({reason}); {CANCEL_OUTCOME}")
+    assert str(cause).endswith(
+        f"the reply can't be read as an order ({reason}); {CANCEL_OUTCOME}; {ANSWER_CLAUSE}"
+    )
     assert posts(http) == [
         order_cancel_url(ORDER_ID_A),
         order_cancel_url(ORDER_ID_B),
@@ -741,7 +745,7 @@ UNREADABLE_OPEN_ITEMS: list[Any] = [
     *(pytest.param(case.values[0], id=case.id) for case in NOT_KNOWN_CLOSED),
 ]
 ONE_UNCANCELLED = (
-    f"Cancel-all failed: GET {ORDERS_URL}: 1 open order with an id or record that can't be"
+    f"cancel-all failed: GET {ORDERS_URL}: 1 open order with an id or record that can't be"
     " read wasn't cancelled: cancel it in the Robinhood app"
 )
 
@@ -821,7 +825,7 @@ def test_cancel_all_counts_the_uncancelled_beside_a_failed_cancel(client: Client
     )
     assert type(error.__cause__) is RequestRefusedError
     assert str(error) == (
-        f"Cancel-all failed: POST {REDACTED_CANCEL_URL}, status 400: "
+        f"cancel-all failed: POST {REDACTED_CANCEL_URL}, status 400: "
         "1 of 2 cancels failed, the first with RequestRefusedError; "
         "2 open orders with an id or record that can't be read weren't cancelled: "
         "cancel them in the Robinhood app"
