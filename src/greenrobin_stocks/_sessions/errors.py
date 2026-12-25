@@ -33,16 +33,15 @@ _STEP_WORDS: Final[dict[str, str]] = {
 class VerificationTimeoutError(GreenrobinStocksError):
     """A login's verification was not completed in time.
 
-    Robinhood asked to verify the login (approve it in the app, or enter a code sent by SMS
-    or email), and one step of that verification ran out of time. The client stays logged
-    out.
+    One step of the verification Robinhood asked for (approval in the app, or a code sent by
+    SMS or email) ran out of time; the client stays logged out. Log in again to start a new
+    verification.
 
     Attributes:
         step: The step that ran out, one of ``"challenge read"`` (no challenge came to
             answer), ``"app approval"``, ``"verification code"``, ``"workflow completion"``
             (Robinhood didn't mark the workflow approved) and ``"re-login"`` (the login posted
-            again after the verification was still processing at its last try); the message
-            says what ran out, in words, and to log in again.
+            again after the verification was still processing at its last try).
     """
 
     def __init__(self, step: str) -> None:
@@ -64,18 +63,17 @@ class FullLoginRequiredError(LoginRequiredError):
     It derives from ``LoginRequiredError``: both mean "call ``login()``", so
     ``except LoginRequiredError`` catches this too.
 
-    Raised by a call that needed to renew the session when Robinhood refused the refresh, its
-    answer was lost once sent (a timeout or a broken connection, after which the refresh is
-    never sent again, since Robinhood may already have rotated the pair) or held no new pair,
-    when the session has no refresh token or no device token to refresh with, or when its
-    pair was already marked dead by an earlier failure.
+    A call that needed to renew the session raises it when Robinhood refused the refresh, the
+    refresh's answer was lost once sent (a timeout or a broken connection; the refresh isn't
+    sent again, since Robinhood may already have rotated the pair) or held no new pair, the
+    session has no refresh token or no device token, or an earlier failure already marked the
+    pair dead.
 
-    Until the client logs in again, or until another sharer of the session file saves a new
-    pair there, each later call that needs the session raises this again without sending
-    anything. A refresh Robinhood answers 429 or 503 raises ``RetryLaterError`` instead, and
-    one whose connection was never made raises ``ConnectionFailedError``, or
-    ``RequestTimeoutError`` when it timed out before its connection was made; each leaves the
-    session usable.
+    Until the client logs in again, or another sharer of the session file saves a new pair
+    there, each later call that needs the session raises this again without sending anything.
+    A refresh Robinhood answers 429 or 503 raises ``RetryLaterError`` instead, and one whose
+    connection was never made raises ``ConnectionFailedError``, or ``RequestTimeoutError``
+    when it timed out before connecting; each leaves the session usable.
 
     The message is fixed text and holds no token. When Robinhood's answer or the lack of one
     is the reason, the request path's exception is the ``__cause__``.
@@ -91,9 +89,9 @@ class SessionUsernameMismatchError(GreenrobinStocksError):
 
     A full login records its username in the session file it writes. ``login()`` raises this
     when the file records another username, or, given a username, records none, such as a
-    token login's file; ``login()`` and ``refresh_token()`` each say when. A client logged in
-    with a username raises it too when a renewal finds in the file a pair another sharer
-    saved for another username or for none. Either way the file is left as it is.
+    token login's file. A client logged in with a username raises it too when a renewal finds
+    in the file a pair another sharer saved for another username or for none. Either way the
+    file is left as it is; ``login()`` and ``refresh_token()`` each say when they raise it.
 
     The message names the file and the remedy, and no username.
 

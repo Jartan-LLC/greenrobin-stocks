@@ -28,14 +28,12 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
 ) -> Routine[list[JSONValue]]:
     """Read every page from ``url`` on, following each page's ``next`` as a link or a cursor.
 
-    As a link (the default), ``next`` is followed only to a URL ``is_robinhood_url`` accepts
-    (``https`` on ``robinhood.com`` or one of its subdomains, on the default port), for a
-    signed read only to one on the mode's host under its path prefix, with no ``.`` or ``..``
-    segment and no userinfo, and never back to a page already read, whatever the order of its
-    query. As a cursor (``cursor_param`` given), each later request goes to ``url`` again with
-    ``params`` and ``cursor_param`` set to the previous page's ``next``. A signed read
-    (``signed`` given) signs each page's request over its own path and query. Raises what
-    ``exchange`` raises, for any page.
+    As a link (the default), ``next`` is followed only to a URL ``is_robinhood_url`` accepts,
+    for a signed read only to one ``is_signed_link`` accepts, and never back to a page already
+    read, whatever the order of its query. As a cursor (``cursor_param`` given), each later
+    request goes to ``url`` again with ``params`` and ``cursor_param`` set to the previous
+    page's ``next``. A signed read signs each page's request over its own path and query.
+    Raises what ``exchange`` raises, for any page.
 
     Args:
         state: The client's state.
@@ -145,9 +143,8 @@ _Step: TypeAlias = Callable[[JSONValue, Answer, _Page, httpx2.URL], _Page | None
 def _link_step(
     after: JSONValue, answer: Answer, page: _Page, first: httpx2.URL, *, signed: SignedMode | None
 ) -> _Page | None:
-    """Return the page the ``next`` link names, if any, refusing one off Robinhood.
+    """Return the page the ``next`` link names, if any, refusing one the read doesn't follow.
 
-    A signed read's link is refused unless it is on the mode's host under its path prefix.
     The link is parsed once, for the rule, the refusal's origin and the page's key; the page
     is sent to the link as given. ``first`` is unused: a link names its whole page.
     """

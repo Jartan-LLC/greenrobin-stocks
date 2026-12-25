@@ -15,10 +15,9 @@ client in with the session ``renew`` left current.
 With storing on, ``login`` first reads the session file, under the username rule below. A
 file with an access token is checked with one read carrying it: accepted, the client is
 logged in from the stored session; refused 401, or a file with no access token, goes to the
-refused point, which renews the stored session first and runs a full login with the file's
-device token only when it can't be renewed; any other failure raises, the client logged out
-and the file kept. With storing off, ``login`` touches neither the session file nor its lock
-file: it is a full login.
+refused point, which renews the stored session and runs a full login with the file's device
+token only when it can't be renewed; any other failure raises, the client logged out and the
+file kept. With storing off, ``login`` touches neither the session file nor its lock file.
 
 The username rule, which this module owns: a full login records its username in the session
 file, and ``login`` raises ``SessionUsernameMismatchError``, leaving the file as it is, at each
@@ -37,8 +36,6 @@ The prompt and save checks refuse only another username's file: each guards a fu
 replaces the file with a session recording its username, so a file that records none is
 replaced. A renewal adopting a sharer's pair compares usernames as the given-username check
 does (the *Adopted* rule of ``renewal``'s module docstring).
-
-The token login builds the session from the tokens the caller holds and sends nothing.
 
 The full login posts the credentials to the token endpoint, with no ``Authorization`` from the
 session or the httpx2 client's default headers. A 403 naming a verification workflow runs the
@@ -178,9 +175,8 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
         options: The ``login`` call's arguments.
 
     Raises:
-        TypeError: ``username``, ``password`` or ``gr_token`` is not a ``str`` or ``None``, or
-            ``force_sms`` is not a ``bool``; the message names it. Raised before the login
-            lock is taken, so the client's login and the session file are as they were.
+        TypeError: An argument has the wrong type; raised before the login lock is taken, so
+            the client's login and the session file are as they were.
         RequestFailedError: A request failed, as the request path raised it.
         VerificationTimeoutError: A step of the verification ran out of time.
         UnexpectedResponseError: An answer the login can't use.
@@ -315,9 +311,8 @@ def token_login(
         token_type: The tokens' type, a non-empty ``str``.
 
     Raises:
-        TypeError: An argument has a type it doesn't accept; the message names it.
-        ValueError: Neither token is given, or ``token_type`` is empty; the message names
-            what is missing.
+        TypeError: An argument has the wrong type.
+        ValueError: Neither token is given, or ``token_type`` is empty.
     """
     access = _caller_token("access_token", access_token)
     refresh = _caller_token("refresh_token", refresh_token)
