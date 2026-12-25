@@ -1,10 +1,9 @@
 """The per-account record read the positions, the open tax lots and the dividends share.
 
-It reads each asked account in order, every page, and checks each record is of the account
-its read was sent for, as ``account_of_read`` checks it. Where a record's account is read
-from stays each read's own: a dividend's from the entry as received, before it is built, a
-position's and a lot's from the built record. A foreign record holding an unreadable value
-raises ``UnexpectedResponseError`` from the first and ``UnreadableFieldError`` from the second.
+Each read says where a record's account is read from: a dividend's from the entry before it is
+built, a position's and a lot's from the built record. So a foreign record holding an unreadable
+value raises ``UnexpectedResponseError`` from the first and ``UnreadableFieldError`` from the
+second.
 """
 
 from collections.abc import Callable, Mapping

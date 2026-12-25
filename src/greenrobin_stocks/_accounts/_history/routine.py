@@ -1,9 +1,4 @@
-"""The portfolio-history routine, its URL and the chart's fixed query.
-
-The routine checks its arguments' form before its first request, reads the account listing
-and matches the account against it, then reads the chart. It checks the answer's lines, the
-account it names and its span list, and catches nothing, logs nothing and remembers nothing.
-"""
+"""The portfolio-history routine, its URL and the chart's fixed query."""
 
 from collections.abc import Mapping
 from typing import Final
@@ -40,7 +35,7 @@ def portfolio_history(
     Args:
         state: The client's state.
         span: How far back the history goes; checked before anything is sent.
-        account_number: The account's number, or ``None`` for the default account.
+        account_number: The account's number; ``None`` reads the default account.
 
     Returns:
         The history.

@@ -1,20 +1,10 @@
-"""The accounts package: profiles, positions, portfolio, holdings and the other account reads.
+"""The accounts slot: account listing, records, holdings and portfolio history.
 
-The accounts area adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
-``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
-
-The slot is composed from its sub-packages, each with its own mixins, ``__all__`` and
-``CLIENT_DOC``: ``_selection`` (account listing and the default account), ``_records``
-(account records), ``_holdings`` (holdings) and ``_history`` (portfolio history). This
-module is their only composition: the mixins derive from the sub-packages' in that order,
-``__all__`` merges theirs and ``CLIENT_DOC`` joins theirs in the same order. At import, a
-member two sub-packages define, or one defines beside the core base, and a class two of
-them export, fail naming it.
-
-Other slots import the account selection from here, where it is re-imported from
-``_selection``. The sub-packages import the selection from
-``greenrobin_stocks._accounts._selection`` instead, since this module imports them.
+It composes its sub-packages ``_selection``, ``_records``, ``_holdings`` and ``_history``, in
+that order, into the slot names ``greenrobin_stocks._core.seam`` describes: ``SyncMethods``,
+``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``. At import, a member or an export
+two of them define fails naming it. Other slots import the account selection from here;
+the sub-packages import it from ``_selection``, since this module imports them.
 """
 
 from greenrobin_stocks._accounts import _history, _holdings, _records, _selection
@@ -78,9 +68,7 @@ class AsyncMethods(
 
 
 def construct(state: ClientState) -> None:
-    """Set up this slot's part of a new client; its constructor calls this once.
-
-    The slot keeps no state, so there is nothing to set up.
+    """Set up this slot's part of a new client; the slot keeps no state, so it does nothing.
 
     Args:
         state: The new client's state.

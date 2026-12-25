@@ -1,7 +1,4 @@
-"""Margin calls as response models, and the routine that reads every page of them.
-
-It also holds the method of both clients that reads the margin calls.
-"""
+"""Margin calls as response models, and the routine that reads every page of them."""
 
 from greenrobin_stocks._accounts._records.urls import MARGIN_CALLS
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login

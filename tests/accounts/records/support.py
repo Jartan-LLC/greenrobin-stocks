@@ -188,20 +188,13 @@ def in_order(names: list[str], wanted: list[str]) -> bool:
 # The texts every collection read shares, each on one line once the docstring's own line breaks
 # are joined.
 COLLECTION_TEXTS = (
-    "account_number: The account or accounts to read (a ``str``, or a sequence of ``str``); "
-    "``None`` reads the default account.",
-    "TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a "
-    "generator raises it too.",
-    "ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence is "
-    "empty, or a number isn't one the listing holds, or matches two listed numbers only when "
-    "letter case is ignored; a sequence's entry is named ``account_number[i]``.",
+    "account_number: The account or accounts to read; ``None`` reads the default account.",
+    "``account_number`` isn't a ``str`` or a sequence of ``str``, such as a set.",
+    "account number isn't ASCII letters and digits or isn't one of the listed accounts, or the "
+    "sequence is empty.",
     "DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists "
     "several and marks none or several as the default.",
-    "a listed entry isn't a JSON object, or, without ``account_number``, has an ``is_default`` "
-    'other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an '
-    "``account_number`` that isn't a "
-    "string; or, without ``account_number``, the default account has no number or one that "
-    "isn't ASCII letters and digits",
+    "Robinhood answered with a value a field can't read, in the account listing",
     "UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts",
 )
 

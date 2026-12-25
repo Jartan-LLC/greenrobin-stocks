@@ -1,7 +1,4 @@
-"""One account's unified record from Robinhood's bonfire host, its models and its routine.
-
-It also holds the method of both clients that reads the record.
-"""
+"""One account's unified record from Robinhood's bonfire host, its models and its routine."""
 
 import datetime
 from decimal import Decimal
@@ -31,8 +28,8 @@ from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, reque
 class UnifiedAccountCrypto(Model):
     """The crypto part of a unified account record.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be ``None``
-    when Robinhood leaves it out, sends it null or sends an empty string.
+    Every field may be ``None`` when Robinhood leaves it out, sends it null or sends an empty
+    string, and every other key Robinhood sends is in ``.raw``.
 
     Attributes:
         equity: The crypto equity.
@@ -48,10 +45,9 @@ class UnifiedAccountCrypto(Model):
 class UnifiedAccountEquities(Model):
     """The stock part of a unified account record.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be ``None``
-    when Robinhood leaves it out, sends it null or sends an empty string. These fields came
-    back ``null`` in every live read, so they stay in ``.raw``: ``apex_account_number`` and
-    ``available_margin``.
+    Every field may be ``None`` when Robinhood leaves it out, sends it null or sends an empty
+    string, and every other key Robinhood sends is in ``.raw``. These fields came back ``null`` in
+    every live read, so they stay in ``.raw``: ``apex_account_number`` and ``available_margin``.
 
     Attributes:
         active_subscription_id: The id of the account's active subscription.
@@ -75,9 +71,9 @@ class UnifiedAccountEquities(Model):
 class UnifiedAccountMarginHealth(Model):
     """The margin health of a unified account record.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be ``None``
-    when Robinhood leaves it out, sends it null or sends an empty string. This field came back
-    ``null`` in every live read, so it stays in ``.raw``: ``margin_buffer_amount``.
+    Every field may be ``None`` when Robinhood leaves it out, sends it null or sends an empty
+    string, and every other key Robinhood sends is in ``.raw``. This field came back ``null`` in
+    every live read, so it stays in ``.raw``: ``margin_buffer_amount``.
 
     Attributes:
         margin_buffer: The margin buffer.
@@ -91,10 +87,10 @@ class UnifiedAccountMarginHealth(Model):
 class UnifiedAccount(Model):
     """One account's unified record: buying power, cash held, equity, market values and margin.
 
-    It declares the fields below; every other key is in ``.raw``. Every field but
-    ``account_number``, the account read, may be ``None`` when Robinhood leaves it out, sends it
-    null or sends an empty string. These fields came back ``null`` in every live read, so they stay
-    in ``.raw``: ``advisory_account_variant``, ``buying_power_display_currency`` and
+    Every field but ``account_number``, the account read, may be ``None`` when Robinhood leaves it
+    out, sends it null or sends an empty string, and every other key Robinhood sends is in ``.raw``.
+    These fields came back ``null`` in every live read, so they stay in ``.raw``:
+    ``advisory_account_variant``, ``buying_power_display_currency`` and
     ``off_intraday_account_buying_power``.
 
     Attributes:
@@ -206,8 +202,7 @@ def read_unified_account(state: ClientState, account_number: str | None) -> Rout
             anything is sent.
 
     Returns:
-        The account's record, from one request after the account is resolved; its ``.raw`` is
-        the item as received.
+        The account's record; its ``.raw`` is the item as received.
 
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
@@ -249,12 +244,8 @@ class SyncMethods(SyncCore):
     def load_unified_account(self, *, account_number: str | None = None) -> UnifiedAccount:
         """Read one account's unified record from Robinhood's bonfire host.
 
-        The record holds the account's buying power, the cash held for orders and other
-        uses, its equity and market values, and its margin health, with the stock and crypto
-        parts apart.
-
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The account's unified record.
@@ -263,15 +254,10 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
-            UnreadableFieldError: An item of bonfire's answer isn't a JSON object, or has an
-                ``account_number`` that isn't a string; or the account's item holds a value its
-                model can't read; or a listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` other than ``true``, ``false``,
-                ``null`` or ``""``, or, given ``account_number``, has an ``account_number``
-                that isn't a string; or, without ``account_number``, the default account has
-                no number or one that isn't ASCII letters and digits.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or bonfire's answer.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or bonfire's answer isn't an object holding a
                 ``results`` list, or holds no item, or several, for the account.
@@ -288,12 +274,8 @@ class AsyncMethods(AsyncCore):
     async def load_unified_account(self, *, account_number: str | None = None) -> UnifiedAccount:
         """Read one account's unified record from Robinhood's bonfire host.
 
-        The record holds the account's buying power, the cash held for orders and other
-        uses, its equity and market values, and its margin health, with the stock and crypto
-        parts apart.
-
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The account's unified record.
@@ -302,15 +284,10 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
-            UnreadableFieldError: An item of bonfire's answer isn't a JSON object, or has an
-                ``account_number`` that isn't a string; or the account's item holds a value its
-                model can't read; or a listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` other than ``true``, ``false``,
-                ``null`` or ``""``, or, given ``account_number``, has an ``account_number``
-                that isn't a string; or, without ``account_number``, the default account has
-                no number or one that isn't ASCII letters and digits.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or bonfire's answer.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or bonfire's answer isn't an object holding a
                 ``results`` list, or holds no item, or several, for the account.

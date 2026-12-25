@@ -1,7 +1,4 @@
-"""The account-selection methods of ``Client`` and ``AsyncClient``.
-
-Each is a thin pair over one routine.
-"""
+"""The account-selection methods of ``Client`` and ``AsyncClient``."""
 
 from greenrobin_stocks._accounts._selection.models import Account, Portfolio
 from greenrobin_stocks._accounts._selection.operations import (
@@ -17,11 +14,10 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def get_all_accounts(self) -> list[Account]:
-        """Read every account Robinhood lists for the login, reading every page.
+        """Read every account Robinhood lists for the login, every page of the listing.
 
-        The list holds every account Robinhood lists, of every type, in Robinhood's order
-        and unfiltered: several individual accounts, IRAs and deactivated accounts
-        included. ``brokerage_account_type`` tells the types apart.
+        Accounts of every type come back, in Robinhood's order: several individual accounts,
+        IRAs and deactivated accounts included. ``brokerage_account_type`` tells the types apart.
 
         Returns:
             Every listed account; ``[]`` when Robinhood lists none.
@@ -39,12 +35,11 @@ class SyncMethods(SyncCore):
     def load_account_profile(self, *, account_number: str | None = None) -> Account:
         """Read the account a call acts on: the default account, or the one asked for.
 
-        With no ``account_number``, this is the default account: the one Robinhood marks, or
-        the only listed account; with one, it is that account. The account listing is read on
-        every call, and a given number is matched against it.
+        The default account is the one Robinhood marks, or the only listed account. The account
+        listing is read on every call.
 
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The account.
@@ -53,12 +48,10 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
-            UnreadableFieldError: A listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
-                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
-                string; or the account's entry holds a value its model can't read.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
+            UnreadableFieldError: Robinhood answered with a value a field can't read in the account
+                listing.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts.
             RequestFailedError: A request failed.
@@ -71,7 +64,7 @@ class SyncMethods(SyncCore):
         """Read the portfolio profile of the default account, or of the one asked for.
 
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The account's portfolio.
@@ -80,13 +73,10 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
-            UnreadableFieldError: The portfolio holds a value its model can't read; or a listed
-                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``,
-                has an ``account_number`` that isn't a string; or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or the portfolio.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or the portfolio is of another account than the
                 one read, or names none.
@@ -101,11 +91,10 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_all_accounts(self) -> list[Account]:
-        """Read every account Robinhood lists for the login, reading every page.
+        """Read every account Robinhood lists for the login, every page of the listing.
 
-        The list holds every account Robinhood lists, of every type, in Robinhood's order
-        and unfiltered: several individual accounts, IRAs and deactivated accounts
-        included. ``brokerage_account_type`` tells the types apart.
+        Accounts of every type come back, in Robinhood's order: several individual accounts,
+        IRAs and deactivated accounts included. ``brokerage_account_type`` tells the types apart.
 
         Returns:
             Every listed account; ``[]`` when Robinhood lists none.
@@ -123,12 +112,11 @@ class AsyncMethods(AsyncCore):
     async def load_account_profile(self, *, account_number: str | None = None) -> Account:
         """Read the account a call acts on: the default account, or the one asked for.
 
-        With no ``account_number``, this is the default account: the one Robinhood marks, or
-        the only listed account; with one, it is that account. The account listing is read on
-        every call, and a given number is matched against it.
+        The default account is the one Robinhood marks, or the only listed account. The account
+        listing is read on every call.
 
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The account.
@@ -137,12 +125,10 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
-            UnreadableFieldError: A listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
-                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
-                string; or the account's entry holds a value its model can't read.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
+            UnreadableFieldError: Robinhood answered with a value a field can't read in the account
+                listing.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts.
             RequestFailedError: A request failed.
@@ -155,7 +141,7 @@ class AsyncMethods(AsyncCore):
         """Read the portfolio profile of the default account, or of the one asked for.
 
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The account's portfolio.
@@ -164,13 +150,10 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
-            UnreadableFieldError: The portfolio holds a value its model can't read; or a listed
-                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``,
-                has an ``account_number`` that isn't a string; or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or the portfolio.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or the portfolio is of another account than the
                 one read, or names none.

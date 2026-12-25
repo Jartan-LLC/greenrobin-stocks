@@ -1,7 +1,4 @@
-"""The login's profiles as response models, and the one routine that reads any of them.
-
-It also holds the methods of both clients that read the profiles.
-"""
+"""The login's profiles as response models, and the one routine that reads any of them."""
 
 import datetime
 from typing import TypeVar
@@ -32,8 +29,8 @@ _M = TypeVar("_M", bound=Model)
 class UserProfileOrigin(Model):
     """Where the login's user signed up from: a ``UserProfile``'s ``origin``.
 
-    It declares the field below; every other key is in ``.raw``. The field may be ``None``
-    when Robinhood leaves it out, sends it null or sends an empty string.
+    The field may be ``None`` when Robinhood leaves it out, sends it null or sends an empty
+    string, and every other key Robinhood sends is in ``.raw``.
 
     Attributes:
         locality: The locality the user signed up from.
@@ -45,8 +42,8 @@ class UserProfileOrigin(Model):
 class UserProfile(Model):
     """The login's user: its name, username and email.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
+    Every field may be ``None`` when Robinhood leaves it out, sends it null or sends an empty
+    string, and every other key Robinhood sends is in ``.raw``.
 
     Attributes:
         id: The user's id.
@@ -80,9 +77,9 @@ class UserProfile(Model):
 class BasicProfile(Model):
     """The login's basic profile: address, phone number, date of birth and citizenship.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string. Text is
-    kept as sent, so a zip code or phone number keeps its leading zeros.
+    Every field may be ``None`` when Robinhood leaves it out, sends it null or sends an empty
+    string, and every other key Robinhood sends is in ``.raw``. Text is kept as sent, so a zip code
+    or phone number keeps its leading zeros.
 
     Attributes:
         user: The URL of the profile's user.
@@ -121,11 +118,10 @@ class BasicProfile(Model):
 class InvestmentProfile(Model):
     """The login's investment profile: income, net worth, objectives and experience.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string. The
-    income and net worth fields are ranges, such as ``"1_11111"``, so they are text, kept
-    as sent. This field came back ``null`` in every live read, so it stays in ``.raw``:
-    ``interested_in_options``.
+    Every field may be ``None`` when Robinhood leaves it out, sends it null or sends an empty
+    string, and every other key Robinhood sends is in ``.raw``. The income and net worth fields are
+    ranges, such as ``"1_11111"``. This field came back ``null`` in every live read, so it stays
+    in ``.raw``: ``interested_in_options``.
 
     Attributes:
         user: The URL of the profile's user.
@@ -169,10 +165,10 @@ class InvestmentProfile(Model):
 class SecurityProfile(Model):
     """The login's security profile: disclosures, affiliations and consents.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string. These
-    fields came back ``null`` in every live read, so they stay in ``.raw``:
-    ``security_affiliated_address_subject`` and ``security_affiliated_requires_duplicates``.
+    Every field may be ``None`` when Robinhood leaves it out, sends it null or sends an empty
+    string, and every other key Robinhood sends is in ``.raw``. These fields came back ``null`` in
+    every live read, so they stay in ``.raw``: ``security_affiliated_address_subject`` and
+    ``security_affiliated_requires_duplicates``.
 
     Attributes:
         user: The URL of the profile's user.

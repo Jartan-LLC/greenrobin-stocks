@@ -23,31 +23,25 @@ class SyncMethods(SyncCore):
 
         Args:
             span: How far back the history goes: ``day``, ``week``, ``month``, ``3month``,
-                ``ytd``, ``year``, ``all``. Defaults to ``week``.
-            account_number: The number of one of the login's accounts, or ``None`` for the
-                default account.
+                ``ytd``, ``year`` or ``all``.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The history, its points in ``points``.
 
         Raises:
-            ValueError: ``span`` is outside its list, or ``account_number`` isn't ASCII
-                letters and digits only, isn't one of the login's accounts, or matches two of
-                them only when letter case is ignored.
+            ValueError: ``span`` isn't one of its values, or ``account_number`` isn't ASCII
+                letters and digits only, or isn't one of the listed accounts.
             TypeError: ``span`` or ``account_number`` isn't a ``str``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
-                or links off Robinhood's hosts; or the chart's answer has no ``lines`` list of
-                objects holding one ``returns`` line whose segments each hold a ``points``
-                list, names another account than the one read or none, or its span list doesn't
-                hold ``span``.
-            UnreadableFieldError: The history holds a value its model can't read, or a
-                listed entry isn't a JSON object. With ``account_number``, an entry's
-                ``account_number`` isn't a string; without it, an entry's ``is_default``
-                isn't ``true``, ``false``, ``null`` or ``""``, or the default account has no
-                number or one that isn't ASCII letters and digits.
+                or links off Robinhood's hosts; or the chart's answer isn't the chart's shape,
+                names another account than the one read or none, or its span list doesn't hold
+                ``span``.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or the history.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(portfolio_history(self._state, span=span, account_number=account_number))
@@ -70,31 +64,25 @@ class AsyncMethods(AsyncCore):
 
         Args:
             span: How far back the history goes: ``day``, ``week``, ``month``, ``3month``,
-                ``ytd``, ``year``, ``all``. Defaults to ``week``.
-            account_number: The number of one of the login's accounts, or ``None`` for the
-                default account.
+                ``ytd``, ``year`` or ``all``.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The history, its points in ``points``.
 
         Raises:
-            ValueError: ``span`` is outside its list, or ``account_number`` isn't ASCII
-                letters and digits only, isn't one of the login's accounts, or matches two of
-                them only when letter case is ignored.
+            ValueError: ``span`` isn't one of its values, or ``account_number`` isn't ASCII
+                letters and digits only, or isn't one of the listed accounts.
             TypeError: ``span`` or ``account_number`` isn't a ``str``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
-                or links off Robinhood's hosts; or the chart's answer has no ``lines`` list of
-                objects holding one ``returns`` line whose segments each hold a ``points``
-                list, names another account than the one read or none, or its span list doesn't
-                hold ``span``.
-            UnreadableFieldError: The history holds a value its model can't read, or a
-                listed entry isn't a JSON object. With ``account_number``, an entry's
-                ``account_number`` isn't a string; without it, an entry's ``is_default``
-                isn't ``true``, ``false``, ``null`` or ``""``, or the default account has no
-                number or one that isn't ASCII letters and digits.
+                or links off Robinhood's hosts; or the chart's answer isn't the chart's shape,
+                names another account than the one read or none, or its span list doesn't hold
+                ``span``.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or the history.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(
