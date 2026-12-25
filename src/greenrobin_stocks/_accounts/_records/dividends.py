@@ -237,12 +237,11 @@ def check_dividend_data(value: object) -> list[Dividend]:
         TypeError: ``value`` isn't an iterable of ``Dividend`` models.
     """
     remedy = "pass what get_dividends() returns"
+    # Named before the check: past it, pyright types value as partly a Mapping of unknowns.
+    kind = type(value).__name__
     # Refused whole: iterating one would blame a character, a byte or a key for the mistake.
     if isinstance(value, str | bytes | bytearray | Mapping) or not isinstance(value, Iterable):
-        msg = (
-            f"dividend_data must be an iterable of Dividend models, not {type(value).__name__}; "
-            f"{remedy}"
-        )
+        msg = f"dividend_data must be an iterable of Dividend models, not {kind}; {remedy}"
         raise TypeError(msg)
     items = cast("Iterable[object]", value)
     dividends: list[Dividend] = []
