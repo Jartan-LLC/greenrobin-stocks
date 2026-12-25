@@ -30,10 +30,13 @@ ACCOUNTS_PER_REQUEST: Final = 12
 
 
 def order_url(order_id: str) -> str:
-    """Return one order's URL, which its read and its cancel send to.
+    """Return the URL that one order's read and cancel send to.
 
     Args:
         order_id: The order's id, already checked.
+
+    Returns:
+        ``ORDERS_URL``, the id and a slash.
     """
     return f"{ORDERS_URL}{order_id}/"
 

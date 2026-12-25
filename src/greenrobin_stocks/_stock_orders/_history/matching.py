@@ -44,7 +44,9 @@ class StockOrderFilters(TypedDict, total=False):
 
     Each key but ``symbol`` is the ``StockOrder`` field of that name, which ``StockOrder``'s
     attributes describe. For a key that takes a ``Decimal``, a ``str`` must spell a number, and
-    a ``bool`` is refused. ``find_stock_orders`` says how each is matched.
+    a ``bool`` is refused. ``executions``, ``executed_notional``, ``dollar_based_amount`` and
+    ``total_notional`` hold a list or a record, so each takes only ``None``, which matches an
+    order where the field is absent. ``find_stock_orders`` says how each is matched.
 
     Attributes:
         id: The order's id.
