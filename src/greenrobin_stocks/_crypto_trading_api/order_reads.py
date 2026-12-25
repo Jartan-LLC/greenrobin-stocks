@@ -1,16 +1,11 @@
 """Crypto orders read through the official Crypto Trading API: the list, the open ones, one by id.
 
-Every call is signed through ``signed``, and none falls back to the app's private crypto
-endpoints or the session's request path. The list and the by-id read use v2
-(``ORDERS_PATH``), since v1's reads don't see the orders v1 places. v2's list and by-id read
-take the account's number, so each call that uses them first reads the account the keys belong
-to, every time, and takes only its ``account_number`` (``read_account_number``, in ``reads``).
-
-The order list reads every page, with the filters given as one ``OrderFilters``, which checks
-them and writes the list's query; the open orders are the unfiltered list's orders in every state
-not in ``ENDED_STATES``, read with a first page of ``OPEN_ORDERS_PAGE_SIZE`` through v2's
-``limit`` and the pages its ``next`` links lead to, or at v2's default page size when Robinhood
-refuses the first page's ``limit``.
+The list and the by-id read use v2 (``ORDERS_PATH``), since v1's reads don't see the orders v1
+places. Both take the account's number, so each call first reads the account the keys belong to,
+every time, for its ``account_number`` alone (``read_account_number``, in ``reads``). The open
+orders are the unfiltered list's orders in every state not in ``ENDED_STATES``, read with a first
+page of ``OPEN_ORDERS_PAGE_SIZE`` through v2's ``limit``, or at v2's default page size when
+Robinhood refuses that ``limit``.
 """
 
 import datetime
@@ -236,50 +231,42 @@ class SyncMethods(SyncCore):
     ) -> list[CryptoApiOrder]:
         """Read every crypto order on the API's account, or those matching the filters you give.
 
-        The account's number is read first, from the account the API keys belong to; the orders
-        are read on that account. Every page is read, and the orders come back as Robinhood
-        lists them. Each filter is sent only when given.
+        The account the API keys belong to is read first, for its number. Every page is read, and
+        the orders come back as Robinhood lists them. The list includes the orders placed in the
+        Robinhood app or through the library's other crypto order methods, such as
+        ``order_buy_crypto_limit``.
 
-        It includes the orders placed in the Robinhood app or through the library's other
-        crypto order methods, such as ``order_buy_crypto_limit``: Robinhood keeps them in the
-        same order history.
-
-        Each time bound takes a ``datetime`` with a time zone, sent in UTC; a
-        ``datetime.date``, meaning midnight UTC that day; or an ISO 8601 string, sent as
-        given with surrounding whitespace removed.
+        Each time bound takes a ``datetime`` with a time zone, sent in UTC; a ``datetime.date``,
+        meaning midnight UTC that day; or an ISO 8601 string, sent as given with surrounding
+        whitespace removed.
 
         Args:
             created_at_start: Only orders placed at or after this time.
             created_at_end: Only orders placed at or before this time.
             updated_at_start: Only orders last changed at or after this time.
             updated_at_end: Only orders last changed at or before this time.
-            symbol: Only orders for this pair, such as ``"BTC-USD"``; trimmed and
-                upper-cased.
+            symbol: Only orders for this pair, such as ``"BTC-USD"``; trimmed and upper-cased.
             side: Only ``"buy"`` or only ``"sell"`` orders.
-            order_type: Only orders of this kind: ``"limit"``, ``"market"``,
-                ``"stop_limit"`` or ``"stop_loss"``; sent as the API's ``type`` filter.
-            state: Only orders in this state: ``"open"``, ``"canceled"``,
-                ``"partially_filled"``, ``"filled"`` or ``"failed"``.
+            order_type: Only orders of this kind, such as ``"limit"``; sent as the API's ``type``
+                filter.
+            state: Only orders in this state, such as ``"filled"``.
 
         Returns:
             The orders; ``[]`` when there are none.
 
         Raises:
-            TypeError: A time bound is a ``datetime`` without a time zone or isn't a
-                ``datetime``, a ``datetime.date`` or a ``str``, or another filter isn't
-                ``None`` and isn't a ``str``.
-            ValueError: A time bound is an empty or blank string, or a ``datetime`` outside
-                the years 1 to 9999 once in UTC; ``symbol`` is empty after trimming or holds a
-                comma; or ``side``, ``order_type`` or ``state`` isn't one of its values.
+            TypeError: An argument has the wrong type, such as a ``datetime`` without a time zone.
+            ValueError: An argument's value is invalid, such as a blank time bound, a ``symbol``
+                that is empty or holds a comma, or a ``side``, ``order_type`` or ``state`` that
+                isn't one of its values.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the account read or a page with another
-                status.
-            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host or repeats a page, or the account
-                answer isn't JSON or isn't an object.
-            IncompleteResponseError: The account answer has no ``account_number``, or an
-                empty one or one that isn't text.
+            RequestRefusedError: Robinhood refused the account read or a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a ``next``
+                link leaves the official host or repeats a page, or the account answer isn't a JSON
+                object.
+            IncompleteResponseError: The account answer has no ``account_number``, or an empty one
+                or one that isn't text.
             UnreadableFieldError: An order holds a value its model can't read.
             RequestTimeoutError: The account read or a page got no answer in time.
             ConnectionFailedError: The account read or a page couldn't reach Robinhood.
@@ -299,23 +286,18 @@ class SyncMethods(SyncCore):
     def get_all_open_crypto_api_orders(self) -> list[CryptoApiOrder]:
         """Read every open crypto order on the API's account.
 
-        The account's number is read first, from the account the API keys belong to; the orders
-        are read on that account. Every page of the order list is read, unfiltered, and the
-        orders kept are those in every state but ``canceled``, ``filled`` and ``failed``:
-        ``open``, ``partially_filled``, and a state the API doesn't list or no state at all
-        count as open.
+        The account the API keys belong to is read first, for its number. Every page of the order
+        list is read, unfiltered, and the orders kept are those in every state but ``canceled``,
+        ``filled`` and ``failed``: ``open``, ``partially_filled``, and a state the API doesn't list
+        or no state at all count as open. The list includes the open orders placed in the Robinhood
+        app or through the library's other crypto order methods, such as ``order_buy_crypto_limit``.
 
         The first page asks for 100 orders through v2's ``limit``, a size unmeasured live and a
-        parameter v2's published reference doesn't list for its order list; later pages follow
-        Robinhood's ``next`` links as given. When Robinhood refuses the first page's ``limit``
-        with 400 or 422, the first page is sent again once without it, and the pages come at
-        Robinhood's default size. Each page is one GET against Robinhood's rate limit of 100
-        requests a minute: past it, Robinhood answers 429, which the client waits out within
-        its ``max_retries`` as for any GET, and raises ``RetryLaterError`` once it can't.
-
-        It includes the open orders placed in the Robinhood app or through the library's
-        other crypto order methods, such as ``order_buy_crypto_limit``: Robinhood keeps them
-        in the same order history.
+        parameter v2's published reference doesn't list for its order list; when Robinhood refuses
+        it with 400 or 422, the first page is sent again once without it, at Robinhood's default
+        size. Each page is one GET against Robinhood's rate limit of 100 requests a minute: past it,
+        Robinhood answers 429, which the client waits out within its ``max_retries`` as for any GET,
+        and raises ``RetryLaterError`` once it can't.
 
         Returns:
             The open orders, in Robinhood's order; ``[]`` when none is open.
@@ -323,17 +305,15 @@ class SyncMethods(SyncCore):
         Raises:
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the account read, the first page with a
-                status other than 400 or 422, the first page sent again without ``limit``, or
-                a later page.
-            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host or repeats a page, or the first page's
-                ``next`` link leaves the official API's paths, or the account answer isn't JSON
-                or isn't an object.
-            IncompleteResponseError: The account answer has no ``account_number``, or an
-                empty one or one that isn't text.
-            UnreadableFieldError: An open order holds a value its model can't read; an
-                ended one is left out unread.
+            RequestRefusedError: Robinhood refused the account read or a page with another status;
+                the first page's 400 or 422 is sent again once without ``limit``.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a ``next``
+                link leaves the official API or repeats a page, or the account answer isn't a JSON
+                object.
+            IncompleteResponseError: The account answer has no ``account_number``, or an empty one
+                or one that isn't text.
+            UnreadableFieldError: An open order holds a value its model can't read; an ended one is
+                left out unread.
             RequestTimeoutError: The account read or a page got no answer in time.
             ConnectionFailedError: The account read or a page couldn't reach Robinhood.
         """
@@ -342,8 +322,7 @@ class SyncMethods(SyncCore):
     def get_crypto_api_order_info(self, order_id: str) -> CryptoApiOrder:
         """Read one crypto order on the API's account by its id.
 
-        The account's number is read first, from the account the API keys belong to; the order
-        is read on that account.
+        The account the API keys belong to is read first, for its number.
 
         Args:
             order_id: The order's id, as Robinhood gave it.
@@ -353,23 +332,20 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``order_id`` isn't a ``str``.
-            ValueError: ``order_id`` is empty or holds a character other than an ASCII
-                letter, a digit or ``-``.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII letter, a
+                digit or ``-``.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the account read or the order read with
-                another status, such as a 404 for an order id it doesn't know, with its
-                status and body.
-            UnexpectedResponseError: The account or order answer isn't JSON, the account
-                answer isn't an object, or Robinhood answered with an object that has no
-                order id.
-            IncompleteResponseError: The account answer has no ``account_number``, or an
-                empty one or one that isn't text.
-            UnreadableFieldError: The answer isn't an object, or the order holds a value its
-                model can't read.
+            RequestRefusedError: Robinhood refused the account read or the order read with another
+                status, such as a 404 for an order id it doesn't know.
+            UnexpectedResponseError: The account or order answer isn't JSON, the account answer
+                isn't an object, or Robinhood answered with an object that has no order id.
+            IncompleteResponseError: The account answer has no ``account_number``, or an empty one
+                or one that isn't text.
+            UnreadableFieldError: The answer isn't an object, or the order holds a value its model
+                can't read.
             RequestTimeoutError: The account read or the order read got no answer in time.
-            ConnectionFailedError: The account read or the order read couldn't reach
-                Robinhood.
+            ConnectionFailedError: The account read or the order read couldn't reach Robinhood.
         """
         return self._run(_order_info(self._state, order_id))
 
@@ -391,50 +367,42 @@ class AsyncMethods(AsyncCore):
     ) -> list[CryptoApiOrder]:
         """Read every crypto order on the API's account, or those matching the filters you give.
 
-        The account's number is read first, from the account the API keys belong to; the orders
-        are read on that account. Every page is read, and the orders come back as Robinhood
-        lists them. Each filter is sent only when given.
+        The account the API keys belong to is read first, for its number. Every page is read, and
+        the orders come back as Robinhood lists them. The list includes the orders placed in the
+        Robinhood app or through the library's other crypto order methods, such as
+        ``order_buy_crypto_limit``.
 
-        It includes the orders placed in the Robinhood app or through the library's other
-        crypto order methods, such as ``order_buy_crypto_limit``: Robinhood keeps them in the
-        same order history.
-
-        Each time bound takes a ``datetime`` with a time zone, sent in UTC; a
-        ``datetime.date``, meaning midnight UTC that day; or an ISO 8601 string, sent as
-        given with surrounding whitespace removed.
+        Each time bound takes a ``datetime`` with a time zone, sent in UTC; a ``datetime.date``,
+        meaning midnight UTC that day; or an ISO 8601 string, sent as given with surrounding
+        whitespace removed.
 
         Args:
             created_at_start: Only orders placed at or after this time.
             created_at_end: Only orders placed at or before this time.
             updated_at_start: Only orders last changed at or after this time.
             updated_at_end: Only orders last changed at or before this time.
-            symbol: Only orders for this pair, such as ``"BTC-USD"``; trimmed and
-                upper-cased.
+            symbol: Only orders for this pair, such as ``"BTC-USD"``; trimmed and upper-cased.
             side: Only ``"buy"`` or only ``"sell"`` orders.
-            order_type: Only orders of this kind: ``"limit"``, ``"market"``,
-                ``"stop_limit"`` or ``"stop_loss"``; sent as the API's ``type`` filter.
-            state: Only orders in this state: ``"open"``, ``"canceled"``,
-                ``"partially_filled"``, ``"filled"`` or ``"failed"``.
+            order_type: Only orders of this kind, such as ``"limit"``; sent as the API's ``type``
+                filter.
+            state: Only orders in this state, such as ``"filled"``.
 
         Returns:
             The orders; ``[]`` when there are none.
 
         Raises:
-            TypeError: A time bound is a ``datetime`` without a time zone or isn't a
-                ``datetime``, a ``datetime.date`` or a ``str``, or another filter isn't
-                ``None`` and isn't a ``str``.
-            ValueError: A time bound is an empty or blank string, or a ``datetime`` outside
-                the years 1 to 9999 once in UTC; ``symbol`` is empty after trimming or holds a
-                comma; or ``side``, ``order_type`` or ``state`` isn't one of its values.
+            TypeError: An argument has the wrong type, such as a ``datetime`` without a time zone.
+            ValueError: An argument's value is invalid, such as a blank time bound, a ``symbol``
+                that is empty or holds a comma, or a ``side``, ``order_type`` or ``state`` that
+                isn't one of its values.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the account read or a page with another
-                status.
-            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host or repeats a page, or the account
-                answer isn't JSON or isn't an object.
-            IncompleteResponseError: The account answer has no ``account_number``, or an
-                empty one or one that isn't text.
+            RequestRefusedError: Robinhood refused the account read or a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a ``next``
+                link leaves the official host or repeats a page, or the account answer isn't a JSON
+                object.
+            IncompleteResponseError: The account answer has no ``account_number``, or an empty one
+                or one that isn't text.
             UnreadableFieldError: An order holds a value its model can't read.
             RequestTimeoutError: The account read or a page got no answer in time.
             ConnectionFailedError: The account read or a page couldn't reach Robinhood.
@@ -454,23 +422,18 @@ class AsyncMethods(AsyncCore):
     async def get_all_open_crypto_api_orders(self) -> list[CryptoApiOrder]:
         """Read every open crypto order on the API's account.
 
-        The account's number is read first, from the account the API keys belong to; the orders
-        are read on that account. Every page of the order list is read, unfiltered, and the
-        orders kept are those in every state but ``canceled``, ``filled`` and ``failed``:
-        ``open``, ``partially_filled``, and a state the API doesn't list or no state at all
-        count as open.
+        The account the API keys belong to is read first, for its number. Every page of the order
+        list is read, unfiltered, and the orders kept are those in every state but ``canceled``,
+        ``filled`` and ``failed``: ``open``, ``partially_filled``, and a state the API doesn't list
+        or no state at all count as open. The list includes the open orders placed in the Robinhood
+        app or through the library's other crypto order methods, such as ``order_buy_crypto_limit``.
 
         The first page asks for 100 orders through v2's ``limit``, a size unmeasured live and a
-        parameter v2's published reference doesn't list for its order list; later pages follow
-        Robinhood's ``next`` links as given. When Robinhood refuses the first page's ``limit``
-        with 400 or 422, the first page is sent again once without it, and the pages come at
-        Robinhood's default size. Each page is one GET against Robinhood's rate limit of 100
-        requests a minute: past it, Robinhood answers 429, which the client waits out within
-        its ``max_retries`` as for any GET, and raises ``RetryLaterError`` once it can't.
-
-        It includes the open orders placed in the Robinhood app or through the library's
-        other crypto order methods, such as ``order_buy_crypto_limit``: Robinhood keeps them
-        in the same order history.
+        parameter v2's published reference doesn't list for its order list; when Robinhood refuses
+        it with 400 or 422, the first page is sent again once without it, at Robinhood's default
+        size. Each page is one GET against Robinhood's rate limit of 100 requests a minute: past it,
+        Robinhood answers 429, which the client waits out within its ``max_retries`` as for any GET,
+        and raises ``RetryLaterError`` once it can't.
 
         Returns:
             The open orders, in Robinhood's order; ``[]`` when none is open.
@@ -478,17 +441,15 @@ class AsyncMethods(AsyncCore):
         Raises:
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the account read, the first page with a
-                status other than 400 or 422, the first page sent again without ``limit``, or
-                a later page.
-            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host or repeats a page, or the first page's
-                ``next`` link leaves the official API's paths, or the account answer isn't JSON
-                or isn't an object.
-            IncompleteResponseError: The account answer has no ``account_number``, or an
-                empty one or one that isn't text.
-            UnreadableFieldError: An open order holds a value its model can't read; an
-                ended one is left out unread.
+            RequestRefusedError: Robinhood refused the account read or a page with another status;
+                the first page's 400 or 422 is sent again once without ``limit``.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a ``next``
+                link leaves the official API or repeats a page, or the account answer isn't a JSON
+                object.
+            IncompleteResponseError: The account answer has no ``account_number``, or an empty one
+                or one that isn't text.
+            UnreadableFieldError: An open order holds a value its model can't read; an ended one is
+                left out unread.
             RequestTimeoutError: The account read or a page got no answer in time.
             ConnectionFailedError: The account read or a page couldn't reach Robinhood.
         """
@@ -497,8 +458,7 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_api_order_info(self, order_id: str) -> CryptoApiOrder:
         """Read one crypto order on the API's account by its id.
 
-        The account's number is read first, from the account the API keys belong to; the order
-        is read on that account.
+        The account the API keys belong to is read first, for its number.
 
         Args:
             order_id: The order's id, as Robinhood gave it.
@@ -508,22 +468,19 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``order_id`` isn't a ``str``.
-            ValueError: ``order_id`` is empty or holds a character other than an ASCII
-                letter, a digit or ``-``.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII letter, a
+                digit or ``-``.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the account read or the order read with
-                another status, such as a 404 for an order id it doesn't know, with its
-                status and body.
-            UnexpectedResponseError: The account or order answer isn't JSON, the account
-                answer isn't an object, or Robinhood answered with an object that has no
-                order id.
-            IncompleteResponseError: The account answer has no ``account_number``, or an
-                empty one or one that isn't text.
-            UnreadableFieldError: The answer isn't an object, or the order holds a value its
-                model can't read.
+            RequestRefusedError: Robinhood refused the account read or the order read with another
+                status, such as a 404 for an order id it doesn't know.
+            UnexpectedResponseError: The account or order answer isn't JSON, the account answer
+                isn't an object, or Robinhood answered with an object that has no order id.
+            IncompleteResponseError: The account answer has no ``account_number``, or an empty one
+                or one that isn't text.
+            UnreadableFieldError: The answer isn't an object, or the order holds a value its model
+                can't read.
             RequestTimeoutError: The account read or the order read got no answer in time.
-            ConnectionFailedError: The account read or the order read couldn't reach
-                Robinhood.
+            ConnectionFailedError: The account read or the order read couldn't reach Robinhood.
         """
         return await self._run(_order_info(self._state, order_id))

@@ -10,6 +10,7 @@ import importlib
 import inspect
 import re
 from decimal import Decimal
+from pathlib import Path
 from typing import Literal
 
 import pytest
@@ -348,6 +349,34 @@ def test_each_placement_docstring_warns_against_placing_the_order_twice(
     cls: type[Client] | type[AsyncClient], name: str
 ):
     assert MAY_HAVE_BEEN_PLACED in doc_of(cls, name)
+
+
+# Each placement's CryptoApiOrderSentError entry whole, on one line as ``entries`` gives it: the
+# warning, the action, and the link to the Error handling page's section that holds the rules.
+SENT_ERROR_ENTRY = (
+    "The order's POST was sent or tried, then failed; the exception is also the failure's kind "
+    "and carries the ``client_order_id`` sent. The order may have been placed: look for "
+    "``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)`` before placing it again. "
+    "The Error handling page gives the full rules: "
+    "https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#cryptoapiordersenterror"
+)
+ERROR_GUIDE = Path(__file__).parents[1] / "examples" / "pages" / "error-handling.md"
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", PLACEMENTS)
+def test_each_placements_sent_error_entry_is_the_short_warning_and_its_link(
+    cls: type[Client] | type[AsyncClient], name: str
+):
+    assert entries(getattr(cls, name))["CryptoApiOrderSentError"] == SENT_ERROR_ENTRY
+
+
+def test_the_sent_error_link_is_the_anchor_of_the_error_guides_heading():
+    page = ERROR_GUIDE.read_text(encoding="utf-8")
+    heading = re.search(r"^### (CryptoApiOrderSentError)$", page, re.MULTILINE)
+
+    assert heading is not None
+    assert SENT_ERROR_ENTRY.endswith(f"/error-handling.html#{heading.group(1).lower()}")
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

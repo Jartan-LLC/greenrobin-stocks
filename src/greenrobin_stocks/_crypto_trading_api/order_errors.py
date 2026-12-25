@@ -1,13 +1,10 @@
-"""The exceptions an official-API crypto order raises, and the mapping of failures after it is sent.
+"""The exceptions an official-API crypto order raises once its POST is sent, and their mapping.
 
-Once an order's POST is sent or tried, the caller can't always tell whether Robinhood placed
-it, so every failure from then on carries the client order id the POST sent. Each kind the
-request path raises, and the ``UnexpectedResponseError`` a 2xx answer that isn't a readable
-order raises, is raised as its subclass here: catchable as that kind, as on any request, and
-as ``CryptoApiOrderSentError``, with the kind's message and attributes kept and the id added
-as ``client_order_id``. The message leaves the id out, keeping to what ``docs/logging.md``
-says a request exception's message names: the kind of failure, the method, the redacted URL
-and the status.
+Each kind the request path raises after the POST, and the ``UnexpectedResponseError`` for a 2xx
+answer that isn't the order sent, is raised as its subclass here: catchable as that kind and as
+``CryptoApiOrderSentError``, with the kind's message and attributes kept and the client order id
+added as ``client_order_id``. The message leaves the id out, keeping to what ``docs/logging.md``
+says a request exception's message names.
 """
 
 from collections.abc import Callable
@@ -32,26 +29,24 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
 
     Robinhood may have placed the order, and the library never sends it again: before placing it
     again, look for ``client_order_id`` among the orders ``get_all_crypto_api_orders(symbol=...)``
-    returns for the order's pair. Only a connection that failed before the POST went out
-    (refused, or a connect or pool timeout) rules the order out, and it raises this too. Look
-    after a 401 (``CryptoApiOrderKeysRefusedError``) or another 4xx refusal
-    (``CryptoApiOrderRefusedError``) as well. The library takes those as the order not placed,
-    but that is not yet checked live for a 401 or for every other 4xx; the Limitations page says
-    what was seen. An intermediary's 4xx after the order reached Robinhood isn't ruled out
-    either. A 408 or 409 isn't taken that way: like a 5xx, it may answer an order Robinhood
-    took, as for each POST whose failure carries the library's note that Robinhood may have
-    acted. The exception raised is always a subclass that is also the library's kind for that
-    failure, so ``except RequestTimeoutError`` catches a timeout as on any request.
+    returns for the order's pair. Only a connection that failed before the POST went out (refused,
+    or a connect or pool timeout) rules the order out, and it raises this too. Look after a 401
+    (``CryptoApiOrderKeysRefusedError``) or another 4xx refusal (``CryptoApiOrderRefusedError``) as
+    well: the library takes those as the order not placed, but that is not yet checked live for a
+    401 or for every other 4xx. A 408 or 409 isn't taken that way: like a 5xx, it may answer an
+    order Robinhood took. The exception raised is always a subclass that is also the library's kind
+    for that failure, so ``except RequestTimeoutError`` catches a timeout as on any request.
 
-    An interrupted placement raises none of these, and so carries no id: a cancelled task, a
-    timeout around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or
-    ``KeyboardInterrupt`` propagates as it is, and the POST may already have gone out. To know
-    the id then, give the placement your own ``client_order_id`` and keep it: before placing
-    the order again, look for it among the orders ``get_all_crypto_api_orders(symbol=...)``
-    returns for the order's pair. Without one, note the time before each placement, then read
-    ``get_all_crypto_api_orders(symbol=..., created_at_start=...)`` from that time and look
-    for an order with the same symbol, side and amount; that list includes the orders placed
-    in the Robinhood app or through the library's other crypto order methods.
+    An interrupted placement raises none of these, and so carries no id: a cancelled task, a timeout
+    around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or
+    ``KeyboardInterrupt`` propagates as it is, and the POST may already have gone out. To know the
+    id then, give the placement your own ``client_order_id`` and keep it. Without one, note the time
+    before each placement, then read ``get_all_crypto_api_orders(symbol=..., created_at_start=...)``
+    from that time and look for an order with the same symbol, side and amount; that list includes
+    the orders placed in the Robinhood app or through the library's other crypto order methods.
+
+    The Error handling page gives the full rules:
+    https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#cryptoapiordersenterror
 
     Attributes:
         client_order_id: The client order id the POST carried; the message leaves it out.
@@ -172,13 +167,12 @@ class CryptoApiOrderConnectionFailedError(ConnectionFailedError, CryptoApiOrderS
 
 
 class CryptoApiOrderUnexpectedResponseError(UnexpectedResponseError, CryptoApiOrderSentError):
-    """Robinhood answered an official-API crypto order with a body that isn't a readable order.
+    """Robinhood answered an official-API crypto order with a body that isn't the order sent.
 
-    An ``UnexpectedResponseError`` carrying the client order id: the answer isn't JSON, can't
-    be read as an order (no JSON object, or a field the model can't read; chained from the
-    ``UnreadableFieldError``), or reads as an order with no ``id``, such as ``{}``.
-    ``status`` and ``body`` hold the answer. The answer's status was a success, so the
-    message says the order may have been placed.
+    An ``UnexpectedResponseError`` carrying the client order id: the success answer isn't JSON,
+    can't be read as an order (chained from the ``UnreadableFieldError``), has no ``id``, such as
+    ``{}``, or holds on a field the request sent a value other than the one sent. ``status`` and
+    ``body`` hold the answer, and the message says the order may have been placed.
     """
 
     def __init__(self, sent: UnexpectedResponseError, *, client_order_id: str) -> None:

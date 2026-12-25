@@ -1,10 +1,7 @@
 """The official Crypto Trading API's order models: the order as v1 places it and v2 lists it.
 
-Each model keeps the field names Robinhood's order uses. Numbers read as exact ``Decimal``,
-every digit Robinhood wrote, whether it sends a string or a JSON number. A side, a type or a
-state reads as the text Robinhood sent, since an order in a state this library doesn't know
-still counts as open. Every field is ``None`` when Robinhood leaves it out, sends ``null`` or
-sends ``""``, and ``.raw`` holds the answer as received.
+A side, a type or a state reads as the text Robinhood sent, so an order in a state this library
+doesn't know still counts as open.
 """
 
 from datetime import datetime
@@ -23,13 +20,10 @@ from greenrobin_stocks._models.base import (
 class CryptoApiOrderExecution(Model):
     """One fill of a crypto order as the official Crypto Trading API returns it.
 
-    A number reads exactly, every digit as Robinhood wrote it, whether sent as a string or a
-    JSON number.
-
     Attributes:
-        effective_price: The price the fill traded at, a ``Decimal``.
-        quantity: The quantity filled, a ``Decimal``.
-        timestamp: When it filled, a timezone-aware timestamp.
+        effective_price: The price the fill traded at.
+        quantity: The quantity filled.
+        timestamp: When it filled.
     """
 
     effective_price: Decimal | None = number_field()
@@ -40,18 +34,15 @@ class CryptoApiOrderExecution(Model):
 class CryptoApiOrderConfig(Model):
     """The settings of a crypto order's kind, as the official Crypto Trading API returns them.
 
-    The order holds one configuration, under its kind's name; each kind gives only the
-    fields it takes.
-
-    A number reads exactly, every digit as Robinhood wrote it, whether sent as a string or a
-    JSON number.
+    The order holds one configuration, under its kind's name; each kind gives only the fields it
+    takes.
 
     Attributes:
-        asset_quantity: The quantity of the asset, a ``Decimal``.
-        quote_amount: The amount in the quote currency, such as dollars, a ``Decimal``.
-        limit_price: The limit price, a ``Decimal``.
-        stop_price: The stop price, a ``Decimal``.
-        time_in_force: How long the order stays open, as text, such as ``"gtc"``.
+        asset_quantity: The quantity of the asset.
+        quote_amount: The amount in the quote currency, such as dollars.
+        limit_price: The limit price.
+        stop_price: The stop price.
+        time_in_force: How long the order stays open, such as ``"gtc"``.
     """
 
     asset_quantity: Decimal | None = number_field()
@@ -64,25 +55,23 @@ class CryptoApiOrderConfig(Model):
 class CryptoApiOrder(Model):
     """One crypto order as the official Crypto Trading API returns it.
 
-    A number reads exactly, every digit as Robinhood wrote it, whether sent as a string or a
-    JSON number.
     Robinhood's ``fee_charged``, ``estimated_fee_remaining``, ``tax_withheld_amount`` and
-    ``estimated_tax_withholding_amount_remaining`` aren't attributes: read them from ``.raw``
-    when the answer holds them.
+    ``estimated_tax_withholding_amount_remaining`` aren't attributes: read them from ``.raw`` when
+    the answer holds them.
 
     Attributes:
-        id: The order's id, as text.
-        account_number: The crypto account's number, as text.
-        symbol: The pair's symbol, as text, such as ``"BTC-USD"``.
-        client_order_id: The client order id the order was placed with, as text.
-        side: ``"buy"`` or ``"sell"``, as text.
-        type: The order's kind, as text, such as ``"limit"``.
-        state: The order's state, as text, such as ``"open"`` or ``"filled"``.
-        average_price: The average fill price, a ``Decimal``.
-        filled_asset_quantity: The quantity filled so far, a ``Decimal``.
-        created_at: When the order was placed, a timezone-aware timestamp.
-        updated_at: When the order last changed, a timezone-aware timestamp.
-        executions: The order's fills, each a ``CryptoApiOrderExecution``.
+        id: The order's id.
+        account_number: The crypto account's number.
+        symbol: The pair's symbol, such as ``"BTC-USD"``.
+        client_order_id: The client order id the order was placed with.
+        side: ``"buy"`` or ``"sell"``.
+        type: The order's kind, such as ``"limit"``.
+        state: The order's state, such as ``"open"`` or ``"filled"``.
+        average_price: The average fill price.
+        filled_asset_quantity: The quantity filled so far.
+        created_at: When the order was placed.
+        updated_at: When the order last changed.
+        executions: The order's fills.
         market_order_config: A market order's settings.
         limit_order_config: A limit order's settings.
         stop_loss_order_config: A stop-loss order's settings.

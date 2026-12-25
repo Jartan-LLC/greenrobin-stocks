@@ -99,9 +99,7 @@ def save_keys(state: ClientState, *, path: object) -> Routine[None]:
 def load_keys(state: ClientState, *, path: object) -> Routine[None]:
     """Read the key file and make its keys the client's, replacing any it held.
 
-    Where the platform has POSIX modes, a file group or others can read, or one the effective
-    user doesn't own, logs a WARNING naming the file and advising ``chmod 600``, and still
-    loads; the file's mode is left as it is.
+    The file's mode is left as it is; ``read_private`` logs the WARNING for one that isn't private.
 
     Args:
         state: The client's state.
@@ -111,10 +109,9 @@ def load_keys(state: ClientState, *, path: object) -> Routine[None]:
         TypeError: As ``key_file_path`` raises it.
         RuntimeError: As ``key_file_path`` raises it; nothing is read, the keys held are kept.
         FileNotFoundError: No file is at the path; the keys held are kept.
-        ValueError: The file isn't one this library wrote, or holds a key that can't be
-            used; the keys held are kept.
-        OSError: The file couldn't be read, such as for its permissions; the keys held are
-            kept.
+        ValueError: The file isn't one this library wrote, or holds a key that can't be used; the
+            keys held are kept.
+        OSError: The file couldn't be read, such as for its permissions; the keys held are kept.
     """
     source = key_file_path(state, path)
     data = yield from blocking(functools.partial(read_private, source))
