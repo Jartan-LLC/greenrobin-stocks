@@ -9,8 +9,10 @@ of rounding. The caller's precision, rounding, traps and flags are neither read 
 sizing helpers, :func:`round_up`, :func:`round_down` and :func:`by_dollar_quantity`, check
 their own through :func:`check_value` and :func:`check_positive`: each operand must be
 finite, a step or reference greater than zero, a value or amount zero or greater, and anything
-else raises the built-in ``ValueError`` naming the argument. Order code passes only checked
-values, so that refusal marks a library defect, and its message says so.
+else raises the built-in ``ValueError`` naming the argument. :func:`places`, :func:`is_multiple`,
+:func:`sized_context` and :func:`finite_exponent` refuse an operand that isn't finite the same
+way. Order code passes only checked values, so a ``ValueError`` from any function here marks a
+library defect, and its message says so.
 
 >>> places(Decimal("0.38000")), places(Decimal("1E+3"))
 (2, 0)

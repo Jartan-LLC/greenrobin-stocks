@@ -108,6 +108,7 @@ def check_ref_id(value: object) -> str:
     except ValueError:
         canonical = False
     if not canonical:
+        # str.__repr__, as in check_order_id.
         msg = (
             "ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it, "
             f"not {str.__repr__(value)}"

@@ -10,6 +10,8 @@
   ``BUG_PATTERN``, the same clause escaped for ``pytest.raises(match=...)``.
 - ``order_id_refusal`` and ``ref_id_refusal``: the exact message refusing an order id or a
   ``ref_id``.
+- ``Masked``: a ``str`` whose own ``__repr__`` hides its value, for pinning a message that shows
+  the plain ``str`` repr.
 """
 
 import importlib.metadata
@@ -78,3 +80,10 @@ def ref_id_refusal(value: object) -> str:
             f"not {value!r}"
         )
     return f"ref_id must be a str or None, not {type(value).__name__}"
+
+
+class Masked(str):
+    """A ``str`` whose ``__repr__`` returns ``<masked>`` instead of its value."""
+
+    def __repr__(self) -> str:
+        return "<masked>"
