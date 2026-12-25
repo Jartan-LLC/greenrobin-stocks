@@ -1,7 +1,7 @@
 """The markets' argument rules, checked before anything is sent.
 
 Each refusal names the argument; a refused ``market`` or ``direction`` also shows the value as
-passed. A ``date`` is a calendar day, checked by ``check_day`` in
+passed, and a refused ``direction`` the values accepted. A ``date`` is a calendar day, checked by ``check_day`` in
 :mod:`greenrobin_stocks._inputs.time_input`.
 """
 
