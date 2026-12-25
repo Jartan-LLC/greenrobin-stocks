@@ -94,10 +94,10 @@ class SyncMethods(SyncCore):
         Each keyword but ``account_number`` and ``symbol`` is a ``StockOrder`` field, matched
         when the order's field equals the value, ``None`` matching an order where the field is
         absent (``cancel=None`` keeps the orders with no cancel URL). ``symbol`` matches the
-        orders for that stock's instrument. A number field is compared as a number, so
-        ``quantity=1`` matches ``"1.00000000"``. With no keyword but ``account_number``, every
-        order read matches. The orders are read as ``get_all_stock_orders`` reads them; a
-        ``symbol`` costs one more request.
+        orders for that stock's instrument. A key that takes a ``Decimal`` is compared as a
+        number, so ``quantity=1`` matches ``"1.00000000"``. With no keyword but
+        ``account_number``, every order read matches. The orders are read as
+        ``get_all_stock_orders`` reads them; a ``symbol`` costs one more request.
 
         Args:
             account_number: The account or accounts to read; ``None`` reads the default account.
@@ -111,7 +111,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument has the wrong type, such as a set for ``account_number``, a
-                ``float`` or a ``bool`` for a number field, or a ``datetime`` with no time zone.
+                ``float`` or a ``bool`` for a key that takes a ``Decimal``, or a ``datetime``
+                with no time zone.
             ValueError: An argument's value is invalid, such as a keyword that isn't a
                 ``StockOrder`` field or ``symbol`` (a key only in ``.raw`` included), or an
                 account number that isn't one of the listed accounts.
@@ -208,10 +209,10 @@ class AsyncMethods(AsyncCore):
         Each keyword but ``account_number`` and ``symbol`` is a ``StockOrder`` field, matched
         when the order's field equals the value, ``None`` matching an order where the field is
         absent (``cancel=None`` keeps the orders with no cancel URL). ``symbol`` matches the
-        orders for that stock's instrument. A number field is compared as a number, so
-        ``quantity=1`` matches ``"1.00000000"``. With no keyword but ``account_number``, every
-        order read matches. The orders are read as ``get_all_stock_orders`` reads them; a
-        ``symbol`` costs one more request.
+        orders for that stock's instrument. A key that takes a ``Decimal`` is compared as a
+        number, so ``quantity=1`` matches ``"1.00000000"``. With no keyword but
+        ``account_number``, every order read matches. The orders are read as
+        ``get_all_stock_orders`` reads them; a ``symbol`` costs one more request.
 
         Args:
             account_number: The account or accounts to read; ``None`` reads the default account.
@@ -225,7 +226,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument has the wrong type, such as a set for ``account_number``, a
-                ``float`` or a ``bool`` for a number field, or a ``datetime`` with no time zone.
+                ``float`` or a ``bool`` for a key that takes a ``Decimal``, or a ``datetime``
+                with no time zone.
             ValueError: An argument's value is invalid, such as a keyword that isn't a
                 ``StockOrder`` field or ``symbol`` (a key only in ``.raw`` included), or an
                 account number that isn't one of the listed accounts.

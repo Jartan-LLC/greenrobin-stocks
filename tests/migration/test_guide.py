@@ -20,7 +20,6 @@ skipped there.
 
 import ast
 import inspect
-import itertools
 import re
 import typing
 from pathlib import Path
@@ -39,6 +38,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._models.base import declared_fields
 from tests.docs_build import WITHOUT_DOCS
+from tests.docstring_attributes import attribute_entries
 from tests.migration.record import RECORD, rule_map
 
 DOCS = Path(__file__).parents[2] / "docs"
@@ -193,15 +193,6 @@ def args_entry(doc: str, name: str) -> str:
     return match[0] if match else ""
 
 
-def attribute_keys(cls: type) -> list[str]:
-    """The names in ``cls``'s ``Attributes:`` section, in order."""
-    _, _, section = (inspect.getdoc(cls) or "").partition("\nAttributes:\n")
-    entries = itertools.takewhile(
-        lambda line: not line or line.startswith(" "), section.split("\n")
-    )
-    return [match[1] for line in entries if (match := re.match(r"    (\w+):", line))]
-
-
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_a_typed_keywords_docstring_lists_its_keys_or_names_a_typed_dict_that_does(cls: type):
     # An Unpack[...] TypedDict is what pyright holds a caller to: a docstring lists exactly its
@@ -224,8 +215,8 @@ def test_a_typed_keywords_docstring_lists_its_keys_or_names_a_typed_dict_that_do
                     problems[name] = (listed, sorted(keys))
             elif f"``{keywords.__name__}``" not in args_entry(doc, f"**{param.name}"):
                 problems[name] = f"**{param.name} neither names {keywords.__name__} nor lists keys"
-            elif attribute_keys(keywords) != keys:
-                problems[name] = (keywords.__name__, attribute_keys(keywords), keys)
+            elif (entered := [key for key, _ in attribute_entries(keywords)]) != keys:
+                problems[name] = (keywords.__name__, entered, keys)
 
     assert checked, "no method takes **keywords: Unpack[...]"
     assert problems == {}

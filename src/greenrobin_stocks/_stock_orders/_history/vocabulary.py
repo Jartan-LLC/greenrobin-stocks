@@ -273,7 +273,8 @@ def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``.
-        ValueError: ``order_id`` isn't a valid order id.
+        ValueError: ``order_id`` is empty or holds a character other than an ASCII letter, a
+            digit or ``-``.
         RequestFailedError: A request failed.
         RequestRefusedError: No order has that id (a 404).
         UnexpectedResponseError: Robinhood answered with an object that has no order id.
