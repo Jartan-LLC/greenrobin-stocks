@@ -878,9 +878,11 @@ on a sentence, keep it.
 **Applies to:** every docstring other than a module's (D-9) or a `_`-named helper's (D-10).
 
 **Reason:** the API reference prints every sentence for every caller, and sentences no caller
-acts on bury the ones they must, such as a warning that an order may have been placed. The
-[migration guide](migrating.md) holds the comparisons with robin_stocks. A sentence a caller
-needed and lost costs them more than one they skip, so doubt keeps it.
+acts on bury the ones they must, such as a warning that an order may have been placed. A routine
+the package doesn't export is read by whoever calls it from another module, who reads its
+docstring the same way. The [migration guide](migrating.md) holds the comparisons with
+robin_stocks. A sentence a caller needed and lost costs them more than one they skip, so doubt
+keeps it.
 
 **Mark:** Review
 
