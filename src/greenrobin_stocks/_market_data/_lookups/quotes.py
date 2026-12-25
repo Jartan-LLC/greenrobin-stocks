@@ -51,7 +51,9 @@ def _check_price_type(price_type: object) -> PriceType | None:
     if member is not None:
         return cast("PriceType", member)
     listed = ", ".join(repr(value) for value in PRICE_TYPES)
-    msg = f"price_type must be {listed} or None, not {price_type!r}"
+    # match_choice has refused anything but a str.
+    shown = str.__repr__(cast("str", price_type))
+    msg = f"price_type must be {listed} or None, not {shown}"
     raise ValueError(msg)
 
 

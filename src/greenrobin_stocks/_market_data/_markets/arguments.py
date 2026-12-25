@@ -53,7 +53,7 @@ def checked_market(value: object) -> str:
         msg = "market must not be empty or blank"
         raise ValueError(msg)
     if not _MARKET.fullmatch(market):
-        msg = f"market must hold only ASCII letters and digits, not {given!r}"
+        msg = f"market must hold only ASCII letters and digits, not {str.__repr__(given)}"
         raise ValueError(msg)
     return normalized_mic(market)
 

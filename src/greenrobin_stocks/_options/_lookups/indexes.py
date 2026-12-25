@@ -73,7 +73,7 @@ def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
     asked = normalize_symbol(symbol)
     if not is_index_symbol(asked):
         listed = ", ".join(repr(index) for index in INDEX_SYMBOLS)
-        msg = f"symbol must be one of {listed}, not {symbol!r}"
+        msg = f"symbol must be one of {listed}, not {str.__repr__(symbol)}"
         raise ValueError(msg)
     results = yield from paginate(state, INDEXES, params={"symbol": asked})
     if not results:

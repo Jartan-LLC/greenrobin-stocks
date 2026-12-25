@@ -352,6 +352,22 @@ def test_a_bad_symbol_is_refused_before_sending(
     assert http.calls == []
 
 
+class _ReprRaises(str):
+    """A ``str`` whose own ``__repr__`` raises."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        raise RuntimeError
+
+
+def test_a_refused_symbol_is_shown_by_its_text_not_its_own_repr(client: Client, http: HttpMock):
+    with pytest.raises(ValueError, match=r"^symbol must hold none of / \? # , % \\, not 'ES/Z26'$"):
+        client.get_futures_contract(_ReprRaises("ES/Z26"))
+
+    assert http.calls == []
+
+
 @pytest.mark.parametrize(
     ("value", "error"),
     [

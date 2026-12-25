@@ -114,7 +114,7 @@ def _option_type(value: object) -> str:
         raise TypeError(msg)
     normalized = value.strip().lower()
     if normalized not in _OPTION_TYPES:
-        msg = f"option_type must be 'call' or 'put', not {value!r}"
+        msg = f"option_type must be 'call' or 'put', not {str.__repr__(value)}"
         raise ValueError(msg)
     return normalized
 

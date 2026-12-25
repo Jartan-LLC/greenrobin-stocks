@@ -50,12 +50,12 @@ def checked_identifier(value: object, argument: str, *, shown: bool = False) -> 
     if not isinstance(value, str):
         msg = f"{argument} must be a str, not {type(value).__name__}"
         raise TypeError(msg)
-    # The base class's own method, so a subclass can't change the message or raise.
-    ending = f", not {str.__repr__(value)}" if shown else "; the value isn't shown"
     trimmed = value.strip()
     if not trimmed:
         msg = f"{argument} must not be empty or blank"
         raise ValueError(msg)
+    # The base class's own method, so a subclass can't change the message or raise.
+    ending = f", not {str.__repr__(value)}" if shown else "; the value isn't shown"
     if any(character in trimmed for character in _REFUSED):
         msg = f"{argument} must hold none of {' '.join(_REFUSED)}{ending}"
         raise ValueError(msg)
