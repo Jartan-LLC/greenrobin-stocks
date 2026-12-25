@@ -31,8 +31,8 @@ class EventContractQuote(Model):
     """An event contract's quote, with its Yes ask price.
 
     ``instrument_id`` is always set: every quote read refuses a quote naming no id it sent. Every
-    other field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``; every
-    other key stays in ``.raw``.
+    other field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``; keys the
+    model doesn't declare stay in ``.raw``.
 
     Attributes:
         instrument_id: The contract's id.

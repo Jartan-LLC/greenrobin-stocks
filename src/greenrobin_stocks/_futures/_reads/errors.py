@@ -1,7 +1,7 @@
 """The futures slot's exception and batch report, and the product names they carry.
 
-Both serve both products, so one ``except`` covers futures and event contracts, and the
-``product`` attribute tells them apart.
+``UnknownContractError`` and ``UnknownContract`` serve both products, so one ``except`` covers
+futures and event contracts, and the ``product`` attribute tells them apart.
 """
 
 from dataclasses import KW_ONLY, dataclass

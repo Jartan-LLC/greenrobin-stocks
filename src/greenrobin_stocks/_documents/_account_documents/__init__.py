@@ -105,7 +105,7 @@ class SyncMethods(SyncCore):
         Each is saved in ``dir_path`` as ``<date>-<type>-<id>.pdf``, where ``<date>`` is the day
         Robinhood created the document (``created_at``), in its own offset. The documents are read
         and kept as ``get_documents`` reads and keeps them. Every kept document is checked before
-        the first download, so a missing or refused field stops the call before any download, and
+        the first download, so a missing or invalid field stops the call before any download, and
         the session's token goes only to Robinhood. The directory is created if it is missing, and a
         file already at a path is replaced as ``download_document`` replaces it.
 
@@ -246,7 +246,7 @@ class AsyncMethods(AsyncCore):
         Each is saved in ``dir_path`` as ``<date>-<type>-<id>.pdf``, where ``<date>`` is the day
         Robinhood created the document (``created_at``), in its own offset. The documents are read
         and kept as ``get_documents`` reads and keeps them. Every kept document is checked before
-        the first download, so a missing or refused field stops the call before any download, and
+        the first download, so a missing or invalid field stops the call before any download, and
         the session's token goes only to Robinhood. The directory is created if it is missing, and a
         file already at a path is replaced as ``download_document`` replaces it.
 
