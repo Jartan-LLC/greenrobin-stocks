@@ -8,6 +8,7 @@ logout installs a new value, so a renewal that read a session can tell, with
 ``same_username`` is the one comparison of usernames, and ``may_use`` the one rule for whose
 session a client may take, for the login and the renewal alike; ``require_may_use`` and
 ``require_no_other_username`` raise for each kind of check, so every site raises alike.
+
 ``Session``'s methods are its only changes: each sets ``synced`` by one rule, and no other
 module sets it.
 """

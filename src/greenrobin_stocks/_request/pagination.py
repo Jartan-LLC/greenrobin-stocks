@@ -145,8 +145,9 @@ def _link_step(
 ) -> _Page | None:
     """Return the page the ``next`` link names, if any, refusing one the read doesn't follow.
 
-    The link is parsed once, for the rule, the refusal's origin and the page's key; the page
-    is sent to the link as given. ``first`` is unused: a link names its whole page.
+    The rule is ``is_robinhood_url``, or ``is_signed_link`` for a signed read. The link is
+    parsed once, for the rule, the refusal's origin and the page's key; the page is sent to the
+    link as given. ``first`` is unused: a link names its whole page.
     """
     del first
     if after is None or after == "":
