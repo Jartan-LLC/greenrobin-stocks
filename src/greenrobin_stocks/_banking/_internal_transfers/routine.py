@@ -84,8 +84,8 @@ def transfer_between_accounts(
         UnexpectedResponseError: A transfer account holding an asked number can't be read,
             the validation isn't ``isSuccess`` true, pre-create's answer asks for an action or
             can't be used, or create's reply has no usable transfer id, or its ``source`` or
-            ``sink`` names an account other than the one sent; a side that isn't an object
-            counts as another.
+            ``sink`` names an account other than the one sent; a side that is neither null
+            nor an object counts as another.
         RequestFailedError: A request failed. Which failures carry the note that the transfer
             may have been made is in ``transfer_funds_between_accounts``' docstring.
     """
