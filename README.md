@@ -29,16 +29,32 @@ greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernand
 
 <!-- end: included in docs/index.md -->
 
-## Features
+## What it can do
 
-- Two clients with the same methods: `Client`, and `AsyncClient`, whose methods are coroutines.
-- Account, market, crypto, futures and event-contract data; stock, option and crypto orders;
-  cancelling futures orders; live quote streams.
-- Crypto data and orders through Robinhood's official Crypto Trading API, with your own API keys
-  and no login, and signed raw requests for the endpoints the library doesn't wrap
-  ([setting up the keys](https://jartan-llc.github.io/greenrobin-stocks/authentication.html#keys-for-the-official-crypto-trading-api)).
-- Results are typed models: prices and other amounts are exact `Decimal` values, and counts, such
-  as a quote's bid and ask sizes, are `int`.
+- **Stocks:** market, limit, stop-loss, stop-limit and trailing-stop orders; fractional shares by
+  dollar amount or share count; selling chosen tax lots; limit orders outside regular hours. Find,
+  cancel and export your orders.
+- **Options:** search chains by expiration, strike or chance of profit; buy and sell contracts at
+  market, limit or stop-limit; credit, debit and custom spreads. Read positions, quotes and price
+  history.
+- **Crypto:** quotes, price history, positions and orders in your Robinhood account. Or use
+  Robinhood's official Crypto Trading API with
+  [your own API keys](https://jartan-llc.github.io/greenrobin-stocks/authentication.html#keys-for-the-official-crypto-trading-api)
+  and no login: holdings, best bid and ask, estimated prices, market, limit, stop-loss and
+  stop-limit orders, and signed requests to its other endpoints.
+- **Futures and event contracts:** futures contracts, quotes, positions, orders, and profit and
+  loss, and cancelling futures orders. Event contract quotes, positions and orders.
+- **Your account:** balances, holdings, positions, open and closed tax lots, dividends, day trades,
+  margin calls and portfolio history.
+- **Market data:** quotes, price history, Level II pricebooks, fundamentals, earnings, analyst
+  ratings, news, splits, market hours and the S&P 500's top movers. Stream live quotes.
+- **Money:** linked bank accounts; deposits, withdrawals and transfers between your accounts, with
+  their history; interest, card transactions and fees.
+- **Watchlists and documents:** create, rename and edit watchlists. List and download statements
+  and other documents.
+
+Every method is on both `Client` and `AsyncClient`. Results are typed, with prices as exact
+decimals.
 
 ## Installation
 
@@ -50,10 +66,26 @@ Requires Python 3.11 or later.
 
 ## Quick start
 
-The first program places a real order. There is no sandbox: it buys one share in your account if
-the order fills. [Getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html)
-walks through it on `Client` and on `AsyncClient`: it logs in, prints a stock's latest price and
-places a limit order.
+Log in, print a stock's latest price and list your holdings. This places no order:
+
+```python quick-look
+from greenrobin_stocks import Client
+
+with Client() as rh:
+    rh.login("username")
+    print(rh.get_latest_price("AAPL")[0])
+    for symbol, holding in rh.build_holdings().items():
+        print(symbol, holding.quantity, holding.equity)
+```
+
+`login` asks for your password without showing what you type. If Robinhood asks to verify the
+login, approve it in the app or enter the code it sends. The client saves the session to a file and
+reuses it on the next login
+([the session file](https://jartan-llc.github.io/greenrobin-stocks/authentication.html#the-session-file)).
+
+[Getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html) goes on to
+place a limit order, on `Client` and on `AsyncClient`. That order is real, because Robinhood has no
+sandbox.
 
 ## Coming from robin_stocks
 
@@ -72,8 +104,7 @@ To see how it compares with robin_stocks and similar libraries, read the
 
 ## Documentation
 
-The [documentation site](https://jartan-llc.github.io/greenrobin-stocks/) lists every page. Its
-main pages are:
+The main pages of the [documentation site](https://jartan-llc.github.io/greenrobin-stocks/):
 
 - [Getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html)
 - [Authentication](https://jartan-llc.github.io/greenrobin-stocks/authentication.html)
