@@ -1,47 +1,15 @@
 """Stage 5 of stock placement: one request body per order kind, from a checked order and the reads.
 
-Nothing here sends a request. ``build_body`` draws no random value: it takes the order's
-``ref_id`` from its caller. It is not pure only in that it writes ``bid_ask_timestamp`` in the
-host's local zone. A caller number is sent as the numeric-input rule writes the checked value,
-never rounded. A number the library computes is put on its increment by ``increments``: the
-market-buy collar is the ask rounded up; a trailing sell's stop is rounded up and a trailing
-buy's down, toward the market, and a trailing buy's limit is :func:`trailing_buy_limit` of its
-stop; the informational ``ask_price`` and ``bid_price`` are rounded to the nearest, half up, on
-their band alone.
+Nothing here sends a request. ``build_body`` takes the order's ``ref_id`` from its caller and draws
+no random value; it is not pure only in that it writes ``bid_ask_timestamp`` in the host's local
+zone. A caller number is sent as the numeric-input rule writes the checked value, never rounded; a
+number the library computes is put on its increment by ``increments``.
 
-Fields, per kind (``—`` absent; every kind also sends the account, instrument, symbol,
-``ref_id``, ``time_in_force``, ``side`` and ``market_hours``, and every kind but the by-dollar
-orders sends ``quantity`` and ``extended_hours``):
-
-========================  =========  ===========  ==============  ===========
-Kind                      ``type``   ``trigger``  ``price``       ``stop_price``
-========================  =========  ===========  ==============  ===========
-market buy                limit      immediate    collar          —
-by-dollar                 market     immediate    —               —
-market sell               market     immediate    —               —
-limit                     limit      immediate    caller limit    ``null``
-stop-loss buy             market     stop         caller stop     caller stop
-stop-loss sell            market     stop         —               caller stop
-stop-limit                limit      stop         caller limit    caller stop
-trailing sell             market     stop         —               computed
-trailing buy              market     stop         computed        computed
-========================  =========  ===========  ==============  ===========
-
-A market buy also sends ``preset_percent_limit`` :data:`MARKET_BUY_COLLAR`. A by-dollar order is
-Robinhood's dollar-based order: it sends ``dollar_based_amount`` (the amount, in ``USD``) and
-``position_effect`` (``"open"`` for a buy, ``"close"`` for a sell) in place of a quantity, and
-Robinhood sizes the order from the amount.
-Every kind but the trailing stops sends ``ask_price``, ``bid_price`` and ``bid_ask_timestamp``,
-and ``order_form_version`` :data:`ORDER_FORM_VERSION`, or :data:`DOLLAR_ORDER_FORM_VERSION` for
-a by-dollar order; the trailing stops send ``trailing_peg`` instead. A tax-lot sell has its market
-or limit sell body built here with its own ``order_form_version``, then adds its lot and fee
-fields.
-
-Only the quote side an order is collared from must be present and above zero: the ask for a
-market buy. A side the order isn't collared or computed from is sent as Robinhood quoted it:
-rounded on its band, whatever its sign, or ``null`` when the quote has none. Refusing it would
-block an order that never uses it, such as a buy on a thinly traded symbol whose bid is zero or
-absent. A by-dollar order uses neither side.
+Only the quote price an order is collared or computed from must be present and above zero: the
+ask for a market buy, the last trade price for a trailing stop. A bid or ask an order sends but
+doesn't use is sent as Robinhood quoted it, rounded on its band, or ``null`` when the quote has
+none: refusing it would block an order that never uses it, such as a buy on a thinly traded symbol
+whose bid is zero or absent.
 """
 
 import datetime
@@ -125,9 +93,8 @@ def build_body(
         A new body for each call, which the caller may extend.
 
     Raises:
-        IncompleteResponseError: The quote price a market buy's collar is set from, or a
-            trailing stop is computed from, is absent, zero or negative. A side the order isn't
-            computed from raises nothing and is sent as quoted, ``null`` when absent.
+        IncompleteResponseError: The quote price a market buy's collar is set from, or a trailing
+            stop is computed from, is absent, zero or negative.
         ValueError: A trailing sell's stop price would be at or below zero; a trailing stop's
             rounded stop price isn't below the last trade price for a sell or above it for a
             buy.

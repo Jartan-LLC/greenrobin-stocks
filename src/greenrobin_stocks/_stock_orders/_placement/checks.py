@@ -86,9 +86,9 @@ class MarketSpec:
     Attributes:
         kind: ``"market"``, on the class.
         symbol: The symbol, trimmed and upper-cased.
-        side: ``"buy"`` or ``"sell"``.
+        side: The order's side.
         quantity: The share quantity.
-        time_in_force: ``"gtc"`` or ``"gfd"``.
+        time_in_force: How long the order stays open.
         market_hours: The session the order trades in.
     """
 
@@ -107,9 +107,9 @@ class DollarSpec:
     Attributes:
         kind: ``"market"``, on the class.
         symbol: The symbol, trimmed and upper-cased.
-        side: ``"buy"`` or ``"sell"``.
+        side: The order's side.
         amount_in_dollars: The amount.
-        time_in_force: ``"gtc"`` or ``"gfd"``.
+        time_in_force: How long the order stays open.
         market_hours: The session the order trades in.
     """
 
@@ -128,10 +128,10 @@ class LimitSpec:
     Attributes:
         kind: ``"limit"``, on the class.
         symbol: The symbol, trimmed and upper-cased.
-        side: ``"buy"`` or ``"sell"``.
+        side: The order's side.
         quantity: The share quantity.
         limit_price: The caller's limit price.
-        time_in_force: ``"gtc"`` or ``"gfd"``.
+        time_in_force: How long the order stays open.
         market_hours: The session the order trades in.
     """
 
@@ -151,10 +151,10 @@ class StopLossSpec:
     Attributes:
         kind: ``"stop_loss"``, on the class.
         symbol: The symbol, trimmed and upper-cased.
-        side: ``"buy"`` or ``"sell"``.
+        side: The order's side.
         quantity: The share quantity.
         stop_price: The caller's stop price.
-        time_in_force: ``"gtc"`` or ``"gfd"``.
+        time_in_force: How long the order stays open.
         market_hours: The session the order trades in.
     """
 
@@ -174,11 +174,11 @@ class StopLimitSpec:
     Attributes:
         kind: ``"stop_limit"``, on the class.
         symbol: The symbol, trimmed and upper-cased.
-        side: ``"buy"`` or ``"sell"``.
+        side: The order's side.
         quantity: The share quantity.
         limit_price: The caller's limit price.
         stop_price: The caller's stop price.
-        time_in_force: ``"gtc"`` or ``"gfd"``.
+        time_in_force: How long the order stays open.
         market_hours: The session the order trades in.
     """
 
@@ -199,11 +199,11 @@ class TrailingSpec:
     Attributes:
         kind: ``"trailing_stop"``, on the class.
         symbol: The symbol, trimmed and upper-cased.
-        side: ``"buy"`` or ``"sell"``.
+        side: The order's side.
         quantity: The share quantity.
         trail_amount: The trail, as written.
         trail_type: How ``trail_amount`` reads.
-        time_in_force: ``"gtc"`` or ``"gfd"``.
+        time_in_force: How long the order stays open.
         market_hours: The session the order trades in.
     """
 
@@ -275,9 +275,9 @@ class Checked(Generic[_V]):
     Attributes:
         symbol: The symbol, trimmed and upper-cased.
         numbers: What the number step checked.
-        side: ``"buy"`` or ``"sell"``.
+        side: The order's side.
         trail_type: How a trail reads, or ``None`` for a builder that takes no trail type.
-        time_in_force: ``"gtc"`` or ``"gfd"``.
+        time_in_force: How long the order stays open.
         market_hours: The session the order trades in.
     """
 

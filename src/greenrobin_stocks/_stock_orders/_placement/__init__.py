@@ -1,18 +1,13 @@
 """Stock order placement.
 
-A placement runs in stages, which the module docstrings name by number: 1, the caller's
-arguments checked into an ``OrderSpec`` (``checks``); 2 to 4, the account, instrument and quote
-reads, with the tick check after the instrument read; 5, the request body (``bodies``); 6, the one
-POST. ``pipeline`` runs stages 2 to 6.
+A placement runs in stages, which the module docstrings name by number: 1, the caller's arguments
+checked into an ``OrderSpec`` (``checks``); 2 to 4, the account, instrument and quote reads, with
+the tick check after the instrument read; 5, the request body (``bodies``); 6, the one POST.
+``pipeline`` runs stages 2 to 6.
 
-It imports the stock-order vocabulary from ``greenrobin_stocks._stock_orders._history``, never
-from ``greenrobin_stocks._stock_orders``, which imports this package. Besides the mixins, it
-binds only the names the tax-lot sell imports from it.
-
-The order methods are in one module per order kind (``market_methods``, ``priced_methods``,
-``trailing_methods``, ``generic_methods``), each holding a ``Client`` mixin and its
-``AsyncClient`` twin. The mixins here derive from theirs, and at import a method two of them
-define fails naming it. Nothing here is exported from the package.
+The order methods are in one module per order kind, each holding a ``Client`` mixin and its
+``AsyncClient`` twin; at import, a method two of them define fails naming it. Besides the mixins,
+the package binds only the names the tax-lot sell imports from it.
 """
 
 from greenrobin_stocks import _core
