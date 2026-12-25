@@ -42,8 +42,63 @@ NONE_ONLY_FIELDS: Final = frozenset(
 class StockOrderFilters(TypedDict, total=False):
     """The keywords ``find_stock_orders`` matches on, each optional.
 
-    Each key is a ``StockOrder`` field, whose meaning ``StockOrder``'s attributes give, or
-    ``symbol``, a ticker. ``find_stock_orders`` says how each is matched.
+    Each key but ``symbol`` is the ``StockOrder`` field of that name, which ``StockOrder``'s
+    attributes describe, and also takes ``None``. ``find_stock_orders`` says how each is matched.
+
+    Attributes:
+        id: A ``str``.
+        ref_id: A ``str``.
+        instrument_id: A ``str``.
+        url: A ``str``.
+        account: A ``str``.
+        instrument: A ``str``.
+        cancel: A ``str``.
+        position: A ``str``.
+        state: A ``str``.
+        derived_state: A ``str``.
+        side: A ``str``.
+        type: A ``str``.
+        time_in_force: A ``str``.
+        trigger: A ``str``.
+        market_hours: A ``str``.
+        position_effect: A ``str``.
+        extended_hours: A ``bool``.
+        quantity: A number, as a ``Decimal``, ``str`` or ``int``.
+        cumulative_quantity: A number, as a ``Decimal``, ``str`` or ``int``.
+        average_price: A number, as a ``Decimal``, ``str`` or ``int``.
+        price: A number, as a ``Decimal``, ``str`` or ``int``.
+        stop_price: A number, as a ``Decimal``, ``str`` or ``int``.
+        preset_percent_limit: A number, as a ``Decimal``, ``str`` or ``int``.
+        fees: A number, as a ``Decimal``, ``str`` or ``int``.
+        sec_fees: A number, as a ``Decimal``, ``str`` or ``int``.
+        taf_fees: A number, as a ``Decimal``, ``str`` or ``int``.
+        cat_fees: A number, as a ``Decimal``, ``str`` or ``int``.
+        executions: ``None`` only.
+        executed_notional: ``None`` only.
+        dollar_based_amount: ``None`` only.
+        total_notional: ``None`` only.
+        created_at: A ``datetime`` with a time zone.
+        updated_at: A ``datetime`` with a time zone.
+        last_transaction_at: A ``datetime`` with a time zone.
+        account_number_rhs: A ``str``.
+        has_ipo_access_custom_price_limit: A ``bool``.
+        ipo_access_cancellation_reason: A ``str``.
+        is_editable: A ``bool``.
+        is_ipo_access_order: A ``bool``.
+        is_ipo_access_price_finalized: A ``bool``.
+        is_primary_account: A ``bool``.
+        is_visible_to_user: A ``bool``.
+        last_update_version: An ``int``, not a ``bool``.
+        order_form_type: A ``str``.
+        order_form_version: An ``int``, not a ``bool``.
+        override_day_trade_checks: A ``bool``.
+        override_dtbp_checks: A ``bool``.
+        placed_agent: A ``str``.
+        response_category: A ``str``.
+        tax_lot_selection_type: A ``str``.
+        user_cancel_request_state: A ``str``.
+        user_uuid: A ``str``.
+        symbol: A stock's ticker.
     """
 
     id: str | None
