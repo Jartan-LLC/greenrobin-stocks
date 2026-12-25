@@ -6,8 +6,8 @@ by id one read of the chains its symbol trades on (``indexes/`` for an index, th
 index its ``indexes/`` record and one ``options/chains/`` read per listed chain, for any other
 symbol its ``instruments/`` record and ``options/chains/<id>/``), the account read and one POST,
 and nothing else. A net price off a used chain's multi-leg tick stops it after the chain reads,
-before the account read. Nothing is caught: an exception raised after the POST may follow an
-order Robinhood accepted.
+before the account read. Nothing is caught, so an exception raised after the POST, which may
+follow an order Robinhood accepted, reaches the caller.
 """
 
 from collections.abc import Sequence
