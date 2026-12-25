@@ -18,9 +18,8 @@ Put a breaking change first under its heading, starting with "Breaking:".
 
 - The README lists what the library can do, area by area, and its quick start is a short program
   that logs in, prints a stock's latest price and lists your holdings, placing no order.
-- The API reference for the stock order history methods is shorter and keeps what you need to
-  call them. `StockOrderFilters` lists each keyword `find_stock_orders` matches on, with its
-  meaning.
+- The API reference for the stock order history methods is shorter. `StockOrderFilters` lists
+  each keyword `find_stock_orders` matches on, with its meaning.
 
 ## [4.0.0] - 2026-12-24
 
