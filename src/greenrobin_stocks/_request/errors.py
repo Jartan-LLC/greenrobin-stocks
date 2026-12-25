@@ -67,6 +67,7 @@ def robinhood_reason(body: object) -> str | None:
 
 
 def _masked(found: re.Match[str]) -> str:
+    # Group 1 is _MAYBE_SECRET's only group, the digit-group alternative; the other two always mask.
     groups = found.group(1)
     if groups is not None and sum(map(str.isdigit, groups)) < _SECRET_DIGITS:
         return groups
