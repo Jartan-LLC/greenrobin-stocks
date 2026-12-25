@@ -1,4 +1,4 @@
-"""Matching orders: the keywords checked, the symbol resolved, then a pure filter over the list."""
+"""``StockOrderFilters`` and the routine that matches stock orders against them."""
 
 import datetime
 import typing
@@ -40,14 +40,68 @@ NONE_ONLY_FIELDS: Final = frozenset(
 
 
 class StockOrderFilters(TypedDict, total=False):
-    """The keywords ``find_stock_orders`` takes, each optional.
+    """The keywords ``find_stock_orders`` matches on, each optional.
 
-    Each key is a ``StockOrder`` field or ``symbol``. Each field key is matched against the
-    order's field of the same name, whose meaning ``StockOrder``'s attributes give. A number
-    field takes a ``Decimal``, a ``str`` or an ``int``, compared as a number; a field holding a
-    list or a nested record takes only ``None``; every other field takes its own type; and each
-    field takes ``None``, matching an order where the field is absent. ``symbol`` takes a ticker,
-    matched by its instrument.
+    Each key but ``symbol`` is the ``StockOrder`` field of that name, which ``StockOrder``'s
+    attributes describe. For a key that takes a ``Decimal``, a ``str`` must spell a number, and
+    a ``bool`` is refused. ``executions``, ``executed_notional``, ``dollar_based_amount`` and
+    ``total_notional`` hold a list or a record, so each takes only ``None``, which matches an
+    order where the field is absent. ``find_stock_orders`` says how each is matched.
+
+    Attributes:
+        id: The order's id.
+        ref_id: The reference id the order was placed with.
+        instrument_id: The id of the stock's instrument.
+        url: The order's URL.
+        account: The URL of the account the order was placed in.
+        instrument: The URL of the stock's instrument.
+        cancel: The URL that cancels the order, while Robinhood still lets the caller cancel it.
+        position: The URL of the position the order trades.
+        state: The order's state, such as ``"filled"``, ``"cancelled"`` or ``"unconfirmed"``.
+        derived_state: The state Robinhood shows for the order.
+        side: ``"buy"`` or ``"sell"``.
+        type: ``"market"`` or ``"limit"``.
+        time_in_force: How long the order stays open, such as ``"gfd"`` or ``"gtc"``.
+        trigger: ``"immediate"``, or ``"stop"`` for a stop order.
+        market_hours: The session the order may fill in, such as ``"regular_hours"``.
+        position_effect: Whether the order opens or closes a position.
+        extended_hours: Whether the order may fill outside regular hours.
+        quantity: The shares ordered.
+        cumulative_quantity: The shares filled so far.
+        average_price: The average fill price per share.
+        price: The limit price, or the price Robinhood set for a market order.
+        stop_price: The stop price.
+        preset_percent_limit: The preset limit, as a fraction of the price.
+        fees: The order's fees.
+        sec_fees: The order's SEC fees.
+        taf_fees: The order's trading activity fees.
+        cat_fees: The order's consolidated audit trail fees.
+        executions: The order's fills, in Robinhood's order.
+        executed_notional: The dollar amount filled.
+        dollar_based_amount: The dollar amount asked, for an order by dollars.
+        total_notional: The order's total dollar amount.
+        created_at: When the order was placed. It needs a time zone.
+        updated_at: When the order last changed. It needs a time zone.
+        last_transaction_at: When the order last filled or changed state. It needs a time zone.
+        account_number_rhs: Robinhood's ``account_number_rhs`` value.
+        has_ipo_access_custom_price_limit: Robinhood's ``has_ipo_access_custom_price_limit`` value.
+        ipo_access_cancellation_reason: Robinhood's ``ipo_access_cancellation_reason`` value.
+        is_editable: Robinhood's ``is_editable`` value.
+        is_ipo_access_order: Robinhood's ``is_ipo_access_order`` value.
+        is_ipo_access_price_finalized: Robinhood's ``is_ipo_access_price_finalized`` value.
+        is_primary_account: Robinhood's ``is_primary_account`` value.
+        is_visible_to_user: Robinhood's ``is_visible_to_user`` value.
+        last_update_version: Robinhood's ``last_update_version`` value. A ``bool`` is refused.
+        order_form_type: Robinhood's ``order_form_type`` value.
+        order_form_version: Robinhood's ``order_form_version`` value. A ``bool`` is refused.
+        override_day_trade_checks: Robinhood's ``override_day_trade_checks`` value.
+        override_dtbp_checks: Robinhood's ``override_dtbp_checks`` value.
+        placed_agent: Robinhood's ``placed_agent`` value.
+        response_category: Robinhood's ``response_category`` value.
+        tax_lot_selection_type: Robinhood's ``tax_lot_selection_type`` value.
+        user_cancel_request_state: Robinhood's ``user_cancel_request_state`` value.
+        user_uuid: Robinhood's ``user_uuid`` value.
+        symbol: A stock's ticker.
     """
 
     id: str | None
@@ -111,41 +165,28 @@ def find_orders(
     """Read the orders and keep, in order, those matching every filter.
 
     Every filter's name, every value but ``symbol``'s, and ``account_number`` are checked before
-    the first request; a ``symbol`` is resolved with one request before the account listing and
-    the list are read.
+    the first request.
 
     Args:
         state: The client's state.
         filters: ``StockOrder`` field names, or ``symbol``, each with the value to match.
-        account_number: ``None`` for the default account, one number, or a sequence of them, read
-            with the list's account filter.
+        account_number: ``None`` for the default account, one number, or a sequence of them.
 
     Returns:
-        The matching orders, in the order of the accounts given, each account's records in
-        Robinhood's order; ``[]`` when none matches.
+        The matching orders, in ``list_stock_orders``' order; ``[]`` when none matches.
 
     Raises:
-        ValueError: A name is neither a ``StockOrder`` field nor ``symbol``, ``symbol`` is empty
-            after trimming or holds a comma, or ``account_number`` holds a number that isn't ASCII
-            letters and digits or is an empty sequence; after the listing read, a number isn't one
-            of the listed accounts, or matches two of them only when letter case is ignored.
-        TypeError: A number field's value is a ``float``, a ``bool`` or another type the
-            numeric-input rule refuses, a list or model field's value isn't ``None``, another
-            field's value is neither ``None`` nor of the field's declared type, a whole-number
-            field's value is a ``bool``, a time field's ``datetime`` is naive, ``symbol`` isn't a
-            ``str``, or ``account_number`` isn't a ``str``, or a sequence of ``str``.
+        TypeError: An argument has the wrong type, such as a filter's value.
+        ValueError: An argument's value is invalid, such as a name that is neither a
+            ``StockOrder`` field nor ``symbol``.
         UnknownSymbolError: Robinhood doesn't know the symbol.
-        IncompleteResponseError: The symbol's instrument has no id; its ``subject`` is the
-            symbol as sent, trimmed and upper-cased.
+        IncompleteResponseError: The symbol's instrument has no id.
         DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
             several and marks none or several as the default.
         RequestFailedError: A request failed.
-        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-            hosts; the instrument lookup's answer has no ``results`` list, more than one
-            instrument, or a result that isn't an object; or an order is of an account not
-            asked for, or names none.
-        UnreadableFieldError: The instrument, an entry of the account listing or an order can't
-            be read.
+        UnexpectedResponseError: An answer isn't what was asked for, such as an order of an
+            account not asked for.
+        UnreadableFieldError: An answer holds a value a field can't read.
     """
     unknown = [repr(name) for name in filters if name not in MATCHABLE]
     if unknown:

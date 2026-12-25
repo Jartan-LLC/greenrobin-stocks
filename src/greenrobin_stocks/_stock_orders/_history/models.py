@@ -77,19 +77,19 @@ class StockOrder(Model):
         ref_id: The reference id the order was placed with.
         instrument_id: The id of the stock's instrument.
         url: The order's URL.
-        account: The URL of the account it was placed in.
+        account: The URL of the account the order was placed in.
         instrument: The URL of the stock's instrument.
-        cancel: The URL that cancels it, while Robinhood still lets the caller cancel it.
-        position: The URL of the position it trades.
-        state: Its state, such as ``"filled"``, ``"cancelled"`` or ``"unconfirmed"``.
-        derived_state: The state Robinhood shows for it.
+        cancel: The URL that cancels the order, while Robinhood still lets the caller cancel it.
+        position: The URL of the position the order trades.
+        state: The order's state, such as ``"filled"``, ``"cancelled"`` or ``"unconfirmed"``.
+        derived_state: The state Robinhood shows for the order.
         side: ``"buy"`` or ``"sell"``.
         type: ``"market"`` or ``"limit"``.
-        time_in_force: How long it stays open, such as ``"gfd"`` or ``"gtc"``.
+        time_in_force: How long the order stays open, such as ``"gfd"`` or ``"gtc"``.
         trigger: ``"immediate"``, or ``"stop"`` for a stop order.
-        market_hours: The session it may fill in, such as ``"regular_hours"``.
-        position_effect: Whether it opens or closes a position.
-        extended_hours: Whether it may fill outside regular hours.
+        market_hours: The session the order may fill in, such as ``"regular_hours"``.
+        position_effect: Whether the order opens or closes a position.
+        extended_hours: Whether the order may fill outside regular hours.
         quantity: The shares ordered.
         cumulative_quantity: The shares filled so far.
         average_price: The average fill price per share.
@@ -100,34 +100,31 @@ class StockOrder(Model):
         sec_fees: The order's SEC fees.
         taf_fees: The order's trading activity fees.
         cat_fees: The order's consolidated audit trail fees.
-        executions: Its fills, in Robinhood's order.
+        executions: The order's fills, in Robinhood's order.
         executed_notional: The dollar amount filled.
         dollar_based_amount: The dollar amount asked, for an order by dollars.
         total_notional: The order's total dollar amount.
-        created_at: When it was placed.
-        updated_at: When it last changed.
-        last_transaction_at: When it last filled or changed state.
-        account_number_rhs: Robinhood's ``account_number_rhs`` value, as text.
-        has_ipo_access_custom_price_limit: Robinhood's ``has_ipo_access_custom_price_limit`` value,
-            a boolean.
-        ipo_access_cancellation_reason: Robinhood's ``ipo_access_cancellation_reason`` value, as
-            text.
-        is_editable: Robinhood's ``is_editable`` value, a boolean.
-        is_ipo_access_order: Robinhood's ``is_ipo_access_order`` value, a boolean.
-        is_ipo_access_price_finalized: Robinhood's ``is_ipo_access_price_finalized`` value, a
-            boolean.
-        is_primary_account: Robinhood's ``is_primary_account`` value, a boolean.
-        is_visible_to_user: Robinhood's ``is_visible_to_user`` value, a boolean.
-        last_update_version: Robinhood's ``last_update_version`` value, a whole number.
-        order_form_type: Robinhood's ``order_form_type`` value, as text.
-        order_form_version: Robinhood's ``order_form_version`` value, a whole number.
-        override_day_trade_checks: Robinhood's ``override_day_trade_checks`` value, a boolean.
-        override_dtbp_checks: Robinhood's ``override_dtbp_checks`` value, a boolean.
-        placed_agent: Robinhood's ``placed_agent`` value, as text.
-        response_category: Robinhood's ``response_category`` value, as text.
-        tax_lot_selection_type: Robinhood's ``tax_lot_selection_type`` value, as text.
-        user_cancel_request_state: Robinhood's ``user_cancel_request_state`` value, as text.
-        user_uuid: Robinhood's ``user_uuid`` value, as text.
+        created_at: When the order was placed.
+        updated_at: When the order last changed.
+        last_transaction_at: When the order last filled or changed state.
+        account_number_rhs: Robinhood's ``account_number_rhs`` value.
+        has_ipo_access_custom_price_limit: Robinhood's ``has_ipo_access_custom_price_limit`` value.
+        ipo_access_cancellation_reason: Robinhood's ``ipo_access_cancellation_reason`` value.
+        is_editable: Robinhood's ``is_editable`` value.
+        is_ipo_access_order: Robinhood's ``is_ipo_access_order`` value.
+        is_ipo_access_price_finalized: Robinhood's ``is_ipo_access_price_finalized`` value.
+        is_primary_account: Robinhood's ``is_primary_account`` value.
+        is_visible_to_user: Robinhood's ``is_visible_to_user`` value.
+        last_update_version: Robinhood's ``last_update_version`` value.
+        order_form_type: Robinhood's ``order_form_type`` value.
+        order_form_version: Robinhood's ``order_form_version`` value.
+        override_day_trade_checks: Robinhood's ``override_day_trade_checks`` value.
+        override_dtbp_checks: Robinhood's ``override_dtbp_checks`` value.
+        placed_agent: Robinhood's ``placed_agent`` value.
+        response_category: Robinhood's ``response_category`` value.
+        tax_lot_selection_type: Robinhood's ``tax_lot_selection_type`` value.
+        user_cancel_request_state: Robinhood's ``user_cancel_request_state`` value.
+        user_uuid: Robinhood's ``user_uuid`` value.
     """
 
     id: str | None = id_field()
@@ -188,11 +185,9 @@ class StockOrder(Model):
         """The number of the account the order is of, read from its ``account`` URL.
 
         On a read of the default account or of the accounts given, the open-order read and
-        cancel-all included, it is in the listing's spelling: the read matches the number against
-        the account listing, and this is the listed number it matched, as
+        cancel-all included, it is spelled as the account listing spells it, as
         ``StockHolding.account_number`` holds it. On a read of one order, or the order a cancel
-        or a placement answers with, no listing is matched and it is the number as the URL
-        spells it. ``None`` when that URL names no account, and on a model not built by a client
-        method.
+        or a placement answers with, it is spelled as the URL spells it. ``None`` when that URL
+        names no account, and on a model not built by a client method.
         """
         return cast("str | None", vars(self).get("_account_number"))

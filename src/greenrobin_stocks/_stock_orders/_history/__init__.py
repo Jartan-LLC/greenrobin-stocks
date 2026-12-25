@@ -1,13 +1,7 @@
-"""Stock order history, and the stock-order vocabulary the slot shares.
+"""Stock order history, and the vocabulary every stock-order sub-package imports from here.
 
-This sub-package holds the history methods of ``SyncMethods`` and ``AsyncMethods``, the
-``StockOrder`` model and its nested models, and the vocabulary every stock-order sub-package
-shares, re-imported below.
-
-``_cancels``, ``_placement`` and ``_tax_lots`` import the vocabulary from here;
-``greenrobin_stocks._stock_orders`` re-imports ``ORDERS_URL`` and ``list_order_items``: a slot
-that needs one imports it from there.
-Only the classes in ``__all__`` are exported from the package.
+``greenrobin_stocks._stock_orders`` re-imports ``ORDERS_URL`` and ``list_order_items``; another
+slot imports them from there.
 """
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
