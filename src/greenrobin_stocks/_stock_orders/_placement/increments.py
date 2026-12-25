@@ -1,24 +1,15 @@
 """Price and quantity increments for stock orders, in exact arithmetic.
 
-A caller's price or quantity is never rounded here: ``_orders.increments.places``,
-:func:`on_band` and :func:`on_tick` only tell whether it is on an increment Robinhood accepts.
-Values the library computes itself (the market-buy collar, a trailing stop's prices, the quote
-fields) are put on an increment by :func:`shape_price`, in the direction each order states.
+A caller's price or quantity is never rounded here: ``_orders.increments.places``, :func:`on_band`
+and :func:`on_tick` only tell whether it is on an increment Robinhood accepts. Values the library
+computes itself are put on an increment by :func:`shape_price`. The below-$1 band
+(``BELOW_ONE_PLACES``) applies at or below $0.01 too, and places are counted on the value, so
+``0.38000`` has 2.
 
-A price below $1 takes at most :data:`BELOW_ONE_PLACES` decimal places, a price from $1 up at
-most :data:`FROM_ONE_PLACES`, and, when the instrument has a ``min_tick_size``, a trading price
-is a whole multiple of it. The below-$1 rule is applied at or below $0.01 too. A quantity takes
-at most :data:`QUANTITY_PLACES` decimal places, and a by-dollar amount at most
-:data:`AMOUNT_PLACES`.
-Places are counted on the value, so ``0.38000`` has 2.
-
-Every step runs in a decimal context of its own from ``_orders.increments``, sized from its
-operands so that products, sums and remainders are exact, and trapping ``Inexact``: the
-caller's precision, rounding, traps and flags are neither read nor changed, and a step that
-couldn't be exact raises instead of rounding. The only rounding is the choice of a neighbouring
-multiple in :func:`shape_price`, made by an exact remainder.
-
-Each argument is a finite ``Decimal``: order code passes values its checks returned.
+Every step runs in a decimal context of its own from ``_orders.increments``, sized from its operands
+so that products, sums and remainders are exact, and trapping ``Inexact``: the caller's decimal
+context is neither read nor changed, and a step that couldn't be exact raises instead of rounding.
+Each argument is a finite ``Decimal``.
 
 >>> str(shape_price(Decimal("0.381234"), "up"))
 '0.3813'

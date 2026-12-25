@@ -40,6 +40,7 @@ from tests.docstring_raises import (
     PLACEMENT_UNEXPECTED_RESPONSE,
     PLACEMENT_UNLISTED_NUMBER,
     PLACEMENT_UNREADABLE_FIELD,
+    STOCK_PLACEMENT_REQUEST_FAILED,
     entries,
     raised,
 )
@@ -149,17 +150,6 @@ def test_an_option_passed_by_position_raises_type_error_and_sends_nothing(
 DAY_ORDER_EXPIRY = [
     "With gfd a limit sell that hasn't filled expires at the close; pass gtc to keep it open.",
 ]
-# The RequestFailedError entry's may-have-been-placed warning, which Sphinx renders in its own
-# layout.
-MAY_HAVE_BEEN_PLACED = [
-    'carries the note "The order may have been placed, so read the open orders and the recent '
-    'order history before placing it again; its ref_id is <ref_id>." and its ref_id holds the '
-    "ref_id sent.",
-    "The recent order history is get_all_stock_orders, called with the account_number the order "
-    "was placed with; an order that filled is no longer open, so the open orders alone won't "
-    "show it.",
-]
-
 # Each Raises entry refused before the order is sent, with the sentence saying so.
 REFUSED_BEFORE_SENDING = {
     "LoginRequiredError": "; nothing is sent.",
@@ -183,10 +173,7 @@ def test_the_docstring_states_the_day_order_expiry_warning(cls: type):
 
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_the_request_failed_entry_warns_the_order_may_have_been_placed(cls: type):
-    entry = words(entries(getattr(cls, NAME))["RequestFailedError"])
-
-    for warning in MAY_HAVE_BEEN_PLACED:
-        assert words(warning) in entry, warning
+    assert entries(getattr(cls, NAME))["RequestFailedError"] == STOCK_PLACEMENT_REQUEST_FAILED
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
