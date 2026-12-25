@@ -49,8 +49,7 @@ from tests.banking.internal_transfers.support import (
     unlisted_message,
     untyped_message,
 )
-from tests.banking.support import assert_refused_quietly, watch_logs
-from tests.banking.transfers.support import places_message, zero_message
+from tests.banking.support import assert_refused_quietly, places_message, watch_logs, zero_message
 from tests.conftest import HttpMock
 
 pytestmark = pytest.mark.unit

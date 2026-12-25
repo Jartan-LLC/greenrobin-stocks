@@ -63,24 +63,10 @@ def another_account(ref_id: str) -> str:
 # A synthetic ref_id for transfer replies.
 REPLY_REF_ID = "77777777-7777-4777-8777-777777777777"
 
-
 RELATIONSHIP_MESSAGE = (
     "ach_relationship must be a linked bank account's url (BankAccount.url), "
     "https://api.robinhood.com/ach/relationships/<id>/; the value isn't shown"
 )
-
-
-def zero_message(amount: object) -> str:
-    """The ``ValueError`` an amount not above zero raises, showing it in plain form."""
-    return f"amount must be greater than zero, not {format(Decimal(str(amount)), 'f')}"
-
-
-def places_message(amount: object) -> str:
-    """The ``ValueError`` an amount with more than two places raises, showing it in plain form."""
-    return (
-        f"amount is {format(Decimal(str(amount)), 'f')}, but a transfer amount takes at most 2 "
-        "decimal places as written; the library doesn't round it"
-    )
 
 
 # Each transfer method, with the direction it sends.

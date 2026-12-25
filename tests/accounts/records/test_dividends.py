@@ -8,6 +8,7 @@ runs through the harness's ``run_routine``, so both drivers run it.
 import datetime
 from collections.abc import Callable
 from decimal import Decimal
+from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -568,10 +569,22 @@ def test_no_matching_dividend_gives_none(
             id="bytes",
         ),
         pytest.param(
+            bytearray(b"dividends"),
+            "dividend_data must be an iterable of Dividend models, not bytearray; pass what "
+            "get_dividends() returns",
+            id="bytearray",
+        ),
+        pytest.param(
             {"a": 1},
             "dividend_data must be an iterable of Dividend models, not dict; pass what "
             "get_dividends() returns",
             id="dict",
+        ),
+        pytest.param(
+            MappingProxyType({"a": 1}),
+            "dividend_data must be an iterable of Dividend models, not mappingproxy; pass what "
+            "get_dividends() returns",
+            id="mapping",
         ),
     ],
 )

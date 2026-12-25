@@ -23,7 +23,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._banking._transfers.routines import TRANSFER_OUTCOME
 from greenrobin_stocks._request import install_session_hook
-from tests.banking.support import watch_logs
+from tests.banking.support import places_message, watch_logs, zero_message
 from tests.banking.transfers.listing import (
     INDIVIDUAL_NUMBER,
     LISTING_GET,
@@ -44,10 +44,8 @@ from tests.banking.transfers.support import (
     assert_not_sent_again,
     form,
     made_note,
-    places_message,
     sent_ref_id,
     transfer_reply,
-    zero_message,
 )
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
