@@ -44,7 +44,7 @@ class KeyFault:
 
     Attributes:
         name: The parameter or file field at fault.
-        reason: What a usable value is.
+        reason: What a usable value is, worded to follow "must be".
     """
 
     name: Literal["api_key", "private_key"]

@@ -6,8 +6,8 @@ request path raises, and the ``UnexpectedResponseError`` a 2xx answer that isn't
 order raises, is raised as its subclass here: catchable as that kind, as on any request, and
 as ``CryptoApiOrderSentError``, with the kind's message, notes and attributes kept and the id
 added as ``client_order_id``. A failure after which the order may have been placed says so as
-an app order's does: a note built from ``PLACED_OUTCOME``, or, for a success answer that can't
-be read as the order, the end of its message.
+an app order's does: a note built from ``CRYPTO_API_PLACED_OUTCOME``, or, for a success answer
+that can't be read as the order, the end of its message.
 """
 
 from collections.abc import Callable
@@ -28,21 +28,21 @@ IncrementField = Literal["asset_increment", "quote_increment"]
 
 # A lowercase clause with no full stop, as ``_request/entries.py``'s outcomes are, so
 # ``noting_outcome`` and ``unreadable_reply`` take ``placed_outcome``'s as they take those.
-PLACED_OUTCOME = (
+CRYPTO_API_PLACED_OUTCOME = (
     "the order may have been placed, so look for its client_order_id in "
     "get_all_crypto_api_orders() before placing it again"
 )
 
 
 def placed_outcome(client_order_id: str) -> str:
-    """Return ``PLACED_OUTCOME`` naming the ``client_order_id`` the POST carried, still a clause.
+    """Return ``CRYPTO_API_PLACED_OUTCOME`` naming the POST's ``client_order_id``, still a clause.
 
     >>> placed_outcome("1b4e28ba-2fa1-41d2-883f-0016d3cca427")  # doctest: +NORMALIZE_WHITESPACE
     'the order may have been placed, so look for its client_order_id in
     get_all_crypto_api_orders() before placing it again; its client_order_id is
     1b4e28ba-2fa1-41d2-883f-0016d3cca427'
     """
-    return f"{PLACED_OUTCOME}; its client_order_id is {client_order_id}"
+    return f"{CRYPTO_API_PLACED_OUTCOME}; its client_order_id is {client_order_id}"
 
 
 class CryptoApiOrderSentError(GreenrobinStocksError):
@@ -71,11 +71,12 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     for an order with the same symbol, side and amount; that list includes the orders placed
     in the Robinhood app or through the library's other crypto order methods.
 
-    Unless the library takes the order as not placed, or the connection failed before the POST
-    went out, the exception carries the note "The order may have been placed, so look for its
-    client_order_id in get_all_crypto_api_orders() before placing it again; its client_order_id
-    is <client_order_id>.", or, for a success answer that isn't a readable order, ends its
-    message with those words.
+    After a 4xx answer other than a 408 or 409, a 401 and a 429 included, or a connection that
+    failed before the POST went out, the exception carries no note. After any other failure it
+    carries the note "The order may have been placed, so look for its client_order_id in
+    get_all_crypto_api_orders() before placing it again; its client_order_id is
+    <client_order_id>.", or, for a success answer that isn't a readable order, ends its message
+    with those words.
 
     Attributes:
         client_order_id: The client order id the POST carried.
