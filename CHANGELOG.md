@@ -26,31 +26,33 @@ Put a breaking change first under its heading, starting with "Breaking:".
   again, and link the [error handling] page for the full rules.
 - `StockOrderFilters` in the API reference lists each keyword `find_stock_orders` matches on,
   with its meaning.
-- Error messages are reworded for requests and login, the order checks every order method
-  shares, stock, option and app crypto orders, the official Crypto Trading API, accounts,
-  banking, market data, option lookups, futures, quote streams, watchlists, document downloads
-  and models. Messages start in lower case, unless they open with a name such as Robinhood or a
-  code name. Most refused arguments show the value given after ", not", such as
+- Most error messages are reworded. They start in lower case, unless they open with a name such
+  as Robinhood or a code name, and say the next step where it isn't plain, such as
+  `get_open_stock_positions needs a logged-in client: call login() first`.
+- Most refused arguments show the value given after ", not", such as
   `limit_price must be greater than zero, not -0.35`; a refused `order_id`, `ref_id` or
   `crypto_id` shows it too. A refused value that could be private, such as an account number, a
   bank id or relationship, an instrument, option or contract id, or a URL, isn't shown: the
-  message ends with "; the value isn't shown" instead. An error only a bug in the library can
-  raise ends with `this is a bug in greenrobin-stocks: report it at
-  https://github.com/Jartan-LLC/greenrobin-stocks/issues`, and one about an answer or a stream
-  message from Robinhood that the library can't use ends with `Robinhood may have changed its
-  API: report it at` the same address. A message says the next step where it isn't plain, such
-  as `get_open_stock_positions needs a logged-in client: call login() first`.
+  message ends with "; the value isn't shown" instead or, for a blank id or one that is `.` or
+  `..`, says so.
+- An error only a bug in the library can raise ends with
+  `this is a bug in greenrobin-stocks: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues`.
+  One about an answer or a stream message from Robinhood that the library can't use says
+  `Robinhood may have changed its API: report it at` the same address. Where Robinhood may have
+  acted on the request, as on an order whose reply can't be read, that clause comes before the
+  warning of what Robinhood may have done, which still ends the message.
 - The [support contract] says that an exception's message and its notes (`__notes__`) aren't
   covered and may change in any release: match on the exception's class and attributes, such as
   `status` and `ref_id`, not on its text.
 - When Robinhood refuses a request and its answer gives a reason as a `detail`, the error's
-  message quotes it, such as `Robinhood refused: POST https://api.robinhood.com/orders/,
-  status 400, saying 'Not enough buying power.'`, so a log or error tracker that records the
-  message now records that reason, masked as follows. The reason is cut at 120 characters, and
-  each word mixing letters and digits or holding `@`, and each run of six or more digits, reads
-  `{id}`; a word of letters alone, such as a name, and a number of five digits or fewer still
-  show. `RequestFailedError` in the API reference gives the whole rule; `body` holds the answer
-  as Robinhood sent it.
+  message quotes it, such as
+  `Robinhood refused: POST https://api.robinhood.com/orders/, status 400, saying 'Not enough buying power.'`,
+  so a log or error tracker that records the message now records that reason, masked as
+  follows. The reason is cut at 120 characters. Each word mixing letters and digits or holding
+  `@` reads `{id}`, and so does each run of six or more digits, digit groups joined by `-` or a
+  space counting as one run, so a date such as `2026-12-26` reads `{id}`. A word of letters
+  alone, such as a name, and a number of five digits or fewer still show. `RequestFailedError` in
+  the API reference gives the whole rule; `body` holds the answer as Robinhood sent it.
 - When an `order_crypto_api_*` call fails after Robinhood may have taken the order, its
   `CryptoApiOrderSentError` carries the note "The order may have been placed, so look for its
   client_order_id in get_all_crypto_api_orders() before placing it again; its client_order_id
@@ -58,8 +60,9 @@ Put a breaking change first under its heading, starting with "Breaking:".
   failures as an app order's, which the [error handling] page lists, and a success answer that
   isn't JSON or is nested too deeply to decode. A `CryptoApiOrderUnexpectedResponseError` for
   any other success answer that can't be read as the order, such as one with no body or `{}`,
-  ends its message with the same clause instead of "; the order may have been placed". A 401,
-  another 4xx or a connection refused before the POST carries neither.
+  ends its message with the same clause instead of "; the order may have been placed". A 4xx
+  answer other than a 408 or 409, a 401 and a 429 included, or a connection that failed before
+  the POST went out, carries neither.
 
 ### Fixed
 
