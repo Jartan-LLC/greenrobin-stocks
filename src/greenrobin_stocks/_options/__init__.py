@@ -3,11 +3,12 @@
 It composes its sub-packages ``_lookups``, ``_quotes`` and ``_positions``, in that order, into
 the slot names ``greenrobin_stocks._core.seam`` describes: ``SyncMethods``, ``AsyncMethods``,
 ``__all__``, ``construct`` and ``CLIENT_DOC``. Other slots import the option lookups from here;
-``_quotes`` and ``_positions`` import them from ``_lookups``, since this module imports them.
+``_quotes`` and ``_positions`` import them from ``_lookups``: this module imports those two, so
+their importing it would be a cycle.
 
-A ``Raises:`` entry in this package's routines that reads "As ``f``" or "also as ``f``" means
-the exception comes from ``f``, or from the step named, such as "the lookup", for the reasons
-its own ``Raises:`` entry gives.
+A ``Raises:`` entry in this package's routines that reads "As ``f``", "As ``f`` or ``g``" or
+"also as ``f``" means the exception comes from the routine named, or from the step named, such
+as "the lookup", for the reasons its own ``Raises:`` entry gives.
 """
 
 from greenrobin_stocks._core import (

@@ -245,7 +245,7 @@ class SyncMethods(SyncCore):
         Args:
             input_symbols: One ticker, or an iterable of tickers; each is trimmed,
                 upper-cased and asked once.
-            **options: The filters and the chance of profit kept, each optional;
+            **options: The search filters, the chance compared and its range, each optional;
                 ``ProfitabilityKeywords`` lists them and the values each takes.
 
         Returns:
@@ -492,7 +492,7 @@ class AsyncMethods(AsyncCore):
         Args:
             input_symbols: One ticker, or an iterable of tickers; each is trimmed,
                 upper-cased and asked once.
-            **options: The filters and the chance of profit kept, each optional;
+            **options: The search filters, the chance compared and its range, each optional;
                 ``ProfitabilityKeywords`` lists them and the values each takes.
 
         Returns:

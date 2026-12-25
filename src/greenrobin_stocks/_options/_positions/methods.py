@@ -196,8 +196,8 @@ class SyncMethods(SyncCore):
     ) -> list[OptionEvent]:
         """Read the default account's events of a stock, or those of the account or accounts given.
 
-        The events are those on the accounts' option positions of the stock, every page of
-        them. They are read once, whatever the number of accounts, and an event of another
+        The events are those on the accounts' option positions of the stock, every page of them.
+        The events are read once, whatever the number of accounts, and an event of another
         account is left out. Whether that read covers accounts other than the default isn't
         known: if it doesn't, their events are missing, with no error. The Limitations page's
         "Reads of several accounts" section says more. Only ``account`` and ``type`` are
@@ -467,8 +467,8 @@ class AsyncMethods(AsyncCore):
     ) -> list[OptionEvent]:
         """Read the default account's events of a stock, or those of the account or accounts given.
 
-        The events are those on the accounts' option positions of the stock, every page of
-        them. They are read once, whatever the number of accounts, and an event of another
+        The events are those on the accounts' option positions of the stock, every page of them.
+        The events are read once, whatever the number of accounts, and an event of another
         account is left out. Whether that read covers accounts other than the default isn't
         known: if it doesn't, their events are missing, with no error. The Limitations page's
         "Reads of several accounts" section says more. Only ``account`` and ``type`` are
