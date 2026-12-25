@@ -4,7 +4,8 @@ Each case runs on both clients. The signed case plants each signature the client
 Ed25519 signs deterministically, so the case computes them beforehand from the fake key,
 the fake clock and the sends it scripts, and checks that the sent ones are among them. The
 account-number case plants the account number the account read gives and the v2 reads send in
-their query.
+their query. The quoted-reason case plants the keys, an account number, a token and an email
+address in the ``detail`` a refusal's message quotes.
 """
 
 import base64
@@ -22,6 +23,8 @@ from greenrobin_stocks import (
     Client,
     CryptoApiKeysMissingError,
     CryptoApiKeysRefusedError,
+    CryptoApiOrderKeysRefusedError,
+    CryptoApiOrderRefusedError,
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
@@ -35,11 +38,14 @@ from tests.crypto_trading_api.orders_support import (
     HOLDINGS,
     ORDER_ID,
     ORDERS_URL,
+    PLACEMENT_URL,
+    SYMBOL,
     account,
     keyed,
     order,
     page,
     serve_account,
+    serve_pair,
 )
 from tests.crypto_trading_api.support import (
     FAKE_API_KEY,
@@ -233,6 +239,52 @@ def test_the_calls_sending_the_account_number_leak_none(client: Client, http: Ht
 
     assert all(PLANTED_ACCOUNT_NUMBER in str(c.request.url) for c in http.calls[1::2])
     assert len(http.calls) == 17
+
+
+# A refusal's quoted reason: each planted value in its ``detail`` shows as ``{id}``
+
+PLANTED_TOKEN = "tok-Qx7Lm2Vb9"  # noqa: S105 -- synthetic
+# The address's user part is what the check looks for: it holds no ``@`` or ``.``, and finding
+# it finds any copy of the whole address.
+PLANTED_EMAIL_USER = "planted-owner"
+REASON = (
+    f"account {PLANTED_ACCOUNT_NUMBER} token {PLANTED_TOKEN} key {FAKE_API_KEY}"
+    f" {PLANTED_PRIVATE_KEY} for {PLANTED_EMAIL_USER}@example.com"
+)
+MASKED_REASON = "account planted-account-{id} token tok-{id} key rh-api-{id} {id} for {id}"
+DETAIL = {"detail": REASON}
+ERRORS_DETAIL = {"type": "validation_error", "errors": [{"attr": None, "detail": REASON}]}
+
+
+def test_a_refusal_quoting_robinhoods_reason_leaks_no_planted_value(client: Client, http: HttpMock):
+    signed = OFFICIAL_HOST + PATHS["refused"]
+    http.get(signed, status=401, json=ERRORS_DETAIL)
+    http.get(signed, status=400, json=DETAIL)
+    for reply in (DETAIL, ERRORS_DETAIL):
+        serve_pair(http)
+        http.post(PLACEMENT_URL, status=401, json=reply)
+    serve_pair(http)
+    http.post(PLACEMENT_URL, status=400, json=ERRORS_DETAIL)
+    keyed(client)
+
+    def place() -> object:
+        return client.order_crypto_api_limit(SYMBOL, "100", "buy", "0.123400")
+
+    def signed_get() -> object:
+        return run_routine(client, signed_request(client._state, "GET", PATHS["refused"]))
+
+    with leak_check(*KEYS, PLANTED_ACCOUNT_NUMBER, PLANTED_TOKEN, PLANTED_EMAIL_USER) as check:
+        for call, kind in [
+            (signed_get, CryptoApiKeysRefusedError),
+            (signed_get, RequestRefusedError),
+            (place, CryptoApiOrderKeysRefusedError),
+            (place, CryptoApiOrderKeysRefusedError),
+            (place, CryptoApiOrderRefusedError),
+        ]:
+            with pytest.raises(kind) as failure:
+                call()
+            leaks_nothing(check, failure.value)
+            assert f"saying {MASKED_REASON!r}" in str(failure.value)
 
 
 # The raw methods: their sends, failures and signatures

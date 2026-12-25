@@ -223,6 +223,16 @@ def test_a_reason_keeps_the_message_on_one_line_with_control_characters_escaped(
             "You can sell 10 shares of AAPL at $1,000.50 by 12345.",
             id="numbers-kept",
         ),
+        pytest.param("Total 1,234,567 shares.", "Total 1,234,567 shares.", id="comma-groups-kept"),
+        pytest.param("Ref 1234.5678.9012.", "Ref 1234.5678.9012.", id="dot-groups-kept"),
+        pytest.param("Ref 1234/5678/9012.", "Ref 1234/5678/9012.", id="slash-groups-kept"),
+        pytest.param("Ref 12_345_678.", "Ref 12_345_678.", id="underscore-groups-kept"),
+        pytest.param("Ref 12_3456789.", "Ref 12_{id}.", id="six-digit-group-masked"),
+        pytest.param(
+            "Account 5QR-12345 closed.",
+            "Account {id}-12345 closed.",
+            id="short-group-beside-a-masked-word-kept",
+        ),
     ],
 )
 def test_a_reason_shows_each_word_that_may_be_a_secret_as_an_id(detail: str, quoted: str):

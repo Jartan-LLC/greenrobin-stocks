@@ -69,9 +69,9 @@ INFO  Retrying GET https://api.robinhood.com/accounts/{id}/ after status 429: wa
 DEBUG Sent GET https://api.robinhood.com/accounts/{id}/: status 200
 ```
 
-A send logged as "unexpected answer" is one httpx2 can't decode at all. An answer that is refused, or whose
-body isn't JSON, gets the `status` record, and the exception the call raises names the reason.
-An answer the library doesn't send again, such as a POST's 429, gets its DEBUG record and no
+A send logged as "unexpected answer" is one httpx2 can't decode at all. An answer that is refused,
+or whose body isn't JSON, gets the `status` record, and the exception the call raises names the
+reason. An answer the library doesn't send again, such as a POST's 429, gets its DEBUG record and no
 INFO record. The request path logs no header value and no query value.
 
 ## Never logged

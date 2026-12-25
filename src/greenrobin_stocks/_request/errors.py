@@ -25,10 +25,13 @@ def robinhood_reason(body: object) -> str | None:
     breaks included, becomes one space. These then become ``{id}``: each word holding ``@``,
     each word mixing letters and digits, each run of six digits or more, and each run of digit
     groups joined by ``-`` or a space that holds six digits or more in all, such as
-    ``1234-5678-9012``. A word of letters alone, such as a name, and a number of five digits or
-    fewer stay as written. A reason longer than ``REASON_LIMIT`` characters is then cut there,
-    before any ``{id}`` the limit would split, and says so. ``repr`` quotes it, escaping any
-    other control character, so the message stays on one line.
+    ``1234-5678-9012``. These stay as written: a word of letters alone, such as a name or a key
+    with no digit; a number of five digits or fewer, beside a masked word too (``5QR-12345``
+    shows as ``{id}-12345``); and digits split by ``,``, ``.``, ``_`` or ``/`` into groups of
+    five digits or fewer, such as ``1,234,567,890``, ``1234.5678.9012`` or ``12_345_678``. A
+    reason longer than ``REASON_LIMIT`` characters is then cut there, before any ``{id}`` the
+    limit would split, and says so. ``repr`` quotes it, escaping any other control character, so
+    the message stays on one line.
 
     Args:
         body: The refusal's body, as ``RequestFailedError.body`` holds it.
@@ -54,7 +57,9 @@ def robinhood_reason(body: object) -> str | None:
         return None
     if len(reason) <= REASON_LIMIT:
         return repr(reason)
-    # A placeholder the limit would split is left out whole.
+    # A placeholder the limit would split is left out whole. Those start from REASON_LIMIT - edge
+    # to REASON_LIMIT - 1; ``find`` matches only one lying wholly before REASON_LIMIT + edge, so
+    # one starting at the limit, which the cut drops anyway, is not matched.
     edge = len(ID_PLACEHOLDER) - 1
     split = reason.find(ID_PLACEHOLDER, REASON_LIMIT - edge, REASON_LIMIT + edge)
     cut = reason[: REASON_LIMIT if split == -1 else split].rstrip()
@@ -97,9 +102,11 @@ class RequestFailedError(GreenrobinStocksError):
     quotes Robinhood's own reason when its body gives one, cut to its first 120 characters.
     That quote shows as ``{id}`` each word holding ``@`` or mixing letters and digits, and each
     run of six digits or more, counting digit groups joined by ``-`` or a space as one run, such
-    as ``1234-5678-9012``; a word of letters alone, such as a name, and a shorter number stay as
-    written. The message never holds the rest of the response body, a header value or a query
-    value, so it is safe to log; read the body from ``body``.
+    as ``1234-5678-9012``. A word of letters alone, such as a name or a key with no digit, a
+    number of five digits or fewer, beside a masked word too (``{id}-12345``), and digits split
+    by ``,``, ``.``, ``_`` or ``/`` into groups of five digits or fewer, such as
+    ``1,234,567,890``, stay as written. The message never holds the rest of the response body, a
+    header value or a query value, so it is safe to log; read the body from ``body``.
 
     A request sent with the client's session and answered 401 is sent again once, after the session
     is renewed. A method whose Raises section gives a note adds it to ``__notes__`` when its POST

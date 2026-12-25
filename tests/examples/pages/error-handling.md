@@ -177,9 +177,12 @@ is `None` on every other
 `RequestRefusedError` quotes Robinhood's own reason when the body gives one, cut to its first 120
 characters. The quote shows as `{id}` each word holding `@` or mixing letters and digits, and each
 run of six digits or more, counting digit groups joined by `-` or a space as one run, such as
-`1234-5678-9012`. A word of letters alone, such as a name, and a shorter number stay as written.
-Beyond that, the message never holds the response body, a header value or a query value, so it is
-safe to log ([Never logged](project:logging.md#never-logged)).
+`1234-5678-9012`. These stay as written: a word of letters alone, such as a name or a key with no
+digit; a number of five digits or fewer, beside a masked word too (`5QR-12345` shows as
+`{id}-12345`); and digits split by `,`, `.`, `_` or `/` into groups of five digits or fewer, such
+as `1,234,567,890`, `1234.5678.9012` or `12_345_678`. Beyond that, the message never holds the
+response body, a header value or a query value, so it is safe to log
+([Never logged](project:logging.md#never-logged)).
 
 ### RequestRefusedError
 
