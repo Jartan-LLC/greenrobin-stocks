@@ -1,9 +1,7 @@
 """Crypto orders cancelled through the official Crypto Trading API: one order, or every open one.
 
 The cancels use v2 (``ORDERS_PATH``), since v1's reads don't see the orders v1 places. v2's cancel
-takes no account number; the single cancel reads the order by id first (``_cancel``).
-``_send_cancel`` decides what a cancel's answer means, for one cancel and for cancel-all alike;
-``_orders.cancel_all`` runs cancel-all.
+takes no account number, and the single cancel reads the order by id first.
 """
 
 from functools import partial

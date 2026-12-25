@@ -41,10 +41,12 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     An interrupted placement raises none of these, and so carries no id: a cancelled task, a timeout
     around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or
     ``KeyboardInterrupt`` propagates as it is, and the POST may already have gone out. To know the
-    id then, give the placement your own ``client_order_id`` and keep it. Without one, note the time
-    before each placement, then read ``get_all_crypto_api_orders(symbol=..., created_at_start=...)``
-    from that time and look for an order with the same symbol, side and amount; that list includes
-    the orders placed in the Robinhood app or through the library's other crypto order methods.
+    id then, give the placement your own ``client_order_id`` and keep it: before placing the order
+    again, look for it among the orders ``get_all_crypto_api_orders(symbol=...)`` returns for the
+    order's pair. Without one, note the time before each placement, then read
+    ``get_all_crypto_api_orders(symbol=..., created_at_start=...)`` from that time and look for an
+    order with the same symbol, side and amount; that list includes the orders placed in the
+    Robinhood app or through the library's other crypto order methods.
 
     The Error handling page gives the full rules:
     https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#cryptoapiordersenterror
