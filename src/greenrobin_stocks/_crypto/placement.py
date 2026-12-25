@@ -1,17 +1,9 @@
 """The crypto order placement routine and its parts, shared by every order method.
 
 :func:`place_order` sends, in this order and each only if no refusal stopped it: the crypto account
-read, the currency pairs read, the quote read for the one pair quoted in USD the symbol names
-(market orders only) and one POST of the order. Every part is its own function: the checks in
-``order_checks``, the price and quantity computation, the body and the POST. The package
-docstring states what no part does; the POST the request path resends after a 401 carries the
-same body and so the same ``ref_id``: the one the caller gave, or one drawn by the method's
-``_orders.ids.check_ref_id`` before any request.
-No part swallows a request's exception: a failure of the POST that ``noting_outcome`` notes
-propagates with a note that the order may have been placed, naming its ``ref_id``.
-``orders.order_of_reply``, which reads the reply, turns one it can't read, or one with no order
-id, into a request failure, because Robinhood may have acted on the POST; its message ends with
-that outcome and ``ref_id``. Each such error holds the ``ref_id`` as its ``ref_id`` too.
+read, the currency pairs read, the quote read (market orders only) and one POST of the order.
+Nothing is caught. The body carries the ``ref_id`` the method checked before any request; no part
+draws another, and the package docstring states the one resend.
 """
 
 from decimal import Decimal, localcontext
@@ -183,9 +175,7 @@ def post_order(state: ClientState, body: dict[str, JSONValue], ref_id: str) -> R
             ``ref_id`` as its ``ref_id``.
         UnexpectedResponseError: The reply has no body, can't be read as an order, or has no
             order id; Robinhood may have placed it, and ``body`` holds the reply. Its message
-            ends with that outcome and ``ref_id``, which its ``ref_id`` holds. It is a
-            ``RequestFailedError``, so the order methods' advice for one applies: read the
-            open orders and the recent order history before placing it again.
+            ends with that outcome and ``ref_id``, which its ``ref_id`` holds.
     """
 
     def read(answer: Answer, outcome: str) -> CryptoOrder:

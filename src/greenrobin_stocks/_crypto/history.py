@@ -1,20 +1,11 @@
 """The crypto order history, open-order, details and cancel routines.
 
-Each read or cancel is a routine over a client's ``ClientState``, composed with
-``yield from``. :func:`read_orders` reads the whole history; an order's
-``currency_pair_id`` is the ``id`` of a pair ``greenrobin_stocks._crypto.reads.read_pairs``
-returns. A history field reads ``None`` whether Robinhood left it out or sent ``null``.
-
 An order is open when its ``cancel_url`` is set, whatever its ``state``; the URL is only
-read, never requested. The package docstring states what no routine does. The single cancel
-sends through ``_orders``' ``noted_cancel``, so a failure Robinhood may have acted on carries the
-cancel note; cancel-all's cancels go through :func:`send_cancel`, bare. Every cancel reads its
-reply with ``order_of_reply``: one it can't read, or a non-empty object with no order id, is a
-request failure, since Robinhood may have cancelled the order. :func:`cancel_open_orders` reads
-and names the open orders and hands them to ``_orders.cancel_all``'s run, which says how
-cancel-all handles a failed cancel, an open order it can't read and an exception that stops it.
-The history, open-order and cancel-all routines read the crypto account listing first, which
-refuses a login with several crypto accounts.
+read, never requested. The single cancel sends through ``_orders``' ``noted_cancel``, so a
+failure Robinhood may have acted on carries the cancel note; cancel-all's cancels go through
+:func:`send_cancel`, bare, and ``_orders.cancel_all``'s run counts their failures. The history,
+open-order and cancel-all routines read the crypto account listing first, which refuses a login
+with several crypto accounts. The package docstring states what no routine does.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -126,13 +117,10 @@ def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | 
 def cancel_open_orders(
     state: ClientState, *, progress: CancelAllProgress
 ) -> Routine[list[CryptoOrder]]:
-    """Cancel every open order it can name, once each, carrying on past a failed cancel.
+    """Cancel every open order it can name, once each, through ``_orders.cancel_all``'s run.
 
-    An open order whose record can't be built, or whose id can't name an order, is counted
-    and not cancelled; an id read twice is cancelled once. A ``RequestFailedError`` from
-    ``send_cancel`` is a failed cancel; any other ``Exception`` stops the run and propagates
-    with a note counting each outcome. A ``KeyboardInterrupt`` or a task cancellation gets the
-    same note from the method's guard around this routine, which reads ``progress``.
+    A ``KeyboardInterrupt`` or a task cancellation gets the run's note from the method's guard
+    around this routine, which reads ``progress``.
 
     Args:
         state: The client's state.
@@ -143,10 +131,8 @@ def cancel_open_orders(
         order was cancelled.
 
     Raises:
-        CancelAllError: At least one cancel raised a ``RequestFailedError``, or at least one
-            open order was counted; it is raised after the last cancel, chained to the first
-            failed cancel or, when none failed, to an ``UnexpectedResponseError`` for the
-            open-order read whose ``body`` holds the records of the orders counted.
+        CancelAllError: At least one cancel failed, or at least one open order was counted, as
+            the run raises it after the last cancel.
         MultipleProductAccountsError: The crypto account listing holds more than one account;
             no cancel is sent.
     """

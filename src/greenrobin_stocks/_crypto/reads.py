@@ -1,12 +1,10 @@
 """The crypto read routines, their URLs and the argument checks that run before them.
 
-Each read is a routine over a client's ``ClientState``, so the crypto methods, and the
-crypto order and history routines, compose them with ``yield from``: a call's requests go
-out in the order of its ``yield from`` lines, on either driver. The checks are plain
-functions. ``checked_crypto_id`` runs at the top of ``read_pair_by_id`` and in
-``get_crypto_quote_by_id``, before ``read_quote_by_id``, because order placement passes that
-routine the id Robinhood sent; the other checks run at the top of their routines, before the
-first request. A pair id Robinhood sent is checked when the pair is built
+Each read is a routine over a client's ``ClientState``, composed with ``yield from``, so a
+call's requests go out in the order of its ``yield from`` lines. ``checked_crypto_id`` runs in
+``get_crypto_quote_by_id`` before ``read_quote_by_id``, not inside it, because order placement
+passes that routine the id Robinhood sent; the other checks run at the top of their routines,
+before the first request. A pair id Robinhood sent is checked when the pair is built
 (``CryptoCurrencyPair.id`` is an ``id_field``), so only a hyphenated UUID reaches the quote or
 historicals URL. The package docstring states what no routine does.
 """
@@ -192,9 +190,8 @@ def read_pair_by_symbol(state: ClientState, symbol: object) -> Routine[CryptoCur
 
     Raises:
         UnknownCryptoPairError: No pair matches; it names the symbol, trimmed and upper-cased.
-        UnreadableFieldError: A listed item's asset code, or for the pair form the quote code
-            of an item with that asset code, can't be read, or the pair found holds a value a
-            field can't read.
+        UnreadableFieldError: A listed item's asset or quote code, or the pair found, holds a
+            value a field can't read.
     """
     matches = yield from _matching_items(state, parsed_symbol(symbol))
     return build(CryptoCurrencyPair, matches[0])
@@ -213,8 +210,8 @@ def read_order_pair(state: ClientState, code: str, *, symbol: str) -> Routine[Cr
         UnknownCryptoPairError: No pair matches, as :func:`read_pair_by_symbol` raises it.
         UnusableCryptoDataError: The pairs ``code`` names hold none quoted in USD, or more
             than one; its ``crypto_id`` is ``None``.
-        UnreadableFieldError: A listed item's asset code, or the quote code of an item with
-            that asset code, can't be read, or the pair found holds a value a field can't read.
+        UnreadableFieldError: A listed item's asset or quote code, or the pair found, holds a
+            value a field can't read.
     """
     matches = yield from _matching_items(state, parsed_symbol(code))
     in_usd = [item for item in matches if _listed_quote_code(item) == ORDER_QUOTE_CODE]

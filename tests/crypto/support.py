@@ -294,8 +294,8 @@ ORDERS_URL = f"{NUMMUS}/orders/"
 def placed_note(ref_id: str) -> str:
     """The note a failed order POST sent with ``ref_id`` carries.
 
-    Every order docstring quotes it with ``<ref_id>`` for the id. It is built from the library's
-    clause as ``noting_outcome`` writes it, so no copy can drift from it.
+    It is built from the library's clause as ``noting_outcome`` writes it, so no copy can drift
+    from it.
     """
     return f"{PLACED_OUTCOME[:1].upper()}{PLACED_OUTCOME[1:]}; its ref_id is {ref_id}."
 

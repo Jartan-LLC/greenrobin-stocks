@@ -4,7 +4,7 @@ Each check is a plain function called as soon as its input is in: :func:`check_o
 the order methods before any request, then, by the placement routine, :func:`account_id_of`
 after the account read, :func:`pair_terms` and :func:`check_on_increment` after the pairs
 read, and :func:`quote_price` after a market order's quote read. So a refusal stops every
-request after it. None sends a request; the package docstring states what else none does.
+request after it.
 """
 
 from dataclasses import dataclass
@@ -51,7 +51,7 @@ class OrderSpec:
             pair is looked up by it, so the error for an unknown pair names it.
         side: ``"buy"`` or ``"sell"``.
         amount_in: ``"quantity"`` or ``"price"`` (a dollar amount).
-        amount: The amount, an exact ``Decimal`` greater than zero.
+        amount: The amount, greater than zero.
         amount_name: The amount's argument name, as the caller wrote it.
     """
 
@@ -73,7 +73,7 @@ class LimitOrderSpec(OrderSpec):
     """A checked limit order.
 
     Attributes:
-        limit_price: The limit price, an exact ``Decimal`` greater than zero.
+        limit_price: The limit price, greater than zero.
     """
 
     limit_price: Decimal
@@ -123,13 +123,10 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         ``MarketOrderSpec``.
 
     Raises:
-        TypeError: A number ``check_number`` refuses by type, ``None`` for a required limit
-            price included; a ``side``, ``amount_in``, ``symbol`` or ``time_in_force`` that
-            isn't a ``str``.
-        ValueError: A malformed or non-finite number, a number zero or below, a ``side``
-            or ``amount_in`` ``str`` outside its values, a ``symbol`` empty once trimmed or naming
-            a pair quoted in another currency than USD, or a ``time_in_force`` other than
-            ``"gtc"``.
+        TypeError: An argument has the wrong type, such as a number ``check_number`` refuses by
+            type, ``None`` for a required limit price, or a choice that isn't a ``str``.
+        ValueError: An argument's value is invalid, such as a number zero or below, a choice
+            outside its values, or a symbol naming a pair not quoted in USD.
     """
     checked_amount = check_number(amount, amount_name)
     checked_limit = None
