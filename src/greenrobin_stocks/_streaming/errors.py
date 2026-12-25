@@ -45,7 +45,7 @@ class UnknownQuoteSymbolsError(UnknownSymbolError):
 
 
 # Also how a ConnectionFailedError ends when the connection is lost while the stream opens.
-LOST: Final = "the connection was lost"
+CONNECTION_LOST: Final = "the connection was lost"
 
 How: TypeAlias = Literal["robinhood", "lost", "session", "refused", "unreadable", "oversized"]
 
@@ -56,7 +56,7 @@ _REPORTED_PHRASES: dict[How, str] = {
 }
 _PHRASES: dict[How, str] = {
     "robinhood": "Robinhood ended it",
-    "lost": LOST,
+    "lost": CONNECTION_LOST,
     "session": (
         "the session no longer authorizes the stream;"
         " subscribing again renews the session if Robinhood refuses its access token"

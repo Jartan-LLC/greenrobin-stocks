@@ -60,7 +60,7 @@ from greenrobin_stocks._request import (
     response_body,
 )
 from greenrobin_stocks._streaming import protocol
-from greenrobin_stocks._streaming.errors import LOST, UnknownQuoteSymbolsError
+from greenrobin_stocks._streaming.errors import CONNECTION_LOST, UnknownQuoteSymbolsError
 from greenrobin_stocks._streaming.owner import StreamOwner, try_send
 from greenrobin_stocks._streaming.protocol import Kind
 
@@ -269,7 +269,7 @@ def _next_kind(
     # Raised after the handler, so it doesn't chain httpx2's exception.
     end = protocol.failed_receive(failure, secrets)
     if end is None:
-        raise ConnectionFailedError(method="GET", url=protocol.STREAM_URL, detail=LOST)
+        raise ConnectionFailedError(method="GET", url=protocol.STREAM_URL, detail=CONNECTION_LOST)
     raise end
 
 
