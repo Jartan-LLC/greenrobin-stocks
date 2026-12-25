@@ -54,19 +54,22 @@ def checked_identifier(value: object, argument: str, *, shown: bool = False) -> 
     if not trimmed:
         msg = f"{argument} must not be empty or blank"
         raise ValueError(msg)
-    # The base class's own method, so a subclass can't change the message or raise.
-    ending = f", not {str.__repr__(value)}" if shown else "; the value isn't shown"
     if any(character in trimmed for character in _REFUSED):
-        msg = f"{argument} must hold none of {' '.join(_REFUSED)}{ending}"
+        msg = f"{argument} must hold none of {' '.join(_REFUSED)}{_ending(value, shown)}"
         raise ValueError(msg)
     # httpx2 refuses a control character in a URL path with its own InvalidURL, not a ValueError.
     if any(character.isspace() or not character.isprintable() for character in trimmed):
-        msg = f"{argument} must hold no whitespace or control character{ending}"
+        msg = f"{argument} must hold no whitespace or control character{_ending(value, shown)}"
         raise ValueError(msg)
     if trimmed in _DOT_SEGMENTS:
         msg = f"{argument} must not be '.' or '..'"
         raise ValueError(msg)
     return trimmed
+
+
+def _ending(value: str, shown: bool) -> str:
+    # The base class's own method, so a subclass can't change the message or raise.
+    return f", not {str.__repr__(value)}" if shown else "; the value isn't shown"
 
 
 def checked_symbol(symbol: object) -> str:

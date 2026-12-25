@@ -6,7 +6,6 @@ fixtures and synthetic variants of them, and asserts the exact requests sent.
 
 import datetime
 import inspect
-import re
 from decimal import Decimal
 from typing import Any, TypeAlias
 
@@ -612,13 +611,15 @@ def test_an_asked_price_type_gives_that_price(
     assert prices == [Decimal(expected)]
 
 
-@pytest.mark.parametrize("price_type", ["last_price", "", "ASK_PRICE"])
+@pytest.mark.parametrize(
+    ("price_type", "shown"),
+    [("last_price", "'last_price'"), ("", "''"), ("ASK_PRICE", "'ASK_PRICE'")],
+)
 def test_a_bad_price_type_is_refused_before_any_request(
-    client: Client, http: HttpMock, price_type: object
+    client: Client, http: HttpMock, price_type: object, shown: str
 ):
     with pytest.raises(
-        ValueError,
-        match=rf"^price_type must be 'ask_price', 'bid_price' or None, not {re.escape(repr(price_type))}$",
+        ValueError, match=rf"^price_type must be 'ask_price', 'bid_price' or None, not {shown}$"
     ):
         call(client, "get_latest_price", ["AAPL"], price_type=price_type)
     assert http.calls == []
