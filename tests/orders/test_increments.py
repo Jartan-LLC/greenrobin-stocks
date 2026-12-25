@@ -2,7 +2,6 @@
 
 import ast
 import decimal
-import re
 from decimal import (
     MAX_EMAX,
     MIN_EMIN,
@@ -28,12 +27,9 @@ from greenrobin_stocks._orders.increments import (
     places,
     sized_context,
 )
-from tests.support import BUG_CLAUSE
+from tests.support import BUG_PATTERN
 
 pytestmark = pytest.mark.unit
-
-# Ends every refusal here: order code passes only checked operands, so one is a library bug.
-BUG = re.escape(f"; {BUG_CLAUSE}")
 
 PACKAGE = Path(greenrobin_stocks.__file__).parent
 
@@ -70,13 +66,13 @@ def test_places_counts_the_value_not_the_written_zeros(text: str, expected: int)
 
 @pytest.mark.parametrize("text", ["NaN", "Infinity"])
 def test_places_refuses_a_non_finite_value_naming_it(text: str) -> None:
-    with pytest.raises(ValueError, match=rf"^value must be finite, not {text}{BUG}$"):
+    with pytest.raises(ValueError, match=rf"^value must be finite, not {text}; {BUG_PATTERN}$"):
         places(Decimal(text))
 
 
 @pytest.mark.parametrize("text", ["NaN", "Infinity"])
 def test_finite_exponent_refuses_a_non_finite_value_under_its_name(text: str) -> None:
-    with pytest.raises(ValueError, match=rf"^tick must be finite, not {text}{BUG}$"):
+    with pytest.raises(ValueError, match=rf"^tick must be finite, not {text}; {BUG_PATTERN}$"):
         finite_exponent(Decimal(text), "tick")
 
 
@@ -117,7 +113,7 @@ def test_exact_context_sets_every_field_and_reads_none_from_the_defaults(
 
 
 def test_sized_context_refuses_a_non_finite_operand() -> None:
-    with pytest.raises(ValueError, match=rf"^value must be finite, not Infinity{BUG}$"):
+    with pytest.raises(ValueError, match=rf"^value must be finite, not Infinity; {BUG_PATTERN}$"):
         sized_context(Decimal(1), Decimal("Infinity"))
 
 
@@ -135,7 +131,7 @@ def test_by_dollar_quantity_reports_a_failed_bound_check_as_a_bug(
         ArithmeticError,
         match=(
             "^the by-dollar quantity isn't the smallest multiple of the step worth at least the "
-            f"amount{BUG}$"
+            f"amount; {BUG_PATTERN}$"
         ),
     ):
         by_dollar_quantity(Decimal(1), Decimal("0.5"), Decimal("0.1"))

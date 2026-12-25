@@ -49,6 +49,18 @@ def test_a_refused_str_raises_the_one_value_error_showing_the_value(value: str):
     assert str(raised.value) == VALUE_MESSAGE.format(value)
 
 
+class _Masked(str):
+    def __repr__(self) -> str:
+        return "<masked>"
+
+
+def test_a_refused_str_subclass_shows_its_plain_repr_not_its_own():
+    with pytest.raises(ValueError, match=r"^order_id must be one or more") as raised:
+        check_order_id(_Masked("a/b"))
+
+    assert str(raised.value) == VALUE_MESSAGE.format("a/b")
+
+
 @pytest.mark.parametrize("value", ACCEPTED)
 def test_an_accepted_id_is_returned_as_the_same_object(value: str):
     assert check_order_id(value) is value

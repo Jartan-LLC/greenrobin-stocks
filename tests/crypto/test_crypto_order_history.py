@@ -65,7 +65,7 @@ from tests.crypto.support import (
 )
 from tests.declared_keys import assert_in_raw_only
 from tests.harness import run_routine
-from tests.support import REMOVED
+from tests.support import REMOVED, order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -470,7 +470,7 @@ def test_an_unusable_order_id_is_refused_before_any_request(
 ):
     watch_logs(caplog)
 
-    shown = f"order_id must be one or more ASCII letters, digits or '-', not {order_id!r}"
+    shown = order_id_refusal(order_id)
     with pytest.raises(ValueError, match=f"^{re.escape(shown)}$"):
         call(client, order_id)
 

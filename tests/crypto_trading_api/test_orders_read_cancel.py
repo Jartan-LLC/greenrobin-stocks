@@ -42,6 +42,7 @@ from tests.crypto_trading_api.orders_support import (
     serve_account,
 )
 from tests.harness import HarnessRun
+from tests.support import order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -393,7 +394,7 @@ REFUSALS = [
             (
                 order_id,
                 ValueError,
-                f"order_id must be one or more ASCII letters, digits or '-', not {order_id!r}",
+                order_id_refusal(order_id),
             ),
             id=label,
         )

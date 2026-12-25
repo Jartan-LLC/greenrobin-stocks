@@ -64,6 +64,7 @@ def check_order_id(value: object) -> str:
         msg = f"order_id must be a str, not {type(value).__name__}"
         raise TypeError(msg)
     if not is_order_id(value):
+        # The base class's own method, so a subclass can't change the message or raise.
         msg = (
             f"order_id must be one or more ASCII letters, digits or '-', not {str.__repr__(value)}"
         )

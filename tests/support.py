@@ -6,12 +6,14 @@
 - The lettered-account set: synthetic account numbers holding letters, as some Robinhood
   accounts are numbered. Fixture files and expected requests hold these values, so they stay.
 - ``documentation_url``: the published guide's base URL, read when a test runs, not at import.
-- ``BUG_CLAUSE``: the clause ending a message only a bug in the library can raise.
+- ``BUG_CLAUSE``: the clause ending a message only a bug in the library can raise, and
+  ``BUG_PATTERN``, the same clause escaped for ``pytest.raises(match=...)``.
 - ``order_id_refusal`` and ``ref_id_refusal``: the exact message refusing an order id or a
   ``ref_id``.
 """
 
 import importlib.metadata
+import re
 import sys
 from typing import Any
 
@@ -31,6 +33,8 @@ BUG_CLAUSE = (
     "this is a bug in greenrobin-stocks: report it at "
     "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
 )
+# Without the "; " that joins the clause to a message, as the package's constant leaves it out.
+BUG_PATTERN = re.escape(BUG_CLAUSE)
 
 
 def edited(payload: dict[str, Any], /, **fields: object) -> dict[str, Any]:

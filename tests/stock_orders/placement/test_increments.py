@@ -10,7 +10,6 @@ import decimal
 import inspect
 import math
 import random
-import re
 from collections.abc import Callable
 from decimal import ROUND_DOWN, Decimal, Inexact, InvalidOperation
 from fractions import Fraction
@@ -31,13 +30,11 @@ from greenrobin_stocks._stock_orders._placement.increments import (
     trailing_stop,
     usable_tick,
 )
-from tests.support import BUG_CLAUSE
+from tests.support import BUG_PATTERN
 
 pytestmark = pytest.mark.unit
 
 DIRECTIONS: list[Rounding] = ["up", "down", "half_up"]
-
-BUG = re.escape(BUG_CLAUSE)
 
 
 # places, band, tick
@@ -65,7 +62,7 @@ def test_places_count_the_value_not_the_written_zeros(text: str, expected: int) 
 
 @pytest.mark.parametrize("text", ["NaN", "Infinity"])
 def test_places_refuses_a_non_finite_value(text: str) -> None:
-    with pytest.raises(ValueError, match=rf"^value must be finite, not {text}; {BUG}$"):
+    with pytest.raises(ValueError, match=rf"^value must be finite, not {text}; {BUG_PATTERN}$"):
         places(Decimal(text))
 
 

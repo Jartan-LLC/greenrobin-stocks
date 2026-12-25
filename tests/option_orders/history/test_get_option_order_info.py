@@ -14,6 +14,7 @@ from tests.option_orders.history.fixtures import (
     one_order,
     requests,
 )
+from tests.support import order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -55,9 +56,7 @@ def test_an_order_id_that_would_change_the_url_raises_and_sends_nothing(
     with pytest.raises(ValueError, match=r"^order_id ") as raised:
         client.get_option_order_info(order_id)
 
-    assert str(raised.value) == (
-        f"order_id must be one or more ASCII letters, digits or '-', not {order_id!r}"
-    )
+    assert str(raised.value) == order_id_refusal(order_id)
     assert http.calls == []
 
 

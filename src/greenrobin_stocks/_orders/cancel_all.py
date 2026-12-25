@@ -240,7 +240,7 @@ class CancelAllProgress:
         """Return the stop note, the cancel in flight counted as neither tried nor not attempted.
 
         Raises:
-            RuntimeError: The run hasn't started.
+            RuntimeError: The run hasn't started, a library defect.
         """
         if self._names is None:
             msg = f"the cancel-all run hasn't started; {REPORT_BUG}"

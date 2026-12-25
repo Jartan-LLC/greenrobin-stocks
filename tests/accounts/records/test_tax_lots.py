@@ -64,7 +64,7 @@ from tests.accounts.records.support import (
 from tests.conftest import HttpMock
 from tests.declared_keys import assert_in_raw_only, assert_kept_in_raw, declared_kinds
 from tests.request.leak_check import leak_check
-from tests.support import LETTERED, LETTERED_LOWER, REMOVED, edited
+from tests.support import LETTERED, LETTERED_LOWER, REMOVED, edited, order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -629,7 +629,7 @@ def test_check_order_id_refuses_showing_the_value_or_its_type(value: Any, error:
         check_order_id(value)
 
     if isinstance(value, str):
-        expected = f"order_id must be one or more ASCII letters, digits or '-', not {value!r}"
+        expected = order_id_refusal(value)
     else:
         expected = f"order_id must be a str, not {type(value).__name__}"
     assert str(excinfo.value) == expected

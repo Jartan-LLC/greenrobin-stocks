@@ -5,7 +5,6 @@ import decimal
 import inspect
 import math
 import random
-import re
 import sys
 from collections.abc import Callable, Iterator
 from decimal import ROUND_CEILING, ROUND_DOWN, Context, Decimal
@@ -17,11 +16,9 @@ from greenrobin_stocks._crypto import arithmetic
 from greenrobin_stocks._crypto.arithmetic import is_multiple, shortest
 from greenrobin_stocks._orders import increments
 from greenrobin_stocks._orders.increments import by_dollar_quantity, round_down, round_up
-from tests.support import BUG_CLAUSE
+from tests.support import BUG_PATTERN
 
 pytestmark = pytest.mark.unit
-
-BUG = re.escape(BUG_CLAUSE)
 
 # Each grid value, step and amount is a nonnegative or positive Decimal string; the grid
 # mixes sub-$1 values, values with as many places as Robinhood writes its increments,
@@ -294,7 +291,7 @@ ARGUMENTS = [
 @pytest.mark.parametrize(("function", "name"), ARGUMENTS)
 @pytest.mark.parametrize("text", NON_FINITE)
 def test_non_finite_operand_refused(function: str, name: str, text: str) -> None:
-    with pytest.raises(ValueError, match=rf"^{name} must be finite, not {text}; {BUG}$"):
+    with pytest.raises(ValueError, match=rf"^{name} must be finite, not {text}; {BUG_PATTERN}$"):
         _call(function, name, Decimal(text))
 
 
@@ -303,7 +300,9 @@ def test_non_finite_operand_refused(function: str, name: str, text: str) -> None
 )
 @pytest.mark.parametrize("text", ["0", "-0", "-0.1", "-1"])
 def test_non_positive_step_or_reference_refused(function: str, name: str, text: str) -> None:
-    with pytest.raises(ValueError, match=rf"^{name} must be greater than zero, not {text}; {BUG}$"):
+    with pytest.raises(
+        ValueError, match=rf"^{name} must be greater than zero, not {text}; {BUG_PATTERN}$"
+    ):
         _call(function, name, Decimal(text))
 
 
@@ -312,7 +311,9 @@ def test_non_positive_step_or_reference_refused(function: str, name: str, text: 
 )
 @pytest.mark.parametrize("text", ["-0.000001", "-1"])
 def test_negative_value_or_amount_refused(function: str, name: str, text: str) -> None:
-    with pytest.raises(ValueError, match=rf"^{name} must be zero or greater, not {text}; {BUG}$"):
+    with pytest.raises(
+        ValueError, match=rf"^{name} must be zero or greater, not {text}; {BUG_PATTERN}$"
+    ):
         _call(function, name, Decimal(text))
 
 
