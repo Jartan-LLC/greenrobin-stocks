@@ -1,8 +1,8 @@
 """The names the market-data sub-packages share and none of them owns.
 
 It imports none of ``_lookups``, ``_company`` and ``_markets``, nor the slot root, so each can
-import it without reaching into a sibling's package. ``_lookups`` re-exports the ones the package
-exports.
+import it without reaching into a sibling's package. ``_lookups`` re-exports the names of it that
+the package exports.
 """
 
 from greenrobin_stocks._market_data._shared.assembly import (

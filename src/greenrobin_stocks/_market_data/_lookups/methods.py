@@ -276,8 +276,9 @@ class SyncMethods(SyncCore):
         By default each price is the latest trade: ``last_non_reg_trade_price`` when there is
         no ``last_trade_price`` or the quote's times show it is later, else
         ``last_trade_price``; ``last_extended_hours_trade_price``, which carries no time, only
-        when the quote has neither. With ``include_extended_hours=False`` it is
-        ``last_trade_price``; with ``price_type``, that price.
+        when the quote has neither ``last_trade_price`` nor ``last_non_reg_trade_price``. With
+        ``include_extended_hours=False`` it is ``last_trade_price``; with ``price_type``, that
+        price.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -293,8 +294,9 @@ class SyncMethods(SyncCore):
         Raises:
             ValueError: A symbol is empty after trimming or holds a comma, or ``price_type``
                 isn't one of its values.
-            TypeError: ``input_symbols`` or an item of it, or ``price_type``, isn't a ``str``,
-                or ``include_extended_hours`` isn't a ``bool`` (``0`` and ``1`` included).
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``, ``price_type`` is
+                neither ``None`` nor a ``str``, or ``include_extended_hours`` isn't a ``bool``
+                (``0`` and ``1`` included).
             UnexpectedResponseError: A request's quotes don't match its symbols one to one.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -562,8 +564,9 @@ class AsyncMethods(AsyncCore):
         By default each price is the latest trade: ``last_non_reg_trade_price`` when there is
         no ``last_trade_price`` or the quote's times show it is later, else
         ``last_trade_price``; ``last_extended_hours_trade_price``, which carries no time, only
-        when the quote has neither. With ``include_extended_hours=False`` it is
-        ``last_trade_price``; with ``price_type``, that price.
+        when the quote has neither ``last_trade_price`` nor ``last_non_reg_trade_price``. With
+        ``include_extended_hours=False`` it is ``last_trade_price``; with ``price_type``, that
+        price.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -579,8 +582,9 @@ class AsyncMethods(AsyncCore):
         Raises:
             ValueError: A symbol is empty after trimming or holds a comma, or ``price_type``
                 isn't one of its values.
-            TypeError: ``input_symbols`` or an item of it, or ``price_type``, isn't a ``str``,
-                or ``include_extended_hours`` isn't a ``bool`` (``0`` and ``1`` included).
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``, ``price_type`` is
+                neither ``None`` nor a ``str``, or ``include_extended_hours`` isn't a ``bool``
+                (``0`` and ``1`` included).
             UnexpectedResponseError: A request's quotes don't match its symbols one to one.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
