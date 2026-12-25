@@ -3,9 +3,6 @@
 How to cut a release from `main`. The workflows a tag runs are listed in
 [Publishing](docs/scaffold.md#publishing).
 
-Before the first public release, the owner works through [GOING_PUBLIC.md](GOING_PUBLIC.md)
-once.
-
 ## Cut a release
 
 1. Choose the version, written `X.Y.Z` below, a pre-release suffix included. Write a
