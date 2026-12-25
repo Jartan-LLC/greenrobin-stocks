@@ -79,7 +79,9 @@ with Client() as rh:
 ```
 
 `login` asks for your password without showing what you type. If Robinhood asks to verify the
-login, approve it in the app or enter the code it sends.
+login, approve it in the app or enter the code it sends. The client saves the session to a file and
+reuses it on the next login
+([the session file](https://jartan-llc.github.io/greenrobin-stocks/authentication.html#the-session-file)).
 
 [Getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html) goes on to
 place a limit order, on `Client` and on `AsyncClient`. That order is real, because Robinhood has no

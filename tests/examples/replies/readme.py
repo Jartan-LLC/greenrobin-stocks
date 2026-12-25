@@ -1,6 +1,6 @@
 """Replies for ``README.md``'s quick look, and the first program the getting-started page runs.
 
-The quick look logs in with a password, reads one latest price and builds the default account's
+The quick look logs in, with the runner answering the password prompt, reads one latest price and builds the default account's
 holdings, so it is answered by the token POST, the quote read, then the account listing and the
 holdings reads. The first program, whose two blocks on the getting-started page take
 ``answer_first_program`` from here, logs in, reads one latest price and places one limit buy, so
