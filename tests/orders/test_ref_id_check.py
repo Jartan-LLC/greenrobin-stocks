@@ -5,7 +5,7 @@ import uuid
 import pytest
 
 from greenrobin_stocks._orders import ids
-from tests.support import Masked
+from tests.support import ReprRaises
 
 pytestmark = pytest.mark.unit
 
@@ -72,6 +72,6 @@ def test_a_refused_str_raises_the_one_value_error_naming_ref_id_and_showing_the_
 
 def test_a_refused_str_subclass_shows_its_plain_repr_not_its_own():
     with pytest.raises(ValueError, match=r"^ref_id must be") as raised:
-        ids.check_ref_id(Masked("not-a-uuid"))
+        ids.check_ref_id(ReprRaises("not-a-uuid"))
 
     assert str(raised.value) == VALUE_MESSAGE.format("not-a-uuid")

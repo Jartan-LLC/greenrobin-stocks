@@ -7,7 +7,7 @@ import pytest
 
 from greenrobin_stocks._crypto import reads
 from greenrobin_stocks._orders.ids import check_order_id, is_order_id
-from tests.support import Masked
+from tests.support import ReprRaises
 
 pytestmark = pytest.mark.unit
 
@@ -52,7 +52,7 @@ def test_a_refused_str_raises_the_one_value_error_showing_the_value(value: str):
 
 def test_a_refused_str_subclass_shows_its_plain_repr_not_its_own():
     with pytest.raises(ValueError, match=r"^order_id must be one or more") as raised:
-        check_order_id(Masked("a/b"))
+        check_order_id(ReprRaises("a/b"))
 
     assert str(raised.value) == VALUE_MESSAGE.format("a/b")
 
