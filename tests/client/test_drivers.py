@@ -30,13 +30,10 @@ from greenrobin_stocks._core import (
     send,
     wait,
 )
+from tests.support import BUG_CLAUSE
 
 pytestmark = pytest.mark.unit
 
-BUG_CLAUSE = (
-    "this is a bug in greenrobin-stocks: report it at "
-    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-)
 
 Kind = Literal["sync", "async"]
 KINDS: tuple[Kind, ...] = ("sync", "async")

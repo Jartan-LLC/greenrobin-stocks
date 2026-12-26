@@ -67,7 +67,7 @@ from tests.crypto_trading_api.support import (
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.leak_check import leak_check
 from tests.request.support import RecordingHook
-from tests.support import ANSWER_CLAUSE
+from tests.support import ANSWER_CLAUSE, BUG_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -774,10 +774,7 @@ def test_an_exception_of_no_kind_is_a_bug_not_a_none(error: Exception):
     with pytest.raises(AssertionError) as raised:
         sent_error(error, CLIENT_ORDER_ID)
 
-    assert str(raised.value) == (
-        f"no sent-error subclass for {type(error).__name__}; this is a bug in greenrobin-stocks: "
-        "report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-    )
+    assert str(raised.value) == f"no sent-error subclass for {type(error).__name__}; {BUG_CLAUSE}"
 
 
 def test_the_subclass_order_puts_its_kind_before_the_sent_base():

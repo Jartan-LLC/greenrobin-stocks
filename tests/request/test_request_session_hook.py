@@ -35,6 +35,7 @@ from tests.request.support import (
     renew,
     run_built,
 )
+from tests.support import BUG_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -42,10 +43,6 @@ METHODS: tuple[Method, ...] = ("GET", "POST", "PATCH", "DELETE")
 # No digit in the path, so the redacted URL a message names is this one.
 REFRESH = f"{API}/synthetic-token/"
 DATA = {"ok": True}
-BUG_CLAUSE = (
-    "this is a bug in greenrobin-stocks: report it at "
-    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-)
 
 
 class SyntheticHookError(Exception):

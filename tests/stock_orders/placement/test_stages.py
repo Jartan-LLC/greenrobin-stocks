@@ -62,6 +62,7 @@ from tests.stock_orders.placement.support import (
     quote_request,
     requests,
 )
+from tests.support import BUG_PATTERN
 
 pytestmark = pytest.mark.unit
 
@@ -198,10 +199,7 @@ def test_send_order_refuses_a_body_without_a_str_ref_id_before_any_request(
 ):
     with pytest.raises(
         TypeError,
-        match=(
-            r"^the order body's ref_id isn't a str; this is a bug in greenrobin-stocks: report it "
-            r"at https://github\.com/Jartan-LLC/greenrobin-stocks/issues$"
-        ),
+        match=rf"^the order body's ref_id isn't a str; {BUG_PATTERN}$",
     ):
         run_routine(client, send_order(client._state, body))
 

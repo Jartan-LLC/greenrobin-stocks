@@ -37,15 +37,11 @@ from greenrobin_stocks._request import judge
 from greenrobin_stocks._request.errors import RequestRefusedError, UnexpectedResponseError
 from greenrobin_stocks._request.judge import json_result
 from tests.models.exact_decode_support import leaves
-from tests.support import ANSWER_CLAUSE
+from tests.support import ANSWER_CLAUSE, BUG_PATTERN
 
 pytestmark = pytest.mark.unit
 
 ANSWER_PATTERN = re.escape(ANSWER_CLAUSE)
-BUG_CLAUSE = (
-    "this is a bug in greenrobin-stocks: report it at "
-    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-)
 URL = "https://api.example.test/things/"
 LONG = "0.123456789012345678901"
 TESTS = Path(__file__).parent.parent
@@ -287,7 +283,7 @@ def test_a_disagreeing_exact_decode_is_a_library_defect(
     monkeypatch.setattr(judge, "_exact_tree", other_tree)
 
     with pytest.raises(
-        RuntimeError, match=rf"^the two decodes of one answer disagree; {re.escape(BUG_CLAUSE)}$"
+        RuntimeError, match=rf"^the two decodes of one answer disagree; {BUG_PATTERN}$"
     ) as caught:
         decoded('{"price": 1.5, "name": "same"}')
 

@@ -32,6 +32,7 @@ from greenrobin_stocks._streaming.owner import StreamOwner
 from tests.conftest import HttpMock
 from tests.streaming import messages
 from tests.streaming.conftest import LIMIT, Subscriber, new_subscriber
+from tests.support import BUG_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -383,10 +384,7 @@ def test_an_owner_holding_nothing_closes_nothing_and_reraises_a_failure(
     assert not stream_owner.closed
     with pytest.raises(RuntimeError) as unheld:
         _ = stream_owner.connection
-    assert str(unheld.value) == (
-        "the stream's opening holds no connection yet; this is a bug in greenrobin-stocks: "
-        "report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-    )
+    assert str(unheld.value) == f"the stream's opening holds no connection yet; {BUG_CLAUSE}"
     stream_owner.stop()
     if subscriber.kind == "Client":
         stream_owner.close()

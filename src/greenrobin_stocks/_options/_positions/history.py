@@ -30,15 +30,12 @@ Bounds: TypeAlias = Literal["extended", "regular", "trading"]
 SPANS: Final[tuple[str, ...]] = get_args(Span)
 BOUNDS: Final[tuple[str, ...]] = get_args(Bounds)
 
-# The option historicals' rule, in the stock rule's wording. Read live, Robinhood answers
-# "extended" for every span but refuses "trading" beyond a day.
+# The option historicals' rule. Read live, Robinhood answers "extended" for every span but
+# refuses "trading" beyond a day.
 HISTORICALS_RULE: Final = HistoricalsRule(
     intervals=INTERVALS,
     spans=SPANS,
     bounds=BOUNDS,
-    refusal="{name} must be one of {listed}, not {value!r}",
-    quoted=True,
-    day_only="bounds={bounds!r} needs span='day', not span={span!r}",
     day_only_bounds=("trading",),
 )
 

@@ -8,13 +8,12 @@
 - The lettered-account set: synthetic account numbers holding letters, as some Robinhood
   accounts are numbered. Fixture files and expected requests hold these values, so they stay.
 - ``documentation_url``: the published guide's base URL, read when a test runs, not at import.
-- ``ReprRaises``: a ``str`` whose own ``__repr__`` raises, for messages that show a value.
+- ``ReprRaises``: a ``str`` whose own ``__repr__`` raises, for pinning a message that shows the
+  plain ``str`` repr of a refused value.
 - ``BUG_CLAUSE``: the clause ending a message only a bug in the library can raise, and
   ``BUG_PATTERN``, the same clause escaped for ``pytest.raises(match=...)``.
 - ``order_id_refusal`` and ``ref_id_refusal``: the exact message refusing an order id or a
   ``ref_id``.
-- ``Masked``: a ``str`` whose own ``__repr__`` hides its value, for pinning a message that shows
-  the plain ``str`` repr.
 """
 
 import importlib.metadata
@@ -98,10 +97,3 @@ def ref_id_refusal(value: object) -> str:
             f"not {value!r}"
         )
     return f"ref_id must be a str or None, not {type(value).__name__}"
-
-
-class Masked(str):
-    """A ``str`` whose ``__repr__`` returns ``<masked>`` instead of its value."""
-
-    def __repr__(self) -> str:
-        return "<masked>"

@@ -6,6 +6,7 @@ The fields come back as their values, not as a model, so what a read decided on 
 stand in for a built record.
 """
 
+from greenrobin_stocks._core import REPORT_BUG
 from greenrobin_stocks._models.base import Model, build
 from greenrobin_stocks._request import JSONValue
 
@@ -41,10 +42,7 @@ def read_keys(model: type[Model], item: JSONValue, *keys: str) -> dict[str, str 
     for key in keys:
         value = getattr(partial, key)
         if value is not None and not isinstance(value, str):
-            msg = (
-                f"{model.__name__}.{key} isn't a text field; this is a bug in greenrobin-stocks: "
-                "report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-            )
+            msg = f"{model.__name__}.{key} isn't a text field; {REPORT_BUG}"
             raise TypeError(msg)
         values[key] = value
     return values

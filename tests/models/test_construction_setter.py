@@ -10,16 +10,12 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks._models.base import Model, build, set_at_construction, text_field
 from tests.models.samples import SampleOrder
+from tests.support import BUG_PATTERN
 
 pytestmark = pytest.mark.unit
 
-# Written out rather than read from the package, so a wrong URL there fails the pins.
-BUG = re.escape(
-    "this is a bug in greenrobin-stocks: report it at "
-    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-)
-NOT_SETTABLE = f"not a declared field, raw or a private name; {BUG}$"
-NOT_MODEL = f"expected a model or a frozen dataclass instance; {BUG}$"
+NOT_SETTABLE = f"not a declared field, raw or a private name; {BUG_PATTERN}$"
+NOT_MODEL = f"expected a model or a frozen dataclass instance; {BUG_PATTERN}$"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -122,7 +118,7 @@ def test_a_name_that_is_not_a_field_of_a_frozen_dataclass_is_refused(name: str):
     pair = FrozenPair("an option", None)
 
     with pytest.raises(
-        TypeError, match=rf"^FrozenPair\.{name}: not a field of the dataclass; {BUG}$"
+        TypeError, match=rf"^FrozenPair\.{name}: not a field of the dataclass; {BUG_PATTERN}$"
     ):
         set_at_construction(pair, **{name: "x"})
 

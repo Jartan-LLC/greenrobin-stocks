@@ -6,6 +6,7 @@ from greenrobin_stocks._documents._keys import read_keys
 from greenrobin_stocks._models.base import UnreadableFieldError
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._stock_orders import StockOrder
+from tests.support import BUG_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -30,7 +31,4 @@ def test_a_key_naming_a_field_that_isnt_text_raises():
     with pytest.raises(TypeError) as raised:
         read_keys(StockOrder, {"quantity": "1"}, "quantity")
 
-    assert str(raised.value) == (
-        "StockOrder.quantity isn't a text field; this is a bug in greenrobin-stocks: report it at "
-        "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-    )
+    assert str(raised.value) == f"StockOrder.quantity isn't a text field; {BUG_CLAUSE}"

@@ -11,7 +11,7 @@ message, as ``CryptoApiOrderSentError`` says.
 from collections.abc import Callable
 from typing import Literal
 
-from greenrobin_stocks._core import GreenrobinStocksError
+from greenrobin_stocks._core import REPORT_BUG, GreenrobinStocksError
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
 from greenrobin_stocks._request import (
     ConnectionFailedError,
@@ -88,7 +88,7 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
         """Build the exception with its ``message`` and the POST's ``client_order_id``.
 
         Args:
-            message: What failed, without the client order id.
+            message: The message, used as given: the client order id isn't added to it.
             client_order_id: The client order id the POST carried.
         """
         super().__init__(message)
@@ -245,8 +245,5 @@ def sent_error(error: Exception, client_order_id: str) -> CryptoApiOrderSentErro
     for kind, subclass in _SUBCLASSES:
         if isinstance(error, kind):
             return subclass(error, client_order_id=client_order_id)
-    msg = (
-        f"no sent-error subclass for {type(error).__name__}; this is a bug in "
-        "greenrobin-stocks: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-    )
+    msg = f"no sent-error subclass for {type(error).__name__}; {REPORT_BUG}"
     raise AssertionError(msg)

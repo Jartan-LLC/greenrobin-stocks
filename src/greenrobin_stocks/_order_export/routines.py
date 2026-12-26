@@ -31,10 +31,10 @@ from greenrobin_stocks._crypto import (
 from greenrobin_stocks._inputs.path_input import check_directory, check_file_name
 from greenrobin_stocks._market_data import (
     StockInstrument,
+    check_instrument_url,
     instruments_for_ids,
     symbol_by_url,
 )
-from greenrobin_stocks._market_data._lookups import check_instrument_url
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._option_orders import (
@@ -64,6 +64,8 @@ from greenrobin_stocks._stock_orders import (
 
 # The crypto export takes no account_number, so its opening checks none.
 _NO_ACCOUNTS: Final = object()
+
+_BAD_INSTRUMENT: Final = "an order's instrument isn't an instrument URL the library reads"
 
 
 def stock_export(
@@ -244,9 +246,8 @@ def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list
     Raises:
         IncompleteResponseError: A matched instrument has no ``symbol``, or an order to read
             by URL has no ``instrument``.
-        UnexpectedResponseError: An order to read by URL has an ``instrument`` that isn't an
-            ``https`` instrument URL on a Robinhood host with no query, fragment or user name;
-            nothing more is sent.
+        UnexpectedResponseError: An order to read by URL has an ``instrument`` that
+            ``check_instrument_url`` refuses; nothing more is sent.
             Its ``body`` is the order as Robinhood sent it, it is raised from the check's
             ``ValueError``, and its message names no URL.
     """
@@ -275,19 +276,18 @@ def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list
 def _check_instrument_link(order: StockOrder, url: str) -> None:
     """Refuse ``order``'s ``instrument`` by the rule ``symbol_by_url`` applies, before its read.
 
-    The check's ``ValueError`` names an argument the caller never passed, so it becomes
-    Robinhood's bad answer, as an off-host ``download_url`` does.
+    The check's ``ValueError`` is worded for an argument the caller passes, so the error raised
+    is Robinhood's bad answer with a detail of its own, as an off-host ``download_url`` is.
 
     Raises:
-        UnexpectedResponseError: ``url`` isn't an ``https`` instrument URL on a Robinhood host
-            with no query, fragment or user name; ``body`` is the order as sent, raised from the
-            ``ValueError``.
+        UnexpectedResponseError: ``check_instrument_url`` refuses ``url``; ``body`` is the order
+            as sent, raised from the check's ``ValueError``, which names the rule broken.
     """
     try:
         check_instrument_url(url, argument="an order's instrument")
     except ValueError as error:
         raise UnexpectedResponseError(
-            method="GET", url=STOCK_ORDERS_URL, body=order.raw, detail=str(error)
+            method="GET", url=STOCK_ORDERS_URL, body=order.raw, detail=_BAD_INSTRUMENT
         ) from error
 
 
