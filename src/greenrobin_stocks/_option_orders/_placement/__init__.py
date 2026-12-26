@@ -4,10 +4,8 @@ It imports the option-order vocabulary from
 ``greenrobin_stocks._option_orders._history``, never from ``greenrobin_stocks._option_orders``,
 which imports this package.
 
-Every name below is package-private: defined in its module, re-imported here, and exported
-from no package. It binds only the names ``_spreads``, the slot's composition and the
-placement tests import from this package. The single-leg order methods on both clients are
-the mixins of ``methods``.
+Nothing here is exported from the package: it binds only the names ``_spreads``, the slot's
+composition and the placement tests import from it.
 """
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
@@ -56,18 +54,16 @@ __all__: list[str] = []
 CLIENT_DOC = """\
 The option-order rules hold for every method that places an option order, the single-leg
 ``order_buy_option_*`` and ``order_sell_option_*`` methods and the spread methods, as each of
-their docstrings says. A method's own docstring keeps what is its alone: its safety warnings,
-the day-order expiry included, and the name and outcome of each error it raises.
+their docstrings says.
 
 A single-leg method without ``_by_id`` in its name finds its option as
 ``get_option_instrument_data`` does, from ``symbol``, ``expiration_date``, ``strike`` and
 ``option_type``. ``symbol`` is the underlying's symbol, trimmed and upper-cased by the lookup.
 ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string; for a ``datetime``,
-pass its ``.date()``. ``strike`` is a ``Decimal``, a ``str`` or an integral number greater
-than zero, and ``option_type`` is ``"call"`` or ``"put"``. An order matches ``option_type``
-exactly, so ``"Call"`` is refused, while the option reads trim and lower-case it. The contract
-search finds active options only, so an option that isn't active raises
-``OptionNotFoundError``, whether the order opens or closes.
+pass its ``.date()``. ``strike`` must be greater than zero, and ``option_type`` is ``"call"`` or
+``"put"``. An order matches ``option_type`` exactly, so ``"Call"`` is refused, while the option
+reads trim and lower-case it. The contract search finds active options only, so an option that
+isn't active raises ``OptionNotFoundError``, whether the order opens or closes.
 
 The indexes SPX, NDX, VIX, RUT and XSP are taken too. A contract two of an index's chains list
 raises ``AmbiguousOptionError``; order it with the method's ``_by_id`` twin.
@@ -91,7 +87,7 @@ for it.
 ``quantity`` is a positive whole number, of contracts for a single leg and of spreads for a
 spread. ``position_effect`` is ``"open"`` or ``"close"``. A single leg's direction follows its
 side: a buy is sent as a debit and a sell as a credit. ``time_in_force`` is ``"gtc"`` (good till
-cancelled), ``"gfd"`` (good for the day, the default), ``"ioc"`` or ``"opg"``.
+cancelled), ``"gfd"`` (good for the day), ``"ioc"`` or ``"opg"``.
 ``account_number`` names the account to place the order in; ``None`` uses the default account,
 the one Robinhood marks or the only listed account.
 
@@ -102,10 +98,10 @@ the option's record has none; a closing order is never refused on tradability.
 ``TypeError`` names an argument of the wrong type, such as a ``None``, ``float`` or ``bool``
 number or a ``datetime`` expiration date; it is raised before any request. ``ValueError`` names
 a refused value, such as a fractional quantity, a price off the option's tick, ``"gtc"`` on a
-market order, or an ``account_number`` that isn't one of the listed accounts or matches two of
-them only when letter case is ignored. A value checked against a read (the price tick, an
-opening order's ``tradability``, an ``account_number``) is refused after that read, so the read
-is sent but no order is; any other value is refused before any request.
+market order, or an ``account_number`` that isn't one of the listed accounts. A value checked
+against a read (the price tick, an opening order's ``tradability``, an ``account_number``) is
+refused after that read, so the read is sent but no order is; any other value is refused before
+any request.
 
 ``OptionNotFoundError`` means no option matches the contract or has the id, and
 ``AmbiguousOptionError`` that several match the contract. ``NoTradableChainError`` means the
@@ -117,9 +113,5 @@ Without ``account_number``, ``DefaultAccountError`` means Robinhood lists no acc
 several and marks none or several as the default. Before the order's POST,
 ``UnexpectedResponseError`` is raised when one of these holds. A page of the account listing
 isn't a page of results, or links off Robinhood's hosts; or another read answered with something
-other than what was asked for. ``UnreadableFieldError`` is raised before the POST when one of
-these holds. A listed entry isn't a JSON object; or a read answered with a value a field can't
-read, such as an ``is_default`` that can't be read (without ``account_number``), an
-``account_number`` that isn't a string (given ``account_number``), or an account with no URL,
-no number, a number that isn't ASCII letters and digits, or a URL that doesn't name its
-number."""
+other than what was asked for. ``UnreadableFieldError`` is raised before the POST when a read
+answered with a value that can't be read, such as an account with no URL or no number."""

@@ -28,7 +28,7 @@ import pytest
 from greenrobin_stocks import AsyncClient
 from greenrobin_stocks._core import AsyncConnection, Connection, Routine, SyncConnection
 from greenrobin_stocks._streaming import opening, owner, streams
-from greenrobin_stocks._streaming.owner import NOT_HELD, StreamOwner
+from greenrobin_stocks._streaming.owner import StreamOwner
 from tests.conftest import HttpMock
 from tests.streaming import messages
 from tests.streaming.conftest import LIMIT, Subscriber, new_subscriber
@@ -381,8 +381,12 @@ def test_an_owner_holding_nothing_closes_nothing_and_reraises_a_failure(
 
     assert excinfo.value is failure
     assert not stream_owner.closed
-    with pytest.raises(RuntimeError, match=NOT_HELD):
+    with pytest.raises(RuntimeError) as unheld:
         _ = stream_owner.connection
+    assert str(unheld.value) == (
+        "the stream's opening holds no connection yet; this is a bug in greenrobin-stocks: "
+        "report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+    )
     stream_owner.stop()
     if subscriber.kind == "Client":
         stream_owner.close()

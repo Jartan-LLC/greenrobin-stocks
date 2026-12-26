@@ -18,6 +18,7 @@ from tests.crypto_trading_api.orders_support import (
     order,
     serve_account,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -50,7 +51,7 @@ def test_an_answer_with_no_order_id_raises_unexpected_response(
     assert (error.method, error.status) == ("GET", 200)
     assert error.url == SHOWN_URL
     assert error.body == answer
-    assert str(error).endswith(": the answer has no order id")
+    assert str(error).endswith(f": the answer has no order id; {ANSWER_CLAUSE}")
     assert methods_sent(http) == SENT
 
 

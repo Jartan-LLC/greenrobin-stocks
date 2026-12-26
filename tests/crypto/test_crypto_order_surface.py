@@ -337,12 +337,12 @@ def test_no_crypto_account_takes_nothing_and_has_its_message():
     [
         (
             DOGE_PAIR_ID,
-            "cannot place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
+            "can't place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
             f"is absent, zero or negative (pair {DOGE_PAIR_ID})",
         ),
         (
             None,
-            "cannot place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
+            "can't place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
             "is absent, zero or negative",
         ),
     ],
@@ -446,7 +446,9 @@ def test_the_guard_covers_every_order_method():
 def test_each_order_method_needs_a_logged_in_client(
     logged_out_client: Client, http: HttpMock, call: Callable[[Client], object]
 ):
-    with pytest.raises(LoginRequiredError, match=r"can only be called when logged in$"):
+    with pytest.raises(
+        LoginRequiredError, match=r"needs a logged-in client: call login\(\) first$"
+    ):
         call(logged_out_client)
 
     assert http.calls == []

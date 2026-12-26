@@ -57,6 +57,7 @@ from tests.sessions.support import (
     token_answer,
     workflow_refusal,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -427,7 +428,10 @@ def test_a_token_answer_without_a_needed_field_raises_naming_it(
 
     # ``oauth2`` is a fixed endpoint word, so the redacted URL keeps it.
     redacted = "https://api.robinhood.com/oauth2/token/"
-    assert str(excinfo.value) == f"Unexpected answer: POST {redacted}, status 200: no {field}"
+    assert (
+        str(excinfo.value)
+        == f"unexpected answer: POST {redacted}, status 200: the token answer has no {field}; {ANSWER_CLAUSE}"
+    )
     assert excinfo.value.body is None
     assert excinfo.value.__context__ is None
     assert not session_file.exists()

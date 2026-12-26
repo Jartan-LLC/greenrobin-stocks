@@ -1,7 +1,8 @@
 """Transfer arguments refused before anything is sent.
 
-Each refusal raises before the first request, logs nothing and chains nothing. The area's
-own messages are fixed texts that never hold the value given.
+Each refusal raises before the first request, logs nothing and chains nothing. A refused
+relationship's message is a fixed text that never holds the value given; a refused amount's
+shows the amount.
 """
 
 import decimal
@@ -11,16 +12,14 @@ import pytest
 
 from greenrobin_stocks import BankAccount, Client, LoginRequiredError
 from greenrobin_stocks._models.base import build
-from tests.banking.support import assert_refused_quietly, watch_logs
+from tests.banking.support import assert_refused_quietly, places_message, watch_logs, zero_message
 from tests.banking.transfers.support import (
     NOT_POSITIVE,
-    PLACES_MESSAGE,
     RELATIONSHIP_ID,
     RELATIONSHIP_MESSAGE,
     RELATIONSHIP_URL,
     TOO_PRECISE,
     TRANSFER_NAMES,
-    ZERO_MESSAGE,
     relationship,
     transfer,
 )
@@ -62,6 +61,21 @@ def test_a_relationship_that_is_not_a_linked_accounts_url_is_refused(
     assert str(raised.value) == RELATIONSHIP_MESSAGE
     assert raised.value.args == (RELATIONSHIP_MESSAGE,)
     assert_refused_quietly(raised.value, http, caplog)
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_refused_relationship_shows_no_part_of_its_userinfo_or_query(
+    client: Client, http: HttpMock, name: str
+):
+    value = f"https://synthetic-user:synthetic-secret@{RELATIONSHIP_URL[8:]}?x=1"
+
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is searched below
+        transfer(client, name, value, "100")
+
+    assert "synthetic" not in str(raised.value)
+    assert "x=1" not in str(raised.value)
+    assert RELATIONSHIP_ID not in str(raised.value)
+    assert http.calls == []
 
 
 def not_strings() -> list[object]:
@@ -135,7 +149,7 @@ def test_an_amount_not_greater_than_zero_is_refused(
     with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
         transfer(client, name, RELATIONSHIP_URL, amount)
 
-    assert raised.value.args == (ZERO_MESSAGE,)
+    assert raised.value.args == (zero_message(amount),)
     assert_refused_quietly(raised.value, http, caplog)
 
 
@@ -149,8 +163,30 @@ def test_an_amount_with_more_than_two_places_is_refused_not_rounded(
     with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
         transfer(client, name, RELATIONSHIP_URL, amount)
 
-    assert raised.value.args == (PLACES_MESSAGE,)
+    assert raised.value.args == (places_message(amount),)
     assert_refused_quietly(raised.value, http, caplog)
+
+
+@pytest.mark.parametrize(
+    ("amount", "message"),
+    [
+        pytest.param("-1E-3", "amount must be greater than zero, not -0.001", id="not-positive"),
+        pytest.param(
+            Decimal("1E-3"),
+            "amount is 0.001, but a transfer amount takes at most 2 decimal places as written; "
+            "the library doesn't round it",
+            id="places",
+        ),
+    ],
+)
+def test_a_refused_amount_reads_in_plain_form(
+    client: Client, http: HttpMock, amount: object, message: str
+):
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
+        transfer(client, TRANSFER_NAMES[0], RELATIONSHIP_URL, amount)
+
+    assert raised.value.args == (message,)
+    assert http.calls == []
 
 
 @pytest.mark.parametrize("amount", TOO_PRECISE + NOT_POSITIVE, ids=repr)
@@ -160,7 +196,7 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context(
 ):
     caller = decimal.Context(prec=3, rounding=decimal.ROUND_UP, traps=[decimal.Inexact])
     caller.traps[decimal.InvalidOperation] = False
-    expected = (PLACES_MESSAGE,) if amount in TOO_PRECISE else (ZERO_MESSAGE,)
+    expected = (places_message(amount),) if amount in TOO_PRECISE else (zero_message(amount),)
 
     with (
         decimal.localcontext(caller),

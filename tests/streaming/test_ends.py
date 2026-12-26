@@ -19,6 +19,10 @@ from tests.streaming.conftest import Subscriber
 pytestmark = pytest.mark.unit
 
 ACCESS_TOKEN = SYNTHETIC_AUTHORIZATION.removeprefix("Bearer ")
+REPORT = (
+    "Robinhood may have changed its API: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
 H = 60
 SILENT = 150
 MESSAGE_BOUND = 1024 * 1024
@@ -172,7 +176,9 @@ def test_text_the_library_cant_read_raises_ended_unreadable(subscriber: Subscrib
     error = ended(subscriber)
 
     assert error.how == "unreadable"
-    assert str(error) == ("the quote stream ended: Robinhood sent a message the library can't read")
+    assert str(error) == (
+        f"the quote stream ended: Robinhood sent a message the library can't read; {REPORT}"
+    )
     assert_closed_and_never_reopened(subscriber)
 
 
@@ -217,7 +223,7 @@ def test_a_message_over_one_mebibyte_raises_ended_oversized_not_robinhoods_end(
 
     assert (error.how, error.code, error.reason) == ("oversized", None, "")
     assert str(error) == (
-        "the quote stream ended: Robinhood sent a message larger than the library reads"
+        f"the quote stream ended: Robinhood sent a message larger than the library reads; {REPORT}"
     )
     assert subscriber.stream.client_close == (1009, "Message too big")
     assert len(subscriber.stream.openings) == 1

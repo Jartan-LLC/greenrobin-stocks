@@ -1,17 +1,10 @@
 """A spread's argument checks: the leg keys, each leg's checks and the checked spread.
 
-Every function here is pure and raises before any request, so a refusal sends nothing.
-:func:`spread_order` checks one spread call's arguments in ``order_option_spread``'s
-signature order and returns a :class:`SpreadSpec`; every later stage reads the spec, never the
-raw arguments. Building a spec directly runs no check.
-
-A leg names its option either by ``option_id`` or by its contract (``expiration_date``,
-``strike``, ``option_type``), never both, and always gives ``effect``, ``action`` and
-``ratio_quantity``. Every refusal of a leg names it by its position, ``spread[i]``. A leg's
-contract is checked when the leg is (:func:`check_leg`), with the caller date rule for its
-``expiration_date``; its ``option_id`` is held as given until :func:`spread_order`'s last check,
-which checks every leg's id, in leg order, after ``time_in_force``. Nothing later checks either
-again.
+Every function here is pure and raises before any request, so a refusal sends nothing. Every
+later stage reads the :class:`SpreadSpec` that :func:`spread_order` returns, never the raw
+arguments, and checks none of them again. Every refusal of a leg names it by its position,
+``spread[i]``. A leg's contract is checked with the leg (:func:`check_leg`); its ``option_id`` is
+held as given until :func:`spread_order`'s last check.
 
 >>> leg = {"option_id": "58ed3651-0ef6-5622-97ba-9152a88f9150", "effect": "open",
 ...        "action": "buy", "ratio_quantity": 1}
@@ -83,8 +76,6 @@ _Target = TypeVar("_Target", LegTarget, UncheckedLegTarget)
 @dataclass(frozen=True, slots=True)
 class SpreadLeg(Generic[_Target]):
     """One checked leg of a spread, an id leg's ``option_id`` aside.
-
-    An id leg's ``option_id`` stays unchecked until :func:`spread_order` checks it last.
 
     Attributes:
         index: The leg's position in the caller's ``spread``.
@@ -261,7 +252,9 @@ def _check_keys(label: str, leg: Mapping[object, object]) -> None:
             msg = f"{label} has the key {key!r}, renamed {RENAMED_LEG_KEYS[cast('str', key)]!r} in 4.0.0"
             raise ValueError(msg)
         if key not in LEG_KEYS:
-            msg = f"{label} has an unknown key {key!r}; a leg takes {', '.join(LEG_KEYS)}"
+            msg = (
+                f"{label} has an unknown key {key!r}; a leg takes {', '.join(map(repr, LEG_KEYS))}"
+            )
             raise ValueError(msg)
 
 

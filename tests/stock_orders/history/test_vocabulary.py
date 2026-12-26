@@ -5,6 +5,8 @@ what another sub-package imports. Each routine runs through the harness's ``run_
 on the ``AsyncClient`` run the awaiting driver runs it.
 """
 
+import re
+
 import pytest
 
 from greenrobin_stocks import (
@@ -39,6 +41,7 @@ from tests.stock_orders.history.fixtures import (
     register_list,
     requests,
 )
+from tests.support import ANSWER_CLAUSE, order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -163,11 +166,11 @@ def test_an_accepted_order_id_is_returned_as_the_same_object(order_id: str):
 
 
 @pytest.mark.parametrize("order_id", [*REFUSED_VALUES, ".", ".."])
-def test_an_order_id_that_could_change_the_path_raises_without_the_value(order_id: str):
+def test_an_order_id_that_could_change_the_path_raises_showing_the_value(order_id: str):
     with pytest.raises(ValueError, match=r"^order_id ") as raised:
         check_order_id(order_id)
 
-    assert str(raised.value) == "order_id must be one or more ASCII letters, digits or '-'"
+    assert str(raised.value) == order_id_refusal(order_id)
 
 
 @pytest.mark.parametrize(
@@ -198,5 +201,8 @@ def test_a_placement_answer_builds_with_its_cancel_url():
 
 @pytest.mark.parametrize("payload", [[], "an order"], ids=["list", "str"])
 def test_a_payload_that_isnt_an_object_raises_naming_the_model(payload: object):
-    with pytest.raises(UnreadableFieldError, match=r"^StockOrder: expected a JSON object$"):
+    with pytest.raises(
+        UnreadableFieldError,
+        match=rf"^StockOrder: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         build_stock_order(payload)

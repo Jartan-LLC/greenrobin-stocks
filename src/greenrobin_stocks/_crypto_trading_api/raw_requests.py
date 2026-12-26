@@ -82,7 +82,7 @@ def _post(state: ClientState, path: str, json: object) -> Routine[JSONValue | No
     # dict and list, they encode, and the encoder raises TypeError for any other value.
     body = cast("JSONValue", _plain_containers(json))
     answer = yield from signed_post_noting_outcome(
-        state, path, json=body, outcome=_RAW_POST_OUTCOME
+        state, path, json=body, outcome=_RAW_POST_OUTCOME, plain_text_ok=True
     )
     return answer.value
 

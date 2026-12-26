@@ -50,6 +50,7 @@ from tests.banking.transfers.support import (
     transfer_reply,
 )
 from tests.conftest import HttpMock
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -301,7 +302,7 @@ def test_a_default_whose_entry_cannot_be_used_raises_and_nothing_is_posted(  # n
     with pytest.raises(UnreadableFieldError) as raised:
         transfer(client, name, RELATIONSHIP_URL, "100")
 
-    assert raised.value.args == (message,)
+    assert raised.value.args == (f"{message}; {ANSWER_CLAUSE}",)
     assert_raised_after_the_listing(raised.value, http, caplog)
 
 
@@ -320,7 +321,7 @@ def test_another_entrys_unreadable_marker_raises_with_or_without_a_number(
     with pytest.raises(UnreadableFieldError) as given:
         transfer_with_account(client, name, RELATIONSHIP_URL, "100", INDIVIDUAL_NUMBER)
 
-    message = ("Account.is_default: expected true or false",)
+    message = (f"Account.is_default: expected true or false; {ANSWER_CLAUSE}",)
     assert (without.value.args, given.value.args) == (message, message)
     assert requests_sent(http) == [LISTING_GET, LISTING_GET]
 

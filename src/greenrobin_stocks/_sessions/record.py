@@ -1,11 +1,9 @@
 """One session's record, and the rules a record built from JSON follows.
 
 The rules hold for the login's answer, the refresh's answer and the session file alike:
-``text`` for its strings (the verification reads its answers with it too), ``lifetime`` for
-its ``expires_in``, and ``SessionRecord.authorization`` for the ``Authorization`` header it
-gives. ``TokenAnswer`` reads a login's or a refresh's answer by them, once for both; each
-caller applies its own requirement. This module imports no other module of the sessions
-package, so each of them can.
+``text`` for strings and ``lifetime`` for ``expires_in``. ``TokenAnswer`` reads a login's or a
+refresh's answer by them; each caller applies its own requirement. This module imports no other
+module of the sessions package, so each of them can import it.
 """
 
 from dataclasses import dataclass, field
@@ -99,7 +97,7 @@ def lifetime(value: object) -> int | None:
 
 @dataclass(frozen=True, slots=True)
 class TokenAnswer:
-    """The fields of a token answer, a login's or a refresh's, read by the rules above.
+    """The fields of a token answer, a login's or a refresh's, read by ``text`` and ``lifetime``.
 
     Attributes:
         token_type: The answer's token type.

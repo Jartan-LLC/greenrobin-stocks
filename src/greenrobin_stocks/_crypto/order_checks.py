@@ -143,8 +143,8 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     name = parsed_symbol(symbol)
     if name.quote_code not in {None, ORDER_QUOTE_CODE}:
         msg = (
-            f"symbol must be an asset code or a pair quoted in {ORDER_QUOTE_CODE}: crypto orders "
-            "are sized in US dollars"
+            f"symbol must be an asset code or a pair quoted in {ORDER_QUOTE_CODE}, not {symbol!r}: "
+            "crypto orders are sized in US dollars"
         )
         raise ValueError(msg)
     code = name.text
@@ -154,7 +154,7 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     if time_in_force.strip().lower() != TIME_IN_FORCE:
         msg = (
             f"time_in_force must be {TIME_IN_FORCE!r}, the only time in force crypto orders "
-            f"accept; got {time_in_force!r}"
+            f"accept, not {time_in_force!r}"
         )
         raise ValueError(msg)
     if checked_limit is None:
@@ -179,7 +179,7 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
 
 def _check_positive(name: str, value: Decimal) -> None:
     if value <= 0:
-        msg = f"{name} must be greater than zero; got {plain_decimal(value)}"
+        msg = f"{name} must be greater than zero, not {plain_decimal(value)}"
         raise ValueError(msg)
 
 
@@ -255,8 +255,8 @@ def check_on_increment(value: Decimal, step: Decimal, *, name: str, label: str) 
     """
     if not is_multiple(value, step):
         msg = (
-            f"{name} {plain_decimal(value)} is not a whole multiple of the pair's {label} "
-            f"{plain_decimal(shortest(step))}; it is not rounded"
+            f"{name} is {plain_decimal(value)}, not a multiple of the pair's {label} "
+            f"{plain_decimal(shortest(step))}"
         )
         raise ValueError(msg)
 

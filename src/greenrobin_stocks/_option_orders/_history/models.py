@@ -52,10 +52,10 @@ class OptionOrderLeg(Model):
         option_type: ``"call"`` or ``"put"``.
         expiration_date: The contract's expiration date.
         strike_price: The contract's strike price.
-        ratio_quantity: The leg's contracts per unit of the order, a whole number.
+        ratio_quantity: The leg's contracts per unit of the order.
         executions: The leg's fills, in Robinhood's order.
-        long_strategy_code: Robinhood's ``long_strategy_code`` value, as text.
-        short_strategy_code: Robinhood's ``short_strategy_code`` value, as text.
+        long_strategy_code: Robinhood's ``long_strategy_code`` value.
+        short_strategy_code: Robinhood's ``short_strategy_code`` value.
     """
 
     id: str | None = id_field()
@@ -110,27 +110,23 @@ class OptionOrder(Model):
         created_at: When it was placed.
         updated_at: When it last changed.
         legs: Its legs, in Robinhood's order.
-        account_number_rhs: Robinhood's ``account_number_rhs`` value, as text.
-        average_net_premium_paid: Robinhood's ``average_net_premium_paid`` value, an exact
-            ``Decimal``.
-        client_ask_at_submission: Robinhood's ``client_ask_at_submission`` value, an exact
-            ``Decimal``.
-        client_bid_at_submission: Robinhood's ``client_bid_at_submission`` value, an exact
-            ``Decimal``.
-        contract_fees: Robinhood's ``contract_fees`` value, an exact ``Decimal``.
-        derived_state: Robinhood's ``derived_state`` value, as text.
-        estimated_total_net_amount: Robinhood's ``estimated_total_net_amount`` value, an exact
-            ``Decimal``.
+        account_number_rhs: Robinhood's ``account_number_rhs`` value.
+        average_net_premium_paid: Robinhood's ``average_net_premium_paid`` value.
+        client_ask_at_submission: Robinhood's ``client_ask_at_submission`` value.
+        client_bid_at_submission: Robinhood's ``client_bid_at_submission`` value.
+        contract_fees: Robinhood's ``contract_fees`` value.
+        derived_state: Robinhood's ``derived_state`` value.
+        estimated_total_net_amount: Robinhood's ``estimated_total_net_amount`` value.
         estimated_total_net_amount_direction: Robinhood's ``estimated_total_net_amount_direction``
-            value, as text.
-        form_source: Robinhood's ``form_source`` value, as text.
-        gold_savings: Robinhood's ``gold_savings`` value, an exact ``Decimal``.
-        is_replaceable: Robinhood's ``is_replaceable`` value, a boolean.
-        market_hours: Robinhood's ``market_hours`` value, as text.
-        placed_agent: Robinhood's ``placed_agent`` value, as text.
-        pro_trader_fees: Robinhood's ``pro_trader_fees`` value, an exact ``Decimal``.
-        strategy: Robinhood's ``strategy`` value, as text.
-        trade_value_multiplier: Robinhood's ``trade_value_multiplier`` value, an exact ``Decimal``.
+            value.
+        form_source: Robinhood's ``form_source`` value.
+        gold_savings: Robinhood's ``gold_savings`` value.
+        is_replaceable: Robinhood's ``is_replaceable`` value.
+        market_hours: Robinhood's ``market_hours`` value.
+        placed_agent: Robinhood's ``placed_agent`` value.
+        pro_trader_fees: Robinhood's ``pro_trader_fees`` value.
+        strategy: Robinhood's ``strategy`` value.
+        trade_value_multiplier: Robinhood's ``trade_value_multiplier`` value.
     """
 
     id: str | None = id_field()

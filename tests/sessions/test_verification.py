@@ -27,7 +27,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._core import ClientState, Routine, run_async
-from greenrobin_stocks._sessions import verification, wire
+from greenrobin_stocks._sessions import login, verification, wire
 from greenrobin_stocks._sessions.errors import VerificationTimeoutError
 from greenrobin_stocks._sessions.verification import run_verification
 from tests.conftest import HttpMock, sent
@@ -52,11 +52,23 @@ from tests.sessions.support import (
     machine_answer,
     prompt_status,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
 LOGGER = "greenrobin_stocks._sessions.verification"
 SESSIONS = Path(verification.__file__).parent
+# What each step's timeout message says ran out.
+STEP_WORDS = {
+    "challenge read": "no verification challenge came to answer",
+    "app approval": (
+        "the login wasn't approved in the Robinhood app in time, and no SMS code was offered "
+        "in its place"
+    ),
+    "verification code": "no verification code was accepted in time",
+    "workflow completion": "Robinhood didn't mark the verification approved in time",
+    "re-login": "Robinhood was still processing the verification at the last login try",
+}
 
 
 def verify(client: Client) -> None:
@@ -211,7 +223,10 @@ def test_a_fallback_without_an_sms_challenge_raises_naming_the_approval_step(
         verify(logged_out_client)
 
     assert excinfo.value.step == "app approval"
-    assert "app approval" in str(excinfo.value)
+    assert str(excinfo.value) == (
+        f"the login's verification timed out: {STEP_WORDS['app approval']}; log in again to "
+        "start a new one"
+    )
     assert last_call(http) == ("POST", INQUIRIES_URL)
 
 
@@ -319,11 +334,37 @@ def test_a_wait_running_out_raises_naming_its_step_unchained_and_sends_nothing_m
     error = excinfo.value
     assert isinstance(error, GreenrobinStocksError)
     assert error.step == step
-    assert str(error) == f"The login's verification was not completed in time: {step} step"
+    assert str(error) == (
+        f"the login's verification timed out: {STEP_WORDS[step]}; log in again to start a new one"
+    )
     assert error.__cause__ is None
     assert error.__context__ is None
     assert last_call(http) == last
     assert len(calls_to(http, *last)) == count
+
+
+def test_each_step_the_login_raises_with_is_said_in_words() -> None:
+    steps = {
+        verification.CHALLENGE_STEP,
+        verification.APPROVAL_STEP,
+        verification.CODE_STEP,
+        verification.COMPLETION_STEP,
+        login.RELOGIN_STEP,
+    }
+
+    assert steps == set(STEP_WORDS)
+    for step in steps:
+        assert str(VerificationTimeoutError(step)) == (
+            f"the login's verification timed out: {STEP_WORDS[step]}; log in again to start a "
+            "new one"
+        )
+
+
+def test_a_step_without_words_is_named() -> None:
+    assert str(VerificationTimeoutError("synthetic")) == (
+        "the login's verification timed out: the synthetic step ran out of time; log in again "
+        "to start a new one"
+    )
 
 
 def test_the_challenge_read_and_completion_waits_last_60_s_and_120_s(
@@ -647,7 +688,10 @@ def test_a_workflow_start_without_an_id_raises_naming_the_field(
         verify(logged_out_client)
 
     error = excinfo.value
-    assert str(error) == f"Unexpected answer: POST {MACHINE_URL}, status 201: no machine id"
+    assert str(error) == (
+        f"unexpected answer: POST {MACHINE_URL}, status 201: the answer has no machine id; "
+        f"{ANSWER_CLAUSE}"
+    )
     assert error.body is None
     assert error.__context__ is None
     assert len(http.calls) == 1

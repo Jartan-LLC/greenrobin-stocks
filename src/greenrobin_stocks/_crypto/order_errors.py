@@ -108,7 +108,7 @@ class UnusableCryptoDataError(GreenrobinStocksError):
         self.crypto_id = crypto_id
         self.field = field
         self.reason = reason
-        message = f"cannot place a crypto order for {symbol!r}: {field} {reason}"
+        message = f"can't place a crypto order for {symbol!r}: {field} {reason}"
         if crypto_id is not None:
             message += f" (pair {crypto_id})"
         super().__init__(message)

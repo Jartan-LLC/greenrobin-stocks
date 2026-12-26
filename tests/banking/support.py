@@ -1,7 +1,8 @@
-"""Helpers the banking sub-packages' tests share: docstring text and log capture."""
+"""Helpers the banking sub-packages' tests share: docstring text, logs and amount messages."""
 
 import inspect
 import logging
+from decimal import Decimal
 
 import pytest
 
@@ -36,3 +37,16 @@ def assert_refused_quietly(
     assert error.__cause__ is None
     if own:
         assert error.__context__ is None
+
+
+def zero_message(amount: object) -> str:
+    """The ``ValueError`` an amount not above zero raises, showing it in plain form."""
+    return f"amount must be greater than zero, not {format(Decimal(str(amount)), 'f')}"
+
+
+def places_message(amount: object) -> str:
+    """The ``ValueError`` an amount with more than two places raises, showing it in plain form."""
+    return (
+        f"amount is {format(Decimal(str(amount)), 'f')}, but a transfer amount takes at most 2 "
+        "decimal places as written; the library doesn't round it"
+    )

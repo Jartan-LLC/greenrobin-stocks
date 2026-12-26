@@ -149,7 +149,7 @@ def test_an_official_placement_with_an_unusable_increment_raises_the_one_data_er
         ABSENT_OR_NOT_POSITIVE,
     )
     assert error.args == (
-        f"cannot place a crypto order for {GIVEN!r}: {field} is absent, zero or negative",
+        f"can't place a crypto order for {GIVEN!r}: {field} is absent, zero or negative",
     )
     assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
 
