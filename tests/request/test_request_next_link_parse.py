@@ -20,6 +20,7 @@ from greenrobin_stocks._request.signing import SignedMode
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.request.support import API, OTHER_HOST, assert_unchained, run_built
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -125,7 +126,8 @@ def test_a_refused_link_is_parsed_once_and_named_by_its_origin(  # noqa: PLR0913
     exc = refused(harness_run.kind, first, signed=signed)
 
     assert (
-        str(exc) == f"Unexpected answer: GET {first}, status 200: next link to {OTHER_HOST} refused"
+        str(exc)
+        == f"unexpected answer: GET {first}, status 200: the next link, to {OTHER_HOST}, isn't one the read follows; {ANSWER_CLAUSE}"
     )
     assert parses.parsed == [link]
     assert link not in parses.built
@@ -147,7 +149,10 @@ def test_an_unparsable_link_is_parsed_once_and_refused_without_an_origin(  # noq
 
     exc = refused(harness_run.kind, first, signed=signed)
 
-    assert str(exc) == f"Unexpected answer: GET {first}, status 200: next link refused"
+    assert (
+        str(exc)
+        == f"unexpected answer: GET {first}, status 200: the next link isn't one the read follows; {ANSWER_CLAUSE}"
+    )
     assert parses.parsed == [link]
     assert link not in parses.built
     assert len(http.calls) == 1
@@ -171,7 +176,10 @@ def test_a_link_repeating_a_page_is_parsed_once_and_refused(  # noqa: PLR0913, P
 
     exc = refused(harness_run.kind, first, signed=signed)
 
-    assert str(exc) == f"Unexpected answer: GET {first}, status 200: next link repeats a page"
+    assert (
+        str(exc)
+        == f"unexpected answer: GET {first}, status 200: the next link leads back to a page already read; {ANSWER_CLAUSE}"
+    )
     assert parses.parsed == [second, again]
     assert not {second, again} & set(parses.built)
     assert len(http.calls) == 2

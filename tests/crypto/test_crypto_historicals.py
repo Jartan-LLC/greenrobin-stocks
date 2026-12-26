@@ -34,6 +34,7 @@ from tests.crypto.support import (
     sent_requests,
     watch_logs,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -251,8 +252,8 @@ def test_an_answer_without_data_points_raises(client: Client, http: HttpMock, da
 
     error = raised.value
     assert str(error) == (
-        "Unexpected answer: GET https://api.robinhood.com/marketdata/forex/historicals/{id}/"
-        ": no data_points list"
+        "unexpected answer: GET https://api.robinhood.com/marketdata/forex/historicals/{id}/"
+        f": no data_points list; {ANSWER_CLAUSE}"
     )
     assert error.body == answer
     assert error.status is None
@@ -263,7 +264,9 @@ def test_an_answer_missing_data_points_raises(client: Client, http: HttpMock):
     del answer["data_points"]
     register(http, answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r"no data_points list$"):
+    with pytest.raises(
+        UnexpectedResponseError, match=rf"no data_points list; {re.escape(ANSWER_CLAUSE)}$"
+    ):
         client.get_crypto_historicals("BTC")
 
 
@@ -276,8 +279,8 @@ def test_data_points_that_are_not_a_list_raise_naming_the_field(
     with pytest.raises(UnreadableFieldError) as raised:
         client.get_crypto_historicals("BTC")
 
-    assert (
-        str(raised.value) == "CryptoHistoricalSeries.data_points: expected a list of JSON objects"
+    assert str(raised.value) == (
+        f"CryptoHistoricalSeries.data_points: expected a list of JSON objects; {ANSWER_CLAUSE}"
     )
 
 
@@ -289,7 +292,8 @@ def test_an_unreadable_bar_field_raises_naming_its_path(client: Client, http: Ht
         client.get_crypto_historicals("BTC")
 
     assert str(raised.value) == (
-        "CryptoHistoricalSeries.data_points[1].close_price: expected a decimal number"
+        "CryptoHistoricalSeries.data_points[1].close_price: expected a decimal number; "
+        f"{ANSWER_CLAUSE}"
     )
 
 

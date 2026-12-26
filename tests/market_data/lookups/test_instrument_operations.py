@@ -4,6 +4,7 @@ Each operation runs through the harness's ``run_routine``, so on the ``AsyncClie
 the awaiting driver runs it.
 """
 
+import re
 from typing import Any
 
 import pytest
@@ -36,6 +37,7 @@ from tests.market_data.lookups.fixtures import (
     msft,
     page,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -74,7 +76,9 @@ def test_two_instruments_for_one_symbol_raise(client: Client, http: HttpMock):
     answer = page(aapl(), msft())
     http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r": more than one instrument$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=rf": more than one instrument; {re.escape(ANSWER_CLAUSE)}$"
+    ) as raised:
         run_routine(client, instrument_for_symbol(client._state, "AAPL"))
 
     assert (raised.value.url, raised.value.status, raised.value.body) == (INSTRUMENTS, None, answer)
@@ -238,7 +242,8 @@ def test_records_not_one_to_one_with_the_ids_raise(client: Client, http: HttpMoc
     http.get(INSTRUMENTS, query={"ids": f"{AAPL_ID},{MSFT_ID}"}, json=page(aapl()))
 
     with pytest.raises(
-        UnexpectedResponseError, match=r": results don't match the values sent one to one$"
+        UnexpectedResponseError,
+        match=rf": results don't match the values sent one to one; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         run_routine(client, instruments_for_ids(client._state, [AAPL_ID, MSFT_ID]))
 
@@ -252,7 +257,10 @@ def test_records_not_one_to_one_with_the_ids_raise(client: Client, http: HttpMoc
 def test_a_record_for_an_id_not_asked_raises_naming_the_id_field(client: Client, http: HttpMock):
     http.get(INSTRUMENTS, query={"ids": AAPL_ID}, json=page(msft()))
 
-    with pytest.raises(UnexpectedResponseError, match=r": a result's id matches no value sent$"):
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": a result's id matches no value sent; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         run_routine(client, instruments_for_ids(client._state, [AAPL_ID]))
 
 

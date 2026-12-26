@@ -18,6 +18,7 @@ from greenrobin_stocks._models.base import (
     text_field,
 )
 from greenrobin_stocks._models.model import read_field
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -131,7 +132,7 @@ def test_a_malformed_step_raises_build_s_message(
     with pytest.raises(UnreadableFieldError) as read:
         read_field(Outer, payload, *names)
 
-    assert str(read.value) == str(built.value) == message
+    assert str(read.value) == str(built.value) == f"{message}; {ANSWER_CLAUSE}"
     assert read.value.__cause__ is None
     assert read.value.__context__ is None
 

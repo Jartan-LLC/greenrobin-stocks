@@ -24,7 +24,7 @@ from greenrobin_stocks._sessions.state import SessionState, Trigger
 
 TRIGGER: Final = Trigger.REFRESH_TOKEN
 _LOGGED_OUT_MESSAGE: Final[str] = (
-    "refresh_token can only be called when logged in, and the client was logged out during the call"
+    "a logout ended this client's login during refresh_token: call login() first"
 )
 
 

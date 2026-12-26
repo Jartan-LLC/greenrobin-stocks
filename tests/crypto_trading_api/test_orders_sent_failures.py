@@ -63,6 +63,7 @@ from tests.crypto_trading_api.support import (
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.leak_check import leak_check
 from tests.request.support import RecordingHook
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -429,8 +430,8 @@ def test_a_refusal_keeps_the_kinds_message_and_attributes(
 
     error = raised.value
     assert str(error) == (
-        "Retry later: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/, "
-        "status 429: retry after 2 s"
+        "retry later: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/, "
+        "status 429, saying 'synthetic': retry after 2 s"
     )
     assert (error.method, error.url, error.retry_after) == (
         "POST",
@@ -439,7 +440,7 @@ def test_a_refusal_keeps_the_kinds_message_and_attributes(
     )
 
 
-def test_a_timeout_names_the_httpx2_class_and_not_the_id(
+def test_a_timeout_says_what_ran_out_and_not_the_id(
     client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ):
     fix_client_order_id(monkeypatch)
@@ -450,7 +451,8 @@ def test_a_timeout_names_the_httpx2_class_and_not_the_id(
         place(keyed(client))
 
     assert str(raised.value) == (
-        "Timed out: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/: ReadTimeout"
+        "timed out: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/: "
+        "no answer came within the timeout"
     )
 
 
@@ -465,9 +467,9 @@ def test_an_unreadable_answer_names_the_model_and_field_without_the_value(
         place(keyed(client))
 
     assert str(raised.value) == (
-        "Unexpected answer: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/, "
+        "unexpected answer: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/, "
         "status 201: the reply can't be read as an order (CryptoApiOrder.average_price: "
-        "expected a decimal number); the order may have been placed"
+        f"expected a decimal number); {ANSWER_CLAUSE}; the order may have been placed"
     )
     assert "synthetic" not in str(raised.value)
 
@@ -499,9 +501,9 @@ def test_a_success_answer_with_no_order_id_says_the_order_may_have_been_placed(
         place(keyed(client))
 
     assert str(raised.value) == (
-        "Unexpected answer: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/, "
-        "status 201: the reply can't be read as an order (it has no id); the order may have "
-        "been placed"
+        "unexpected answer: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/, "
+        f"status 201: the reply can't be read as an order (it has no id); {ANSWER_CLAUSE}; "
+        "the order may have been placed"
     )
     assert posts_sent(http) == 1
 

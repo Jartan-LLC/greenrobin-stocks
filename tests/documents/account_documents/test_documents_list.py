@@ -2,6 +2,7 @@
 
 import datetime
 import logging
+import re
 from typing import Any
 
 import httpx2
@@ -36,7 +37,7 @@ from tests.documents.account_documents.support import (
     sent,
 )
 from tests.request.leak_check import leak_check
-from tests.support import LETTERED_QR9, REMOVED
+from tests.support import ANSWER_CLAUSE, LETTERED_QR9, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -404,8 +405,8 @@ def test_an_account_that_isnt_an_account_url_raises(
     with pytest.raises(
         UnexpectedResponseError,
         match=(
-            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's account isn't an account "
-            r"URL$"
+            rf"^unexpected answer: GET {DOCUMENTS_URL}: a document's account isn't an account "
+            rf"URL; {re.escape(ANSWER_CLAUSE)}$"
         ),
     ) as raised:
         client.get_documents(**options)
@@ -442,8 +443,14 @@ def test_the_accounts_unreadable_document_raises(client: Client, http: HttpMock)
 @pytest.mark.parametrize(
     ("account", "message"),
     [
-        pytest.param(5, r"^Document\.account: expected a string$", id="account"),
-        pytest.param(None, r"^Document: expected a JSON object$", id="not-an-object"),
+        pytest.param(
+            5, rf"^Document\.account: expected a string; {re.escape(ANSWER_CLAUSE)}$", id="account"
+        ),
+        pytest.param(
+            None,
+            rf"^Document: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+            id="not-an-object",
+        ),
     ],
 )
 @pytest.mark.parametrize(

@@ -6,8 +6,7 @@ request path raises, and the ``UnexpectedResponseError`` a 2xx answer that isn't
 order raises, is raised as its subclass here: catchable as that kind, as on any request, and
 as ``CryptoApiOrderSentError``, with the kind's message and attributes kept and the id added
 as ``client_order_id``. The message leaves the id out, keeping to what ``docs/logging.md``
-says a request exception's message names: the kind of failure, the method, the redacted URL
-and the status.
+says a request exception's message names.
 """
 
 from collections.abc import Callable

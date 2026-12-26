@@ -18,7 +18,7 @@ from tests.accounts.selection.support import (
     page,
 )
 from tests.conftest import HttpMock
-from tests.support import encoded_last
+from tests.support import ANSWER_CLAUSE, encoded_last
 
 pytestmark = pytest.mark.unit
 
@@ -53,4 +53,4 @@ def test_a_document_whose_account_segment_is_percent_encoded_raises(
     # THEN the read refuses the document as naming no account, with the document as its body
     error = raised.value
     assert (error.method, error.url, error.body) == ("GET", DOCUMENTS_URL, document)
-    assert str(error).endswith("a document's account isn't an account URL")
+    assert str(error).endswith(f"a document's account isn't an account URL; {ANSWER_CLAUSE}")

@@ -9,6 +9,7 @@ from greenrobin_stocks import StockOrder, StockOrderExecution, UnreadableFieldEr
 from greenrobin_stocks._models.base import build
 from tests.declared_keys import assert_in_raw_only, assert_kept_in_raw, assert_last_declared_fields
 from tests.stock_orders.history.fixtures import first_order
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -115,7 +116,9 @@ def test_a_version_that_isnt_a_whole_number_raises_naming_the_field():
     with pytest.raises(UnreadableFieldError) as raised:
         build(StockOrder, payload)
 
-    assert str(raised.value) == "StockOrder.order_form_version: expected a whole number"
+    assert str(raised.value) == (
+        f"StockOrder.order_form_version: expected a whole number; {ANSWER_CLAUSE}"
+    )
 
 
 def test_an_orders_and_executions_null_or_empty_keys_stay_in_raw():

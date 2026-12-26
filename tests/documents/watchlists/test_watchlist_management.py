@@ -8,6 +8,7 @@ not sent, not by a missing registration.
 import ast
 import inspect
 import logging
+import re
 import typing
 from pathlib import Path
 from typing import Any
@@ -39,7 +40,7 @@ from greenrobin_stocks._documents._watchlists.models import WatchlistOwner
 from tests.conftest import API, HttpMock, sent
 from tests.docstring_raises import entries, raised
 from tests.documents.watchlists.support import LIST_2, LISTS_URL, load, register_lists, watchlist
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -160,13 +161,13 @@ def test_create_sends_the_name_as_given(client: Client, http: HttpMock):
         pytest.param(
             {"json": [1]},
             UnreadableFieldError,
-            r"^WatchlistOwner: expected a JSON object$",
+            rf"^WatchlistOwner: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
             id="list",
         ),
         pytest.param(
             {"json": {**load("load_user_profile"), "id": "not-a-uuid"}},
             UnreadableFieldError,
-            r"^WatchlistOwner\.id: expected a hyphenated UUID$",
+            rf"^WatchlistOwner\.id: expected a hyphenated UUID; {re.escape(ANSWER_CLAUSE)}$",
             id="not-a-uuid",
         ),
         pytest.param({"status": 500, "body": "synthetic"}, RequestRefusedError, None, id="500"),
@@ -525,7 +526,7 @@ def test_a_create_reply_that_is_not_a_list_raises_after_the_post(
     assert error.method == "POST"
     assert error.status == reply["status"]
     assert error.body == body
-    assert str(error).endswith(f"; {CREATED}")
+    assert str(error).endswith(f"; {ANSWER_CLAUSE}; {CREATED}")
     assert writes(http) == [WRITES["create_watchlist"]]
 
 
@@ -578,7 +579,10 @@ def test_a_write_reply_that_is_not_an_object_raises_after_the_write(
     http.add(write_method, url, json=[1])
     every_write(http)
 
-    with pytest.raises(UnreadableFieldError, match=r"^Watchlist: expected a JSON object$"):
+    with pytest.raises(
+        UnreadableFieldError,
+        match=rf"^Watchlist: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         call(client, method, *GOOD_ARGS[method])
 
     assert writes(http) == [WRITES[method]]

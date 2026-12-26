@@ -184,7 +184,7 @@ def test_the_sync_guard_raises_on_the_base_and_sends_nothing(http: HttpMock):
         GuardedClient().guarded(URL)
 
     assert type(raised.value) is LoginRequiredError
-    assert str(raised.value) == "guarded can only be called when logged in"
+    assert str(raised.value) == "guarded needs a logged-in client: call login() first"
     assert http.calls == []
 
 
@@ -195,7 +195,7 @@ def test_the_async_guard_raises_on_the_base_and_sends_nothing(http: HttpMock):
         asyncio.run(AsyncGuardedClient().guarded(URL))
 
     assert type(raised.value) is LoginRequiredError
-    assert str(raised.value) == "guarded can only be called when logged in"
+    assert str(raised.value) == "guarded needs a logged-in client: call login() first"
     assert http.calls == []
 
 
