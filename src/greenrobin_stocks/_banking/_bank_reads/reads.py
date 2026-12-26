@@ -5,7 +5,7 @@ call sends nothing on either client. A caller's bank id enters a URL only after
 ``check_bank_id``; a ``direction`` never enters one, it only picks one of two constants.
 """
 
-from typing import Final
+from typing import Final, cast
 
 from greenrobin_stocks._banking._bank_reads.models import UnifiedTransfer
 from greenrobin_stocks._banking._bank_records import (
@@ -23,7 +23,6 @@ from greenrobin_stocks._request import request
 
 RECEIVED_TRANSFERS_URL: Final[str] = "https://api.robinhood.com/ach/received/transfers/"
 UNIFIED_TRANSFERS_URL: Final[str] = "https://bonfire.robinhood.com/paymenthub/unified_transfers/"
-DIRECTION_MESSAGE: Final[str] = 'direction must be None or "received"'
 
 
 def transfers_url(direction: object) -> str:
@@ -39,13 +38,16 @@ def transfers_url(direction: object) -> str:
     Raises:
         TypeError: ``direction`` is neither ``None`` nor a ``str``; the message names its
             type, never the value.
-        ValueError: ``direction`` is a ``str`` other than ``"received"``; the message never
-            holds the value.
+        ValueError: ``direction`` is a ``str`` other than ``"received"``; the message shows
+            the value.
     """
     if direction is None:
         return TRANSFERS_URL
     if match_choice(direction, "direction", ("received",)) is None:
-        raise ValueError(DIRECTION_MESSAGE)
+        # str's own __repr__, so a str subclass can't change the message or raise.
+        shown = str.__repr__(cast("str", direction))
+        msg = f"direction must be None or 'received', not {shown}"
+        raise ValueError(msg)
     return RECEIVED_TRANSFERS_URL
 
 

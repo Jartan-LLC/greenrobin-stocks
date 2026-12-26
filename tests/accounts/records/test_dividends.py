@@ -77,18 +77,14 @@ REFUSED = [
     pytest.param(lambda: [FIRST, ""], ValueError, "account_number[1] must be ", id="empty-entry"),
 ]
 NOT_ASKED = (
-    "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend is of an account "
-    "not asked for, or names none"
+    "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend names no account, or "
+    "an account not asked for"
 )
 NO_ACCOUNT_URL = (
     "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't an "
     "account URL"
 )
 READS = ["get_dividends", "get_total_dividends"]
-TYPE_ERROR = (
-    r"^dividend_data must be an iterable of Dividend models: pass what get_dividends\(\) "
-    r"returns$"
-)
 
 
 def shared_instrument() -> str:
@@ -545,17 +541,80 @@ def test_no_matching_dividend_gives_none(
 @pytest.mark.parametrize(
     "dividend_data",
     [
-        pytest.param(None, id="none"),
-        pytest.param(dividends(), id="dictionaries"),
-        pytest.param("dividends", id="str"),
+        pytest.param("", id="str"),
+        pytest.param(b"", id="bytes"),
+        pytest.param(bytearray(), id="bytearray"),
+        pytest.param({}, id="dict"),
+    ],
+)
+def test_empty_data_of_any_iterable_type_gives_none(
+    client: Client, http: HttpMock, dividend_data: Any
+):
+    assert client.get_dividends_by_instrument(shared_instrument(), dividend_data) is None
+    assert http.calls == []
+
+
+def test_a_mapping_keyed_by_dividend_models_is_read_as_its_keys(client: Client, http: HttpMock):
+    summary = client.get_dividends_by_instrument(
+        shared_instrument(), dict.fromkeys(models(dividends()), "ignored")
+    )
+
+    assert summary is not None
+    assert summary.amount_paid_to_date == Decimal("0.12")
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(
+    ("dividend_data", "message"),
+    [
+        pytest.param(
+            None,
+            "dividend_data must be an iterable of Dividend models, not NoneType; pass what "
+            "get_dividends() returns",
+            id="none",
+        ),
+        pytest.param(
+            dividends(),
+            "entry 0 of dividend_data must be a Dividend, not dict; pass what get_dividends() returns",
+            id="dictionaries",
+        ),
+        pytest.param(
+            [*models(dividends()[:1]), dividends()[1]],
+            "entry 1 of dividend_data must be a Dividend, not dict; pass what get_dividends() returns",
+            id="model-then-dictionary",
+        ),
+        pytest.param(
+            "dividends",
+            "dividend_data must be an iterable of Dividend models, not str; pass what "
+            "get_dividends() returns",
+            id="str",
+        ),
+        pytest.param(
+            b"dividends",
+            "dividend_data must be an iterable of Dividend models, not bytes; pass what "
+            "get_dividends() returns",
+            id="bytes",
+        ),
+        pytest.param(
+            bytearray(b"dividends"),
+            "dividend_data must be an iterable of Dividend models, not bytearray; pass what "
+            "get_dividends() returns",
+            id="bytearray",
+        ),
+        pytest.param(
+            {"a": 1},
+            "entry 0 of dividend_data must be a Dividend, not str; pass what get_dividends() returns",
+            id="dict",
+        ),
     ],
 )
 def test_data_that_is_not_dividend_models_raises_a_type_error(
-    client: Client, http: HttpMock, dividend_data: Any
+    client: Client, http: HttpMock, dividend_data: Any, message: str
 ):
-    with pytest.raises(TypeError, match=TYPE_ERROR):
+    with pytest.raises(TypeError) as raised:
         client.get_dividends_by_instrument(shared_instrument(), dividend_data)
 
+    assert raised.value.args == (message,)
     assert http.calls == []
 
 
@@ -651,7 +710,10 @@ def test_read_dividends_of_matches_another_letter_case_only_against_a_listing(
     if kept:
         assert [dividend.raw for dividend in run_routine(client, run)] == [entry]
     else:
-        with pytest.raises(UnexpectedResponseError, match="a dividend is of an account"):
+        with pytest.raises(
+            UnexpectedResponseError,
+            match="a dividend names no account, or an account not asked for",
+        ):
             run_routine(client, run)
 
 

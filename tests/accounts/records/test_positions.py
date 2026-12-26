@@ -81,8 +81,8 @@ REFUSED = [
     ),
 ]
 NOT_ASKED = (
-    "unexpected answer: GET https://api.robinhood.com/positions/: a position is of an account "
-    "not asked for, or names none"
+    "unexpected answer: GET https://api.robinhood.com/positions/: a position names no account, or "
+    "an account not asked for"
 )
 # (method, the query every page request carries besides the number)
 READS = [
@@ -530,7 +530,10 @@ def test_read_positions_matches_another_letter_case_only_against_a_listing(
     if kept:
         assert [position.raw for position in run_routine(client, run)] == [entry]
     else:
-        with pytest.raises(UnexpectedResponseError, match="a position is of an account"):
+        with pytest.raises(
+            UnexpectedResponseError,
+            match="a position names no account, or an account not asked for",
+        ):
             run_routine(client, run)
 
 

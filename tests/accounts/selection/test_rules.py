@@ -32,8 +32,8 @@ from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
-TYPE_MESSAGE = "account_number must be a string of ASCII letters and digits"
-VALUE_MESSAGE = "account_number must be a non-empty string of ASCII letters and digits only"
+TYPE_MESSAGE = "account_number must be a string of ASCII letters and digits, not {}"
+VALUE_MESSAGE = "account_number must be one or more ASCII letters and digits; the value isn't shown"
 MARKER_MESSAGE = "Account.is_default: expected true or false"
 UNLISTED_MESSAGE = "account_number isn't one of the accounts Robinhood lists for this login"
 CASE_MESSAGE = "account_number matches more than one listed account when letter case is ignored"
@@ -73,12 +73,18 @@ def test_anything_but_ascii_letters_and_digits_is_a_value_error_without_the_valu
     assert str(raised.value) == VALUE_MESSAGE
 
 
-@pytest.mark.parametrize("value", [12345, True, None, b"12"], ids=["int", "bool", "none", "bytes"])
-def test_a_non_string_is_a_type_error_without_the_value(value: object):
+@pytest.mark.parametrize(
+    ("value", "type_name"),
+    [(12345, "int"), (True, "bool"), (None, "NoneType"), (b"12", "bytes")],
+    ids=["int", "bool", "none", "bytes"],
+)
+def test_a_non_string_is_a_type_error_naming_its_type_without_the_value(
+    value: object, type_name: str
+):
     with pytest.raises(TypeError) as raised:
         check_account_number(value)
 
-    assert str(raised.value) == TYPE_MESSAGE
+    assert str(raised.value) == TYPE_MESSAGE.format(type_name)
 
 
 # default_entry
@@ -350,8 +356,8 @@ def test_an_unlisted_number_raises_naming_neither_number():
 @pytest.mark.parametrize(
     ("value", "error", "message"),
     [
-        pytest.param(12345, TypeError, TYPE_MESSAGE, id="int"),
-        pytest.param(None, TypeError, TYPE_MESSAGE, id="none"),
+        pytest.param(12345, TypeError, TYPE_MESSAGE.format("int"), id="int"),
+        pytest.param(None, TypeError, TYPE_MESSAGE.format("NoneType"), id="none"),
         pytest.param("", ValueError, VALUE_MESSAGE, id="empty"),
         pytest.param("../orders", ValueError, VALUE_MESSAGE, id="path"),
         pytest.param("5qr1234\u212a", ValueError, VALUE_MESSAGE, id="kelvin-sign"),
@@ -402,7 +408,9 @@ def test_a_named_entrys_type_and_format_messages_name_it():
     with pytest.raises(ValueError) as wrong_form:  # noqa: PT011 -- the message is compared whole
         check_account_number("5QR 1", name="account_number[1]")
 
-    assert str(wrong_type.value) == TYPE_MESSAGE.replace("account_number", "account_number[1]")
+    assert str(wrong_type.value) == TYPE_MESSAGE.format("int").replace(
+        "account_number", "account_number[1]"
+    )
     assert str(wrong_form.value) == VALUE_MESSAGE.replace("account_number", "account_number[1]")
 
 
@@ -426,7 +434,7 @@ def test_a_named_entrys_listing_messages_name_it_and_hold_no_number(
 # checked_account_numbers
 
 SEQUENCE_TYPE_MESSAGE = (
-    "account_number must be a string of ASCII letters and digits, or a sequence of them"
+    "account_number must be a string of ASCII letters and digits, or a sequence of them, not {}"
 )
 EMPTY_MESSAGE = "account_number must name at least one account when it is a sequence"
 
@@ -470,22 +478,24 @@ def test_a_sequence_is_a_tuple_in_the_order_given_repeats_kept(kind: type):
 
 
 @pytest.mark.parametrize(
-    "value",
+    ("value", "type_name"),
     [
-        pytest.param({"5QR1"}, id="set"),
-        pytest.param(frozenset({"5QR1"}), id="frozenset"),
-        pytest.param((n for n in ["5QR1"]), id="generator"),
-        pytest.param({"5QR1": 1}, id="dict"),
-        pytest.param(12345, id="int"),
-        pytest.param(b"5QR1", id="bytes"),
-        pytest.param(bytearray(b"5QR1"), id="bytearray"),
+        pytest.param({"5QR1"}, "set", id="set"),
+        pytest.param(frozenset({"5QR1"}), "frozenset", id="frozenset"),
+        pytest.param((n for n in ["5QR1"]), "generator", id="generator"),
+        pytest.param({"5QR1": 1}, "dict", id="dict"),
+        pytest.param(12345, "int", id="int"),
+        pytest.param(b"5QR1", "bytes", id="bytes"),
+        pytest.param(bytearray(b"5QR1"), "bytearray", id="bytearray"),
     ],
 )
-def test_any_other_type_raises_type_error_without_the_value(value: object):
+def test_any_other_type_raises_type_error_naming_its_type_without_the_value(
+    value: object, type_name: str
+):
     with pytest.raises(TypeError) as raised:
         checked_account_numbers(value)
 
-    assert str(raised.value) == SEQUENCE_TYPE_MESSAGE
+    assert str(raised.value) == SEQUENCE_TYPE_MESSAGE.format(type_name)
 
 
 @pytest.mark.parametrize(
@@ -501,12 +511,14 @@ def test_an_empty_sequence_raises_value_error(value: object):
 @pytest.mark.parametrize(
     ("value", "error", "message"),
     [
-        pytest.param(["5QR1", 5], TypeError, TYPE_MESSAGE, id="int"),
-        pytest.param(["5QR1", None], TypeError, TYPE_MESSAGE, id="none"),
+        pytest.param(["5QR1", 5], TypeError, TYPE_MESSAGE.format("int"), id="int"),
+        pytest.param(["5QR1", None], TypeError, TYPE_MESSAGE.format("NoneType"), id="none"),
         pytest.param(("5QR1", "../x"), ValueError, VALUE_MESSAGE, id="path"),
         pytest.param(["5QR1", ""], ValueError, VALUE_MESSAGE, id="empty"),
-        pytest.param(deque(["5QR1", b"5QR2"]), TypeError, TYPE_MESSAGE, id="deque-bytes"),
-        pytest.param(Items(["5QR1", 5]), TypeError, TYPE_MESSAGE, id="custom-int"),
+        pytest.param(
+            deque(["5QR1", b"5QR2"]), TypeError, TYPE_MESSAGE.format("bytes"), id="deque-bytes"
+        ),
+        pytest.param(Items(["5QR1", 5]), TypeError, TYPE_MESSAGE.format("int"), id="custom-int"),
     ],
 )
 def test_a_refused_entry_is_named_by_its_index_never_by_its_value(
@@ -639,8 +651,8 @@ def test_a_record_of_any_other_account_or_naming_none_raises_naming_the_record_o
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", URL, None, {"id": "P1"})
     assert str(error) == (
-        f"unexpected answer: GET {URL}: a position is of an account not asked for, or names none; "
-        f"{ANSWER_CLAUSE}"
+        f"unexpected answer: GET {URL}: a position names no account, or an account not asked "
+        f"for; {ANSWER_CLAUSE}"
     )
 
 
@@ -648,7 +660,9 @@ def test_the_outcome_follows_the_reason_before_the_report_clause():
     with pytest.raises(UnexpectedResponseError) as raised:
         read_account("5QR1", ("5QR2",), outcome="; no order was cancelled")
 
-    assert str(raised.value).endswith(f"or names none; no order was cancelled; {ANSWER_CLAUSE}")
+    assert str(raised.value).endswith(
+        f"or an account not asked for; no order was cancelled; {ANSWER_CLAUSE}"
+    )
 
 
 # DefaultAccountError
@@ -660,7 +674,7 @@ def test_the_exception_carries_the_counts_and_one_message():
     assert isinstance(error, GreenrobinStocksError)
     assert (error.listed, error.marked) == (3, 2)
     assert error.args == (
-        "No single default account: Robinhood listed 3 account(s) and marked 2 as the "
+        "no single default account: Robinhood listed 3 account(s) and marked 2 as the "
         "default; pass account_number to choose one",
     )
 
@@ -669,7 +683,7 @@ def test_an_empty_listing_gives_its_own_message():
     error = DefaultAccountError(listed=0, marked=0)
 
     assert (error.listed, error.marked) == (0, 0)
-    assert error.args == ("No default account: Robinhood lists no account for this login",)
+    assert error.args == ("no default account: Robinhood lists no account for this login",)
 
 
 def test_the_exception_takes_its_counts_by_keyword_only():
