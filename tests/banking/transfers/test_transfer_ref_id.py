@@ -47,6 +47,7 @@ from tests.banking.transfers.support import (
 )
 from tests.conftest import UUID, HttpMock
 from tests.request.support import RecordingHook, renew
+from tests.support import ref_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -69,7 +70,6 @@ VALUE_REFUSED = [
     pytest.param(f"urn:uuid:{CALLER_ID}", id="urn-prefix"),
     pytest.param(f" {CALLER_ID} ", id="whitespace"),
 ]
-VALUE_MESSAGE = "ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it"
 
 # Each failure of the POST after which the transfer may have been made.
 NOTED = [
@@ -154,7 +154,7 @@ def test_a_ref_id_not_written_as_uuid4_writes_one_raises_value_error_before_any_
     with pytest.raises(ValueError, match="ref_id") as raised:
         transfer(client, name, ref_id=value)
 
-    assert str(raised.value) == VALUE_MESSAGE
+    assert str(raised.value) == ref_id_refusal(value)
     assert http.calls == []
 
 

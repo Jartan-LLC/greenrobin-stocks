@@ -39,6 +39,7 @@ from tests.stock_orders.history.fixtures import (
     register_list,
     requests,
 )
+from tests.support import order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -163,11 +164,11 @@ def test_an_accepted_order_id_is_returned_as_the_same_object(order_id: str):
 
 
 @pytest.mark.parametrize("order_id", [*REFUSED_VALUES, ".", ".."])
-def test_an_order_id_that_could_change_the_path_raises_without_the_value(order_id: str):
+def test_an_order_id_that_could_change_the_path_raises_showing_the_value(order_id: str):
     with pytest.raises(ValueError, match=r"^order_id ") as raised:
         check_order_id(order_id)
 
-    assert str(raised.value) == "order_id must be one or more ASCII letters, digits or '-'"
+    assert str(raised.value) == order_id_refusal(order_id)
 
 
 @pytest.mark.parametrize(

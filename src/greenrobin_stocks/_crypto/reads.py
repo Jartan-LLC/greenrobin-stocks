@@ -84,8 +84,8 @@ def checked_crypto_id(crypto_id: object) -> str:
     """Return a caller's ``crypto_id`` unchanged when it can name one pair in a URL path.
 
     The id is held to the order-id rule's pattern (``_orders.ids.is_order_id``), which keeps it
-    one path segment, so a change to that rule changes this check too. As in
-    ``check_order_id``, neither message holds the value.
+    one path segment, so a change to that rule changes this check too. Neither message holds
+    the value.
 
     Raises:
         TypeError: ``crypto_id`` isn't a ``str``.

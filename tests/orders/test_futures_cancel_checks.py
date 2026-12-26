@@ -15,10 +15,9 @@ from greenrobin_stocks._request.entries import CANCEL_OUTCOME
 from tests.conftest import HttpMock, posts
 from tests.futures.fixtures.futures_cancels import cancel_url
 from tests.futures.fixtures.futures_payloads import ACCOUNTS_URL, ORDER_ID, account, page
+from tests.support import order_id_refusal
 
 pytestmark = pytest.mark.unit
-
-NOT_AN_ID = r"^order_id must be one or more ASCII letters, digits or '-'$"
 
 
 @pytest.fixture
@@ -38,9 +37,10 @@ def futures_account(http: HttpMock) -> None:
 def test_an_id_check_order_id_refuses_raises_value_error_with_nothing_sent(
     client: Client, http: HttpMock, order_id: str
 ):
-    with pytest.raises(ValueError, match=NOT_AN_ID):
+    with pytest.raises(ValueError, match=r"^order_id ") as raised:
         client.cancel_futures_order(order_id)
 
+    assert str(raised.value) == order_id_refusal(order_id)
     assert http.calls == []
 
 
