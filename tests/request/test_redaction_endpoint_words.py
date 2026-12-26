@@ -16,7 +16,7 @@ from greenrobin_stocks._request import JSONValue, request
 from greenrobin_stocks._request.redaction import ENDPOINT_WORDS, redacted_url
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
-from tests.request.support import ACCOUNT_NUMBER, API, REFUSAL, run_built
+from tests.request.support import ACCOUNT_NUMBER, API, REFUSAL, SAID, run_built
 
 pytestmark = pytest.mark.unit
 
@@ -127,7 +127,7 @@ def test_a_refused_request_shows_the_kept_word_and_hides_the_ids(
         run_built(harness_run.kind, make, own=True)
 
     assert raised.value.url == shown
-    assert str(raised.value) == f"Robinhood refused: GET {shown}, status 404"
+    assert str(raised.value) == f"Robinhood refused: GET {shown}, status 404{SAID}"
     records = [
         (r.levelname, r.getMessage())
         for r in caplog.records

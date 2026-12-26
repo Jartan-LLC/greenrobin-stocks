@@ -171,7 +171,7 @@ def test_the_retry_step_raises_on_a_429_past_its_budget(
     step = RetryStep(max_retries=1)
     retry(state, step, 429, next_send=2)
 
-    with pytest.raises(RetryLaterError, match=r"^Retry later: GET ") as raised:
+    with pytest.raises(RetryLaterError, match=r"^retry later: GET ") as raised:
         retry(state, step, 429, next_send=3)
 
     assert raised.value.status == 429
@@ -276,7 +276,7 @@ def test_the_resend_does_not_reset_the_retry_budget(
     hook = hooked(state, http)
     answers(http, 429, 401, 429)
 
-    with pytest.raises(RetryLaterError, match=r"^Retry later: GET ") as raised:
+    with pytest.raises(RetryLaterError, match=r"^retry later: GET ") as raised:
         run_sync(state, get(state))
 
     assert raised.value.status == 429

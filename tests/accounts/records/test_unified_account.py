@@ -31,7 +31,7 @@ from tests.accounts.records.support import (
     unified_items,
 )
 from tests.conftest import HttpMock
-from tests.support import LETTERED, LETTERED_LOWER, edited
+from tests.support import ANSWER_CLAUSE, LETTERED, LETTERED_LOWER, edited
 
 pytestmark = pytest.mark.unit
 
@@ -187,7 +187,7 @@ def test_an_answer_without_one_item_for_the_account_raises(
     with pytest.raises(UnexpectedResponseError) as raised:
         client.load_unified_account()
 
-    assert str(raised.value).endswith(f"{UNIFIED}: {detail}")
+    assert str(raised.value) == f"unexpected answer: GET {UNIFIED}: {detail}; {ANSWER_CLAUSE}"
     assert raised.value.body == payload
     assert raised.value.url == UNIFIED
     assert_names_no_account(raised.value)

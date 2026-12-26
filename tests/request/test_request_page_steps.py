@@ -19,6 +19,7 @@ from greenrobin_stocks._request.entries import Answer
 from greenrobin_stocks._request.pagination import _cursor_step, _link_step, _Page
 from greenrobin_stocks._request.signing import SignedMode
 from tests.request.support import API
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -53,7 +54,9 @@ def refusal(
     error: pytest.ExceptionInfo[UnexpectedResponseError], after: JSONValue, detail: str
 ) -> None:
     assert (error.value.status, error.value.body) == (200, answer(after).value)
-    assert str(error.value) == f"Unexpected answer: GET {FIRST}, status 200: {detail}"
+    assert (
+        str(error.value) == f"unexpected answer: GET {FIRST}, status 200: {detail}; {ANSWER_CLAUSE}"
+    )
 
 
 # The link step
@@ -84,7 +87,7 @@ def test_the_link_step_refuses_a_link_off_robinhood_naming_its_origin():
     with pytest.raises(UnexpectedResponseError) as error:
         link_step(after)
 
-    refusal(error, after, "next link to https://example.com refused")
+    refusal(error, after, "the next link, to https://example.com, isn't one the read follows")
 
 
 @pytest.mark.parametrize(
@@ -94,7 +97,7 @@ def test_the_link_step_refuses_a_link_that_isnt_a_string(after: JSONValue):
     with pytest.raises(UnexpectedResponseError) as error:
         link_step(after)
 
-    refusal(error, after, "next link refused")
+    refusal(error, after, "the next link isn't one the read follows")
 
 
 def test_the_link_step_of_a_signed_read_refuses_a_robinhood_link_off_the_modes_host():
@@ -103,7 +106,7 @@ def test_the_link_step_of_a_signed_read_refuses_a_robinhood_link_off_the_modes_h
     with pytest.raises(UnexpectedResponseError) as error:
         link_step(after, signed=SIGNED)
 
-    refusal(error, after, f"next link to {API} refused")
+    refusal(error, after, f"the next link, to {API}, isn't one the read follows")
 
 
 # The cursor step
@@ -134,7 +137,7 @@ def test_the_cursor_step_refuses_a_cursor_that_isnt_a_non_empty_string(after: JS
     with pytest.raises(UnexpectedResponseError) as error:
         cursor_step(after)
 
-    refusal(error, after, "next cursor refused")
+    refusal(error, after, "the next cursor isn't a non-empty string")
 
 
 # One signature, picked once

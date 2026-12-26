@@ -37,7 +37,7 @@ from tests.options.positions.fixtures import (
     sent,
     urls,
 )
-from tests.support import LETTERED_RX, REMOVED, edited
+from tests.support import ANSWER_CLAUSE, LETTERED_RX, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -324,7 +324,9 @@ def test_a_record_of_another_account_or_naming_none_raises(
 
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", url, None, stray)
-    assert str(error).endswith(f": a {RECORD[url]} names no account, or an account not asked for")
+    assert str(error).endswith(
+        f": a {RECORD[url]} names no account, or an account not asked for; {ANSWER_CLAUSE}"
+    )
     assert sent(http) == [LISTING_REQUEST, read_of(name, ACCOUNT_A)]
 
 
@@ -361,7 +363,7 @@ def test_two_reads_answered_with_the_same_records_raise_and_never_return_them_tw
 
     assert raised.value.body == records[0]
     assert str(raised.value).endswith(
-        f": a {RECORD[url]} names no account, or an account not asked for"
+        f": a {RECORD[url]} names no account, or an account not asked for; {ANSWER_CLAUSE}"
     )
     assert sent(http) == [LISTING_REQUEST, read_of(name, ACCOUNT_A), read_of(name, ACCOUNT_B)]
 

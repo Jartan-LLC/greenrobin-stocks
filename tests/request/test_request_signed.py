@@ -550,7 +550,7 @@ def test_with_the_flag_a_200_answer_of_another_type_still_raises_unexpected(
 ):
     http.post(CANCEL, body="<html>synthetic</html>", headers={"Content-Type": content_type})
 
-    with pytest.raises(UnexpectedResponseError, match="body is not JSON") as raised:
+    with pytest.raises(UnexpectedResponseError, match="the body isn't JSON") as raised:
         signed(client, "POST", CANCEL, RecordingSigner(), plain_text_ok=True)
 
     assert (raised.value.status, raised.value.body) == (200, "<html>synthetic</html>")
@@ -577,7 +577,7 @@ def test_without_the_flag_a_signed_200_text_answer_still_raises_unexpected(
 ):
     http.post(CANCEL, body=SUBMITTED)
 
-    with pytest.raises(UnexpectedResponseError, match="body is not JSON") as raised:
+    with pytest.raises(UnexpectedResponseError, match="the body isn't JSON") as raised:
         signed(client, "POST", CANCEL, RecordingSigner())
 
     assert (raised.value.status, raised.value.body) == (200, SUBMITTED)

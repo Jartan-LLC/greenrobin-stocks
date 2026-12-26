@@ -22,7 +22,13 @@ from greenrobin_stocks._request import JSONValue, RequestRefusedError, Unexpecte
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._request.values import Method
 from greenrobin_stocks._sessions import wire
-from greenrobin_stocks._sessions.errors import VerificationTimeoutError
+from greenrobin_stocks._sessions.errors import (
+    APPROVAL_STEP,
+    CHALLENGE_STEP,
+    CODE_STEP,
+    COMPLETION_STEP,
+    VerificationTimeoutError,
+)
 from greenrobin_stocks._sessions.record import text
 
 logger = logging.getLogger(__name__)
@@ -36,12 +42,6 @@ APPROVAL_SECONDS: Final = 120.0
 CODE_SECONDS: Final = 60.0
 COMPLETION_POLL_SECONDS: Final = 5.0
 COMPLETION_SECONDS: Final = 120.0
-
-# The step each VerificationTimeoutError names.
-CHALLENGE_STEP: Final = "challenge read"
-APPROVAL_STEP: Final = "app approval"
-CODE_STEP: Final = "verification code"
-COMPLETION_STEP: Final = "workflow completion"
 
 APPROVE_IN_APP: Final = "Approve this login in the Robinhood app: waiting up to %g s"
 APPROVED: Final = "App approval succeeded"
@@ -110,7 +110,10 @@ def _start_workflow(state: ClientState, *, device_token: str, workflow_id: str) 
     machine_id = text(answer.value, "id")
     if machine_id is None:
         raise UnexpectedResponseError(
-            method="POST", url=wire.MACHINE_URL, status=answer.status, detail="no machine id"
+            method="POST",
+            url=wire.MACHINE_URL,
+            status=answer.status,
+            detail="the answer has no machine id",
         )
     return machine_id
 
@@ -137,7 +140,7 @@ def _read_challenge(state: ClientState, inquiries: str) -> Routine[Challenge]:
                 method="GET",
                 url=inquiries,
                 status=answer.status,
-                detail=f"challenge type {challenge.kind!r} is not one the login answers",
+                detail=f"the challenge type {challenge.kind!r} isn't one the login can answer",
             )
         if challenge.kind == PROMPT or challenge.status in {ISSUED, VALIDATED}:
             return challenge

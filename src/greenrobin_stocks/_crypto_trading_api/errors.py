@@ -29,7 +29,8 @@ class CryptoApiKeysRefusedError(RequestRefusedError):
     Robinhood answered 401. A signed request has no session to renew, so the 401 is taken as
     Robinhood refusing the API key or the signature, which carries a timestamp: check the
     keys and the machine's clock. The request is not sent again. ``status`` and ``body`` hold
-    Robinhood's answer; neither the message nor an attribute holds a key or the signature.
+    Robinhood's answer. The library puts no key or signature in the message or an attribute,
+    and the reason the message quotes from ``body`` is masked as ``RequestFailedError`` says.
     """
 
     _phrase: ClassVar[str] = "Robinhood refused the API key or the signature"

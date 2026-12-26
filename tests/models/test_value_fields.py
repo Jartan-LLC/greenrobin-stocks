@@ -4,6 +4,7 @@ model: no test here makes a request or needs a client.
 
 import datetime
 import enum
+import re
 import traceback
 from collections.abc import Callable
 from fractions import Fraction
@@ -19,7 +20,7 @@ from greenrobin_stocks._models.base import (
     state_field,
 )
 from tests.models.value_fields_support import ID, SampleOrder, SampleOrderState, parse_ratio
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -35,7 +36,7 @@ def read(field: str, value: object) -> object:
 
 
 def refuses(field: str, value: object, expected: str) -> None:
-    message = f"SampleOrder.{field}: expected {expected}"
+    message = f"SampleOrder.{field}: expected {expected}; {ANSWER_CLAUSE}"
     with pytest.raises(UnreadableFieldError) as info:
         build(SampleOrder, {field: value})
     assert str(info.value) == message
@@ -106,7 +107,7 @@ def test_an_enums_missing_hook_does_not_widen_the_declared_states():
     assert SampleLenientState("queued") is SampleLenientState.FILLED
     with pytest.raises(
         UnreadableFieldError,
-        match=r"^Lenient\.state: expected one of the SampleLenientState values$",
+        match=rf"^Lenient\.state: expected one of the SampleLenientState values; {re.escape(ANSWER_CLAUSE)}$",
     ):
         build(Lenient, {"state": "queued"})
 
@@ -317,7 +318,7 @@ def test_a_failing_conversion_raises_without_the_value():
         build(SampleOrder, {"ratio": MARKER})
     exc = info.value
 
-    assert str(exc) == "SampleOrder.ratio: expected a ratio such as 3/4"
+    assert str(exc) == f"SampleOrder.ratio: expected a ratio such as 3/4; {ANSWER_CLAUSE}"
     assert exc.args == (str(exc),)
     assert MARKER not in repr(exc.args)
     assert MARKER not in "".join(traceback.format_exception(exc))
@@ -354,7 +355,7 @@ def test_a_refused_value_names_the_description_not_the_conversion(convert: Any):
     with pytest.raises(UnreadableFieldError) as info:
         build(Described, {"ratio": "x"})
 
-    assert str(info.value) == "Described.ratio: expected a sample ratio"
+    assert str(info.value) == f"Described.ratio: expected a sample ratio; {ANSWER_CLAUSE}"
     name = getattr(convert, "__qualname__", None) or type(convert).__qualname__
     assert name not in str(info.value)
 

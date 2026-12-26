@@ -54,6 +54,7 @@ from tests.stock_orders.cancels.support import (
     with_value,
 )
 from tests.stock_orders.history.fixtures import answer_listing
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -150,7 +151,7 @@ def test_an_open_order_the_model_cant_read_is_counted_once_the_rest_are_cancelle
     assert (error.cancelled_ids, error.failed_ids) == ((first["id"], second["id"]), ())
     assert_uncancelled(error, [unreadable])
     assert str(error) == (
-        f"Cancel-all failed: GET {ORDERS_URL}: 1 open order with an id or record that can't be"
+        f"cancel-all failed: GET {ORDERS_URL}: 1 open order with an id or record that can't be"
         " read wasn't cancelled: cancel it in the Robinhood app"
     )
     assert requests(http) == [
@@ -268,7 +269,7 @@ def test_an_order_filled_between_the_read_and_its_cancel_is_named_failed(
         REFUSAL_BODY,
     )
     assert str(error) == (
-        f"Cancel-all failed: POST {REDACTED_CANCEL_URL}, status 400: "
+        f"cancel-all failed: POST {REDACTED_CANCEL_URL}, status 400: "
         "1 of 3 cancels failed, the first with RequestRefusedError"
     )
     for order in (first, second, third):
@@ -586,7 +587,8 @@ def test_a_cancel_whose_reply_holds_no_order_with_an_id_is_named_failed(
         reply,
     )
     assert str(cause).endswith(
-        "; the cancel may have been accepted, so read the order back before cancelling it again"
+        f"; {ANSWER_CLAUSE}; the cancel may have been accepted, so read the order back before "
+        "cancelling it again"
     )
     assert requests(http) == [
         LISTING_READ,
@@ -627,7 +629,7 @@ def test_an_open_order_without_id_is_counted_once_the_rest_are_cancelled(
     assert (error.cancelled_ids, error.failed_ids) == ((first["id"], second["id"]), ())
     assert_uncancelled(error, [without_id])
     assert str(error) == (
-        f"Cancel-all failed: GET {ORDERS_URL}: 1 open order with an id or record that can't be"
+        f"cancel-all failed: GET {ORDERS_URL}: 1 open order with an id or record that can't be"
         " read wasn't cancelled: cancel it in the Robinhood app"
     )
     assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"]), cancel(second["id"])]
@@ -653,7 +655,7 @@ def test_open_orders_it_cant_cancel_are_added_to_a_failed_cancels_error(
     assert type(error.__cause__) is RequestRefusedError
     assert (error.method, error.url, error.status) == ("POST", REDACTED_CANCEL_URL, 400)
     assert str(error) == (
-        f"Cancel-all failed: POST {REDACTED_CANCEL_URL}, status 400: "
+        f"cancel-all failed: POST {REDACTED_CANCEL_URL}, status 400: "
         "1 of 2 cancels failed, the first with RequestRefusedError; 2 open orders with an id"
         " or record that can't be read weren't cancelled: cancel them in the Robinhood app"
     )
@@ -837,8 +839,8 @@ def test_an_open_order_outside_the_account_given_refuses_the_run_before_any_canc
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", ORDERS_URL, None, second)
     assert str(error) == (
-        f"Unexpected answer: GET {ORDERS_URL}: an open order names no account, or an account"
-        " not asked for; no order was cancelled"
+        f"unexpected answer: GET {ORDERS_URL}: an open order names no account, or an account"
+        f" not asked for; no order was cancelled; {ANSWER_CLAUSE}"
     )
     assert requests(http) == [LISTING_READ, full_read(query)]
 

@@ -63,7 +63,7 @@ from tests.accounts.holdings.support import (
 )
 from tests.conftest import HttpMock
 from tests.request.leak_check import leak_check
-from tests.support import REMOVED, edited
+from tests.support import ANSWER_CLAUSE, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -294,7 +294,7 @@ def test_a_listed_account_without_a_number_raises_before_its_positions_read(
     with pytest.raises(UnreadableFieldError) as raised:
         client.build_all_holdings()
 
-    assert str(raised.value) == "Account.account_number: expected a string"
+    assert str(raised.value) == f"Account.account_number: expected a string; {ANSWER_CLAUSE}"
     assert raised.value.__cause__ is None
     assert raised.value.__context__ is None
     assert sent(http) == [LISTING, *positions_reads(A)]
@@ -306,7 +306,9 @@ UNUSABLE_LISTED_NUMBERS = [
     pytest.param("../orders", id="path"),
     pytest.param("AB 12", id="space"),
 ]
-UNUSABLE_LISTED_NUMBER = "Account.account_number: expected a string of ASCII letters and digits"
+UNUSABLE_LISTED_NUMBER = (
+    f"Account.account_number: expected a string of ASCII letters and digits; {ANSWER_CLAUSE}"
+)
 
 
 @pytest.mark.parametrize("number", UNUSABLE_LISTED_NUMBERS)
@@ -351,7 +353,9 @@ def test_a_position_without_an_instrument_id_raises_before_any_further_request(
     with pytest.raises(UnreadableFieldError) as raised:
         getattr(client, method)()
 
-    assert str(raised.value) == "StockPosition.instrument_id: expected a hyphenated UUID"
+    assert str(raised.value) == (
+        f"StockPosition.instrument_id: expected a hyphenated UUID; {ANSWER_CLAUSE}"
+    )
     assert raised.value.__context__ is None
     assert sent(http) == [LISTING, *positions_reads(A)]
 
@@ -360,8 +364,8 @@ def test_a_position_without_an_instrument_id_raises_before_any_further_request(
 
 
 NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/positions/: a position names no account, or "
-    "an account not asked for"
+    "unexpected answer: GET https://api.robinhood.com/positions/: a position names no account, or "
+    f"an account not asked for; {ANSWER_CLAUSE}"
 )
 
 
@@ -438,8 +442,8 @@ def test_a_position_of_the_account_listed_in_the_other_letter_case_raises(
 
 # The URL's account number is masked, as every error masks it.
 PORTFOLIO_NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/portfolios/{id}/: the portfolio names no "
-    "account, or an account not asked for"
+    "unexpected answer: GET https://api.robinhood.com/portfolios/{id}/: the portfolio names no "
+    f"account, or an account not asked for; {ANSWER_CLAUSE}"
 )
 
 

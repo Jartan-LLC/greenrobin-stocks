@@ -37,12 +37,12 @@ from tests.accounts.records.support import (
 )
 from tests.conftest import HttpMock
 from tests.docstring_raises import raised
-from tests.support import REMOVED, edited
+from tests.support import ANSWER_CLAUSE, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
 UNATTRIBUTED = (
-    "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't an "
+    "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't an "
     "account URL"
 )
 OTHER_PATH = "https://api.robinhood.com/x/1/"
@@ -161,7 +161,7 @@ def test_a_dividend_naming_no_account_is_an_unexpected_answer_and_nothing_follow
         call(client)
 
     error = refused.value
-    assert str(error) == UNATTRIBUTED
+    assert str(error) == f"{UNATTRIBUTED}; {ANSWER_CLAUSE}"
     assert error.status is None
     assert error.body == stray
     assert OTHER_PATH not in str(error)
@@ -187,7 +187,7 @@ def test_a_dividend_that_cant_be_read_keeps_its_unreadable_field_error(  # noqa:
     with pytest.raises(UnreadableFieldError) as unreadable:
         call(client)
 
-    assert str(unreadable.value) == message
+    assert str(unreadable.value) == f"{message}; {ANSWER_CLAUSE}"
     assert sent(http) == expected
 
 

@@ -30,6 +30,7 @@ from greenrobin_stocks._stock_orders._placement.increments import (
     trailing_stop,
     usable_tick,
 )
+from tests.support import BUG_PATTERN
 
 pytestmark = pytest.mark.unit
 
@@ -61,7 +62,7 @@ def test_places_count_the_value_not_the_written_zeros(text: str, expected: int) 
 
 @pytest.mark.parametrize("text", ["NaN", "Infinity"])
 def test_places_refuses_a_non_finite_value(text: str) -> None:
-    with pytest.raises(ValueError, match="must be finite"):
+    with pytest.raises(ValueError, match=rf"^value must be finite, not {text}; {BUG_PATTERN}$"):
         places(Decimal(text))
 
 

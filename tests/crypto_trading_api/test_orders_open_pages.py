@@ -7,6 +7,8 @@ must stay on the official API's paths before it is followed. The ``next`` links 
 ``cursor`` and ``limit``, as cursor-paged list APIs write them (unmeasured live).
 """
 
+import re
+
 import pytest
 
 from greenrobin_stocks import (
@@ -32,6 +34,7 @@ from tests.crypto_trading_api.orders_support import (
     serve_account,
     without,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -212,7 +215,9 @@ def test_a_first_page_without_a_results_list_raises(client: Client, http: HttpMo
     serve_account(http)
     http.get(ORDERS_URL, query=SIZED, json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r"page has no results list$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=rf"page has no results list; {re.escape(ANSWER_CLAUSE)}$"
+    ) as raised:
         keyed(client).get_all_open_crypto_api_orders()
 
     assert raised.value.body == answer
@@ -263,7 +268,9 @@ def test_a_next_link_off_the_official_paths_is_refused_and_never_sent(
     serve_account(http)
     http.get(ORDERS_URL, query=SIZED, json=page([order()], link))  # pyright: ignore[reportArgumentType]
 
-    with pytest.raises(UnexpectedResponseError, match=r"next link refused$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=rf"next link refused; {re.escape(ANSWER_CLAUSE)}$"
+    ) as raised:
         keyed(client).get_all_open_crypto_api_orders()
 
     assert raised.value.status is None

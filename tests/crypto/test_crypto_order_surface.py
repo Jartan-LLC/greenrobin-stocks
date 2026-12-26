@@ -456,7 +456,9 @@ def test_the_guard_covers_every_order_method():
 def test_each_order_method_needs_a_logged_in_client(
     logged_out_client: Client, http: HttpMock, call: Callable[[Client], object]
 ):
-    with pytest.raises(LoginRequiredError, match=r"can only be called when logged in$"):
+    with pytest.raises(
+        LoginRequiredError, match=r"needs a logged-in client: call login\(\) first$"
+    ):
         call(logged_out_client)
 
     assert http.calls == []
