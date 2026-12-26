@@ -8,7 +8,9 @@ client methods' signatures and the constructors of `UnknownSymbol`, `NoPrice` an
 `UnknownContract`, which callers build for test doubles, with the last release's; the
 constructors of the exported exceptions, models and streams are private (N-7);
 [CONTRIBUTING.md](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CONTRIBUTING.md#conventions)
-says what the check skips.
+says what the check skips. An exception's message and its notes (`__notes__`) aren't covered and
+may change in any release: match on the exception's class and attributes, such as `status` and
+`ref_id`, not on its text.
 
 ## Python versions
 

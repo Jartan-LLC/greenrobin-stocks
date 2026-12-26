@@ -4,6 +4,7 @@
 read and before any later request. The account numbers here are made up.
 """
 
+import re
 from typing import Any
 
 import pytest
@@ -16,14 +17,14 @@ from tests.accounts.selection.support import renumbered
 from tests.conftest import HttpMock, posts
 from tests.option_orders.placement import support as option
 from tests.stock_orders.placement import support as stock
-from tests.support import LETTERED_QR1
+from tests.support import ANSWER_CLAUSE, LETTERED_QR1
 
 pytestmark = pytest.mark.unit
 
 NUMBER = LETTERED_QR1
 ACCOUNTS = "https://api.robinhood.com/accounts/"
 OWN_URL = f"{ACCOUNTS}{NUMBER}/"
-URL_MESSAGE = "Account.url: expected the URL of the account's own number"
+URL_MESSAGE = f"Account.url: expected the URL of the account's own number; {ANSWER_CLAUSE}"
 
 # URLs that name the account's own number: exactly, in other letter case, with a query.
 ACCEPTED = {
@@ -86,7 +87,10 @@ def test_a_url_not_naming_the_accounts_number_raises_naming_the_field_alone(url:
 
 
 def test_an_account_with_no_url_keeps_its_own_message():
-    with pytest.raises(UnreadableFieldError, match=r"^Account\.url: expected a string$"):
+    with pytest.raises(
+        UnreadableFieldError,
+        match=rf"^Account\.url: expected a string; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         order_account(account(None))
 
 

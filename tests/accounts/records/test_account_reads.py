@@ -45,7 +45,7 @@ from tests.accounts.records.support import (
     sent,
 )
 from tests.conftest import HttpMock
-from tests.support import edited
+from tests.support import ANSWER_CLAUSE, edited
 
 pytestmark = pytest.mark.unit
 
@@ -186,7 +186,9 @@ def test_a_record_of_another_account_holding_an_unreadable_value_raises_where_it
     if isinstance(raised.value, UnexpectedResponseError):
         assert raised.value.body == stray
     else:
-        assert str(raised.value).endswith(f".{read.number_field}: expected a decimal number")
+        assert str(raised.value).endswith(
+            f".{read.number_field}: expected a decimal number; {ANSWER_CLAUSE}"
+        )
 
 
 @pytest.mark.parametrize("read", READS)
@@ -215,7 +217,9 @@ def test_a_refusal_in_the_second_accounts_read_returns_nothing_and_sends_nothing
     read.answer(http, THIRD, read.records(THIRD))
 
     # WHEN / THEN
-    with pytest.raises(UnexpectedResponseError, match="is of an account not asked for"):
+    with pytest.raises(
+        UnexpectedResponseError, match="names no account, or an account not asked for"
+    ):
         read.call(client, asked)
 
     assert sent(http) == [

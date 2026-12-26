@@ -28,6 +28,7 @@ from tests.banking.transfers.support import (
     transfer_reply,
 )
 from tests.conftest import API, HttpMock
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -61,8 +62,9 @@ FOLDS = [
     pytest.param("tra-kß-0000000001", id="sharp-s"),
 ]
 INTERNAL_ANOTHER_ACCOUNT = (
-    f"Unexpected answer: POST {internal.CREATE_URL}, status 200: the reply can't be read as an "
-    f"InternalTransfer (it names an account other than the one asked for); {internal.MAY_HAVE}"
+    f"unexpected answer: POST {internal.CREATE_URL}, status 200: the reply can't be read as an "
+    f"InternalTransfer (it names an account other than the one asked for); {ANSWER_CLAUSE}; "
+    f"{internal.MAY_HAVE}"
 )
 
 
@@ -144,5 +146,5 @@ def test_a_bank_transfer_reply_naming_a_non_ascii_fold_of_the_sent_number_raises
         reply,
     )
     assert str(error) == another_account(sent_ref_id(http))
-    assert str(error).endswith(made(sent_ref_id(http)))
+    assert str(error).endswith(f"{ANSWER_CLAUSE}; {made(sent_ref_id(http))}")
     assert form(the_post(http))["account_id"] == FOLDABLE_NUMBER

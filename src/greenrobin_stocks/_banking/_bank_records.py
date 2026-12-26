@@ -2,8 +2,11 @@
 
 ``BankAccount`` and ``BankTransfer`` are exported; the rest is for the sub-packages. Each
 argument check raises before anything is sent. ``check_bank_id`` and ``check_relationship_url``
-never put the value in their message; ``check_amount`` follows the numeric-input rule, which
-quotes a refused value.
+never show a refused value, and their messages say so, since a bank account number typed with a
+space or a mask fails the id rule and a URL may carry a query or userinfo; their ``TypeError``
+names only the type. ``check_amount``'s type and value refusals follow the numeric-input rule,
+which quotes a refused value; its own two, for an amount not greater than zero or with more than
+two places, show the refused amount in plain form.
 """
 
 import re
@@ -12,7 +15,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from greenrobin_stocks._accounts import Account
-from greenrobin_stocks._inputs.numeric_input import check_number
+from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
@@ -129,9 +132,11 @@ def check_bank_id(value: object) -> str:
     if not isinstance(value, str):
         raise TypeError(f"bank_id must be a str, not {type(value).__name__}")
     if re.fullmatch(BANK_ID_RULE, value) is None:
-        raise ValueError(
-            "bank_id must be a linked bank account's id: ASCII letters, digits and hyphens"
+        msg = (
+            "bank_id must be a linked bank account's id, one or more ASCII letters, digits or '-'; "
+            "the value isn't shown"
         )
+        raise ValueError(msg)
     return value
 
 
@@ -158,10 +163,11 @@ def check_relationship_url(value: object) -> str:
             f"not {type(value).__name__}"
         )
     if re.fullmatch(_RELATIONSHIP_URL_RULE, value) is None:
-        raise ValueError(
-            "ach_relationship must be the url of a linked bank account (BankAccount.url): "
-            "https://api.robinhood.com/ach/relationships/ then the account's id, then a slash"
+        msg = (
+            "ach_relationship must be a linked bank account's url (BankAccount.url), "
+            "https://api.robinhood.com/ach/relationships/<id>/; the value isn't shown"
         )
+        raise ValueError(msg)
     return value
 
 
@@ -178,13 +184,16 @@ def check_amount(amount: object) -> Decimal:
     """
     value = check_number(amount, "amount")
     if not value > 0:
-        raise ValueError("amount must be greater than zero")
+        msg = f"amount must be greater than zero, not {plain_decimal(value)}"
+        raise ValueError(msg)
     # Finite by the rule, so the exponent is an int.
     exponent = value.as_tuple().exponent
     if isinstance(exponent, int) and exponent < -MAX_PLACES:
-        raise ValueError(
-            "amount takes at most two decimal places as written; the library doesn't round it"
+        msg = (
+            f"amount is {plain_decimal(value)}, but a transfer amount takes at most {MAX_PLACES} "
+            "decimal places as written; the library doesn't round it"
         )
+        raise ValueError(msg)
     return value
 
 

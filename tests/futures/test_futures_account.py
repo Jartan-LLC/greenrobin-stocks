@@ -43,7 +43,7 @@ from tests.futures.support import (
     sent_header,
     sent_requests,
 )
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -199,7 +199,7 @@ def test_a_futures_account_without_an_id_raises_incomplete_response_error(
     error = raised.value
     assert not isinstance(error, RequestFailedError)
     assert (error.field, error.subject) == ("id", "futures account")
-    assert str(error) == "Robinhood's answer for 'futures account' has no id"
+    assert str(error) == f"Robinhood's answer for 'futures account' has no id; {ANSWER_CLAUSE}"
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 

@@ -19,6 +19,7 @@ from greenrobin_stocks._models.base import (
     text_field,
 )
 from greenrobin_stocks._models.model import FieldKind, kind_field
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -78,15 +79,16 @@ REFUSALS = [
 
 
 def assert_unreadable(error: UnreadableFieldError, expected: str) -> None:
-    """``error`` names the field only: no value, no chained exception."""
-    assert str(error) == expected
+    """``error`` names the field only, then the report clause: no value, no chained exception."""
+    assert str(error) == f"{expected}; {ANSWER_CLAUSE}"
     assert error.__cause__ is None
     assert error.__context__ is None
     assert MARKER not in "".join(traceback.format_exception(error))
 
 
 def exact(message: str) -> str:
-    return f"^{re.escape(message)}$"
+    """The pattern of exactly ``message`` and the report clause an unreadable field ends with."""
+    return f"^{re.escape(f'{message}; {ANSWER_CLAUSE}')}$"
 
 
 # A defect in a kind leaves build as raised

@@ -34,6 +34,7 @@ from tests.accounts.holdings.support import (
 from tests.conftest import HttpMock
 from tests.harness import build_client
 from tests.streaming import messages
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -52,7 +53,10 @@ def raised(call: Callable[[], object]) -> UnreadableFieldError:
 
 
 def attributes(error: UnreadableFieldError) -> Expected:
-    return error.model, error.path, str(error)
+    """The model, the path and the message before the report clause it must end with."""
+    message = str(error)
+    assert message.endswith(f"; {ANSWER_CLAUSE}"), message
+    return error.model, error.path, message.removesuffix(f"; {ANSWER_CLAUSE}")
 
 
 # Sites reached through a private function

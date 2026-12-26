@@ -8,6 +8,7 @@ import httpx2
 
 from greenrobin_stocks._core.clock import Clock, SystemClock
 from greenrobin_stocks._core.connection import Connection
+from greenrobin_stocks._core.errors import REPORT_BUG
 from greenrobin_stocks._core.headers import DEFAULT_HEADERS
 
 _T = TypeVar("_T")
@@ -186,7 +187,7 @@ class ClientStateOn(Generic[_Http_co]):
         cls = type(slot_state)
         with self._lock:
             if cls in self._slots:
-                msg = f"{cls.__qualname__} is already registered on this client"
+                msg = f"{cls.__qualname__} is already registered on this client; {REPORT_BUG}"
                 raise ValueError(msg)
             self._slots[cls] = slot_state
 
@@ -205,7 +206,7 @@ class ClientStateOn(Generic[_Http_co]):
         try:
             return cast("_T", self._slots[cls])
         except KeyError:
-            msg = f"{cls.__qualname__} is not registered on this client"
+            msg = f"{cls.__qualname__} is not registered on this client; {REPORT_BUG}"
             raise LookupError(msg) from None
 
 
@@ -221,7 +222,7 @@ def sync_http(state: ClientState) -> httpx2.Client:
     """
     http = state.http
     if not isinstance(http, httpx2.Client):
-        msg = "the sync driver needs a state on an httpx2.Client"
+        msg = f"the sync driver needs a state on an httpx2.Client; {REPORT_BUG}"
         raise TypeError(msg)
     return http
 
@@ -234,7 +235,7 @@ def async_http(state: ClientState) -> httpx2.AsyncClient:
     """
     http = state.http
     if not isinstance(http, httpx2.AsyncClient):
-        msg = "the async driver needs a state on an httpx2.AsyncClient"
+        msg = f"the async driver needs a state on an httpx2.AsyncClient; {REPORT_BUG}"
         raise TypeError(msg)
     return http
 

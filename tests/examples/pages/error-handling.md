@@ -173,7 +173,10 @@ It carries `method`, the redacted `url`, `status` and `body`; `status` and `body
 Robinhood didn't answer. Its `ref_id` holds the `ref_id` an order's or a bank transfer's POST was
 sent with, on an exception after which that order may have been placed or that transfer made, and
 is `None` on every other
-([When an order may have been placed](#when-an-order-may-have-been-placed)). Read Robinhood's answer from `body`. The message never holds the
+([When an order may have been placed](#when-an-order-may-have-been-placed)). Read Robinhood's answer from `body`. The message of a
+`RequestRefusedError` quotes Robinhood's own reason when the body gives one, cut short and masked
+as [`RequestFailedError`](project:#greenrobin_stocks.RequestFailedError) lists: a word of letters
+alone or a number of five digits or fewer still shows. Beyond that, the message never holds the
 response body, a header value or a query value, so it is safe to log
 ([Never logged](project:logging.md#never-logged)).
 
@@ -182,7 +185,9 @@ response body, a header value or a query value, so it is safe to log
 [`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError) derives from
 `RequestFailedError`. Robinhood answered with a status outside 200 to 299, such as a rejected
 order or a wrong password at login; a redirect the library doesn't follow raises it too, as its
-reference entry lists. `status` and `body` hold Robinhood's answer: for a rejection, its reason.
+reference entry lists. `status` and `body` hold Robinhood's answer: for a rejection, its reason,
+which the message quotes when the body gives it as a `detail` text, such as `Robinhood refused:
+POST https://api.robinhood.com/orders/, status 400, saying 'Not enough buying power.'`.
 
 [When an order may have been placed](#when-an-order-may-have-been-placed) says after which statuses
 an order may have been placed. An order refused with any other status was not placed: read the
@@ -213,7 +218,8 @@ refresh.
 `RequestFailedError`. Robinhood answered with a success status and a body the call can't use,
 such as one that isn't JSON or a page without its `results` list; the reference entry lists more
 cases. `status` and `body` hold that answer when there is one. It points to a change on
-Robinhood's side: report it with the method and URL from the message.
+Robinhood's side: the message says so and where to report it, with the method and URL the
+message gives.
 
 A success reply with no body to an order's POST, the app's crypto orders included, or to a
 deposit's or a withdrawal's POST raises it too, and the order may have been placed or the
@@ -589,7 +595,9 @@ closed. `how` says how:
 | `"oversized"` | Robinhood sent a message over the 1 MiB the library reads in one message. |
 
 `code` holds the close code Robinhood sent, or `None`, and `reason` Robinhood's own text with the
-client's tokens masked; the message never holds that text. Subscribe again.
+client's tokens masked; the message never holds that text. An `"unreadable"` or `"oversized"` end
+may point to a change on Robinhood's side, so report it at the address the message gives; after
+any other end, subscribe again.
 
 ### QuoteStreamTimeoutError
 

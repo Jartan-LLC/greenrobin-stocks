@@ -210,7 +210,7 @@ KEPT_MESSAGES: list[tuple[str, Call, str]] = [
         portfolio,
         "span must be one of 'day', 'week', 'month', '3month', 'ytd', 'year', 'all', not 'Zz'",
     ),
-    ("bank-direction", bank, 'direction must be None or "received"'),
+    ("bank-direction", bank, "direction must be None or 'received', not 'Zz'"),
     ("price-price_type", price, "price_type must be 'ask_price', 'bid_price' or None"),
     (
         "profitability-type_profit",

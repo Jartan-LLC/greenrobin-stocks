@@ -31,7 +31,10 @@ from greenrobin_stocks._core import (
 
 _T = TypeVar("_T")
 
-NOT_HELD = "the stream's opening holds no connection yet"
+NOT_HELD = (
+    "the stream's opening holds no connection yet; this is a bug in greenrobin-stocks: report it "
+    "at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
 
 
 def try_send(connection: Connection, message: str) -> Routine[bool]:

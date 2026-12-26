@@ -45,8 +45,6 @@ LISTING_GET = ("GET", LISTING_FULL_URL)
 OFFERED_GET = ("GET", TRANSFER_ACCOUNTS_URL)
 
 SAME_MESSAGE = "from_account_number and to_account_number name the same account"
-ZERO_MESSAGE = "amount must be greater than zero"
-PLACES_MESSAGE = "amount takes at most two decimal places as written; the library doesn't round it"
 MADE_NOTE = "The transfer may have been made: read get_unified_transfers() before trying again."
 MAY_HAVE = "the transfer may have been made: read get_unified_transfers() before trying again"
 NOT_SENT = "the transfer's create request wasn't sent"
@@ -61,14 +59,14 @@ ACTION_DETAIL = f"Robinhood asks for an action the library can't take; {NOT_SENT
 PRE_CREATE_DETAIL = f"the pre-create answer can't be used; {NOT_SENT}"
 
 
-def type_message(side: str) -> str:
+def type_message(side: str, type_name: str) -> str:
     """The ``TypeError`` an account number that isn't a ``str`` raises, naming ``side``."""
-    return f"{side} must be a string of ASCII letters and digits"
+    return f"{side} must be a string of ASCII letters and digits, not {type_name}"
 
 
 def format_message(side: str) -> str:
     """The ``ValueError`` an account number of the wrong form raises, naming ``side``."""
-    return f"{side} must be a non-empty string of ASCII letters and digits only"
+    return f"{side} must be one or more ASCII letters and digits; the value isn't shown"
 
 
 def unlisted_message(side: str) -> str:

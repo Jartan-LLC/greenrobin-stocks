@@ -3,6 +3,7 @@ or needs a client.
 """
 
 import decimal
+import re
 import time
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
@@ -12,7 +13,7 @@ import pytest
 
 from greenrobin_stocks._models.base import UnreadableFieldError, build, count_field, number_field
 from tests.models.samples import SampleOrder
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -142,7 +143,7 @@ FIELDS = [("price", "a decimal number"), ("volume", "a whole number")]
 
 
 def expected_message(field: str, description: str) -> str:
-    return rf"^SampleNumbers\.{field}: expected {description}$"
+    return rf"^SampleNumbers\.{field}: expected {description}; {re.escape(ANSWER_CLAUSE)}$"
 
 
 @pytest.mark.parametrize(("field", "description"), FIELDS)
