@@ -14,7 +14,7 @@ import pytest
 from greenrobin_stocks import AsyncClient, Client, InternalTransfer
 from tests.banking.support import flat_doc
 from tests.convention import assert_follows_convention
-from tests.docstring_raises import entries
+from tests.docstring_raises import MAY_HAVE_BEEN_PLACED_FRAGMENT, entries
 
 pytestmark = pytest.mark.unit
 
@@ -35,6 +35,9 @@ MONEY_PHRASES = [
     "move twice.",
     "The same holds for an ``AsyncClient`` call cancelled once its first POST was sent, under "
     "``asyncio.timeout`` for example: the ``CancelledError`` carries no note.",
+    "The Error handling page says how to find the transfer: "
+    "https://jartan-llc.github.io/greenrobin-stocks/error-handling.html"
+    f"#{MAY_HAVE_BEEN_PLACED_FRAGMENT}",
 ]
 REFUSAL_GUARANTEES = {
     "LoginRequiredError": ["; nothing is sent."],
