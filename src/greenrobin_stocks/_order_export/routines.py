@@ -31,10 +31,10 @@ from greenrobin_stocks._crypto import (
 from greenrobin_stocks._inputs.path_input import check_directory, check_file_name
 from greenrobin_stocks._market_data import (
     StockInstrument,
+    check_instrument_url,
     instruments_for_ids,
     symbol_by_url,
 )
-from greenrobin_stocks._market_data._lookups import check_instrument_url
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._option_orders import (
@@ -272,11 +272,17 @@ def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list
     return symbols
 
 
+_BAD_INSTRUMENT: Final = (
+    "an order's instrument isn't an https instrument URL on robinhood.com or a subdomain with no "
+    "query, fragment, user name or password"
+)
+
+
 def _check_instrument_link(order: StockOrder, url: str) -> None:
     """Refuse ``order``'s ``instrument`` by the rule ``symbol_by_url`` applies, before its read.
 
-    The check's ``ValueError`` names an argument the caller never passed, so it becomes
-    Robinhood's bad answer, as an off-host ``download_url`` does.
+    The check's ``ValueError`` is worded for an argument the caller passes, so the error raised
+    is Robinhood's bad answer with a detail of its own, as an off-host ``download_url`` is.
 
     Raises:
         UnexpectedResponseError: ``url`` isn't an ``https`` instrument URL on a Robinhood host
@@ -287,7 +293,7 @@ def _check_instrument_link(order: StockOrder, url: str) -> None:
         check_instrument_url(url, argument="an order's instrument")
     except ValueError as error:
         raise UnexpectedResponseError(
-            method="GET", url=STOCK_ORDERS_URL, body=order.raw, detail=str(error)
+            method="GET", url=STOCK_ORDERS_URL, body=order.raw, detail=_BAD_INSTRUMENT
         ) from error
 
 

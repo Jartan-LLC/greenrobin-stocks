@@ -477,12 +477,14 @@ def test_an_unmatched_orders_bad_instrument_link_raises_before_its_lookup(
     register_history(http, [stock_order(1, on_instrument=2), unmatched])
     register_instruments(http, [ID_2, ID_1], [instrument_record(ID_2, "BBB"), None])
 
-    with pytest.raises(
-        UnexpectedResponseError,
-        match=rf"^unexpected answer: GET {ORDERS_URL}: an order's instrument must ",
-    ) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         client.export_completed_stock_orders(tmp_path, file_name="stocks")
 
+    assert str(raised.value) == (
+        f"unexpected answer: GET {ORDERS_URL}: an order's instrument isn't an https instrument URL "
+        "on robinhood.com or a subdomain with no query, fragment, user name or password; "
+        f"{ANSWER_CLAUSE}"
+    )
     assert raised.value.status is None
     assert raised.value.body == unmatched
     assert isinstance(raised.value.__cause__, ValueError)
