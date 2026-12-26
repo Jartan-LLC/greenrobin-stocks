@@ -280,6 +280,6 @@ def converted_field(convert: Callable[[Any], _T], description: str) -> _T | None
         >>> build(Split, {"ratio": "three quarters"})
         Traceback (most recent call last):
         ...
-        greenrobin_stocks.UnreadableFieldError: Split.ratio: expected a ratio such as 3/4
+        greenrobin_stocks.UnreadableFieldError: Split.ratio: expected a ratio such as 3/4; Robinhood may have changed its API: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues
     """
     return kind_field(FieldKind(description, convert))

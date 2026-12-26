@@ -47,7 +47,7 @@ from tests.banking.transfers.support import (
 )
 from tests.conftest import UUID, HttpMock
 from tests.request.support import RecordingHook, renew
-from tests.support import ref_id_refusal
+from tests.support import ANSWER_CLAUSE, ref_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -277,7 +277,7 @@ def test_a_failed_listing_read_carries_no_ref_id_and_no_note(
 
 @pytest.mark.parametrize(("reply", "status", "reason"), UNUSABLE)
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_an_unusable_success_reply_ends_its_message_with_the_ref_id(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+def test_an_unusable_success_reply_gives_the_ref_id_before_its_report_clause(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     client: Client, http: HttpMock, name: str, reply: dict[str, Any], status: int, reason: str
 ):
     register_listing(http)
@@ -287,8 +287,8 @@ def test_an_unusable_success_reply_ends_its_message_with_the_ref_id(  # noqa: PL
         transfer(client, name, ref_id=CALLER_ID)
 
     assert str(raised.value) == (
-        f"Unexpected answer: POST {TRANSFERS_URL}, status {status}: the reply can't be read "
-        f"as a BankTransfer ({reason}); {made(CALLER_ID)}"
+        f"unexpected answer: POST {TRANSFERS_URL}, status {status}: the reply can't be read "
+        f"as a BankTransfer ({reason}); {ANSWER_CLAUSE}; {made(CALLER_ID)}"
     )
     assert raised.value.ref_id == CALLER_ID
     assert notes(raised.value) == []

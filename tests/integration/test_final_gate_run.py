@@ -1480,7 +1480,7 @@ def test_no_planted_value_appears_outside_the_screens_and_the_reason_line(
     assert all(FINAL_GATE_REASON in line for line in reasons)
     everything = ran.setup.stdout.getvalue()
     # No exception's own message, settled cash nowhere, the gate account's number on no line.
-    for phrase in ("Robinhood refused", "Timed out", "planted", "Traceback"):
+    for phrase in ("Robinhood refused", "timed out", "planted", "Traceback"):
         assert phrase not in everything
     for account in ran.scenario.accounts:
         assert account.number not in everything

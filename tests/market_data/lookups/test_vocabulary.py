@@ -23,6 +23,7 @@ from greenrobin_stocks._market_data._lookups import check_instrument_url
 from greenrobin_stocks._market_data._shared import Matching, assemble, record_symbol
 from greenrobin_stocks._request import IncompleteResponseError, UnexpectedResponseError
 from tests.market_data.lookups.fixtures import AAPL_ID, AAPL_URL, API, INSTRUMENTS
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -104,14 +105,14 @@ def test_incomplete_response_error_names_the_field_and_the_subject():
 
     assert isinstance(error, GreenrobinStocksError)
     assert (error.field, error.subject) == ("ask_price", "AAPL")
-    assert error.args == ("Robinhood's answer for 'AAPL' has no ask_price",)
+    assert error.args == (f"Robinhood's answer for 'AAPL' has no ask_price; {ANSWER_CLAUSE}",)
 
 
 def test_incomplete_response_error_without_a_subject_names_the_whole_answer():
     error = IncompleteResponseError("id")
 
     assert (error.field, error.subject) == ("id", None)
-    assert error.args == ("Robinhood's answer has no id",)
+    assert error.args == (f"Robinhood's answer has no id; {ANSWER_CLAUSE}",)
 
 
 COPIES: dict[str, Callable[[GreenrobinStocksError], object]] = {
@@ -335,7 +336,7 @@ def run(
 
 
 def assert_refused_with(raised: pytest.ExceptionInfo[UnexpectedResponseError], reason: str):
-    assert str(raised.value) == f"Unexpected answer: GET {INSTRUMENTS}: {reason}"
+    assert str(raised.value) == f"unexpected answer: GET {INSTRUMENTS}: {reason}; {ANSWER_CLAUSE}"
     assert raised.value.body is ANSWER
     assert raised.value.status is None
 

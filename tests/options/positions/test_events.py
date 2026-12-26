@@ -43,7 +43,7 @@ from tests.options.positions.fixtures import (
     page,
     sent,
 )
-from tests.support import LETTERED_RX, REMOVED, edited
+from tests.support import ANSWER_CLAUSE, LETTERED_RX, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -203,7 +203,7 @@ def test_an_event_whose_account_isnt_an_account_url_raises(
 
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", EVENTS, None, stray)
-    assert str(error).endswith(": an event's account isn't an account URL")
+    assert str(error).endswith(f": an event's account isn't an account URL; {ANSWER_CLAUSE}")
     assert sent(http) == READ
 
 

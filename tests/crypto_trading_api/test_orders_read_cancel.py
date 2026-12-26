@@ -42,7 +42,7 @@ from tests.crypto_trading_api.orders_support import (
     serve_account,
 )
 from tests.harness import HarnessRun
-from tests.support import order_id_refusal
+from tests.support import ANSWER_CLAUSE, order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -225,7 +225,9 @@ def test_a_cancel_answer_that_cant_be_read_says_the_cancel_may_have_been_accepte
         200,
         answer,
     )
-    assert str(error).endswith(f"the reply can't be read as an order ({reason}); {CANCEL_OUTCOME}")
+    assert str(error).endswith(
+        f"the reply can't be read as an order ({reason}); {ANSWER_CLAUSE}; {CANCEL_OUTCOME}"
+    )
     assert "synthetic" not in str(error)
     assert isinstance(error.__cause__, UnreadableFieldError)
     assert methods_sent(http) == [*CANCEL_READS, CANCEL_POST]
@@ -257,7 +259,7 @@ def test_a_cancel_answer_with_no_order_id_says_the_cancel_may_have_been_accepted
         answer,
     )
     assert str(error).endswith(
-        f"the reply can't be read as an order (it has no id); {CANCEL_OUTCOME}"
+        f"the reply can't be read as an order (it has no id); {ANSWER_CLAUSE}; {CANCEL_OUTCOME}"
     )
     assert methods_sent(http) == [*CANCEL_READS, CANCEL_POST]
 
@@ -276,7 +278,8 @@ def test_a_cancel_answer_naming_another_order_says_the_cancel_may_have_been_acce
     assert type(error) is UnexpectedResponseError
     assert (error.status, error.body) == (200, answer)
     assert str(error).endswith(
-        f"the reply can't be read as an order (it names another order); {CANCEL_OUTCOME}"
+        f"the reply can't be read as an order (it names another order); {ANSWER_CLAUSE}"
+        f"; {CANCEL_OUTCOME}"
     )
     assert methods_sent(http) == [*CANCEL_READS, CANCEL_POST]
 
@@ -300,7 +303,7 @@ def test_a_cancel_answer_neither_json_nor_text_says_the_cancel_may_have_been_acc
         text,
     )
     assert str(error).endswith(
-        f"the reply can't be read as an order (it isn't JSON); {CANCEL_OUTCOME}"
+        f"the reply can't be read as an order (it isn't JSON); {ANSWER_CLAUSE}; {CANCEL_OUTCOME}"
     )
     assert methods_sent(http) == [*CANCEL_READS, CANCEL_POST]
 
@@ -315,7 +318,8 @@ def test_a_cancel_answer_that_cant_be_decoded_says_so(client: Client, http: Http
     error = raised.value
     assert (error.status, error.body) == (None, None)
     assert str(error).endswith(
-        f"the reply can't be read as an order (it can't be decoded); {CANCEL_OUTCOME}"
+        f"the reply can't be read as an order (it can't be decoded); {ANSWER_CLAUSE}"
+        f"; {CANCEL_OUTCOME}"
     )
 
 

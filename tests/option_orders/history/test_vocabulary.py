@@ -7,6 +7,8 @@ Every routine runs through the harness's ``run_routine``, so on the ``AsyncClien
 awaiting driver runs it.
 """
 
+import re
+
 import pytest
 
 from greenrobin_stocks import (
@@ -52,7 +54,7 @@ from tests.option_orders.history.fixtures import (
     requests,
     two_pages,
 )
-from tests.support import order_id_refusal
+from tests.support import ANSWER_CLAUSE, order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -233,7 +235,10 @@ def test_a_cancel_answer_object_builds():
 
 @pytest.mark.parametrize("payload", [[], "an order"], ids=["list", "str"])
 def test_a_payload_that_isnt_an_object_raises_naming_the_model(payload: object):
-    with pytest.raises(UnreadableFieldError, match=r"^OptionOrder: expected a JSON object$"):
+    with pytest.raises(
+        UnreadableFieldError,
+        match=rf"^OptionOrder: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         build_option_order(payload)
 
 

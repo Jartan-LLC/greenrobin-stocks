@@ -17,15 +17,19 @@ from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock, sent
 from tests.harness import run_routine
 from tests.request.support import (
+    ACCOUNT_NUMBER,
     ACCOUNT_URL,
     HTML,
+    QUERY_VALUE,
     REDACTED_ACCOUNT_URL,
     REFUSAL,
+    SAID,
     TOO_DEEP,
     URL,
     assert_no_secret,
     assert_unchained,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -126,7 +130,7 @@ def test_a_failure_status_raises_refused_with_status_and_decoded_body(
     exc = refused(client, method)
 
     assert (exc.status, exc.body, exc.method, exc.url) == (status, REFUSAL, method, URL)
-    assert str(exc) == f"Robinhood refused: {method} {URL}, status {status}"
+    assert str(exc) == f"Robinhood refused: {method} {URL}, status {status}{SAID}"
 
 
 @pytest.mark.parametrize("status", [400, 401, 402, 403])
@@ -181,7 +185,10 @@ def test_a_get_answered_with_a_body_that_isnt_json_raises_unexpected(
     exc = unexpected(client, "GET")
 
     assert (exc.status, exc.body) == (200, body)
-    assert str(exc) == f"Unexpected answer: GET {URL}, status 200: body is not JSON"
+    assert (
+        str(exc)
+        == f"unexpected answer: GET {URL}, status 200: the body isn't JSON; {ANSWER_CLAUSE}"
+    )
 
 
 @pytest.mark.parametrize("method", ["POST", "PATCH", "DELETE"])
@@ -195,20 +202,21 @@ def test_a_post_patch_or_delete_answered_with_a_non_empty_body_that_isnt_json_ra
     assert (exc.status, exc.body) == (201, HTML)
 
 
-# Refused and unexpected: the message holds no account number, query value,
-# body or header value
+# Refused and unexpected: the message holds no account number, query value or header value,
+# and of the body only a refusal's reason
 
 
 def test_a_refusal_message_holds_neither_ids_nor_query_nor_body_nor_headers(
     client: Client, http: HttpMock
 ):
-    http.get(ACCOUNT_URL, status=400, json=REFUSAL)
+    body = {**REFUSAL, "number": ACCOUNT_NUMBER, "cursor": QUERY_VALUE, "synthetic_key": "code"}
+    http.get(ACCOUNT_URL, status=400, json=body)
 
     exc = refused(client, "GET", ACCOUNT_URL)
 
     assert exc.url == REDACTED_ACCOUNT_URL
-    assert str(exc) == f"Robinhood refused: GET {REDACTED_ACCOUNT_URL}, status 400"
-    assert_no_secret(exc, REFUSAL["detail"])
+    assert str(exc) == f"Robinhood refused: GET {REDACTED_ACCOUNT_URL}, status 400{SAID}"
+    assert_no_secret(exc, "number", "cursor", "synthetic_key", "code")
 
 
 def test_an_unexpected_answer_message_holds_neither_ids_nor_query_nor_body(

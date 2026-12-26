@@ -55,7 +55,7 @@ from tests.futures.support import (
     watch_logs,
 )
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
-from tests.support import REMOVED, order_id_refusal
+from tests.support import ANSWER_CLAUSE, REMOVED, order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -120,7 +120,7 @@ NOT_AN_ORDER: list[Any] = [
     pytest.param(200, {"status": "ok"}, (None, r"it has no id"), id="no-order-id"),
     pytest.param(202, {"orderId": ""}, (None, r"it has no id"), id="empty-order-id"),
 ]
-CANCEL_OUTCOME_END = re.escape(f"; {CANCEL_OUTCOME}") + "$"
+CANCEL_OUTCOME_END = re.escape(f"; {ANSWER_CLAUSE}; {CANCEL_OUTCOME}") + "$"
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -161,7 +161,7 @@ def test_a_cancel_answered_with_a_body_that_isnt_json_raises_after_one_post(
 ):
     http.post(cancel_url(), body="not json")
 
-    with pytest.raises(UnexpectedResponseError, match="body is not JSON") as caught:
+    with pytest.raises(UnexpectedResponseError, match="the body isn't JSON") as caught:
         client.cancel_futures_order(ORDER_ID)
 
     error = caught.value

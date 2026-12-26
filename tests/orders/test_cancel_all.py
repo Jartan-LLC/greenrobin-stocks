@@ -30,7 +30,7 @@ from greenrobin_stocks._request import (
     RequestRefusedError,
     UnexpectedResponseError,
 )
-from tests.support import BUG_PATTERN
+from tests.support import ANSWER_CLAUSE, BUG_PATTERN
 
 pytestmark = pytest.mark.unit
 
@@ -253,6 +253,7 @@ def test_an_open_order_of_an_account_not_asked_for_refuses_the_run_before_any_ca
     assert raised.value.url == URL
     assert str(raised.value).endswith(
         "an open order is of an account not asked for, or names none; no order was cancelled"
+        f"; {ANSWER_CLAUSE}"
     )
     assert ACCOUNT not in str(raised.value)
 
@@ -300,7 +301,7 @@ def test_unnamed_records_end_the_run_with_their_records_in_the_failure() -> None
     assert isinstance(cause, UnexpectedResponseError)
     assert (cause.method, cause.url, cause.body) == ("GET", URL, [no_id, unreadable])
     assert str(cause).endswith(
-        ": open orders with an id or record that can't be read weren't cancelled"
+        f": open orders with an id or record that can't be read weren't cancelled; {ANSWER_CLAUSE}"
     )
 
 

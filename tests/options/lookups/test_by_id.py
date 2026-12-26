@@ -4,6 +4,7 @@ Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the co
 fixture and synthetic variants of it, and asserts the exact requests sent.
 """
 
+import re
 from typing import Any
 
 import pytest
@@ -28,6 +29,7 @@ from tests.options.lookups.fixtures import (
     page,
     sent,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -134,7 +136,10 @@ def test_the_record_of_another_option_is_unexpected(client: Client, http: HttpMo
     answer = {**option(), "id": OTHER_OPTION_ID}
     http.get(OPTION_URL, json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r": the record of another option$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": the record of another option; {re.escape(ANSWER_CLAUSE)}$",
+    ) as raised:
         client.get_option_instrument_data_by_id(OPTION_ID)
 
     assert (raised.value.status, raised.value.body) == (None, answer)

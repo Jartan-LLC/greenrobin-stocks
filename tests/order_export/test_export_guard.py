@@ -82,7 +82,9 @@ def test_a_client_not_logged_in_raises_and_does_nothing(
 ):
     register_every_history(http)
 
-    with pytest.raises(LoginRequiredError, match=r"can only be called when logged in$"):
+    with pytest.raises(
+        LoginRequiredError, match=r"needs a logged-in client: call login\(\) first$"
+    ):
         export(logged_out_client, tmp_path)
 
     assert http.calls == []

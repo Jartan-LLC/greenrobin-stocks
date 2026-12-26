@@ -7,6 +7,7 @@ import pytest
 from greenrobin_stocks import Client, UnexpectedResponseError, UnreadableFieldError
 from tests.conftest import HttpMock
 from tests.crypto.support import ORDER_ID_A, order_url, recorded_order
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -38,7 +39,7 @@ def test_an_answer_with_no_order_id_raises_unexpected_response(
     error = raised.value
     assert (error.method, error.url, error.status) == ("GET", SHOWN_URL, 200)
     assert error.body == answer
-    assert str(error).endswith(": the answer has no order id")
+    assert str(error).endswith(f": the answer has no order id; {ANSWER_CLAUSE}")
     assert _sent(http) == [("GET", order_url(ORDER_ID_A))]
 
 

@@ -106,7 +106,7 @@ def test_a_failing_later_page_raises(client: Client, http: HttpMock):
 def test_a_cursor_next_raises_rather_than_dropping_pages(client: Client, http: HttpMock):
     http.get(orders_url(), json=page(order(), next_value="synthetic-cursor"))
 
-    with pytest.raises(UnexpectedResponseError, match="next link refused"):
+    with pytest.raises(UnexpectedResponseError, match="the next link isn't one the read follows"):
         client.get_all_event_contract_orders()
 
 

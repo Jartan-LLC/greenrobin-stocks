@@ -5,6 +5,7 @@ shared between clients.
 """
 
 import asyncio
+import re
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any, cast
@@ -48,6 +49,7 @@ from tests.crypto.support import (
     watch_logs,
 )
 from tests.harness import build_client
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -268,7 +270,7 @@ def test_a_matched_pair_without_an_id_raises_incomplete_response_error(
     error = raised.value
     assert not isinstance(error, RequestFailedError)
     assert (error.field, error.subject) == ("id", "DOGE")
-    assert str(error) == "Robinhood's answer for 'DOGE' has no id"
+    assert str(error) == f"Robinhood's answer for 'DOGE' has no id; {ANSWER_CLAUSE}"
     assert sent_requests(http) == [("GET", PAIRS_URL)]
 
 
@@ -445,7 +447,7 @@ UNREADABLE_MATCHES: list[Any] = [
         on_client(lambda c: c.get_crypto_quote("DOGE")),
         "not-a-uuid",
         {},
-        r"^CryptoCurrencyPair\.id: expected a hyphenated UUID$",
+        rf"^CryptoCurrencyPair\.id: expected a hyphenated UUID; {re.escape(ANSWER_CLAUSE)}$",
         id="by-symbol-id-not-a-uuid",
     ),
     pytest.param(
@@ -459,7 +461,7 @@ UNREADABLE_MATCHES: list[Any] = [
         on_client(lambda c: c.get_crypto_info_by_id("not-a-uuid")),
         "not-a-uuid",
         {},
-        r"^CryptoCurrencyPair\.id: expected a hyphenated UUID$",
+        rf"^CryptoCurrencyPair\.id: expected a hyphenated UUID; {re.escape(ANSWER_CLAUSE)}$",
         id="by-id-id-not-a-uuid",
     ),
 ]

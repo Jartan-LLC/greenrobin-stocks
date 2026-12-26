@@ -45,7 +45,7 @@ from tests.accounts.records.support import (
     sent,
 )
 from tests.conftest import HttpMock
-from tests.support import edited
+from tests.support import ANSWER_CLAUSE, edited
 
 pytestmark = pytest.mark.unit
 
@@ -186,7 +186,9 @@ def test_a_record_of_another_account_holding_an_unreadable_value_raises_where_it
     if isinstance(raised.value, UnexpectedResponseError):
         assert raised.value.body == stray
     else:
-        assert str(raised.value).endswith(f".{read.number_field}: expected a decimal number")
+        assert str(raised.value).endswith(
+            f".{read.number_field}: expected a decimal number; {ANSWER_CLAUSE}"
+        )
 
 
 @pytest.mark.parametrize("read", READS)

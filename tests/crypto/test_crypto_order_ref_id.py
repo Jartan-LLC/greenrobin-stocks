@@ -39,7 +39,7 @@ from tests.crypto.support import (
     sent_requests,
 )
 from tests.request.support import RecordingHook, renew
-from tests.support import ref_id_refusal
+from tests.support import ANSWER_CLAUSE, ref_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -285,7 +285,9 @@ def test_an_unreadable_success_reply_carries_the_id_and_ends_with_its_outcome(
         place(client, http, name, ref_id=REF_ID)
 
     assert raised.value.ref_id == REF_ID
-    assert str(raised.value).endswith(f"the reply can't be read as an order {reason}; {ID_OUTCOME}")
+    assert str(raised.value).endswith(
+        f"the reply can't be read as an order {reason}; {ANSWER_CLAUSE}; {ID_OUTCOME}"
+    )
     assert notes(raised.value) == []
     assert len(posted_bodies(http)) == 1
 

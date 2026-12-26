@@ -40,7 +40,7 @@ from tests.accounts.history.support import (
 )
 from tests.conftest import HttpMock
 from tests.request.leak_check import leak_check
-from tests.support import LETTERED
+from tests.support import ANSWER_CLAUSE, LETTERED
 
 pytestmark = pytest.mark.unit
 
@@ -310,7 +310,7 @@ def test_an_answer_of_another_shape_raises_with_the_answer_after_the_chart_reque
 
     assert raised.value.status is None
     assert raised.value.body == answer
-    assert str(raised.value) == f"Unexpected answer: GET {CHART_URL}: {detail}"
+    assert str(raised.value) == f"unexpected answer: GET {CHART_URL}: {detail}; {ANSWER_CLAUSE}"
     assert sent(http) == [LISTING_REQUEST, history_request(OTHER)]
 
 
@@ -359,7 +359,9 @@ def test_a_span_list_without_the_asked_span_raises(client: Client, http: HttpMoc
 
     assert raised.value.status is None
     assert raised.value.body == answer
-    assert str(raised.value) == f"Unexpected answer: GET {CHART_URL}: the span asked isn't listed"
+    assert str(raised.value) == (
+        f"unexpected answer: GET {CHART_URL}: the span asked isn't listed; {ANSWER_CLAUSE}"
+    )
     assert sent(http) == [LISTING_REQUEST, history_request(OTHER, query_for(span))]
 
 
@@ -417,7 +419,9 @@ def test_a_span_list_that_isnt_an_object_raises_naming_the_field(
     with pytest.raises(UnreadableFieldError) as raised:
         read_other(client, http, chart_with(spans=spans))
 
-    assert str(raised.value) == "PortfolioHistoricalSeries.spans: expected a JSON object"
+    assert str(raised.value) == (
+        f"PortfolioHistoricalSeries.spans: expected a JSON object; {ANSWER_CLAUSE}"
+    )
 
 
 # A failing chart request raises the request path's exception, once

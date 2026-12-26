@@ -8,6 +8,8 @@ import httpx2
 # The library's fixed endpoint words that hold a digit: names, never identifiers.
 # ``tests/request/test_redaction_words.py`` keeps the set equal to the source's URLs.
 ENDPOINT_WORDS: Final = frozenset({"oauth2", "sp500", "v1", "v2"})
+# ``errors.py`` marks what it masks in a refusal's quoted reason with it too.
+ID_PLACEHOLDER: Final = "{id}"
 
 
 def redacted_url(url: str) -> str:
@@ -46,7 +48,9 @@ def redacted_url(url: str) -> str:
         # None of it is shown: without the split, no part is known not to be the userinfo.
         return "<unparsable URL>"
     path = "/".join(
-        "{id}" if segment not in ENDPOINT_WORDS and any(c.isdigit() for c in segment) else segment
+        ID_PLACEHOLDER
+        if segment not in ENDPOINT_WORDS and any(c.isdigit() for c in segment)
+        else segment
         for segment in parts.path.split("/")
     )
     host = parts.netloc.rpartition("@")[2]

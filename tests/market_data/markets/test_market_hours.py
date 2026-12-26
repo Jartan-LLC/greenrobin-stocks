@@ -11,6 +11,7 @@ import ast
 import datetime
 import inspect
 import logging
+import re
 from typing import Any, NamedTuple
 
 import httpx2
@@ -46,6 +47,7 @@ from tests.market_data.markets.fixtures import (
     page,
     sent,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -383,7 +385,10 @@ def test_the_matching_markets_malformed_field_raises_with_no_hours_request(
     answer_list(http, 1, records=[market("XNAS"), malformed])
     http.get(hours_url("XNYS"), json=hours())
 
-    with pytest.raises(UnreadableFieldError, match=rf"^Market\.{field}: expected a string$"):
+    with pytest.raises(
+        UnreadableFieldError,
+        match=rf"^Market\.{field}: expected a string; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.get_market_today_hours("XNYS")
     assert sent(http) == [FIRST_PAGE]
 
@@ -413,7 +418,9 @@ def test_a_mic_that_isnt_a_string_raises_wherever_it_is_listed(
     answer_list(http, 1, records=around_xnys(unreadable, position))
     http.get(hours_url("XNYS"), json=hours())
 
-    with pytest.raises(UnreadableFieldError, match=r"^Market\.mic: expected a string$"):
+    with pytest.raises(
+        UnreadableFieldError, match=rf"^Market\.mic: expected a string; {re.escape(ANSWER_CLAUSE)}$"
+    ):
         client.get_market_today_hours("XNYS")
     assert sent(http) == [FIRST_PAGE]
 
@@ -427,7 +434,9 @@ def test_a_listed_item_that_isnt_an_object_raises_wherever_it_is_listed(
     answer_list(http, 1, records=records)
     http.get(hours_url("XNYS"), json=hours())
 
-    with pytest.raises(UnreadableFieldError, match=r"^Market: expected a JSON object$"):
+    with pytest.raises(
+        UnreadableFieldError, match=rf"^Market: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$"
+    ):
         client.get_market_today_hours("XNYS")
     assert sent(http) == [FIRST_PAGE]
 
@@ -611,7 +620,7 @@ def test_a_missing_link_raises_naming_it_before_any_request_to_it(  # noqa: PLR0
         getattr(client, method)("xnys", *extra)
 
     assert (raised.value.field, raised.value.subject) == (field, "XNYS")
-    assert str(raised.value) == f"Robinhood's answer for 'XNYS' has no {field}"
+    assert str(raised.value) == f"Robinhood's answer for 'XNYS' has no {field}; {ANSWER_CLAUSE}"
     assert sent(http) == before
 
 

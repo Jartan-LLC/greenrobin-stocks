@@ -1,6 +1,7 @@
 """The crypto account: a model, ``None`` with no crypto account, several or a failure raising."""
 
 import inspect
+import re
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
@@ -25,6 +26,7 @@ from tests.crypto.support import (
     sent_requests,
     watch_logs,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -82,7 +84,10 @@ def test_crypto_accounts_on_different_pages_are_counted_together(client: Client,
 def test_a_listing_whose_one_entry_is_null_fails_the_build(client: Client, http: HttpMock):
     http.get(ACCOUNTS_URL, query={}, json=page(None))
 
-    with pytest.raises(UnreadableFieldError, match=r"^CryptoAccount: expected a JSON object$"):
+    with pytest.raises(
+        UnreadableFieldError,
+        match=rf"^CryptoAccount: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.load_crypto_profile()
 
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]

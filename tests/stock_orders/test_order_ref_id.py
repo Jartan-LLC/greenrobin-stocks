@@ -39,7 +39,7 @@ from tests.conftest import HttpMock
 from tests.request.support import RecordingHook, renew
 from tests.stock_orders.placement import support as placement
 from tests.stock_orders.tax_lots import support as tax_lots
-from tests.support import ref_id_refusal
+from tests.support import ANSWER_CLAUSE, ref_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -309,7 +309,7 @@ def test_a_refusal_or_an_unsent_post_carries_neither_ref_id_nor_note(
 
 @pytest.mark.parametrize(("reply", "reason"), UNREADABLE)
 @pytest.mark.parametrize("name", ROUTINE_METHODS)
-def test_an_unreadable_success_reply_carries_the_id_and_ends_with_its_outcome(
+def test_an_unreadable_success_reply_carries_the_id_then_its_outcome_then_the_report_clause(
     client: Client, http: HttpMock, name: str, reply: dict[str, Any], reason: str
 ):
     with pytest.raises(UnexpectedResponseError) as raised:
@@ -317,7 +317,7 @@ def test_an_unreadable_success_reply_carries_the_id_and_ends_with_its_outcome(
 
     assert type(raised.value) is UnexpectedResponseError
     assert raised.value.ref_id == REF_ID
-    assert str(raised.value).endswith(f"{reason}; {ID_OUTCOME}")
+    assert str(raised.value).endswith(f"{reason}; {ANSWER_CLAUSE}; {ID_OUTCOME}")
     assert notes(raised.value) == []
     assert len(posted_bodies(http)) == 1
 

@@ -64,7 +64,7 @@ from tests.accounts.records.support import (
 from tests.conftest import HttpMock
 from tests.declared_keys import assert_in_raw_only, assert_kept_in_raw, declared_kinds
 from tests.request.leak_check import leak_check
-from tests.support import LETTERED, LETTERED_LOWER, REMOVED, edited, order_id_refusal
+from tests.support import ANSWER_CLAUSE, LETTERED, LETTERED_LOWER, REMOVED, edited, order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -100,7 +100,9 @@ UNUSABLE_LISTED_NUMBERS = [
     pytest.param("../orders", id="path"),
     pytest.param("AB 12", id="space"),
 ]
-UNUSABLE_LISTED_NUMBER = "Account.account_number: expected a string of ASCII letters and digits"
+UNUSABLE_LISTED_NUMBER = (
+    f"Account.account_number: expected a string of ASCII letters and digits; {ANSWER_CLAUSE}"
+)
 # get_tax_lots' sequence refusals: (the argument, built afresh; the error; its message's start)
 REFUSED_SEQUENCES = [
     pytest.param(lambda: {FIRST}, TypeError, "account_number must be ", id="set"),
@@ -112,8 +114,8 @@ REFUSED_SEQUENCES = [
     pytest.param(lambda: (FIRST, "a/b"), ValueError, "account_number[1] must be ", id="bad-entry"),
 ]
 NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/tax_lots/open/{id}/{id}/: a lot is of an "
-    "account not asked for, or names none"
+    "unexpected answer: GET https://api.robinhood.com/tax_lots/open/{id}/{id}/: a lot is of an "
+    f"account not asked for, or names none; {ANSWER_CLAUSE}"
 )
 ORDER_READS = [
     pytest.param(("get_selected_tax_lots", "selected"), id="selected"),

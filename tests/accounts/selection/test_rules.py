@@ -28,6 +28,7 @@ from greenrobin_stocks._accounts._selection import (
 )
 from greenrobin_stocks._accounts._selection.rules import _is_marked, listed_numbers
 from greenrobin_stocks._models.base import build
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -144,7 +145,7 @@ def test_an_is_default_that_isnt_a_boolean_raises_on_any_of_several(position: in
     with pytest.raises(UnreadableFieldError) as raised:
         default_entry(entries)
 
-    assert str(raised.value) == MARKER_MESSAGE
+    assert str(raised.value) == f"{MARKER_MESSAGE}; {ANSWER_CLAUSE}"
     assert raised.value.__context__ is None
 
 
@@ -160,7 +161,7 @@ def test_an_entry_of_several_that_isnt_an_object_raises(entry: Any):
     with pytest.raises(UnreadableFieldError) as raised:
         default_entry([account("1", True), entry])
 
-    assert str(raised.value) == "Account: expected a JSON object"
+    assert str(raised.value) == f"Account: expected a JSON object; {ANSWER_CLAUSE}"
 
 
 @pytest.mark.parametrize(
@@ -246,7 +247,7 @@ def test_an_entry_without_a_usable_number_raises_naming_the_field(entry: Any, me
     with pytest.raises(UnreadableFieldError) as raised:
         entry_number(entry)
 
-    assert str(raised.value) == message
+    assert str(raised.value) == f"{message}; {ANSWER_CLAUSE}"
 
 
 # listed_entries
@@ -333,7 +334,7 @@ def test_an_unreadable_entry_raises_wherever_it_is_listed(entry: Any, message: s
     with pytest.raises(UnreadableFieldError) as raised:
         listed_entries(entries, "5QR12345")
 
-    assert str(raised.value) == message
+    assert str(raised.value) == f"{message}; {ANSWER_CLAUSE}"
 
 
 def test_an_unlisted_number_raises_naming_neither_number():
@@ -638,15 +639,16 @@ def test_a_record_of_any_other_account_or_naming_none_raises_naming_the_record_o
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", URL, None, {"id": "P1"})
     assert str(error) == (
-        f"Unexpected answer: GET {URL}: a position is of an account not asked for, or names none"
+        f"unexpected answer: GET {URL}: a position is of an account not asked for, or names none; "
+        f"{ANSWER_CLAUSE}"
     )
 
 
-def test_the_outcome_ends_the_message():
+def test_the_outcome_follows_the_reason_before_the_report_clause():
     with pytest.raises(UnexpectedResponseError) as raised:
         read_account("5QR1", ("5QR2",), outcome="; no order was cancelled")
 
-    assert str(raised.value).endswith("or names none; no order was cancelled")
+    assert str(raised.value).endswith(f"or names none; no order was cancelled; {ANSWER_CLAUSE}")
 
 
 # DefaultAccountError
