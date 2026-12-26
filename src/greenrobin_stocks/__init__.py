@@ -1,6 +1,6 @@
 """An unofficial Python client for Robinhood's private API and official Crypto Trading API."""
 
-__version__ = "4.0.0"
+__version__ = "4.0.1"
 
 from typing import TYPE_CHECKING
 
