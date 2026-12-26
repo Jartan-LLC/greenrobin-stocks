@@ -464,6 +464,7 @@ BAD_LINKS = [
     pytest.param(f"http://api.robinhood.com/instruments/{ID_1}/", id="http"),
     pytest.param(f"{API_ROOT}/instruments/{ID_1}/?x=1", id="query"),
     pytest.param(f"{API_ROOT}/instruments/{ID_1}/#x", id="fragment"),
+    pytest.param(f"https://user:pw@api.robinhood.com/instruments/{ID_1}/", id="userinfo"),
     pytest.param(f"{API_ROOT}/accounts/{ID_1}/", id="other-path"),
     pytest.param(f"{API_ROOT}/instruments/{ID_1}/extra/", id="longer-path"),
 ]
@@ -481,9 +482,8 @@ def test_an_unmatched_orders_bad_instrument_link_raises_before_its_lookup(
         client.export_completed_stock_orders(tmp_path, file_name="stocks")
 
     assert str(raised.value) == (
-        f"unexpected answer: GET {ORDERS_URL}: an order's instrument isn't an https instrument URL "
-        "on robinhood.com or a subdomain with no query, fragment, user name or password; "
-        f"{ANSWER_CLAUSE}"
+        f"unexpected answer: GET {ORDERS_URL}: an order's instrument isn't an instrument URL the "
+        f"library reads; {ANSWER_CLAUSE}"
     )
     assert raised.value.status is None
     assert raised.value.body == unmatched

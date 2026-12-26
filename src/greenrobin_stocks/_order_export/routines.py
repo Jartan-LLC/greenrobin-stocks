@@ -65,10 +65,7 @@ from greenrobin_stocks._stock_orders import (
 # The crypto export takes no account_number, so its opening checks none.
 _NO_ACCOUNTS: Final = object()
 
-_BAD_INSTRUMENT: Final = (
-    "an order's instrument isn't an https instrument URL on robinhood.com or a subdomain with no "
-    "query, fragment, user name or password"
-)
+_BAD_INSTRUMENT: Final = "an order's instrument isn't an instrument URL the library reads"
 
 
 def stock_export(
@@ -249,9 +246,8 @@ def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list
     Raises:
         IncompleteResponseError: A matched instrument has no ``symbol``, or an order to read
             by URL has no ``instrument``.
-        UnexpectedResponseError: An order to read by URL has an ``instrument`` that isn't an
-            ``https`` instrument URL on a Robinhood host with no query, fragment or user name;
-            nothing more is sent.
+        UnexpectedResponseError: An order to read by URL has an ``instrument`` that
+            ``check_instrument_url`` refuses; nothing more is sent.
             Its ``body`` is the order as Robinhood sent it, it is raised from the check's
             ``ValueError``, and its message names no URL.
     """
@@ -284,9 +280,8 @@ def _check_instrument_link(order: StockOrder, url: str) -> None:
     is Robinhood's bad answer with a detail of its own, as an off-host ``download_url`` is.
 
     Raises:
-        UnexpectedResponseError: ``url`` isn't an ``https`` instrument URL on a Robinhood host
-            with no query, fragment, user name or password; ``body`` is the order as sent, raised
-            from the ``ValueError``.
+        UnexpectedResponseError: ``check_instrument_url`` refuses ``url``; ``body`` is the order
+            as sent, raised from the check's ``ValueError``, which names the rule broken.
     """
     try:
         check_instrument_url(url, argument="an order's instrument")
