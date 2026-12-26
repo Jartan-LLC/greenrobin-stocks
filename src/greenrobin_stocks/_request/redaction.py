@@ -15,12 +15,10 @@ ID_PLACEHOLDER: Final = "{id}"
 def redacted_url(url: str) -> str:
     """Return ``url`` fit for a message: no userinfo, no query string, and no IDs in its path.
 
-    Every path segment holding a digit becomes ``{id}``: account numbers, order,
-    challenge and machine IDs all carry one. The fixed endpoint words in
-    ``ENDPOINT_WORDS`` (``v1``, ``v2``, ``sp500`` and ``oauth2``) are kept as they are; a
-    segment is kept only when it equals one exactly, letter case included. Redacting a
-    redacted URL changes nothing.
-    It never raises, so a message naming the URL can always be written.
+    Every path segment holding a digit becomes ``{id}``: account numbers, order, challenge
+    and machine IDs all carry one. A segment equal to one of ``ENDPOINT_WORDS``, letter case
+    included, is kept. Redacting a redacted URL changes nothing. It never raises, so a message
+    naming the URL can always be written.
 
     Args:
         url: The request URL.

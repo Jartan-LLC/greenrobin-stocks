@@ -137,7 +137,13 @@ def test_read_field_names_an_unreadable_keyed_value_by_its_attribute_path():
 
 
 def test_read_field_takes_attribute_names_not_payload_keys():
-    with pytest.raises(TypeError, match=r"^KeyedOrder\.orderId: not a field its model declares"):
+    with pytest.raises(
+        TypeError,
+        match=(
+            r"^KeyedOrder\.orderId: not a field its model declares; this is a bug in "
+            r"greenrobin-stocks: report it at https://github\.com/Jartan-LLC/greenrobin-stocks/issues$"
+        ),
+    ):
         read_field(KeyedOrder, {"orderId": ORDER_ID}, "orderId")
 
 

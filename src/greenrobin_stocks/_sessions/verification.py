@@ -4,13 +4,11 @@
 workflow's machine, read its challenge, then either wait for the app approval (switching to
 SMS when it doesn't come) or answer a code, and wait for the workflow to complete. Each wait
 is measured on the client's clock from its own step's start, and every pause is the wait
-effect, so ``AsyncClient`` never blocks its loop. The approval wait returns on the first
-validated answer and nothing polls the approval after it.
+effect, so ``AsyncClient`` never blocks its loop.
 
-Every request goes through the request path, unhooked, which retries what it retries; a
-request that fails ends the verification with the request path's exception. Records go to
-this module's logger; the authentication guide's "Log records" section
-(``docs/authentication.md``) lists them.
+Every request goes through the request path, unhooked; a request that fails ends the
+verification with the request path's exception. Records go to this module's logger; the
+authentication guide's "Log records" section (``docs/authentication.md``) lists them.
 """
 
 import logging
