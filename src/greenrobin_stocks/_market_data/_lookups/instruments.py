@@ -54,9 +54,9 @@ def _instrument_or_none(state: ClientState, symbol: str) -> Routine[StockInstrum
     answer = yield from request(state, "GET", INSTRUMENTS, params={"symbol": symbol})
     results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
-        raise _unexpected_instruments(answer, "no results list")
+        raise _unexpected_instruments(answer, "the answer has no results list")
     if len(results) > 1:
-        raise _unexpected_instruments(answer, "more than one instrument")
+        raise _unexpected_instruments(answer, "the answer holds more than one instrument")
     if not results:
         return None
     record = results[0]
@@ -228,7 +228,7 @@ def search_instruments(state: ClientState, query: object) -> Routine[list[StockI
         raise TypeError(msg)
     sent = query.strip()
     if not sent:
-        msg = "query is empty after trimming"
+        msg = "query must not be empty or blank"
         raise ValueError(msg)
     items = yield from paginate(state, INSTRUMENTS, params={"query": sent})
     return [build(StockInstrument, item) for item in items]

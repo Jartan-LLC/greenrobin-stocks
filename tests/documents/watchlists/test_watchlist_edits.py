@@ -539,9 +539,11 @@ def test_repeated_symbols_post_once_each_in_the_order_first_asked(
             id="none",
         ),
         pytest.param(
-            ["  "], ValueError, r"^input_symbols\[0\] is empty after trimming$", id="blank"
+            ["  "], ValueError, r"^input_symbols\[0\] must not be empty or blank$", id="blank"
         ),
-        pytest.param("  ", ValueError, r"^input_symbols is empty after trimming$", id="blank-str"),
+        pytest.param(
+            "  ", ValueError, r"^input_symbols must not be empty or blank$", id="blank-str"
+        ),
         pytest.param(
             5, TypeError, r"^input_symbols must be a str or an iterable of str, not int$", id="int5"
         ),

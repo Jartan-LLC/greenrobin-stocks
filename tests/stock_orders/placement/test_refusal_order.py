@@ -44,7 +44,7 @@ FRACTIONAL_LOTS = [*LOTS, {"open_lot_id": "lot-4e5f6a7b", "quantity": "0.5"}]
 TOO_FINE_LOTS = [{"open_lot_id": "lot-0a1b2c3d", "quantity": "0.0000001"}]
 
 SYMBOL_TYPE = (TypeError, "symbol must be a str, not NoneType")
-SYMBOL_EMPTY = (ValueError, "symbol is empty after trimming")
+SYMBOL_EMPTY = (ValueError, "symbol must not be empty or blank")
 QUANTITY = (ValueError, "quantity must be greater than zero, not 0")
 LIMIT = (ValueError, "limit_price must be greater than zero, not 0")
 STOP = (ValueError, "stop_price must be greater than zero, not 0")

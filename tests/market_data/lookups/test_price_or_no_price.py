@@ -5,6 +5,7 @@ Each case takes a row of the tables ``select_price``'s own tests run on, in
 field where they expect ``select_price`` to raise.
 """
 
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -53,7 +54,10 @@ def test_the_pick_names_the_field_select_price_raises_for(
 def test_the_pick_refuses_a_bad_price_type_as_select_price_does(price_type: object):
     record = build(StockQuote, quote())
 
-    with pytest.raises(ValueError, match=r"^price_type must be 'ask_price', 'bid_price' or None$"):
+    with pytest.raises(
+        ValueError,
+        match=rf"^price_type must be 'ask_price', 'bid_price' or None, not {re.escape(repr(price_type))}$",
+    ):
         quotes.price_or_no_price(record, price_type=price_type)  # pyright: ignore[reportArgumentType] -- refused input
 
 

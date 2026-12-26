@@ -31,7 +31,7 @@ from tests.support import ANSWER_CLAUSE, REMOVED, edited
 pytestmark = pytest.mark.unit
 
 INSTRUMENT = "https://api.robinhood.com/instruments/a0a0a0a0-0000-4000-8000-000000000001/"
-MISMATCH = rf"quotes don't match the ids sent; {re.escape(ANSWER_CLAUSE)}$"
+MISMATCH = rf": the quotes don't match the ids sent; {re.escape(ANSWER_CLAUSE)}$"
 
 
 @pytest.mark.parametrize(

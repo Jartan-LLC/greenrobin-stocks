@@ -167,7 +167,7 @@ def test_a_bad_side_raises_listing_both_sides_and_sends_nothing(
     [
         (5, TypeError, "^symbol must be a str, not int$"),
         (["BTC-USD"], TypeError, "^symbol must be a str, not list$"),
-        ("   ", ValueError, "^symbol is empty after trimming$"),
+        ("   ", ValueError, "^symbol must not be empty or blank$"),
     ],
 )
 def test_a_bad_symbol_raises_and_sends_nothing(

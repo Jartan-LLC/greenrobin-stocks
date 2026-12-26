@@ -349,7 +349,7 @@ def test_no_symbols_send_nothing(client: Client, http: HttpMock):
     ("symbols", "error", "message"),
     [
         (["AAPL", 5], TypeError, "input_symbols[1] must be a str, not int"),
-        (["AAPL", "  "], ValueError, "input_symbols[1] is empty after trimming"),
+        (["AAPL", "  "], ValueError, "input_symbols[1] must not be empty or blank"),
         (5, TypeError, "input_symbols must be a str or an iterable of str, not int"),
     ],
 )
@@ -371,8 +371,8 @@ NO_MATCH = "a result's instrument matches no value sent"
 @pytest.mark.parametrize(
     ("records", "reason"),
     [
-        ([None], "results don't match the values sent one to one"),
-        ([None, None, None], "results don't match the values sent one to one"),
+        ([None], "the results don't match the values sent one to one"),
+        ([None, None, None], "the results don't match the values sent one to one"),
         ([None, {"pe_ratio": "1"}], NO_MATCH),
         ([None, {"instrument": "https://api.robinhood.com/quotes/AAPL/"}], NO_MATCH),
         (

@@ -120,13 +120,13 @@ def _matched(chunk: Sequence[str], answer: JSONValue | None) -> dict[str, Option
     # as a second entry, not as UnreadableFieldError.
     results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
-        raise _unexpected(answer, "no results list")
+        raise _unexpected(answer, "the answer has no results list")
     items = cast("list[object]", results)
     found: dict[str, OptionQuote | None] = {}
 
     def record(option_id: str, item: object) -> None:
         if option_id in found:
-            raise _unexpected(answer, "two entries for one option")
+            raise _unexpected(answer, "the answer holds two entries for one option")
         found[option_id] = None if item is None else build(OptionQuote, item)
 
     for item in items:

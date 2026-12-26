@@ -138,7 +138,7 @@ def test_the_record_of_another_option_is_unexpected(client: Client, http: HttpMo
 
     with pytest.raises(
         UnexpectedResponseError,
-        match=rf": the record of another option; {re.escape(ANSWER_CLAUSE)}$",
+        match=rf": the answer holds the record of another option; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         client.get_option_instrument_data_by_id(OPTION_ID)
 

@@ -101,10 +101,10 @@ def assemble(
             message holds no value from the answer.
     """
     if not isinstance(results, list):
-        raise _mismatch(url, body, "no results list")
+        raise _mismatch(url, body, "the answer has no results list")
     count = len(cast("list[object]", results))
     if count > len(sent) or (count < len(sent) and not matching.omitted_is_missing):
-        raise _mismatch(url, body, "results don't match the values sent one to one")
+        raise _mismatch(url, body, "the results don't match the values sent one to one")
     wanted = set(sent)
     matched: dict[str, Mapping[str, Any]] = {}
     for item in cast("list[object]", results):
@@ -185,7 +185,9 @@ def _read_batch(
         return [UnknownSymbol(symbol) for symbol in symbols]
     if matching.omitted_is_missing and isinstance(answer, dict) and answer.get("next") is not None:
         # A paged answer may stop short of a symbol, which would then read as unknown.
-        raise _mismatch(endpoint.url, answer, "an answer with a next link")
+        raise _mismatch(
+            endpoint.url, answer, "the answer has a next link, so it may leave out a symbol sent"
+        )
     results = answer.get("results") if isinstance(answer, dict) else None
     return assemble(symbols, results, matching, url=endpoint.url, body=answer)
 

@@ -41,7 +41,7 @@ def product_account(entries: Iterable[JSONValue], *, product: Product) -> JSONVa
     for entry in entries:
         if not isinstance(entry, dict):
             raise UnexpectedResponseError(
-                method="GET", url=ACCOUNTS_URL, body=entry, detail="an account is not an object"
+                method="GET", url=ACCOUNTS_URL, body=entry, detail="an account isn't an object"
             )
         if entry.get("accountType") == account_type:
             found.append(entry)

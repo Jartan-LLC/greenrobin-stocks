@@ -8,6 +8,7 @@
 - The lettered-account set: synthetic account numbers holding letters, as some Robinhood
   accounts are numbered. Fixture files and expected requests hold these values, so they stay.
 - ``documentation_url``: the published guide's base URL, read when a test runs, not at import.
+- ``ReprRaises``: a ``str`` whose own ``__repr__`` raises, for messages that show a value.
 - ``BUG_CLAUSE``: the clause ending a message only a bug in the library can raise, and
   ``BUG_PATTERN``, the same clause escaped for ``pytest.raises(match=...)``.
 - ``order_id_refusal`` and ``ref_id_refusal``: the exact message refusing an order id or a
@@ -65,6 +66,15 @@ def posix_only(reason: str) -> pytest.MarkDecorator:
 def encoded_last(number: str) -> str:
     """``number`` with its last character percent-encoded: the same number once decoded."""
     return f"{number[:-1]}%{ord(number[-1]):02X}"
+
+
+class ReprRaises(str):
+    """A ``str`` whose own ``__repr__`` raises."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        raise RuntimeError
 
 
 def documentation_url() -> str:

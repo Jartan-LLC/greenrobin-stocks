@@ -9,7 +9,7 @@ import datetime
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Literal, TypeAlias, TypedDict
+from typing import Literal, TypeAlias, TypedDict, cast
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
@@ -109,13 +109,20 @@ def check_profitability(keywords: Mapping[str, object]) -> ProfitRule:
     given = {**_PROFIT_DEFAULTS, **keywords}
     field = match_choice(given["type_profit"], "type_profit", tuple(_CHANCES))
     if field is None:
-        msg = "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long'"
+        # match_choice has refused anything but a str.
+        shown = str.__repr__(cast("str", given["type_profit"]))
+        msg = (
+            f"type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long', not {shown}"
+        )
         raise ValueError(msg)
     floor = _check_bound(given["profit_floor"], "profit_floor")
     ceiling = _check_bound(given["profit_ceiling"], "profit_ceiling")
     # An empty range would read as "no option matches" after every request was sent.
     if floor > ceiling:
-        msg = f"profit_floor must not be above profit_ceiling, got {floor} and {ceiling}"
+        msg = (
+            f"profit_floor {plain_decimal(floor)} must not be above "
+            f"profit_ceiling {plain_decimal(ceiling)}"
+        )
         raise ValueError(msg)
     return ProfitRule(_CHANCES[field], floor, ceiling)
 

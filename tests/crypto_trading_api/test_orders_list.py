@@ -292,7 +292,7 @@ def test_a_filter_of_another_type_raises_type_error_and_sends_nothing(
             "updated_at_end must not be empty or blank",
             id="updated_at_end",
         ),
-        pytest.param({"symbol": "  "}, "symbol is empty after trimming", id="symbol"),
+        pytest.param({"symbol": "  "}, "symbol must not be empty or blank", id="symbol"),
         pytest.param({"side": "BUY"}, "side must be one of 'buy', 'sell', not 'BUY'", id="side"),
         pytest.param(
             {"order_type": "trailing_stop"},

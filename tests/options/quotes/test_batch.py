@@ -194,7 +194,8 @@ def test_a_null_entry_where_its_option_has_a_named_entry_is_unexpected(
     answer_market_data(http, [first, second], json=answer)
 
     with pytest.raises(
-        UnexpectedResponseError, match=rf": two entries for one option; {re.escape(ANSWER_CLAUSE)}$"
+        UnexpectedResponseError,
+        match=rf": the answer holds two entries for one option; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         read_or_none(client, [first, second])
 
@@ -261,7 +262,8 @@ def test_two_entries_for_one_option_are_unexpected(client: Client, http: HttpMoc
     answer_market_data(http, [first, second], json=answer)
 
     with pytest.raises(
-        UnexpectedResponseError, match=rf": two entries for one option; {re.escape(ANSWER_CLAUSE)}$"
+        UnexpectedResponseError,
+        match=rf": the answer holds two entries for one option; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         read(client, [first, second])
 
@@ -278,7 +280,9 @@ def test_an_answer_without_a_results_list_fails(client: Client, http: HttpMock, 
     with pytest.raises(UnexpectedResponseError) as raised:
         read(client, [asked])
 
-    assert str(raised.value).endswith(f"/marketdata/options/: no results list; {ANSWER_CLAUSE}")
+    assert str(raised.value).endswith(
+        f"/marketdata/options/: the answer has no results list; {ANSWER_CLAUSE}"
+    )
     assert (raised.value.status, raised.value.body) == (None, answer)
 
 

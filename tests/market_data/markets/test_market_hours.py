@@ -646,7 +646,7 @@ def test_a_refused_link_raises_unexpected_response_with_nothing_sent_to_it(  # n
     assert isinstance(error, RequestFailedError)
     assert (error.method, error.url, error.status) == ("GET", arranged.answer_url, None)
     assert error.body == arranged.record
-    assert field in str(error)
+    assert f"the {field} link isn't an https URL on robinhood.com or a subdomain" in str(error)
     assert link not in str(error)
     assert "example.com" not in str(error)
     assert sent(http) == arranged.requests

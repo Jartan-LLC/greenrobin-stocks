@@ -112,15 +112,20 @@ def test_type_profit_chooses_the_chance_compared(
     assert ids_of(results) == ([OPTION_ID] if kept else [])
 
 
-@pytest.mark.parametrize("type_profit", ["chance", "CHANCE_OF_PROFIT_LONG"])
+@pytest.mark.parametrize(
+    ("type_profit", "shown"),
+    [("chance", "'chance'"), ("CHANCE_OF_PROFIT_LONG", "'CHANCE_OF_PROFIT_LONG'")],
+)
 def test_another_type_profit_is_refused_before_any_request(
-    client: Client, http: HttpMock, type_profit: object
+    client: Client, http: HttpMock, type_profit: object, shown: str
 ):
-    with pytest.raises(ValueError, match="type_profit") as raised:
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
         profitable(client, type_profit=type_profit)
 
-    assert "chance_of_profit_short" in str(raised.value)
-    assert "chance_of_profit_long" in str(raised.value)
+    assert str(raised.value) == (
+        "find_options_by_specific_profitability(): type_profit must be "
+        f"'chance_of_profit_short' or 'chance_of_profit_long', not {shown}"
+    )
     assert http.calls == []
 
 
@@ -146,7 +151,7 @@ def test_a_floor_above_the_ceiling_is_refused_before_any_request(
     with pytest.raises(
         ValueError,
         match=r"^find_options_by_specific_profitability\(\): "
-        r"profit_floor must not be above profit_ceiling",
+        r"profit_floor 0\.6 must not be above profit_ceiling 0\.5$",
     ):
         profitable(client, profit_floor=floor, profit_ceiling=ceiling)
 

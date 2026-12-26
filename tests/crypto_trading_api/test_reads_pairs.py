@@ -227,8 +227,8 @@ def test_an_empty_iterable_returns_an_empty_list_and_sends_nothing(client: Clien
     [
         (5, TypeError, "input_symbols must be a str or an iterable of str, not int"),
         (["BTC-USD", 5], TypeError, r"input_symbols\[1\] must be a str, not int"),
-        (["BTC-USD", "  "], ValueError, r"input_symbols\[1\] is empty after trimming"),
-        ("", ValueError, "input_symbols is empty after trimming"),
+        (["BTC-USD", "  "], ValueError, r"input_symbols\[1\] must not be empty or blank"),
+        ("", ValueError, "input_symbols must not be empty or blank"),
     ],
 )
 def test_a_bad_symbol_raises_before_anything_is_sent(

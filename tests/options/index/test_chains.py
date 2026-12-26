@@ -271,7 +271,8 @@ def test_a_listed_chain_missing_from_its_page_is_unexpected(
         METHODS[method](client, "SPX")
 
     assert str(raised.value).endswith(
-        f"/options/chains/: no single chain of the listed id; {ANSWER_CLAUSE}"
+        "/options/chains/: the answer doesn't hold exactly one chain of the listed id; "
+        + ANSWER_CLAUSE
     )
     assert (raised.value.status, raised.value.body) == (None, answer["results"])
     assert sent(http) == TWO_CHAIN_REQUESTS
