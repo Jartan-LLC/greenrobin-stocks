@@ -233,7 +233,11 @@ def test_a_bad_symbol_raises_before_any_request(
 @pytest.mark.parametrize(
     ("value", "error", "message"),
     [
-        ("a/b", ValueError, "account_number must be a non-empty string of ASCII letters and"),
+        (
+            "a/b",
+            ValueError,
+            "account_number must be one or more ASCII letters and digits; the value isn't shown",
+        ),
         (
             5,
             TypeError,
@@ -244,7 +248,7 @@ def test_a_bad_symbol_raises_before_any_request(
         (
             [ACCOUNT_A, "a/b"],
             ValueError,
-            r"account_number\[1\] must be a non-empty string of ASCII letters and digits only$",
+            r"account_number\[1\] must be one or more ASCII letters and digits; the value isn't shown$",
         ),
     ],
     ids=["str", "int", "set", "empty-list", "entry"],

@@ -292,7 +292,7 @@ def test_a_shared_name_raises_before_any_items_request(client: Client, http: Htt
 
     error = excinfo.value
     assert error.name == "Tech"
-    assert str(error) == "several watchlists are named 'Tech'"
+    assert str(error) == "several watchlists are named 'Tech': rename one of them in Robinhood"
     assert isinstance(error, GreenrobinStocksError)
     assert greenrobin_stocks.AmbiguousWatchlistError is AmbiguousWatchlistError
     assert sent(http) == [f"GET {LISTS_URL}"]

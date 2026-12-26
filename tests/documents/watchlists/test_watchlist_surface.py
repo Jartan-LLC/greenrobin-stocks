@@ -233,7 +233,11 @@ def test_each_class_is_exported_from_the_package(name: str):
     ("cls", "message"),
     [
         pytest.param(UnknownWatchlistError, "no watchlist is named 'Tech'", id="unknown"),
-        pytest.param(AmbiguousWatchlistError, "several watchlists are named 'Tech'", id="shared"),
+        pytest.param(
+            AmbiguousWatchlistError,
+            "several watchlists are named 'Tech': rename one of them in Robinhood",
+            id="shared",
+        ),
     ],
 )
 def test_each_name_error_carries_the_name(

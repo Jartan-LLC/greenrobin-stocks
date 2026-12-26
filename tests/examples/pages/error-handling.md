@@ -595,7 +595,9 @@ closed. `how` says how:
 | `"oversized"` | Robinhood sent a message over the 1 MiB the library reads in one message. |
 
 `code` holds the close code Robinhood sent, or `None`, and `reason` Robinhood's own text with the
-client's tokens masked; the message never holds that text. Subscribe again.
+client's tokens masked; the message never holds that text. An `"unreadable"` or `"oversized"` end
+may point to a change on Robinhood's side, so report it at the address the message gives; after
+any other end, subscribe again.
 
 ### QuoteStreamTimeoutError
 

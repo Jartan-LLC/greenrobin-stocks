@@ -27,5 +27,10 @@ def test_a_record_that_isnt_an_object_raises():
 
 
 def test_a_key_naming_a_field_that_isnt_text_raises():
-    with pytest.raises(TypeError, match=r"^StockOrder\.quantity isn't a text field"):
+    with pytest.raises(TypeError) as raised:
         read_keys(StockOrder, {"quantity": "1"}, "quantity")
+
+    assert str(raised.value) == (
+        "StockOrder.quantity isn't a text field; this is a bug in greenrobin-stocks: report it at "
+        "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+    )

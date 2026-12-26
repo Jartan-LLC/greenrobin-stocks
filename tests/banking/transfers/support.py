@@ -66,12 +66,10 @@ def another_account(ref_id: str) -> str:
 REPLY_REF_ID = "77777777-7777-4777-8777-777777777777"
 
 RELATIONSHIP_MESSAGE = (
-    "ach_relationship must be the url of a linked bank account (BankAccount.url): "
-    "https://api.robinhood.com/ach/relationships/ then the account's id, then a slash"
+    "ach_relationship must be a linked bank account's url (BankAccount.url), "
+    "https://api.robinhood.com/ach/relationships/<id>/; the value isn't shown"
 )
-BANK_ID_MESSAGE = "bank_id must be a linked bank account's id: ASCII letters, digits and hyphens"
-ZERO_MESSAGE = "amount must be greater than zero"
-PLACES_MESSAGE = "amount takes at most two decimal places as written; the library doesn't round it"
+
 
 # Each transfer method, with the direction it sends.
 TRANSFERS = [
@@ -89,7 +87,7 @@ ACCEPTED = [
     ("1e3", "1000"),
     (Decimal("1E+2"), "100"),
 ]
-NOT_POSITIVE = [0, "0.00", "-0", "-5", Decimal("-0.01")]
+NOT_POSITIVE = [0, "0.00", "-0", "-5", Decimal("-0.01"), "-1E-3"]
 TOO_PRECISE = ["0.001", "10.005", "10.500", Decimal("1E-3")]
 
 READ_URL = f"{API}/user/"

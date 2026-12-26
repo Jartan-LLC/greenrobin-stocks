@@ -383,7 +383,10 @@ def test_an_account_number_of_the_wrong_type_raises_before_any_request(
 ):
     with pytest.raises(
         TypeError,
-        match=r"^account_number must be a string of ASCII letters and digits, or a sequence of them$",
+        match=(
+            r"^account_number must be a string of ASCII letters and digits, or a sequence of "
+            r"them, not int$"
+        ),
     ):
         export(client, kind, tmp_path, account_number=5)
 
@@ -395,7 +398,10 @@ def test_an_account_number_of_the_wrong_type_raises_before_any_request(
 def test_an_empty_account_number_raises_before_any_request(
     client: Client, http: HttpMock, tmp_path: Path, kind: Export
 ):
-    with pytest.raises(ValueError, match=r"^account_number must .*empty"):
+    with pytest.raises(
+        ValueError,
+        match=r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
+    ):
         export(client, kind, tmp_path, account_number="")
 
     assert http.calls == []
@@ -420,13 +426,15 @@ def test_an_account_number_that_isnt_letters_and_digits_raises_before_any_reques
         pytest.param(
             {"987650001"},
             TypeError,
-            r"^account_number must be a string of ASCII letters and digits, or a sequence of them$",
+            r"^account_number must be a string of ASCII letters and digits, or a sequence of "
+            r"them, not set$",
             id="set",
         ),
         pytest.param(
             iter(["987650001"]),
             TypeError,
-            r"^account_number must be a string of ASCII letters and digits, or a sequence of them$",
+            r"^account_number must be a string of ASCII letters and digits, or a sequence of "
+            r"them, not list_iterator$",
             id="generator",
         ),
         pytest.param(
@@ -438,7 +446,7 @@ def test_an_account_number_that_isnt_letters_and_digits_raises_before_any_reques
         pytest.param(
             ["987650001", "12/34"],
             ValueError,
-            r"^account_number\[1\] must be a non-empty string of ASCII letters and digits only$",
+            r"^account_number\[1\] must be one or more ASCII letters and digits; the value isn't shown$",
             id="malformed-entry",
         ),
     ],
