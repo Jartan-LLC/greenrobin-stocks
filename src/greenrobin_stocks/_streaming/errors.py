@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Final, Literal, TypeAlias
 
-from greenrobin_stocks._core import GreenrobinStocksError
+from greenrobin_stocks._core import REPORT_ANSWER, GreenrobinStocksError
 from greenrobin_stocks._market_data import UnknownSymbolError
 
 
@@ -64,10 +64,6 @@ _PHRASES: dict[How, str] = {
     "refused": "Robinhood refused a message",
     **_REPORTED_PHRASES,
 }
-_REPORT_ANSWER = (
-    "Robinhood may have changed its API: report it at "
-    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-)
 # dxLink's ERROR types; the message names any other as UNKNOWN.
 _ERROR_TYPES = frozenset(
     {"UNSUPPORTED_PROTOCOL", "TIMEOUT", "UNAUTHORIZED", "INVALID_MESSAGE", "BAD_ACTION", "UNKNOWN"}
@@ -141,7 +137,7 @@ class QuoteStreamEndedError(QuoteStreamError):
         if error is not None:
             message += f", error {error if error in _ERROR_TYPES else 'UNKNOWN'}"
         if how in _REPORTED_PHRASES:
-            message += f"; {_REPORT_ANSWER}"
+            message += f"; {REPORT_ANSWER}"
         super().__init__(message)
 
 

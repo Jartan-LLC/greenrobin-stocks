@@ -19,6 +19,7 @@ from httpx2.websockets import WebSocketNetworkError
 from wsproto.utilities import LocalProtocolError
 
 from greenrobin_stocks._core import (
+    REPORT_BUG,
     ClientState,
     Connection,
     Routine,
@@ -31,10 +32,7 @@ from greenrobin_stocks._core import (
 
 _T = TypeVar("_T")
 
-NOT_HELD = (
-    "the stream's opening holds no connection yet; this is a bug in greenrobin-stocks: report it "
-    "at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-)
+NOT_HELD = f"the stream's opening holds no connection yet; {REPORT_BUG}"
 
 
 def try_send(connection: Connection, message: str) -> Routine[bool]:

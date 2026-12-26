@@ -22,10 +22,9 @@ from dataclasses import dataclass
 from typing import Generic, Literal, TypeVar
 
 from greenrobin_stocks._accounts import account_of_read
-from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._core import REPORT_BUG, ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError
 from greenrobin_stocks._orders.ids import is_order_id
-from greenrobin_stocks._orders.increments import REPORT_BUG
 from greenrobin_stocks._request import (
     CancelAllError,
     JSONValue,

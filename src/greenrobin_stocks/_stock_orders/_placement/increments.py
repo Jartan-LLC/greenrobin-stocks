@@ -21,6 +21,7 @@ import math
 from decimal import Decimal, localcontext
 from typing import Final, Literal
 
+from greenrobin_stocks._core import REPORT_BUG
 from greenrobin_stocks._orders.increments import (
     is_multiple,
     places,
@@ -187,10 +188,7 @@ def _check_tick(tick: Decimal) -> None:
     # The tick arithmetic assumes a usable tick. Refusing any other fails every price on that
     # instrument rather than letting an order through without its tick check.
     if not usable_tick(tick):
-        msg = (
-            f"tick must be greater than zero, not {tick}; this is a bug in greenrobin-stocks: "
-            "report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-        )
+        msg = f"tick must be greater than zero, not {tick}; {REPORT_BUG}"
         raise ValueError(msg)
 
 

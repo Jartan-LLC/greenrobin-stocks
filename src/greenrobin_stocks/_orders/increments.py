@@ -35,11 +35,7 @@ from decimal import (
     localcontext,
 )
 
-# Ends the message of a check that fails only through a defect in this library.
-REPORT_BUG = (
-    "this is a bug in greenrobin-stocks: report it at "
-    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-)
+from greenrobin_stocks._core import REPORT_BUG
 
 
 def places(value: Decimal) -> int:

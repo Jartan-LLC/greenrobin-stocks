@@ -9,7 +9,7 @@ with :func:`send_order`.
 """
 
 from greenrobin_stocks._accounts import resolve_account
-from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._core import REPORT_BUG, ClientState, Routine
 from greenrobin_stocks._market_data import instrument_for_symbol, quote_for_symbol
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue
 from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_with_ref_id
@@ -107,10 +107,7 @@ def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockO
     # The id an error names is read from the body sent, so it can't differ from the one posted.
     ref_id = body.get("ref_id")
     if not isinstance(ref_id, str):
-        msg = (
-            "the order body's ref_id isn't a str; this is a bug in greenrobin-stocks: report it "
-            "at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-        )
+        msg = f"the order body's ref_id isn't a str; {REPORT_BUG}"
         raise TypeError(msg)
     return (
         yield from post_with_ref_id(

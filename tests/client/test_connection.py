@@ -51,6 +51,7 @@ from greenrobin_stocks._request.judge import json_result
 from greenrobin_stocks._request.settings import RequestSettings, request_timeout
 from greenrobin_stocks._request.useragent import USER_AGENT
 from tests.harness import SYNTHETIC_AUTHORIZATION, FakeClock, build_client
+from tests.support import BUG_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -62,10 +63,6 @@ SUBPROTOCOLS = ("bearer", "sample-access-token")
 BOUND = 30.0
 # A failing case's own limit on waiting for a thread or a task, never reached when it passes.
 LIMIT = 10.0
-BUG_CLAUSE = (
-    "this is a bug in greenrobin-stocks: report it at "
-    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-)
 
 T = TypeVar("T")
 

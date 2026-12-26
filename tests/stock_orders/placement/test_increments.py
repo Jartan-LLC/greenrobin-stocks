@@ -118,11 +118,7 @@ def test_usable_tick_is_finite_and_greater_than_zero(tick: str, expected: bool) 
 @pytest.mark.parametrize("tick", ["0", "-0.05", "NaN"])
 def test_a_tick_that_isnt_positive_raises_rather_than_passing(tick: str) -> None:
     # Only a library defect passes such a tick: the pipeline refuses Robinhood's first.
-    refusal = (
-        rf"^tick must be greater than zero, not {re.escape(tick)}; "
-        r"this is a bug in greenrobin-stocks: "
-        r"report it at https://github\.com/Jartan-LLC/greenrobin-stocks/issues$"
-    )
+    refusal = rf"^tick must be greater than zero, not {re.escape(tick)}; {BUG_PATTERN}$"
     with pytest.raises(ValueError, match=refusal):
         on_tick(Decimal("10.05"), Decimal(tick))
     with pytest.raises(ValueError, match=refusal):
@@ -440,5 +436,6 @@ def test_increments_imports_nothing_of_the_sub_package() -> None:
     }
     assert not {name for name in imported if name.startswith("greenrobin_stocks._stock_orders")}
     assert {name for name in imported if name.startswith("greenrobin_stocks")} == {
-        "greenrobin_stocks._orders.increments"
+        "greenrobin_stocks._core",
+        "greenrobin_stocks._orders.increments",
     }

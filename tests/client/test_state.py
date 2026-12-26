@@ -14,13 +14,9 @@ from greenrobin_stocks._core import (
     new_async_state,
     new_sync_state,
 )
+from tests.support import BUG_CLAUSE
 
 pytestmark = pytest.mark.unit
-
-BUG_CLAUSE = (
-    "this is a bug in greenrobin-stocks: report it at "
-    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-)
 
 
 @dataclass

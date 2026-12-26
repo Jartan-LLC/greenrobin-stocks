@@ -1,6 +1,5 @@
 """The model base's one-field reader: one declared field of a payload, by build's own rule."""
 
-import re
 from collections.abc import Iterator, Mapping
 from decimal import Decimal
 from typing import Any, NoReturn, cast
@@ -18,23 +17,18 @@ from greenrobin_stocks._models.base import (
     text_field,
 )
 from greenrobin_stocks._models.model import read_field
-from tests.support import ANSWER_CLAUSE
+from tests.support import ANSWER_CLAUSE, BUG_PATTERN
 
 pytestmark = pytest.mark.unit
 
 OUTER_ID = "0a7e0000-0000-4000-8000-000000000001"
 INNER_ID = "1aae0000-0000-4000-8000-000000000002"
-# Written out rather than read from the package, so a wrong URL there fails the pins.
-BUG = re.escape(
-    "this is a bug in greenrobin-stocks: report it at "
-    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
-)
-UNDECLARED = f"not a field its model declares; {BUG}"
+UNDECLARED = f"not a field its model declares; {BUG_PATTERN}"
 
 
 def no_further(name: str) -> str:
     """The pattern of a path refused for going on past a field that isn't a model_field."""
-    return f"not a model_field, so the path can't go on to '{name}'; {BUG}"
+    return f"not a model_field, so the path can't go on to '{name}'; {BUG_PATTERN}"
 
 
 class Inner(Model):
@@ -234,7 +228,7 @@ def test_unreadable_siblings_don_t_stop_a_top_level_read():
 @pytest.mark.parametrize(
     ("names", "message"),
     [
-        pytest.param((), rf"^Outer: name the field to read; {BUG}$", id="no-names"),
+        pytest.param((), rf"^Outer: name the field to read; {BUG_PATTERN}$", id="no-names"),
         pytest.param(("nope",), rf"^Outer\.nope: {UNDECLARED}$", id="undeclared"),
         pytest.param(
             ("inner", "nope"), rf"^Outer\.inner\.nope: {UNDECLARED}$", id="undeclared-nested"
