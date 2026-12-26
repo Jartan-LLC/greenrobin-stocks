@@ -7,7 +7,8 @@ myst:
 
 The rules the public API of greenrobin-stocks 4.0.0 follows: the methods of `Client` and
 `AsyncClient`, the models they return, the exceptions they raise, and what the package exports.
-Follow them when you add or change a public method. Where a rule names 3.4.16, it means
+The [Docstrings](#docstrings) section adds the rules for the package's docstrings. Follow them
+when you add or change a public method or a docstring. Where a rule names 3.4.16, it means
 greenrobin-stocks 3.4.16, the private build 4.0.0 is compared with.
 
 Other pages cover the rest:
@@ -24,8 +25,8 @@ Other pages cover the rest:
 ## How to read a rule
 
 - **ID.** `N-` rules cover names and visibility, `A-` arguments, `R-` returns and errors, `M-`
-  models. An ID is stable: a corrected rule keeps its ID, and a withdrawn rule's ID is never
-  reused.
+  models, `D-` docstrings. An ID is stable: a corrected rule keeps its ID, and a withdrawn rule's
+  ID is never reused.
 - **Mark.** How the rule is enforced:
   - `Checked — constrains <part>`: the signature checker, `assert_follows_convention` in
     `tests/convention.py`, judges each method from its signature (as `inspect.signature`
@@ -848,6 +849,158 @@ A model's repr names its class and nothing it holds, as `object`'s does:
 
 **Reason:** a model holds account data, such as balances, account numbers and positions. A repr
 that printed it would put that data in every log line and traceback that shows the model.
+
+**Mark:** Review
+
+## Docstrings
+
+These rules cover the docstrings in `src/greenrobin_stocks`: the public ones, which the
+[API reference](reference.md) shows, and the private ones contributors read beside the code.
+
+### D-1 A docstring is Google style and opens with what the call does
+
+A docstring is Google style. Its summary line says what the call does, or what the object is.
+
+**Applies to:** every docstring in the package.
+
+**Reason:** ruff's `D` rules check the Google layout, and Sphinx's napoleon extension reads it
+to build the API reference.
+
+**Mark:** Review
+
+### D-2 The body holds only what a caller acts on
+
+The body holds only what changes how a caller uses the call or object:
+
+- an order placed or money moved;
+- a side effect, such as a request sent or a file written;
+- behaviour that would surprise a competent caller;
+- when to use the call rather than a sibling.
+
+A warning that an order or transfer may have gone through stays. The body leaves out the change
+history, comparisons with robin_stocks, request mechanics a caller doesn't act on, and a fact
+another docstring tells: it points to that docstring instead. When unsure whether a caller acts
+on a sentence, keep it.
+
+**Applies to:** every docstring other than a module's (D-9) or a `_`-named helper's (D-10).
+
+**Reason:** the API reference prints every sentence for every caller, and sentences no caller
+acts on bury the ones they must, such as a warning that an order may have been placed. A routine
+the package doesn't export is read by whoever calls it from another module, who reads its
+docstring the same way. The [migration guide](migrating.md) holds the comparisons with
+robin_stocks. A sentence a caller needed and lost costs them more than one they skip, so doubt
+keeps it.
+
+**Mark:** Review
+
+### D-3 Args gives each argument's meaning and values, not its type
+
+`Args:` gives each argument's meaning and the values it accepts. It gives the type only where
+the annotation is wider than what the call accepts. What a type declares, such as a
+`TypedDict`'s keys or a `Literal`'s values, isn't listed again: the entry names the type. A `**`
+argument typed with `Unpack` names its `TypedDict`.
+
+**Applies to:** every `Args:` section.
+
+**Reason:** the signature shows each type, and the API reference prints the signature with the
+docstring. A type, key or value written out again can fall behind the annotation that declares
+it.
+
+**Mark:** Review
+
+### D-4 Returns says what comes back, the empty case included
+
+`Returns:` or `Yields:` says what comes back, the empty case included, such as `[]` when nothing
+matches (R-10). A property has neither section: its summary says what it is.
+
+**Applies to:** every `Returns:` and `Yields:` section, and every property's docstring.
+
+**Reason:** an empty result means there is nothing (R-10), so a caller needs to know what the
+empty result looks like. A property is read as an attribute, and its summary already says what
+it holds.
+
+**Mark:** Review
+
+### D-5 Raises names every exception class the call raises
+
+`Raises:` names every exception class the call raises, one line each, saying when. The call's
+argument checks take one `TypeError` line and one `ValueError` line, naming the cases a caller
+would hit.
+
+**Applies to:** every public method, and every other docstring with a `Raises:` section.
+
+**Reason:** a caller catches by class (N-6), so a class the section leaves out is one they don't
+know to catch. A failed argument check is a mistake in the calling code, which the caller fixes
+rather than catches, so one line per class says enough.
+
+**Mark:** Review
+
+### D-6 Attributes lists every field, without its type
+
+`Attributes:` lists every field the class declares, with its meaning and any rule its type can't
+show, such as a time zone required or a `bool` refused. It never gives the type. A model also
+names the keys it leaves only in `.raw` (M-5).
+
+**Applies to:** every exported model and `TypedDict`, and every other class docstring with an
+`Attributes:` section.
+
+**Reason:** the API reference prints each field's annotation beside its entry, so a type word
+shows twice, and nothing tests it against the annotation. The `.raw` keys tell a caller what
+else they can read from the record.
+
+**Mark:** Review
+
+### D-7 A TypedDict that mirrors a model repeats the model's entries
+
+A `TypedDict` whose keys are a model's fields repeats the model's `Attributes:` entry for each
+key, rather than pointing to it, and adds only the key's own rule, such as a time zone required
+or `None` only.
+
+**Applies to:** every exported `TypedDict` whose keys are fields of a model, such as
+`StockOrderFilters`, whose keys are fields of `StockOrder`.
+
+**Reason:** the `TypedDict`'s page in the API reference reads on its own. It is the exception to
+D-2's pointer to a fact another docstring tells.
+
+**Mark:** Review
+
+### D-8 An AsyncClient method's docstring equals its Client twin's
+
+Each `AsyncClient` method's docstring equals its `Client` twin's, apart from what
+`tests/client/test_docstring_twins.py` allows to differ. An edit to one is made to both.
+
+**Applies to:** every public method and `__init__` of `Client` and `AsyncClient`.
+
+**Reason:** one description serves both clients (N-4). The two docstrings are written out in
+full, so an edit to one can leave the other behind; `tests/client/test_docstring_twins.py`
+fails when they differ.
+
+**Mark:** Review
+
+### D-9 A module docstring says what the module holds
+
+A module docstring says in a line or two what the module holds.
+
+**Applies to:** every module in the package.
+
+**Reason:** every submodule is private (N-7), so its docstring serves a contributor looking for
+where code lives; the classes and functions in it carry their own docstrings. The package's own
+docstring opens the [API reference](reference.md), where it says what the package is.
+
+**Mark:** Review
+
+### D-10 An internal routine's docstring keeps what its code can't say
+
+A `_`-named helper's docstring opens with the summary line D-1 asks for, then keeps only why the
+helper exists and its traps. A routine the package doesn't export but names without `_` follows
+D-2 and keeps short `Args:`, `Returns:` and `Raises:` sections.
+
+**Applies to:** every function, method and class named with a leading `_`, and every routine
+named without `_` that the package doesn't export.
+
+**Reason:** a private helper is read beside its code, which already shows how it does what its
+summary says; the rest of its docstring holds what the code can't say. A name without `_` is, by PEP 8's convention, for use
+outside its own module, where a caller reads the sections rather than the body.
 
 **Mark:** Review
 
