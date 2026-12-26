@@ -34,12 +34,10 @@ class SyncMethods(SyncCore):
 
         Zero quantities are included, and every page is read. The read covers the default
         account, or the account or accounts given: the account listing is read first, then
-        each account's positions, one account after another. Nothing is remembered: every
-        call asks Robinhood.
+        each account's positions.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The positions, in the order of the accounts given, each account's records in
@@ -47,18 +45,13 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
-                generator isn't one).
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: An argument has the wrong type, such as a set for ``account_number``.
+            ValueError: An argument's value is invalid, such as an empty sequence or an account
+                number that isn't one of the listed accounts.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
-            UnreadableFieldError: A position can't be read; or a listed entry isn't a JSON
-                object, or, without ``account_number``, has an ``is_default`` that can't be
-                read, or, given ``account_number``, has an ``account_number`` that isn't a
-                string; or, without ``account_number``, the default account has no number or
-                one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing or a position.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts, or a position is of an account not asked for, or names
                 none.
@@ -82,12 +75,10 @@ class SyncMethods(SyncCore):
 
         Robinhood is asked for non-zero positions only, and every position it answers is
         returned. The read covers the default account, or the account or accounts given: the
-        account listing is read first, then each account's positions, one account after
-        another. Nothing is remembered: every call asks Robinhood.
+        account listing is read first, then each account's positions.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The open positions, in the order of the accounts given, each account's records
@@ -95,18 +86,13 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
-                generator isn't one).
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: An argument has the wrong type, such as a set for ``account_number``.
+            ValueError: An argument's value is invalid, such as an empty sequence or an account
+                number that isn't one of the listed accounts.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
-            UnreadableFieldError: A position can't be read; or a listed entry isn't a JSON
-                object, or, without ``account_number``, has an ``is_default`` that can't be
-                read, or, given ``account_number``, has an ``account_number`` that isn't a
-                string; or, without ``account_number``, the default account has no number or
-                one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing or a position.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts, or a position is of an account not asked for, or names
                 none.
@@ -130,12 +116,10 @@ class SyncMethods(SyncCore):
 
         Each strategy's legs are grouped, zero quantities are included, and every page is
         read. The read covers the default account, or the account or accounts given: the
-        account listing is read first, then each account's strategies, one account after
-        another. Nothing is remembered: every call asks Robinhood.
+        account listing is read first, then each account's strategies.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The strategies, in the order of the accounts given, each account's records in
@@ -143,18 +127,13 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
-                generator isn't one).
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: An argument has the wrong type, such as a set for ``account_number``.
+            ValueError: An argument's value is invalid, such as an empty sequence or an account
+                number that isn't one of the listed accounts.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
-            UnreadableFieldError: A strategy or a leg can't be read; or a listed entry isn't
-                a JSON object, or, without ``account_number``, has an ``is_default`` that
-                can't be read, or, given ``account_number``, has an ``account_number`` that
-                isn't a string; or, without ``account_number``, the default account has no
-                number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing, a strategy or a leg.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts, or a strategy is of an account not asked for, or names
                 none.
@@ -178,12 +157,10 @@ class SyncMethods(SyncCore):
 
         Robinhood is asked for non-zero strategies only, and every strategy it answers is
         returned. The read covers the default account, or the account or accounts given: the
-        account listing is read first, then each account's strategies, one account after
-        another. Nothing is remembered: every call asks Robinhood.
+        account listing is read first, then each account's strategies.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The open strategies, in the order of the accounts given, each account's records
@@ -191,18 +168,13 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
-                generator isn't one).
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: An argument has the wrong type, such as a set for ``account_number``.
+            ValueError: An argument's value is invalid, such as an empty sequence or an account
+                number that isn't one of the listed accounts.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
-            UnreadableFieldError: A strategy or a leg can't be read; or a listed entry isn't
-                a JSON object, or, without ``account_number``, has an ``is_default`` that
-                can't be read, or, given ``account_number``, has an ``account_number`` that
-                isn't a string; or, without ``account_number``, the default account has no
-                number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing, a strategy or a leg.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts, or a strategy is of an account not asked for, or names
                 none.
@@ -224,19 +196,18 @@ class SyncMethods(SyncCore):
     ) -> list[OptionEvent]:
         """Read the default account's events of a stock, or those of the account or accounts given.
 
-        The events are those on the accounts' option positions of the stock, every page of
-        them. The account listing is read first, then the stock's instrument, with one
-        request, then the events, once whatever the number of accounts; an event of another
-        account is left out. Whether that read covers accounts other than the default isn't
-        known: if it doesn't, their events are missing, with no error. The Limitations page's
-        "Reads of several accounts" section says more.
+        The events are those on the accounts' option positions of the stock, every page of them. The
+        account listing is read first, then the stock's instrument, with one request. The events are
+        read once, whatever the number of accounts, and an event of another account is left out.
+        Whether that read covers accounts other than the default isn't known: if it doesn't, their
+        events are missing, with no error. The Limitations page's "Reads of several accounts"
+        section says more.
 
         Only ``account`` and ``type`` are modelled; every other key stays in ``.raw``.
 
         Args:
             symbol: The ticker; trimmed and upper-cased before it is sent.
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The events, in the order of the accounts given, each account's records in
@@ -244,27 +215,20 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
-                generator isn't one). Also when ``symbol`` isn't a ``str``.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``symbol`` is empty after trimming or holds a comma.
+            TypeError: An argument has the wrong type, such as a set for ``account_number``.
+            ValueError: An argument's value is invalid, such as a symbol holding a comma, an
+                empty sequence or an account number that isn't one of the listed accounts.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; or the instrument lookup's answer has no ``results``
-                list, more than one instrument, or a result that isn't an object; or an
-                event's ``account`` isn't an account URL whose number is ASCII letters and
-                digits, absent, null and ``""`` included.
+                Robinhood's hosts; or the instrument lookup's answer is malformed or holds
+                several instruments; or an event's ``account`` isn't an account URL whose
+                number is ASCII letters and digits, absent, null and ``""`` included.
             RequestFailedError: A request failed.
-            UnreadableFieldError: Robinhood answered with a value a field can't read; or a
-                listed entry isn't a JSON object, or, without ``account_number``, has an
-                ``is_default`` that can't be read, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing, the instrument or an event.
         """
         return self._run(option_events(self._state, symbol, account_number))
 
@@ -281,19 +245,13 @@ class SyncMethods(SyncCore):
     ) -> list[OptionHistoricalBar]:
         """Read one option's price history as bars.
 
-        The option is looked up as ``get_option_instrument_data`` does. Each bar carries the
-        symbol asked, trimmed and upper-cased. Nothing is remembered: every call asks
-        Robinhood.
-
-        SPX, NDX, VIX, RUT and XSP are accepted too, looked up on every chain the index's
-        record lists; a contract two of those chains list raises ``AmbiguousOptionError``
-        naming both candidates.
+        The option is looked up as ``get_option_instrument_data`` looks it up, the indexes SPX,
+        NDX, VIX, RUT and XSP included, then its history is read with one request.
 
         Args:
-            symbol: The ticker.
-            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
-                ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            symbol: The ticker; trimmed and upper-cased before it is sent.
+            expiration_date: The expiration date; a ``str`` is written ``YYYY-MM-DD``.
+            strike_price: The strike, greater than zero.
             option_type: ``"call"`` or ``"put"``, in any case.
             interval: The width of each bar, default ``"hour"``; one of ``"5minute"``,
                 ``"10minute"``, ``"hour"``, ``"day"`` and ``"week"``, compared exactly.
@@ -307,13 +265,11 @@ class SyncMethods(SyncCore):
             One bar per data point, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: An argument of the wrong type, an ``interval``, ``span`` or ``bounds``
-                that isn't a ``str``, a ``datetime`` expiration date or a ``float`` or
-                ``bool`` strike included; or a keyword the method doesn't take.
-            ValueError: An ``interval``, ``span`` or ``bounds`` outside its list,
-                ``bounds="trading"`` with a ``span`` other than ``"day"``, a blank symbol or one
-                holding a comma, a malformed date, a strike that isn't a finite number, a
-                ``strike_price`` at or below zero, or a type other than call or put.
+            TypeError: An argument has the wrong type, such as an ``interval`` that isn't a
+                ``str``, a ``datetime`` expiration date or a ``float`` strike.
+            ValueError: An argument's value is invalid, such as an ``interval`` outside its
+                list, ``bounds="trading"`` with a ``span`` other than ``"day"``, a symbol
+                holding a comma or a ``strike_price`` at or below zero.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches the contract.
@@ -351,12 +307,10 @@ class AsyncMethods(AsyncCore):
 
         Zero quantities are included, and every page is read. The read covers the default
         account, or the account or accounts given: the account listing is read first, then
-        each account's positions, one account after another. Nothing is remembered: every
-        call asks Robinhood.
+        each account's positions.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The positions, in the order of the accounts given, each account's records in
@@ -364,18 +318,13 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
-                generator isn't one).
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: An argument has the wrong type, such as a set for ``account_number``.
+            ValueError: An argument's value is invalid, such as an empty sequence or an account
+                number that isn't one of the listed accounts.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
-            UnreadableFieldError: A position can't be read; or a listed entry isn't a JSON
-                object, or, without ``account_number``, has an ``is_default`` that can't be
-                read, or, given ``account_number``, has an ``account_number`` that isn't a
-                string; or, without ``account_number``, the default account has no number or
-                one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing or a position.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts, or a position is of an account not asked for, or names
                 none.
@@ -399,12 +348,10 @@ class AsyncMethods(AsyncCore):
 
         Robinhood is asked for non-zero positions only, and every position it answers is
         returned. The read covers the default account, or the account or accounts given: the
-        account listing is read first, then each account's positions, one account after
-        another. Nothing is remembered: every call asks Robinhood.
+        account listing is read first, then each account's positions.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The open positions, in the order of the accounts given, each account's records
@@ -412,18 +359,13 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
-                generator isn't one).
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: An argument has the wrong type, such as a set for ``account_number``.
+            ValueError: An argument's value is invalid, such as an empty sequence or an account
+                number that isn't one of the listed accounts.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
-            UnreadableFieldError: A position can't be read; or a listed entry isn't a JSON
-                object, or, without ``account_number``, has an ``is_default`` that can't be
-                read, or, given ``account_number``, has an ``account_number`` that isn't a
-                string; or, without ``account_number``, the default account has no number or
-                one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing or a position.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts, or a position is of an account not asked for, or names
                 none.
@@ -447,12 +389,10 @@ class AsyncMethods(AsyncCore):
 
         Each strategy's legs are grouped, zero quantities are included, and every page is
         read. The read covers the default account, or the account or accounts given: the
-        account listing is read first, then each account's strategies, one account after
-        another. Nothing is remembered: every call asks Robinhood.
+        account listing is read first, then each account's strategies.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The strategies, in the order of the accounts given, each account's records in
@@ -460,18 +400,13 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
-                generator isn't one).
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: An argument has the wrong type, such as a set for ``account_number``.
+            ValueError: An argument's value is invalid, such as an empty sequence or an account
+                number that isn't one of the listed accounts.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
-            UnreadableFieldError: A strategy or a leg can't be read; or a listed entry isn't
-                a JSON object, or, without ``account_number``, has an ``is_default`` that
-                can't be read, or, given ``account_number``, has an ``account_number`` that
-                isn't a string; or, without ``account_number``, the default account has no
-                number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing, a strategy or a leg.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts, or a strategy is of an account not asked for, or names
                 none.
@@ -495,12 +430,10 @@ class AsyncMethods(AsyncCore):
 
         Robinhood is asked for non-zero strategies only, and every strategy it answers is
         returned. The read covers the default account, or the account or accounts given: the
-        account listing is read first, then each account's strategies, one account after
-        another. Nothing is remembered: every call asks Robinhood.
+        account listing is read first, then each account's strategies.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The open strategies, in the order of the accounts given, each account's records
@@ -508,18 +441,13 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
-                generator isn't one).
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: An argument has the wrong type, such as a set for ``account_number``.
+            ValueError: An argument's value is invalid, such as an empty sequence or an account
+                number that isn't one of the listed accounts.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
-            UnreadableFieldError: A strategy or a leg can't be read; or a listed entry isn't
-                a JSON object, or, without ``account_number``, has an ``is_default`` that
-                can't be read, or, given ``account_number``, has an ``account_number`` that
-                isn't a string; or, without ``account_number``, the default account has no
-                number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing, a strategy or a leg.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts, or a strategy is of an account not asked for, or names
                 none.
@@ -541,19 +469,18 @@ class AsyncMethods(AsyncCore):
     ) -> list[OptionEvent]:
         """Read the default account's events of a stock, or those of the account or accounts given.
 
-        The events are those on the accounts' option positions of the stock, every page of
-        them. The account listing is read first, then the stock's instrument, with one
-        request, then the events, once whatever the number of accounts; an event of another
-        account is left out. Whether that read covers accounts other than the default isn't
-        known: if it doesn't, their events are missing, with no error. The Limitations page's
-        "Reads of several accounts" section says more.
+        The events are those on the accounts' option positions of the stock, every page of them. The
+        account listing is read first, then the stock's instrument, with one request. The events are
+        read once, whatever the number of accounts, and an event of another account is left out.
+        Whether that read covers accounts other than the default isn't known: if it doesn't, their
+        events are missing, with no error. The Limitations page's "Reads of several accounts"
+        section says more.
 
         Only ``account`` and ``type`` are modelled; every other key stays in ``.raw``.
 
         Args:
             symbol: The ticker; trimmed and upper-cased before it is sent.
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The events, in the order of the accounts given, each account's records in
@@ -561,27 +488,20 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
-                generator isn't one). Also when ``symbol`` isn't a ``str``.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                Also when ``symbol`` is empty after trimming or holds a comma.
+            TypeError: An argument has the wrong type, such as a set for ``account_number``.
+            ValueError: An argument's value is invalid, such as a symbol holding a comma, an
+                empty sequence or an account number that isn't one of the listed accounts.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; or the instrument lookup's answer has no ``results``
-                list, more than one instrument, or a result that isn't an object; or an
-                event's ``account`` isn't an account URL whose number is ASCII letters and
-                digits, absent, null and ``""`` included.
+                Robinhood's hosts; or the instrument lookup's answer is malformed or holds
+                several instruments; or an event's ``account`` isn't an account URL whose
+                number is ASCII letters and digits, absent, null and ``""`` included.
             RequestFailedError: A request failed.
-            UnreadableFieldError: Robinhood answered with a value a field can't read; or a
-                listed entry isn't a JSON object, or, without ``account_number``, has an
-                ``is_default`` that can't be read, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing, the instrument or an event.
         """
         return await self._run(option_events(self._state, symbol, account_number))
 
@@ -598,19 +518,13 @@ class AsyncMethods(AsyncCore):
     ) -> list[OptionHistoricalBar]:
         """Read one option's price history as bars.
 
-        The option is looked up as ``get_option_instrument_data`` does. Each bar carries the
-        symbol asked, trimmed and upper-cased. Nothing is remembered: every call asks
-        Robinhood.
-
-        SPX, NDX, VIX, RUT and XSP are accepted too, looked up on every chain the index's
-        record lists; a contract two of those chains list raises ``AmbiguousOptionError``
-        naming both candidates.
+        The option is looked up as ``get_option_instrument_data`` looks it up, the indexes SPX,
+        NDX, VIX, RUT and XSP included, then its history is read with one request.
 
         Args:
-            symbol: The ticker.
-            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
-                ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            symbol: The ticker; trimmed and upper-cased before it is sent.
+            expiration_date: The expiration date; a ``str`` is written ``YYYY-MM-DD``.
+            strike_price: The strike, greater than zero.
             option_type: ``"call"`` or ``"put"``, in any case.
             interval: The width of each bar, default ``"hour"``; one of ``"5minute"``,
                 ``"10minute"``, ``"hour"``, ``"day"`` and ``"week"``, compared exactly.
@@ -624,13 +538,11 @@ class AsyncMethods(AsyncCore):
             One bar per data point, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: An argument of the wrong type, an ``interval``, ``span`` or ``bounds``
-                that isn't a ``str``, a ``datetime`` expiration date or a ``float`` or
-                ``bool`` strike included; or a keyword the method doesn't take.
-            ValueError: An ``interval``, ``span`` or ``bounds`` outside its list,
-                ``bounds="trading"`` with a ``span`` other than ``"day"``, a blank symbol or one
-                holding a comma, a malformed date, a strike that isn't a finite number, a
-                ``strike_price`` at or below zero, or a type other than call or put.
+            TypeError: An argument has the wrong type, such as an ``interval`` that isn't a
+                ``str``, a ``datetime`` expiration date or a ``float`` strike.
+            ValueError: An argument's value is invalid, such as an ``interval`` outside its
+                list, ``bounds="trading"`` with a ``span`` other than ``"day"``, a symbol
+                holding a comma or a ``strike_price`` at or below zero.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches the contract.

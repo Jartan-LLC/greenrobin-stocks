@@ -1,7 +1,6 @@
 """How a symbol reaches its option chains: the resolver and the pick.
 
-The resolver and the pick are the only routines that know how a symbol reaches its chains;
-every lookup by symbol resolves its chains through them.
+Every lookup by symbol resolves its chains through them.
 """
 
 from collections.abc import Sequence
@@ -25,9 +24,8 @@ from greenrobin_stocks._request import IncompleteResponseError, UnexpectedRespon
 def resolve_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
     """Read every chain a normalized symbol's searches read; ``resolve_chain`` picks one.
 
-    A stock takes one instrument request. SPX, NDX, VIX, RUT and XSP take their
-    ``indexes/`` record, then one chain read per listed chain, and no instrument request;
-    every listed chain is built.
+    A stock takes one instrument request; an index takes its ``indexes/`` record, then one read
+    per listed chain.
 
     Args:
         state: The client's state.
@@ -83,10 +81,9 @@ def pick_chain(symbol: str, refs: Sequence[ChainRef]) -> ChainRef:
 def resolve_chain(state: ClientState, symbol: str) -> Routine[ChainRef]:
     """Read the one chain a normalized symbol's chain lookups read: the pick among its chains.
 
-    A stock takes one instrument request, as ``resolve_chains`` reads it. An index takes its
-    record and every listed chain, as ``listed_chains`` reads them; the pick compares each
-    chain's ``symbol`` as received, and only the picked chain is built, so another listed
-    chain a field can't read doesn't stop the lookup.
+    A stock is read as ``resolve_chains`` reads it, an index as ``listed_chains`` reads it. Only
+    the picked chain is built, so another listed chain a field can't read doesn't stop the
+    lookup.
 
     Args:
         state: The client's state.
@@ -132,8 +129,7 @@ def chain_for_symbol(state: ClientState, symbol: str) -> Routine[OptionChain]:
         ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol, or, for an index, no
             index record.
-        NoTradableChainError: The symbol has no tradable chain, after one request: the
-            instrument's, or, for an index, its record's.
+        NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
         UnexpectedResponseError: The chain answer is the record of another chain; also as
             ``resolve_chain``.
         IncompleteResponseError: The chain has no ``id``; also as ``resolve_chain``.

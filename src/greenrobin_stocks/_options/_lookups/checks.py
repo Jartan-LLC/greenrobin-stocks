@@ -1,9 +1,7 @@
 """The option lookups' input rules: expiration date, strike, option type and a required value.
 
-Each rule raises a built-in exception naming the argument before anything is sent. The
-expiration date is a calendar day, read by ``check_day``. The rules don't name the public
-method called: ``led_by`` does, once, for every refusal a method's argument checks raise
-inside it, so one call's refusals all read ``name(): `` then the rule's own message.
+Each rule raises ``TypeError`` or ``ValueError`` naming the argument, before anything is sent;
+``led_by`` leads the message with the public method called.
 """
 
 import datetime
@@ -27,7 +25,7 @@ class OptionFilters:
 
     Attributes:
         expiration_date: The expiration date.
-        strike_price: The strike, as the caller's exact ``Decimal``.
+        strike_price: The strike, exactly as the caller gave it.
         option_type: ``"call"`` or ``"put"``.
     """
 
@@ -42,7 +40,7 @@ class CheckedContract(OptionFilters):
 
     Attributes:
         expiration_date: The expiration date.
-        strike_price: The strike, as the caller's exact ``Decimal``.
+        strike_price: The strike, exactly as the caller gave it.
         option_type: ``"call"`` or ``"put"``.
     """
 
@@ -55,9 +53,8 @@ class CheckedContract(OptionFilters):
 def led_by(method: str) -> Generator[None, None, None]:
     """Lead each argument refusal raised inside with ``method``, as ``name(): ``.
 
-    A ``TypeError`` or ``ValueError`` raised inside is raised again as the same object, its
-    message led, so its class, notes, cause and traceback stay. Any other exception passes
-    unchanged.
+    The refusal is raised again as the same object, so its class, notes, cause and traceback
+    stay. Any other exception passes unchanged.
 
     Args:
         method: The public method called, such as ``"find_tradable_options"``.
@@ -138,9 +135,9 @@ def check_filters(
         The filters, read.
 
     Raises:
-        TypeError: A filter of a type its rule refuses, a ``datetime`` expiration date
-            or a ``float`` or ``bool`` strike included; the message names it.
-        ValueError: A filter its rule can't read, or a ``strike_price`` at or below zero;
+        TypeError: A filter has the wrong type, such as a ``datetime`` expiration date or a
+            ``float`` strike; the message names it.
+        ValueError: A filter's value is invalid, such as a ``strike_price`` at or below zero;
             the message names it.
     """
     return OptionFilters(
@@ -164,9 +161,9 @@ def check_contract(
         The contract.
 
     Raises:
-        TypeError: A field of a type its rule refuses, ``None`` and a ``datetime``
-            expiration date included; the message names it.
-        ValueError: A field its rule can't read, or a ``strike_price`` at or below zero;
+        TypeError: A field has the wrong type, such as ``None`` or a ``datetime`` expiration
+            date; the message names it.
+        ValueError: A field's value is invalid, such as a ``strike_price`` at or below zero;
             the message names it.
     """
     return CheckedContract(

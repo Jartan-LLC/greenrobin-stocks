@@ -21,15 +21,11 @@ class SyncMethods(SyncCore):
         """Read a ticker's option chain.
 
         SPX, NDX, VIX, RUT and XSP are accepted too. For an index listing several chains, the
-        chain returned is the one whose symbol is the index's own (SPX's ``SPX`` chain beside
-        ``SPXW``); when none or several are, ``AmbiguousOptionError`` names every listed
-        chain.
-
-        The symbol is trimmed and upper-cased. Nothing is remembered: every call asks
-        Robinhood.
+        chain returned is the one whose symbol is the index's own, such as SPX's ``SPX`` chain
+        beside ``SPXW``.
 
         Args:
-            symbol: The ticker.
+            symbol: The ticker; trimmed and upper-cased before it is sent.
 
         Returns:
             The chain.
@@ -40,7 +36,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
-                its own symbol.
+                its own symbol; the error names every listed chain.
             UnexpectedResponseError: An answer isn't the record or page asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
@@ -60,36 +56,31 @@ class SyncMethods(SyncCore):
     ) -> list[OptionInstrument]:
         """List a ticker's active options, from every page, narrowed by the filters given.
 
-        The symbol is trimmed and upper-cased. A filter left ``None`` is not sent. A filter
-        given is also checked on each option Robinhood answers: an option of another
-        expiration date, strike or type, or lacking that field, is dropped. So is an option
-        that isn't ``active``, or that belongs to another chain than the one searched.
-        Strikes compare as numbers, so ``"122.50"`` matches ``122.5``. Nothing is
-        remembered: every call asks Robinhood.
+        Each option Robinhood answers is checked against the filters given too: one of another
+        expiration date, strike or type, or lacking that field, is dropped, and so is one that
+        isn't ``active`` or belongs to another chain than the one searched. Strikes compare as
+        numbers, so ``"122.50"`` matches ``122.5``.
 
-        SPX, NDX, VIX, RUT and XSP are accepted too: an index's options come from every
-        chain its record lists, in listed order, each with its ``chain_id`` and
-        ``chain_symbol``. Where two of those chains list the same contract, the one-option
-        lookup raises ``AmbiguousOptionError``; this list returns both.
+        SPX, NDX, VIX, RUT and XSP are accepted too: an index's options come from every chain
+        its record lists, in listed order. Where two of those chains list the same contract,
+        this list returns both, while ``get_option_instrument_data`` raises
+        ``AmbiguousOptionError``.
 
         Args:
-            symbol: The ticker.
-            expiration_date: Only options expiring on this day, a ``datetime.date`` or a
-                ``str`` written ``YYYY-MM-DD``.
-            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater
-                than zero.
+            symbol: The ticker; trimmed and upper-cased before it is sent.
+            expiration_date: Only options expiring on this day; a ``str`` is written
+                ``YYYY-MM-DD``.
+            strike_price: Only options of this strike, greater than zero.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
-            Every option Robinhood answers that fits the filters, is ``active`` and belongs
-            to the chain searched, in page order; ``[]`` when none.
+            The options kept, in chain and page order; ``[]`` when none.
 
         Raises:
-            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included.
-            ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
-                isn't a finite number, a ``strike_price`` at or below zero, or a type other
-                than call or put.
+            TypeError: An argument has the wrong type, such as a ``datetime`` expiration date
+                or a ``float`` strike.
+            ValueError: An argument's value is invalid, such as a symbol holding a comma, a
+                malformed date or a ``strike_price`` at or below zero.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             UnexpectedResponseError: An answer isn't the shape the call reads.
@@ -118,29 +109,23 @@ class SyncMethods(SyncCore):
         """Read the one active option of a ticker, expiration date, strike and type.
 
         A result is returned only if its expiration date, strike, type and chain all equal
-        what was asked. The symbol is trimmed and upper-cased. Nothing is remembered: every
-        call asks Robinhood.
-
-        SPX, NDX, VIX, RUT and XSP are accepted too, searched on every chain the index's
-        record lists; a contract two of those chains list raises ``AmbiguousOptionError``
-        naming both candidates.
+        what was asked. SPX, NDX, VIX, RUT and XSP are accepted too, searched on every chain
+        the index's record lists.
 
         Args:
-            symbol: The ticker.
-            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
-                ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            symbol: The ticker; trimmed and upper-cased before it is sent.
+            expiration_date: The expiration date; a ``str`` is written ``YYYY-MM-DD``.
+            strike_price: The strike, greater than zero.
             option_type: ``"call"`` or ``"put"``, in any case.
 
         Returns:
             The option, with its ``id`` and ``url``.
 
         Raises:
-            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included.
-            ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
-                isn't a finite number, a ``strike_price`` at or below zero, or a type other
-                than call or put.
+            TypeError: An argument has the wrong type, such as a ``datetime`` expiration date
+                or a ``float`` strike.
+            ValueError: An argument's value is invalid, such as a symbol holding a comma, a
+                malformed date or a ``strike_price`` at or below zero.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches.
@@ -165,8 +150,6 @@ class SyncMethods(SyncCore):
 
     def get_option_instrument_data_by_id(self, option_id: str) -> OptionInstrument:
         """Read one option by its id, with one request.
-
-        Nothing is remembered: every call asks Robinhood.
 
         Args:
             option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case.
@@ -193,15 +176,11 @@ class AsyncMethods(AsyncCore):
         """Read a ticker's option chain.
 
         SPX, NDX, VIX, RUT and XSP are accepted too. For an index listing several chains, the
-        chain returned is the one whose symbol is the index's own (SPX's ``SPX`` chain beside
-        ``SPXW``); when none or several are, ``AmbiguousOptionError`` names every listed
-        chain.
-
-        The symbol is trimmed and upper-cased. Nothing is remembered: every call asks
-        Robinhood.
+        chain returned is the one whose symbol is the index's own, such as SPX's ``SPX`` chain
+        beside ``SPXW``.
 
         Args:
-            symbol: The ticker.
+            symbol: The ticker; trimmed and upper-cased before it is sent.
 
         Returns:
             The chain.
@@ -212,7 +191,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
-                its own symbol.
+                its own symbol; the error names every listed chain.
             UnexpectedResponseError: An answer isn't the record or page asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
@@ -232,36 +211,31 @@ class AsyncMethods(AsyncCore):
     ) -> list[OptionInstrument]:
         """List a ticker's active options, from every page, narrowed by the filters given.
 
-        The symbol is trimmed and upper-cased. A filter left ``None`` is not sent. A filter
-        given is also checked on each option Robinhood answers: an option of another
-        expiration date, strike or type, or lacking that field, is dropped. So is an option
-        that isn't ``active``, or that belongs to another chain than the one searched.
-        Strikes compare as numbers, so ``"122.50"`` matches ``122.5``. Nothing is
-        remembered: every call asks Robinhood.
+        Each option Robinhood answers is checked against the filters given too: one of another
+        expiration date, strike or type, or lacking that field, is dropped, and so is one that
+        isn't ``active`` or belongs to another chain than the one searched. Strikes compare as
+        numbers, so ``"122.50"`` matches ``122.5``.
 
-        SPX, NDX, VIX, RUT and XSP are accepted too: an index's options come from every
-        chain its record lists, in listed order, each with its ``chain_id`` and
-        ``chain_symbol``. Where two of those chains list the same contract, the one-option
-        lookup raises ``AmbiguousOptionError``; this list returns both.
+        SPX, NDX, VIX, RUT and XSP are accepted too: an index's options come from every chain
+        its record lists, in listed order. Where two of those chains list the same contract,
+        this list returns both, while ``get_option_instrument_data`` raises
+        ``AmbiguousOptionError``.
 
         Args:
-            symbol: The ticker.
-            expiration_date: Only options expiring on this day, a ``datetime.date`` or a
-                ``str`` written ``YYYY-MM-DD``.
-            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater
-                than zero.
+            symbol: The ticker; trimmed and upper-cased before it is sent.
+            expiration_date: Only options expiring on this day; a ``str`` is written
+                ``YYYY-MM-DD``.
+            strike_price: Only options of this strike, greater than zero.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
-            Every option Robinhood answers that fits the filters, is ``active`` and belongs
-            to the chain searched, in page order; ``[]`` when none.
+            The options kept, in chain and page order; ``[]`` when none.
 
         Raises:
-            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included.
-            ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
-                isn't a finite number, a ``strike_price`` at or below zero, or a type other
-                than call or put.
+            TypeError: An argument has the wrong type, such as a ``datetime`` expiration date
+                or a ``float`` strike.
+            ValueError: An argument's value is invalid, such as a symbol holding a comma, a
+                malformed date or a ``strike_price`` at or below zero.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             UnexpectedResponseError: An answer isn't the shape the call reads.
@@ -290,29 +264,23 @@ class AsyncMethods(AsyncCore):
         """Read the one active option of a ticker, expiration date, strike and type.
 
         A result is returned only if its expiration date, strike, type and chain all equal
-        what was asked. The symbol is trimmed and upper-cased. Nothing is remembered: every
-        call asks Robinhood.
-
-        SPX, NDX, VIX, RUT and XSP are accepted too, searched on every chain the index's
-        record lists; a contract two of those chains list raises ``AmbiguousOptionError``
-        naming both candidates.
+        what was asked. SPX, NDX, VIX, RUT and XSP are accepted too, searched on every chain
+        the index's record lists.
 
         Args:
-            symbol: The ticker.
-            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
-                ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            symbol: The ticker; trimmed and upper-cased before it is sent.
+            expiration_date: The expiration date; a ``str`` is written ``YYYY-MM-DD``.
+            strike_price: The strike, greater than zero.
             option_type: ``"call"`` or ``"put"``, in any case.
 
         Returns:
             The option, with its ``id`` and ``url``.
 
         Raises:
-            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included.
-            ValueError: A blank symbol or one holding a comma, a malformed date, a strike that
-                isn't a finite number, a ``strike_price`` at or below zero, or a type other
-                than call or put.
+            TypeError: An argument has the wrong type, such as a ``datetime`` expiration date
+                or a ``float`` strike.
+            ValueError: An argument's value is invalid, such as a symbol holding a comma, a
+                malformed date or a ``strike_price`` at or below zero.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches.
@@ -338,8 +306,6 @@ class AsyncMethods(AsyncCore):
 
     async def get_option_instrument_data_by_id(self, option_id: str) -> OptionInstrument:
         """Read one option by its id, with one request.
-
-        Nothing is remembered: every call asks Robinhood.
 
         Args:
             option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case.

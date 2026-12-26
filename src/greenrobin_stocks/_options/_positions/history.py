@@ -1,8 +1,7 @@
 """An option's price history: its rule, the path to its one request, and its bars.
 
-The method's ``interval``, ``span`` and ``bounds`` are checked by the historicals check the
-stock and app crypto historicals share, under the option rule below, before the option is
-looked up.
+``interval``, ``span`` and ``bounds`` are checked under the option rule below by the check the
+stock and app crypto historicals share, before the option is looked up.
 """
 
 from typing import Final, Literal, TypeAlias, get_args
@@ -87,7 +86,7 @@ def option_history(  # noqa: PLR0913 -- the contract, then the three historicals
         symbol: The ticker; trimmed and upper-cased before it is sent.
         expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
             ``YYYY-MM-DD``.
-        strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+        strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
         option_type: ``"call"`` or ``"put"``.
         interval: The caller's ``interval``.
         span: The caller's ``span``.

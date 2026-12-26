@@ -22,11 +22,10 @@ from greenrobin_stocks._options._lookups import OptionInstrument
 class OptionQuote(Model):
     """One option's market data: its prices, greeks and chances of profit.
 
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
-    Fields not listed here stay reachable through ``.raw``, the market-data entry as
-    Robinhood sent it. Robinhood has sent ``null`` for these, so they are not modelled; read
-    them from ``.raw``: ``high_fill_rate_buy_price``, ``high_fill_rate_sell_price``,
-    ``low_fill_rate_buy_price`` and ``low_fill_rate_sell_price``.
+    Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood
+    sends is in ``.raw``. Robinhood has sent ``null`` for these, so they stay in ``.raw``:
+    ``high_fill_rate_buy_price``, ``high_fill_rate_sell_price``, ``low_fill_rate_buy_price``
+    and ``low_fill_rate_sell_price``.
 
     Attributes:
         instrument: The URL of the option the entry is for.
@@ -101,11 +100,10 @@ class OptionQuote(Model):
 class QuotedOption:
     """An option a finder found, with its market data.
 
-    ``.raw`` holds the two payloads, each under its own key and neither merged into the
-    other: ``"option"``, the option's record (``.option.raw``), and ``"quote"``, its
-    market-data entry (``.quote.raw``), or ``None`` with no quote. So a key both carry, such
-    as ``state``, keeps each value: ``result.raw["option"]["state"]`` and
-    ``result.raw["quote"]["state"]``.
+    ``.raw`` holds the two payloads, neither merged into the other: ``"option"``, the option's
+    record (``.option.raw``), and ``"quote"``, its market-data entry (``.quote.raw``), or
+    ``None`` with no quote. So a key both carry, such as ``state``, keeps each value:
+    ``result.raw["option"]["state"]`` and ``result.raw["quote"]["state"]``.
 
     Attributes:
         option: The option, as the search answered it.
@@ -130,9 +128,8 @@ class NoTradableChain:
     """A ticker with no tradable option chain, in the place of its results.
 
     The multi-ticker finders, such as ``find_options_by_expiration``, give this marker for
-    such a ticker, as they give ``UnknownSymbol`` for a ticker Robinhood doesn't know, and
-    return the other tickers' results around it. Keep the results with
-    ``isinstance(entry, QuotedOption)``.
+    such a ticker, as they give ``UnknownSymbol`` for a ticker Robinhood doesn't know. Keep the
+    results with ``isinstance(entry, QuotedOption)``.
 
     Attributes:
         symbol: The symbol as it was sent: trimmed and upper-cased.

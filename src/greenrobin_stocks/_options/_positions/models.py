@@ -21,9 +21,8 @@ from greenrobin_stocks._models.base import (
 class OptionPosition(Model):
     """One option contract position in an account.
 
-    Every field but ``account_number``, which the read checks names an account asked, is
-    ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
-    Fields not listed here stay reachable through ``.raw``, the entry as received.
+    Every field but ``account_number``, which the read checks names an account asked, may be
+    ``None`` when Robinhood leaves it out, and every other key Robinhood sends is in ``.raw``.
 
     Attributes:
         id: The position's id.
@@ -54,10 +53,10 @@ class OptionPosition(Model):
         clearing_intraday_running_quantity: Today's cleared quantity change.
         clearing_intraday_cost_basis: Today's cleared cost basis change.
         expiration_date: The option's expiration date.
-        created_at: When the position was created, timezone-aware.
-        updated_at: When the position last changed, timezone-aware.
-        opened_at: When the position was opened, timezone-aware.
-        last_acquired_at: When contracts were last added, timezone-aware.
+        created_at: When the position was created.
+        updated_at: When the position last changed.
+        opened_at: When the position was opened.
+        last_acquired_at: When contracts were last added.
     """
 
     id: str | None = id_field()
@@ -97,8 +96,8 @@ class OptionPosition(Model):
 class OptionAggregatePositionLeg(Model):
     """One leg of an option strategy: the contract and how many of it one strategy holds.
 
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
-    Fields not listed here stay reachable through ``.raw``, the leg as received.
+    Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood
+    sends is in ``.raw``.
 
     Attributes:
         id: The leg's id.
@@ -132,9 +131,8 @@ class OptionAggregatePositionLeg(Model):
 class OptionAggregatePosition(Model):
     """One option strategy in an account, its legs grouped.
 
-    Every field but ``account_number``, which the read checks names an account asked, is
-    ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
-    Fields not listed here stay reachable through ``.raw``, the entry as received.
+    Every field but ``account_number``, which the read checks names an account asked, may be
+    ``None`` when Robinhood leaves it out, and every other key Robinhood sends is in ``.raw``.
 
     Attributes:
         id: The strategy's id.
@@ -160,8 +158,8 @@ class OptionAggregatePosition(Model):
         clearing_cost_basis: The cleared cost basis.
         clearing_intraday_running_quantity: Today's cleared quantity change.
         clearing_intraday_cost_basis: Today's cleared cost basis change.
-        created_at: When the strategy was created, timezone-aware.
-        updated_at: When the strategy last changed, timezone-aware.
+        created_at: When the strategy was created.
+        updated_at: When the strategy last changed.
         legs: The strategy's legs, each with its own ``.raw``.
     """
 
@@ -196,12 +194,11 @@ class OptionAggregatePosition(Model):
 class OptionHistoricalBar(Model):
     """One bar of an option's price history.
 
-    Every field except ``symbol`` is ``None`` when Robinhood leaves it out, sends ``null``
-    or sends ``""``. Fields not listed here stay reachable through ``.raw``, the data point
-    as received.
+    Every field but ``symbol`` may be ``None`` when Robinhood leaves it out, and every other
+    key Robinhood sends is in ``.raw``.
 
     Attributes:
-        begins_at: When the bar begins, timezone-aware.
+        begins_at: When the bar begins.
         open_price: The price at the bar's open.
         close_price: The price at the bar's close.
         high_price: The bar's highest price.
@@ -237,17 +234,18 @@ class OptionHistoricalSeries(Model):
 class OptionEvent(Model):
     """An event on an option position of a stock, such as an exercise, assignment or expiry.
 
-    ``account_number`` is the number of the account the position is in, read from its ``account``
-    URL. Every field but ``account``, which the read checks is an account URL, is ``None`` when
-    Robinhood leaves it out, sends ``null`` or sends ``""``. Fields not listed here stay reachable
-    through ``.raw``, among them ``cash_component`` and ``equity_components``, whose shape isn't
-    known. Robinhood's ``chain_id``, ``created_at``, ``direction``, ``event_date``, ``id``,
-    ``option``, ``position``, ``quantity``, ``state``, ``total_cash_amount``, ``underlying_price``
-    and ``updated_at`` aren't attributes: read them from ``.raw`` when the answer holds them.
+    ``account_number`` is the number of the account the position is in, read from its
+    ``account`` URL. Every field but ``account``, which the read checks is an account URL, may
+    be ``None`` when Robinhood leaves it out, and every other key Robinhood sends is in
+    ``.raw``, among them ``cash_component`` and ``equity_components``, whose shape isn't known.
+    Robinhood's ``chain_id``, ``created_at``, ``direction``, ``event_date``, ``id``,
+    ``option``, ``position``, ``quantity``, ``state``, ``total_cash_amount``,
+    ``underlying_price`` and ``updated_at`` aren't attributes: read them from ``.raw`` when the
+    answer holds them.
 
     Attributes:
         account: The URL of the account the position is in.
-        type: The kind of event, as text.
+        type: The kind of event.
     """
 
     account: str = guaranteed(text_field())

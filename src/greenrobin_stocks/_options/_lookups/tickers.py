@@ -1,7 +1,7 @@
 """One ticker's lookup, with an unknown ticker given as its marker instead of an error.
 
-The finders and the market-data reads by contract each look up several tickers in one call;
-an unknown one takes its place in the result as an ``UnknownSymbol``.
+The multi-ticker reads use it, so an unknown ticker takes its place in their result as an
+``UnknownSymbol`` rather than failing the call.
 """
 
 from typing import TypeVar
