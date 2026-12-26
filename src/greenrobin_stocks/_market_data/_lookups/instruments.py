@@ -1,8 +1,4 @@
-"""Instrument lookups: the routines behind the instrument methods, and operations for other areas.
-
-Each routine checks its inputs before its first request. Requests go through the request
-path, whose exceptions reach the caller unchanged.
-"""
+"""The routines behind the instrument methods, and instrument lookups for other areas."""
 
 from collections.abc import Iterable, Mapping
 from typing import Any

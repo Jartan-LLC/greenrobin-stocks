@@ -1,29 +1,14 @@
-"""The market data package: instrument, quote and other stock and market data lookups.
+"""The market data slot: instrument and quote lookups, company data and markets.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It fills
-the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
-by the contract ``greenrobin_stocks._core.seam`` states.
+It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states, merging its sub-packages'
+own in one order: ``_lookups``, ``_company``, ``_markets``. At import, a member two sub-packages
+define, or one defines beside the core base, and a class two of them export, fail naming it.
 
-The slot is composed from sub-packages, each with its own mixins and ``__all__``:
-``_lookups`` (instrument and quote lookups), ``_company`` (company data) and ``_markets``
-(markets). This module is the only place they are composed: the mixins derive from the
-sub-packages' in that order, and ``__all__`` merges theirs in the same order. At
-import, ``check_members`` fails on a member that two sub-packages define, or that one
-defines beside the core base, and ``check_exports`` on a class that two of them export.
-
-The shared layer ``_shared`` holds the lookup vocabulary, ``InstrumentRef`` and the batched
-read, and imports none of ``_lookups``, ``_company`` and ``_markets``; ``_lookups`` re-exports
-the classes of it that the slot exports, and ``_company`` imports its names from the layer
-itself. The shared names that other slots use are re-imported here from ``_shared``, the lookup
-operations from ``_lookups``, and ``fundamentals_for_refs`` and the historicals ``Interval``,
-``INTERVALS``, ``HistoricalsRule`` and ``check_historicals_arguments`` from ``_company``; other
-slots import them from here rather than from a sub-package. The shared names no other slot
-uses, such as ``assemble`` and ``read_by_symbols``, aren't re-imported. No sub-package imports
-from this module, since this module imports them.
-
-``IncompleteResponseError`` is re-imported here from ``greenrobin_stocks._request``, which
-defines and exports it, for the code whose import rules leave the request path out; other
-code imports it from ``_request``.
+The names other slots use are re-imported here, and other slots import them from here, not from
+a sub-package; no sub-package imports from this module, since this module imports them.
+``IncompleteResponseError`` is re-imported from ``greenrobin_stocks._request`` for the code
+whose import rules leave the request path out.
 """
 
 from greenrobin_stocks._core import (

@@ -1,9 +1,4 @@
-"""Quote lookups: the routines behind the quote and price methods, and operations for other areas.
-
-Each routine checks its inputs before its first request. Requests go through the request
-path, whose exceptions reach the caller unchanged except where the batched read marks the
-inactive-instruments 400.
-"""
+"""The routines behind the quote and price methods, and quote lookups for other areas."""
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -123,10 +118,7 @@ def select_price(
 ) -> Decimal:
     """Pick a quote's latest price by ``get_latest_price``'s rule, raising when it is missing.
 
-    ``get_latest_price`` states the rule, and marks a missing price with ``NoPrice``; this
-    raises instead, for a caller that needs the price. The quote gives no time for
-    ``last_extended_hours_trade_price``, so the rule never compares it: it takes that price
-    only as a last resort, when the quote has neither a last trade nor a non-regular trade.
+    ``get_latest_price`` states the rule; where it returns a ``NoPrice``, this raises.
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError, StockQuote

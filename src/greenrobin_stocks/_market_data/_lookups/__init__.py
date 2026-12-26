@@ -1,11 +1,7 @@
-"""Instrument and quote lookups, and the vocabulary the slot shares.
+"""Instrument and quote lookups: the methods, their models, the checks and the operations.
 
-This sub-package holds the lookup methods of ``SyncMethods`` and ``AsyncMethods``, their
-models, the URL and id checks, and the operations other areas call. It re-exports, from the
-shared layer ``_shared``, the classes of it that the slot exports: the markers
-``UnknownSymbol`` and ``NoPrice`` and the exception ``UnknownSymbolError``. Only the classes
-in ``__all__`` are exported from the package; the slot root's docstring says which code
-imports the other names, and from where.
+Its ``__all__`` also exports, from ``_shared``, the markers ``UnknownSymbol`` and ``NoPrice`` and
+the exception ``UnknownSymbolError``.
 """
 
 from greenrobin_stocks._market_data._lookups.checks import (

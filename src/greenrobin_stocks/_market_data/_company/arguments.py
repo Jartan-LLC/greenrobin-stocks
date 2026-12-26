@@ -1,9 +1,8 @@
-"""The historicals options and the one check of them, made before anything is sent.
+"""The historicals options and their check, made before anything is sent.
 
-The ``Literal`` aliases are module-level names, so a method annotation that names one
-resolves at run time. ``check_historicals_arguments`` serves the stock, app crypto and option
-historicals: each area passes a ``HistoricalsRule`` holding its own accepted values, refusal
-wording and the bounds it answers for one day only.
+The ``Literal`` aliases are module-level names, so a method annotation that names one resolves at
+run time. ``check_historicals_arguments`` serves the stock, app crypto and option historicals,
+each area with its own ``HistoricalsRule``.
 """
 
 from dataclasses import dataclass

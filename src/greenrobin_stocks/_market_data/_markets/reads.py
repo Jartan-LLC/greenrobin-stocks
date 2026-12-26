@@ -1,9 +1,4 @@
-"""The routines behind the market methods.
-
-Each routine checks its arguments before its first request and remembers nothing. Requests
-go through the request path, whose exceptions reach the caller unchanged: nothing here
-catches one.
-"""
+"""The routines behind the market methods."""
 
 from typing import NamedTuple
 
