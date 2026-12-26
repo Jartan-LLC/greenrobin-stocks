@@ -26,7 +26,7 @@ from tests.stock_orders.cancels.support import (
     requests,
     resting_order,
 )
-from tests.support import ANSWER_CLAUSE
+from tests.support import ANSWER_CLAUSE, order_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -231,8 +231,7 @@ def test_an_order_id_that_would_change_the_path_is_refused_before_sending(
         client.cancel_stock_order(order_id)
 
     assert http.calls == []
-    if order_id:
-        assert order_id not in str(raised.value)
+    assert str(raised.value) == order_id_refusal(order_id)
 
 
 @pytest.mark.parametrize("order_id", REFUSED_TYPES)
