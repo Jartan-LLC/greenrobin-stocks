@@ -10,6 +10,8 @@ follows, and the two links ``checked_path`` still refuses on the first page thou
 follows them later.
 """
 
+import re
+
 import httpx2
 import pytest
 
@@ -32,6 +34,7 @@ from tests.crypto_trading_api.orders_support import (
     page,
     serve_account,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -96,7 +99,8 @@ def test_the_predicates_verdict_on_the_first_pages_link_decides_whether_it_is_fo
         assert ids(keyed(client).get_all_open_crypto_api_orders()) == ["o-1", "o-2"]
     else:
         with pytest.raises(
-            UnexpectedResponseError, match=r": the next link isn't one the read follows$"
+            UnexpectedResponseError,
+            match=rf": the next link isn't one the read follows; {re.escape(ANSWER_CLAUSE)}$",
         ):
             keyed(client).get_all_open_crypto_api_orders()
 
@@ -134,7 +138,8 @@ def test_a_first_page_link_checked_path_refuses_is_refused_and_never_sent(
     http.get(ORDERS_URL, query=SIZED, json=page([order()], link))
 
     with pytest.raises(
-        UnexpectedResponseError, match=r": the next link isn't one the read follows$"
+        UnexpectedResponseError,
+        match=rf": the next link isn't one the read follows; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         keyed(client).get_all_open_crypto_api_orders()
 

@@ -32,7 +32,7 @@ from tests.accounts.records.support import (
     sent,
 )
 from tests.conftest import HttpMock
-from tests.support import LETTERED, LETTERED_LOWER, edited
+from tests.support import ANSWER_CLAUSE, LETTERED, LETTERED_LOWER, edited
 
 pytestmark = pytest.mark.unit
 
@@ -101,7 +101,7 @@ def test_a_listed_default_number_failing_the_rule_raises_with_no_day_trade_reque
         client.get_day_trades()
 
     assert str(raised.value) == (
-        "Account.account_number: expected a string of ASCII letters and digits"
+        f"Account.account_number: expected a string of ASCII letters and digits; {ANSWER_CLAUSE}"
     )
     assert raised.value.__context__ is None
     assert sent(http) == [LISTING_REQUEST]

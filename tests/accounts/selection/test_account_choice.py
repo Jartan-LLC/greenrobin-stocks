@@ -23,7 +23,7 @@ from tests.accounts.selection.support import (
 )
 from tests.conftest import HttpMock
 from tests.harness import run_routine
-from tests.support import edited
+from tests.support import ANSWER_CLAUSE, edited
 
 pytestmark = pytest.mark.unit
 
@@ -136,5 +136,5 @@ def test_a_default_whose_number_is_unusable_raises_after_the_build(
     with pytest.raises(UnreadableFieldError) as raised:
         chosen(client)
 
-    assert str(raised.value) == message
+    assert str(raised.value) == f"{message}; {ANSWER_CLAUSE}"
     assert sent(http) == [LISTING_REQUEST]

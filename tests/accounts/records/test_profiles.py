@@ -34,6 +34,7 @@ from tests.accounts.records.support import (
 )
 from tests.conftest import HttpMock
 from tests.declared_keys import assert_kept_in_raw
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -223,8 +224,8 @@ def test_an_unconvertible_value_raises_naming_the_model_and_field_without_the_va
     with pytest.raises(UnreadableFieldError) as raised:
         read(client, http, profile.method, profile.url, {**load(profile.fixture), field: value})
 
-    assert str(raised.value) == expected
-    assert raised.value.args == (expected,)
+    assert str(raised.value) == f"{expected}; {ANSWER_CLAUSE}"
+    assert raised.value.args == (f"{expected}; {ANSWER_CLAUSE}",)
 
 
 @pytest.mark.parametrize("profile", PROFILES)
@@ -259,7 +260,7 @@ def test_a_body_that_is_not_an_object_raises_naming_the_model(
     with pytest.raises(UnreadableFieldError) as raised:
         getattr(client, profile.method)()
 
-    assert str(raised.value) == f"{profile.model.__name__}: expected a JSON object"
+    assert str(raised.value) == f"{profile.model.__name__}: expected a JSON object; {ANSWER_CLAUSE}"
 
 
 def test_the_profiles_null_only_keys_stay_in_raw_named_in_the_docstring():

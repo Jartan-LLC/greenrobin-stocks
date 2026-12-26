@@ -97,7 +97,7 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
                 url=page.url,
                 status=answer.status,
                 body=answer.value,
-                detail=f"next {kind} repeats a page",
+                detail=f"the next {kind} leads back to a page already read",
             )
         page_url, page_params = following.url, following.params
 
@@ -133,7 +133,7 @@ def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], JSONValue]:
             url=url,
             status=answer.status,
             body=page,
-            detail="page has no results list",
+            detail="the page has no results list",
         )
     return results, page.get("next")
 
@@ -189,7 +189,7 @@ def _cursor_step(  # noqa: PLR0913 -- the step's four arguments, then the mode's
             url=page.url,
             status=answer.status,
             body=answer.value,
-            detail="next cursor refused",
+            detail="the next cursor isn't a non-empty string",
         )
     cursor_params = {**(params or {}), cursor_param: after}
     return _Page(url, cursor_params, _key(first, cursor_params))
@@ -218,7 +218,7 @@ def is_signed_link(parsed: httpx2.URL, signed: SignedMode) -> bool:
 def _refusal(parsed: httpx2.URL | None) -> str:
     origin = None if parsed is None else link_origin(parsed)
     if origin is None:
-        return "next link refused"
+        return "the next link isn't one the read follows"
     # A port link is named with its port, so it doesn't read as the plain host refused.
     port = "" if parsed is None or parsed.port is None else f":{parsed.port}"
-    return f"next link to {origin}{port} refused"
+    return f"the next link, to {origin}{port}, isn't one the read follows"

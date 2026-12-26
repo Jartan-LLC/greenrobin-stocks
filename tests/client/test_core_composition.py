@@ -225,7 +225,7 @@ class AsyncGuarded(AsyncCore):
 def test_the_guard_refuses_a_sync_client_not_logged_in_and_runs_on_a_logged_in_one():
     with SyncGuarded() as client:
         with pytest.raises(
-            LoginRequiredError, match=r"^guarded can only be called when logged in$"
+            LoginRequiredError, match=r"^guarded needs a logged-in client: call login\(\) first$"
         ):
             client.guarded()
         client._state.set_logged_in(True)
@@ -237,7 +237,8 @@ def test_the_guard_refuses_an_async_client_not_logged_in_and_runs_on_a_logged_in
     async def main() -> str:
         async with AsyncGuarded() as client:
             with pytest.raises(
-                LoginRequiredError, match=r"^guarded can only be called when logged in$"
+                LoginRequiredError,
+                match=r"^guarded needs a logged-in client: call login\(\) first$",
             ):
                 await client.guarded()
             client._state.set_logged_in(True)

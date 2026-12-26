@@ -42,6 +42,10 @@ METHODS: tuple[Method, ...] = ("GET", "POST", "PATCH", "DELETE")
 # No digit in the path, so the redacted URL a message names is this one.
 REFRESH = f"{API}/synthetic-token/"
 DATA = {"ok": True}
+BUG_CLAUSE = (
+    "this is a bug in greenrobin-stocks: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
 
 
 class SyntheticHookError(Exception):
@@ -152,9 +156,12 @@ def test_a_second_401_is_refused_without_another_hook_call(client: Client, http:
 def test_json_and_data_together_raise_before_the_hook_runs(client: Client, http: HttpMock):
     hook = hooked(client, http)
 
-    with pytest.raises(ValueError, match=r"json= and data="):
+    with pytest.raises(ValueError, match="json= and data=") as raised:
         run_routine(client, request(client._state, "POST", URL, json={"a": "1"}, data={"a": "1"}))
 
+    assert str(raised.value) == (
+        f"pass the body as json= or as data=, not both: json= and data= were given; {BUG_CLAUSE}"
+    )
     assert hook.records == []
     assert http.calls == []
 
@@ -162,11 +169,12 @@ def test_json_and_data_together_raise_before_the_hook_runs(client: Client, http:
 def test_a_header_naming_authorization_raises_before_the_hook_runs(client: Client, http: HttpMock):
     hook = hooked(client, http)
 
-    with pytest.raises(ValueError, match="may not set Authorization"):
+    with pytest.raises(ValueError, match="may not set Authorization") as raised:
         run_routine(
             client, request(client._state, "GET", URL, headers={"Authorization": "planted"})
         )
 
+    assert str(raised.value) == f"a request's headers= may not set Authorization; {BUG_CLAUSE}"
     assert hook.records == []
     assert http.calls == []
 
@@ -176,9 +184,12 @@ def test_authorized_false_on_a_hooked_request_raises_before_the_hook_runs(
 ):
     hook = hooked(client, http)
 
-    with pytest.raises(ValueError, match=r"authorized=False .* hooked=False"):
+    with pytest.raises(ValueError, match="authorized=False needs hooked=False") as raised:
         run_routine(client, request(client._state, "GET", URL, authorized=False))
 
+    assert str(raised.value) == (
+        f"a request sent with authorized=False needs hooked=False; {BUG_CLAUSE}"
+    )
     assert hook.records == []
     assert http.calls == []
 

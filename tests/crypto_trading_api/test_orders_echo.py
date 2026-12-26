@@ -35,7 +35,7 @@ from tests.crypto_trading_api.orders_support import (
     placed_outcome,
     serve_pair,
 )
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -347,7 +347,8 @@ def test_a_reply_differing_on_a_field_sent_says_the_order_may_have_been_placed(
     assert error.client_order_id == CLIENT_ORDER_ID
     assert (error.status, error.body) == (201, answer)
     assert str(error).endswith(
-        f"the reply can't be read as an order (its {path} isn't the one sent); {placed_outcome()}"
+        f"the reply can't be read as an order (its {path} isn't the one sent); "
+        f"{ANSWER_CLAUSE}; {placed_outcome()}"
     )
     # The reason names neither value; the outcome after it names the client order id sent.
     reason = str(error).removesuffix(placed_outcome())

@@ -50,6 +50,7 @@ from tests.option_orders.history.fixtures import (
     requests,
 )
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -141,11 +142,12 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
         reply,
     )
     assert str(error).startswith(
-        f"Unexpected answer: POST {REDACTED_CANCEL_URL}, status 200: "
+        f"unexpected answer: POST {REDACTED_CANCEL_URL}, status 200: "
         "the reply can't be read as an order ("
     )
     assert str(error).endswith(
-        "; the cancel may have been accepted, so read the order back before cancelling it again"
+        f"; {ANSWER_CLAUSE}; the cancel may have been accepted, so read the order back before "
+        "cancelling it again"
     )
     assert ORDER_ID not in str(error)
     assert requests(http) == [cancel_request(ORDER_ID)]
@@ -547,7 +549,8 @@ def test_a_cancel_whose_reply_holds_no_order_with_an_id_is_named_failed(
         reply,
     )
     assert str(cause).endswith(
-        "; the cancel may have been accepted, so read the order back before cancelling it again"
+        f"; {ANSWER_CLAUSE}; the cancel may have been accepted, so read the order back before "
+        "cancelling it again"
     )
     assert requests(http) == [
         LISTING_REQUEST,
@@ -587,7 +590,7 @@ def assert_counted_after_the_cancels(
         None,
         [record],
     )
-    assert str(error) == f"Cancel-all failed: GET {OPTION_ORDERS_URL}: {ONE_UNCANCELLED}"
+    assert str(error) == f"cancel-all failed: GET {OPTION_ORDERS_URL}: {ONE_UNCANCELLED}"
     assert type(error.__cause__) is UnexpectedResponseError
     for order_id in cancelled:
         assert order_id not in str(error)

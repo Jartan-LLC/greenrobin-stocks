@@ -69,9 +69,9 @@ INFO  Retrying GET https://api.robinhood.com/accounts/{id}/ after status 429: wa
 DEBUG Sent GET https://api.robinhood.com/accounts/{id}/: status 200
 ```
 
-"Unexpected answer" is an answer httpx2 can't decode at all. An answer that is refused, or whose
-body isn't JSON, gets the `status` record, and the exception the call raises names the reason.
-An answer the library doesn't send again, such as a POST's 429, gets its DEBUG record and no
+A send logged as "unexpected answer" is one httpx2 can't decode at all. An answer that is refused,
+or whose body isn't JSON, gets the `status` record, and the exception the call raises names the
+reason. An answer the library doesn't send again, such as a POST's 429, gets its DEBUG record and no
 INFO record. The request path logs no header value and no query value.
 
 ## Never logged
@@ -100,8 +100,12 @@ beside it is still `{id}`. A URL that can't be split into its parts is logged as
 `<unparsable URL>`.
 
 A request exception's message names the kind of failure, the method, the redacted URL and the
-status. The body Robinhood sent stays on the exception as its `body` attribute, for you to
-inspect.
+status, with the library's own fixed words on what failed and, where only a library bug or a
+change on Robinhood's side causes it, where to report it. A refusal's message also quotes
+Robinhood's `detail` text from the response body, cut short and masked as
+[`RequestFailedError`](project:#greenrobin_stocks.RequestFailedError) lists: a word of letters
+alone or a number of five digits or fewer still shows. The body Robinhood sent stays on the
+exception as its `body` attribute, for you to inspect.
 
 ## httpx2 and httpcore2
 

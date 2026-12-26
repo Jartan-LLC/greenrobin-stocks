@@ -30,6 +30,7 @@ from tests.crypto_trading_api.support import (
     quote,
 )
 from tests.harness import HarnessRun
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -134,7 +135,7 @@ def test_a_result_that_doesnt_fit_raises_unexpected_response(
     with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).get_crypto_api_best_bid_ask("BTC-USD")
 
-    assert str(raised.value).endswith(f": {detail}")
+    assert str(raised.value).endswith(f": {detail}; {ANSWER_CLAUSE}")
     assert raised.value.status is None
     assert raised.value.body == {"results": results}
     assert raised.value.url == f"{OFFICIAL_HOST}/api/v1/crypto/marketdata/best_bid_ask/"
@@ -149,7 +150,7 @@ def test_an_answer_without_a_results_list_raises_unexpected_response(
     with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).get_crypto_api_best_bid_ask("BTC-USD")
 
-    assert str(raised.value).endswith(": the answer has no results list")
+    assert str(raised.value).endswith(f": the answer has no results list; {ANSWER_CLAUSE}")
     assert (raised.value.status, raised.value.body) == (None, answer)
 
 
