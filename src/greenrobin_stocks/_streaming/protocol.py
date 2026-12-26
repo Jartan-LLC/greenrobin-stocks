@@ -2,9 +2,9 @@
 
 A received text decodes with its numbers as exact ``Decimal`` and dxLink's bare ``NaN``,
 ``Infinity`` and ``-Infinity`` kept as those names. A dropped event is logged at DEBUG naming
-its type or symbol only, and an end's reason holds Robinhood's own text masked. The stream
-spells a share class's ``.`` as ``/`` (``BRK/B``): ``subscription_message`` sends that
-spelling, and ``quote_updates`` gives each update the caller's.
+its type or symbol only, and an end's ``reason`` holds Robinhood's own text with the client's
+tokens masked. The stream spells a share class's ``.`` as ``/`` (``BRK/B``):
+``subscription_message`` sends that spelling, and ``quote_updates`` gives each update the caller's.
 
 dxLink's ``ERROR`` types are the one shape kept elsewhere: ``QuoteStreamEndedError`` names
 a refused message's type from its own set in ``errors.py``, and any other as ``UNKNOWN``,
