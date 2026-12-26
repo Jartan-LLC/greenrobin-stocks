@@ -1,9 +1,4 @@
-"""The portfolio-history routine, its URL and the chart's fixed query.
-
-The routine checks its arguments' form before its first request, reads the account listing
-and matches the account against it, then reads the chart. It checks the answer's lines, the
-account it names and its span list, and catches nothing, logs nothing and remembers nothing.
-"""
+"""The portfolio-history routine, its URL and the chart's fixed query."""
 
 from collections.abc import Mapping
 from typing import Final
@@ -40,7 +35,7 @@ def portfolio_history(
     Args:
         state: The client's state.
         span: How far back the history goes; checked before anything is sent.
-        account_number: The account's number, or ``None`` for the default account.
+        account_number: The account's number; ``None`` reads the default account.
 
     Returns:
         The history.
@@ -50,10 +45,10 @@ def portfolio_history(
         TypeError: ``account_number`` isn't a ``str``.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
-        UnexpectedResponseError: A page of the account listing isn't a page of results,
-            or links off Robinhood's hosts; or the chart's answer isn't the chart's shape,
-            names another account than the one read or none, or its span list doesn't hold
-            ``span``.
+        UnexpectedResponseError: A page of the account listing isn't a page of results, or links off
+            Robinhood's hosts; or the chart's answer has no ``lines`` list of objects holding one
+            ``returns`` line whose segments each hold a ``points`` list, names another account than
+            the one read or none, or its span list doesn't hold ``span``.
         UnreadableFieldError: A value can't be read.
     """
     checked = check_history_arguments(span)

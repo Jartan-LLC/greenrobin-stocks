@@ -1,11 +1,4 @@
-"""Dividends as response models, and the rules that read, total and summarize them.
-
-``read_dividends_of`` reads each asked account's dividends with one filtered read, every
-page, and checks that every dividend is of an account asked for; the total and the
-per-instrument summary send no request.
-
-It also holds the methods of both clients that read the dividends.
-"""
+"""Dividends: the models, the reads, and the total and per-stock summaries (no request)."""
 
 import datetime
 from collections.abc import Iterable, Sequence
@@ -48,12 +41,10 @@ COUNTED_STATES = frozenset({"paid", "reinvested"})
 class Dividend(Model):
     """One dividend of one account, as Robinhood's dividend list gives it.
 
-    ``account_number`` is the number of the account it is paid to, read from its ``account`` URL. It
-    declares the fields below; every other key is in ``.raw``. Every field but ``account``, which
-    the read checks is an account URL, may be ``None`` when Robinhood leaves it out, sends it null
-    or sends an empty string. Amounts are exact ``Decimal`` values, as Robinhood wrote them.
-    ``state`` is text, so a state the library doesn't list, such as ``"pending"`` or ``"voided"``,
-    still reads.
+    ``account_number`` is the number of the account it is paid to, read from its ``account`` URL.
+    Every field but ``account``, which the read checks is an account URL, may be ``None`` when
+    Robinhood leaves it out, sends it null or sends an empty string, and every other key Robinhood
+    sends is in ``.raw``. A ``state`` the library doesn't list, such as ``"voided"``, still reads.
 
     Attributes:
         id: The dividend's id.
@@ -107,9 +98,8 @@ class Dividend(Model):
     def account_number(self) -> str | None:
         """The number of the account the dividend is of, read from its ``account`` URL.
 
-        In the listing's spelling: the read matches the number against the account listing,
-        and this is the listed number it matched, as ``StockHolding.account_number`` holds it.
-        ``None`` on a model not built by a client method.
+        In the listing's spelling, as ``StockHolding.account_number`` holds it; ``None`` on a
+        model not built by a client method.
         """
         return cast("str | None", vars(self).get("_account_number"))
 
@@ -117,17 +107,16 @@ class Dividend(Model):
 class DividendSummary(Model):
     """One stock's dividend figures, computed from a list of dividends with no request.
 
-    Its ``.raw`` holds the figures under their names as written decimal strings,
-    ``None`` where a figure is absent. Every field but
-    ``amount_paid_to_date``, a sum that is ``0`` when no dividend counts, may be ``None``.
+    Its ``.raw`` holds the figures under their names as decimal strings, ``None`` where a figure
+    is absent. Every field but ``amount_paid_to_date``, ``0`` when no dividend counts, may be
+    ``None``.
 
     Attributes:
         dividend_rate: The ``rate`` of the stock's first dividend in the list, whatever
             its state.
-        first_dividend_amount: The ``amount`` of that same dividend: one dividend's amount,
-            not a total, which is ``amount_paid_to_date``. "First" is by the list's order: for
-            ``get_dividends()``'s list, the order Robinhood lists the dividends in, which
-            Robinhood doesn't guarantee, so the first isn't always the latest.
+        first_dividend_amount: The ``amount`` of that same dividend, not a total (that is
+            ``amount_paid_to_date``). "First" is by the list's order, which for
+            ``get_dividends()`` is Robinhood's, so the first isn't always the latest.
         amount_paid_to_date: The exact sum of the stock's paid and reinvested amounts;
             pending, voided and other dividends are left out, and nothing is rounded.
     """
@@ -140,11 +129,9 @@ class DividendSummary(Model):
 def read_dividends_of(state: ClientState, accounts: AccountsAsked) -> Routine[list[Dividend]]:
     """Read each asked account's dividends, every page, one filtered read per account in order.
 
-    Each dividend is told by its own ``account`` URL, read on every item before anything
-    else of it: its path must be ``/accounts/<number>/``, with or without the trailing slash,
-    and the number must be the account its read was for, as ``account_of_read`` checks it. A
-    dividend is never dropped, which would under-report a total. Each dividend's
-    ``account_number`` is set to the listed spelling that check matched.
+    Each dividend's ``account`` URL, read before anything else of it, must name the account its
+    read was for, as ``account_of_read`` checks it. A dividend is never dropped, which would
+    under-report a total. Each dividend's ``account_number`` is set to the listed spelling matched.
 
     Args:
         state: The client's state.
@@ -178,8 +165,8 @@ def read_dividends_of(state: ClientState, accounts: AccountsAsked) -> Routine[li
 def total_dividends(dividends: Iterable[Dividend]) -> Decimal:
     """Add the amounts of the paid and reinvested dividends, exactly.
 
-    Any other state, such as ``"pending"`` or ``"voided"``, is left out, and its
-    ``amount`` is never read. The sum is exact whatever the caller's ``decimal`` context.
+    Any other state, such as ``"pending"`` or ``"voided"``, is left out, and its ``amount`` is
+    never read. The sum is exact whatever the caller's ``decimal`` context.
 
     Args:
         dividends: The dividends to total.
@@ -372,30 +359,25 @@ class SyncMethods(SyncCore):
     def get_dividends(self, *, account_number: str | Sequence[str] | None = None) -> list[Dividend]:
         """Read the default account's dividends, or those of the account or accounts given.
 
-        Dividends of every state are read, and every page.
+        Dividends of every state come back, from every page.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The dividends, in the order of the accounts given, each account's records in
             Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
+            ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
+                accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnreadableFieldError: A dividend returned holds a value its model can't read, or a
-                dividend isn't a JSON object or its ``account`` isn't text; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
-                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the default
-                account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or a dividend; or a dividend isn't a JSON object or its ``account`` isn't
+                text.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a dividend is of an account not asked for, or names none.
             RequestFailedError: A request failed.
@@ -407,31 +389,24 @@ class SyncMethods(SyncCore):
     def get_total_dividends(self, *, account_number: str | Sequence[str] | None = None) -> Decimal:
         """Add up the paid and reinvested dividends, exactly, reading every page.
 
-        It totals the default account's dividends, or those of the account or accounts given.
         Other states, such as ``"pending"``, don't count, and nothing is rounded.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The exact total; ``Decimal(0)`` when no dividend counts.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
+            ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
+                accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnreadableFieldError: A dividend totalled holds a value its model can't read, a
-                paid or reinvested one has no amount, or a dividend isn't a JSON object or its
-                ``account`` isn't text; or a listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
-                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
-                string; or, without ``account_number``, the default account has no number or one
-                that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or a dividend; or a dividend isn't a JSON object or its ``account`` isn't
+                text, or a paid or reinvested one has no amount.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a dividend is of an account not asked for, or names none.
             RequestFailedError: A request failed.
@@ -445,11 +420,11 @@ class SyncMethods(SyncCore):
     ) -> DividendSummary | None:
         """Compute one stock's dividend figures from the dividends ``get_dividends`` read.
 
-        It sends no request. ``DividendSummary`` says how each figure is computed.
+        It sends no request; ``DividendSummary`` says how each figure is computed.
 
         Args:
-            instrument: The stock's instrument URL, the one a ``Dividend.instrument`` holds,
-                not its symbol.
+            instrument: The stock's instrument URL, as ``Dividend.instrument`` holds it, not its
+                symbol.
             dividend_data: What ``get_dividends()`` returns.
 
         Returns:
@@ -459,8 +434,8 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``instrument`` isn't a ``str``, or ``dividend_data`` isn't an iterable
                 of ``Dividend`` models.
-            ValueError: ``instrument`` isn't an https URL on Robinhood's hosts with the path
-                ``/instruments/<id>/`` and no query, fragment, user name or password.
+            ValueError: ``instrument`` isn't an https instrument URL on Robinhood's hosts; a symbol
+                is refused.
             UnreadableFieldError: A paid or reinvested dividend of the stock has no amount.
             LoginRequiredError: The client isn't logged in.
         """
@@ -476,30 +451,25 @@ class AsyncMethods(AsyncCore):
     ) -> list[Dividend]:
         """Read the default account's dividends, or those of the account or accounts given.
 
-        Dividends of every state are read, and every page.
+        Dividends of every state come back, from every page.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The dividends, in the order of the accounts given, each account's records in
             Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
+            ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
+                accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnreadableFieldError: A dividend returned holds a value its model can't read, or a
-                dividend isn't a JSON object or its ``account`` isn't text; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
-                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the default
-                account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or a dividend; or a dividend isn't a JSON object or its ``account`` isn't
+                text.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a dividend is of an account not asked for, or names none.
             RequestFailedError: A request failed.
@@ -513,31 +483,24 @@ class AsyncMethods(AsyncCore):
     ) -> Decimal:
         """Add up the paid and reinvested dividends, exactly, reading every page.
 
-        It totals the default account's dividends, or those of the account or accounts given.
         Other states, such as ``"pending"``, don't count, and nothing is rounded.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             The exact total; ``Decimal(0)`` when no dividend counts.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
+            ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
+                accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnreadableFieldError: A dividend totalled holds a value its model can't read, a
-                paid or reinvested one has no amount, or a dividend isn't a JSON object or its
-                ``account`` isn't text; or a listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
-                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
-                string; or, without ``account_number``, the default account has no number or one
-                that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or a dividend; or a dividend isn't a JSON object or its ``account`` isn't
+                text, or a paid or reinvested one has no amount.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a dividend is of an account not asked for, or names none.
             RequestFailedError: A request failed.
@@ -551,11 +514,11 @@ class AsyncMethods(AsyncCore):
     ) -> DividendSummary | None:
         """Compute one stock's dividend figures from the dividends ``get_dividends`` read.
 
-        It sends no request. ``DividendSummary`` says how each figure is computed.
+        It sends no request; ``DividendSummary`` says how each figure is computed.
 
         Args:
-            instrument: The stock's instrument URL, the one a ``Dividend.instrument`` holds,
-                not its symbol.
+            instrument: The stock's instrument URL, as ``Dividend.instrument`` holds it, not its
+                symbol.
             dividend_data: What ``get_dividends()`` returns.
 
         Returns:
@@ -565,8 +528,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``instrument`` isn't a ``str``, or ``dividend_data`` isn't an iterable
                 of ``Dividend`` models.
-            ValueError: ``instrument`` isn't an https URL on Robinhood's hosts with the path
-                ``/instruments/<id>/`` and no query, fragment, user name or password.
+            ValueError: ``instrument`` isn't an https instrument URL on Robinhood's hosts; a symbol
+                is refused.
             UnreadableFieldError: A paid or reinvested dividend of the stock has no amount.
             LoginRequiredError: The client isn't logged in.
         """

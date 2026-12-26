@@ -1,9 +1,7 @@
-"""The account-number checks, the listing match, the default account and the order account.
+"""The account-number checks, the listing match, the default and order accounts, account URLs.
 
-Also the check that each record a read answers is of an account that read was sent for
-(``account_of_read``), with the one builder and parser of an account URL, the error for a
-record whose ``account`` isn't one, and the ``AccountsAsked`` a collection read carries. Each
-is pure: it sends nothing.
+Also ``account_of_read``, the check that a record is of an account its read was sent for. None
+of it sends a request.
 """
 
 from collections.abc import Sequence
