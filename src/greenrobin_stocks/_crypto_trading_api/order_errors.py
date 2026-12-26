@@ -88,7 +88,7 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
         """Build the exception with its ``message`` and the POST's ``client_order_id``.
 
         Args:
-            message: What failed, without the client order id.
+            message: The message, used as given: the client order id isn't added to it.
             client_order_id: The client order id the POST carried.
         """
         super().__init__(message)
