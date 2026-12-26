@@ -1,8 +1,7 @@
 """The futures product's request base: its name, its header and the login's account.
 
 Every futures request carries ``Rh-Contract-Protected: true``. The reads and the cancel send
-through the entry points here, which attach ``HEADERS``, so the header is bound in this
-module alone. Event-contract requests carry no such header and don't go through here.
+through the entry points here, so the header is bound in this module alone.
 """
 
 from collections.abc import Mapping
@@ -64,11 +63,11 @@ def futures_post(state: ClientState, url: str, *, json: JSONValue) -> Routine[An
 
 
 def resolve_futures_account(state: ClientState) -> Routine[FuturesAccount | None]:
-    """Resolve the login's futures account.
+    """Resolve the login's futures account, from every page of the Ceres accounts list.
 
-    It reads every page of the Ceres accounts list. The one ``FUTURES`` entry is the login's.
-    ``None`` when there is no such entry: an empty list, or one without it, is how Robinhood
-    answers a login without a futures account.
+    Returns:
+        The one ``FUTURES`` entry, or ``None`` when there is none: an empty list, or one without
+        it, is how Robinhood answers a login without a futures account.
 
     Raises:
         UnexpectedResponseError: A page or an entry can't be read; also as ``paginate``

@@ -1,8 +1,7 @@
 """The futures models: a contract and its quote; the account, its positions, orders and P&L.
 
-Each model follows the shape of Robinhood's answer to its read. The quote read's keys are
-snake_case and every other read's camelCase. Every field is snake_case: a field whose key is
-camelCase reads it through its class's ``keys``, and its Attributes entry names the key.
+A field whose Robinhood key is camelCase reads it through its class's ``keys``, and its
+Attributes entry names the key.
 """
 
 import datetime
@@ -61,33 +60,28 @@ class FuturesContract(
 ):
     """One futures contract, as the contract reads return it.
 
-    The contract reads are ``get_futures_contract``, ``get_futures_contract_by_id`` and
-    ``get_futures_contracts``. Robinhood's contract carries no price tick or quantity step.
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``; every
-    other key stays in ``.raw``.
+    Robinhood's contract carries no price tick or quantity step. Every field is ``None`` when
+    Robinhood leaves it out, sends ``null`` or sends ``""``; every other key stays in ``.raw``.
 
     Attributes:
-        id: The contract's id, a hyphenated UUID: the ``contract_id`` other methods take.
-        product_id: The id of the contract's product, a hyphenated UUID; Robinhood's
-            ``productId``.
-        symbol: The full symbol, as text, such as ``"/ESZ26:XCME"``.
-        display_symbol: The symbol as shown, as text, such as ``"/ESZ26"``; Robinhood's
-            ``displaySymbol``.
-        description: The contract's description, as text.
-        multiplier: The contract's multiplier, an exact ``Decimal``.
-        expiration_mmy: The expiry's year and month, as six-digit text, such as
-            ``"202612"``; Robinhood's ``expirationMmy``.
+        id: The contract's id: the ``contract_id`` other methods take.
+        product_id: The id of the contract's product; Robinhood's ``productId``.
+        symbol: The full symbol, such as ``"/ESZ26:XCME"``.
+        display_symbol: The symbol as shown, such as ``"/ESZ26"``; Robinhood's ``displaySymbol``.
+        description: The contract's description.
+        multiplier: The contract's multiplier.
+        expiration_mmy: The expiry's year and month, such as ``"202612"``; Robinhood's
+            ``expirationMmy``.
         expiration: The expiry date.
         settlement_date: The settlement date; Robinhood's ``settlementDate``.
-        tradability: Whether the contract trades, as text, such as
-            ``"FUTURES_TRADABILITY_TRADABLE"``.
-        state: The contract's state, as text, such as ``"FUTURES_STATE_ACTIVE"``.
-        customer_last_close_date: The last day a customer may close a position, a date;
-            Robinhood's ``customerLastCloseDate``.
-        first_trade_date: The first trading day, a date; Robinhood's ``firstTradeDate``.
-        settlement_start_time: The time of day settlement starts, a ``datetime.time`` with
-            no zone, such as ``datetime.time(8, 30)``: Robinhood's ``settlementStartTime``
-            holds a time such as ``"08:30"``, with no date and no time zone.
+        tradability: Whether the contract trades, such as ``"FUTURES_TRADABILITY_TRADABLE"``.
+        state: The contract's state, such as ``"FUTURES_STATE_ACTIVE"``.
+        customer_last_close_date: The last day a customer may close a position; Robinhood's
+            ``customerLastCloseDate``.
+        first_trade_date: The first trading day; Robinhood's ``firstTradeDate``.
+        settlement_start_time: The time of day settlement starts, with no date and no time zone,
+            such as ``datetime.time(8, 30)``; Robinhood's ``settlementStartTime``, such as
+            ``"08:30"``.
     """
 
     id: str | None = id_field()
@@ -109,28 +103,27 @@ class FuturesContract(
 
 
 class FuturesQuote(Model):
-    """A futures contract's quote, with exact prices and whole sizes.
+    """A futures contract's quote.
 
     ``instrument_id`` is always set: every quote read refuses a quote naming no id it sent.
     Every other field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``;
-    every other key stays in ``.raw``.
+    keys the model doesn't declare stay in ``.raw``.
 
     Attributes:
-        instrument_id: The contract's id, a hyphenated UUID.
-        symbol: The contract's symbol, as text.
-        bid_price: The bid price, an exact ``Decimal``.
-        ask_price: The ask price, an exact ``Decimal``.
-        last_trade_price: The last trade's price, an exact ``Decimal``.
-        bid_size: The number of contracts bid, an ``int``.
-        ask_size: The number of contracts offered, an ``int``.
-        last_trade_size: The number of contracts of the last trade, an ``int``.
-        state: The quote's state, as text.
-        out_of_band: Whether the quote is out of band, a boolean.
-        updated_at: When the quote was made, a timezone-aware timestamp.
-        bid_venue_timestamp: When the venue set the bid, a timezone-aware timestamp.
-        ask_venue_timestamp: When the venue set the ask, a timezone-aware timestamp.
-        last_trade_venue_timestamp: When the venue recorded the last trade, a timezone-aware
-            timestamp.
+        instrument_id: The contract's id.
+        symbol: The contract's symbol.
+        bid_price: The bid price.
+        ask_price: The ask price.
+        last_trade_price: The last trade's price.
+        bid_size: The number of contracts bid.
+        ask_size: The number of contracts offered.
+        last_trade_size: The number of contracts of the last trade.
+        state: The quote's state.
+        out_of_band: Whether the quote is out of band.
+        updated_at: When the quote was made.
+        bid_venue_timestamp: When the venue set the bid.
+        ask_venue_timestamp: When the venue set the ask.
+        last_trade_venue_timestamp: When the venue recorded the last trade.
     """
 
     instrument_id: str = guaranteed(id_field())
@@ -159,18 +152,16 @@ class FuturesAccount(
 ):
     """The login's futures account: its entry of Robinhood's Ceres accounts list.
 
-    Robinhood's answers show no balance or margin field on the list, so none is declared;
-    every key Robinhood sends stays in ``.raw``. Every field is ``None`` when Robinhood
-    leaves it out, sends ``null`` or sends ``""``.
+    Robinhood's answers show no balance or margin field on the list, so none is declared.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``; every
+    other key stays in ``.raw``.
 
     Attributes:
-        id: The account's id, a hyphenated UUID: the one the account's positions, orders
-            and P&L are read under.
-        account_type: The kind of account, as text: ``"FUTURES"``; Robinhood's
-            ``accountType``.
-        rhs_account_number: The number of the Robinhood brokerage account it is tied to, as
-            text; Robinhood's ``rhsAccountNumber``.
-        rhf_account_number: The account's own futures account number, as text; Robinhood's
+        id: The account's id, which its positions, orders and P&L are read under.
+        account_type: The kind of account: ``"FUTURES"``; Robinhood's ``accountType``.
+        rhs_account_number: The number of the Robinhood brokerage account it is tied to;
+            Robinhood's ``rhsAccountNumber``.
+        rhf_account_number: The account's own futures account number; Robinhood's
             ``rhfAccountNumber``.
     """
 
@@ -198,7 +189,7 @@ class FuturesOrder(Model, keys={"order_id": "orderId"}):
     ``.raw`` when the answer holds them.
 
     Attributes:
-        order_id: The order's id, a hyphenated UUID; Robinhood's ``orderId``.
+        order_id: The order's id; Robinhood's ``orderId``.
     """
 
     order_id: str | None = id_field()

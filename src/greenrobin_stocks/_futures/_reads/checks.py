@@ -1,7 +1,4 @@
-"""The argument checks of the futures slot: symbols and ids, as they go into a URL.
-
-The reads run them before their first request; nothing here sends one.
-"""
+"""The futures slot's argument checks: symbols and ids, as they go into a URL."""
 
 from collections.abc import Iterable
 from typing import TypeAlias, cast
@@ -95,7 +92,7 @@ def checked_contract_id(contract_id: object, argument: str = "contract_id") -> s
 def checked_contract_ids(contract_ids: object, argument: str = "contract_ids") -> list[str]:
     """Return the distinct ids asked, each as ``checked_contract_id`` sends it, in first-asked order.
 
-    A ``str`` is one id; any other iterable is read once, in order.
+    A ``str`` is one id; any other iterable is read once.
 
     Raises:
         TypeError: ``contract_ids`` is neither a ``str`` nor iterable, or an item isn't a

@@ -1,10 +1,4 @@
-"""The futures slot's orders: the futures cancel and the exception it raises.
-
-It holds the names the slot composes, filled from its own modules over the reads' routines.
-``futures_cancel`` holds the cancel's routine, ``futures_methods`` the clients' methods over
-it, and ``errors`` the exception, which ``__all__`` lists. At import, a member defined beside
-the core base, or a class two modules export, fails naming it.
-"""
+"""The futures slot's orders: the futures cancel and the exception it raises."""
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
 

@@ -1,7 +1,7 @@
 """The futures slot's exception and batch report, and the product names they carry.
 
-``UnknownContractError`` and ``UnknownContract`` are product-neutral, so one ``except``
-covers both products and the ``product`` attribute tells them apart.
+``UnknownContractError`` and ``UnknownContract`` serve both products, so one ``except`` covers
+futures and event contracts, and the ``product`` attribute tells them apart.
 """
 
 from dataclasses import KW_ONLY, dataclass
@@ -27,19 +27,16 @@ class UnknownContractError(GreenrobinStocksError):
 
     Three cases, told apart by the attributes:
 
-    - No contract has the symbol or the id asked: the lookup answers 404, or with no contract.
-      ``symbol`` or ``contract_id`` holds what was asked, the other is ``None``.
-    - The contract a quote read by symbol found has no quote: ``symbol`` holds the symbol
-      asked and ``contract_id`` the id of the contract found, so ``contract_id`` set beside
-      ``symbol`` means the contract exists.
-    - A quote read by id finds no quote for the id: ``contract_id`` holds the id asked. The
-      message says only that no quote was found, since Robinhood's answer doesn't tell an
-      unknown id from a contract with no quote.
+    - No contract has the symbol or the id asked: ``symbol`` or ``contract_id`` holds what was
+      asked, the other is ``None``.
+    - The contract a quote read by symbol found has no quote: ``symbol`` holds the symbol asked
+      and ``contract_id`` the id of the contract found.
+    - A quote read by id finds no quote for the id: ``contract_id`` holds the id asked. Robinhood's
+      answer doesn't tell an unknown id from a contract with no quote, so the message says only
+      that no quote was found.
 
-    A 404 is chained as the ``__cause__``, a ``RequestRefusedError`` holding Robinhood's
-    status and body; an answer with no contract or quote has no cause. So for a quote read by
-    id, a ``__cause__`` means Robinhood answered 404, and none means it answered with no
-    quote.
+    A 404 is chained as the ``__cause__``, a ``RequestRefusedError`` holding Robinhood's status and
+    body; an answer with no contract or quote has no cause.
 
     Example:
         >>> from greenrobin_stocks import UnknownContractError
@@ -104,8 +101,7 @@ class UnknownContractError(GreenrobinStocksError):
 class UnknownContract:
     """A contract a batched quote read found no quote for, in the place its quote would be.
 
-    A batched read returns one entry per distinct contract asked, in the order asked; a
-    contract Robinhood left out of its answer, or answered with ``null``, gets this report
+    A contract Robinhood left out of its answer, or answered with ``null``, gets this report
     instead of a quote. Robinhood's answer doesn't tell a contract with no quote from an id no
     contract has, so the report may mark either. Keep the quotes with
     ``isinstance(entry, FuturesQuote)`` and the like.

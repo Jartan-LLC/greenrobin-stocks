@@ -1,13 +1,8 @@
 """The event-contract read routines, their URLs, and the account.
 
-The quote reads take contract ids only: no known Robinhood endpoint looks up, lists or
-takes a symbol for event contracts, so no routine reads a contract.
-
-Each read is a routine over a client's ``ClientState``; the argument checks run before its
-first request, and no routine logs, remembers an answer or adds a retry of its own.
-
-Only Robinhood's futures requests are known to carry the ``Rh-Contract-Protected`` header,
-so these send none.
+The quote reads take contract ids only: no known Robinhood endpoint looks up, lists or takes a
+symbol for event contracts. Only Robinhood's futures requests are known to carry the
+``Rh-Contract-Protected`` header, so these send none.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -142,12 +137,12 @@ def read_event_contract_orders(
 def read_login_event_contract_positions(
     state: ClientState,
 ) -> Routine[list[EventContractPosition]]:
-    """Read the login's event-contract positions; ``[]``, after the accounts read alone, with no account."""
+    """Read the login's event-contract positions; ``[]`` when it has no such account."""
     account = yield from resolve_event_contract_account(state)
     return [] if account is None else (yield from read_event_contract_positions(state, account))
 
 
 def read_login_event_contract_orders(state: ClientState) -> Routine[list[EventContractOrder]]:
-    """Read the login's event-contract orders; ``[]``, after the accounts read alone, with no account."""
+    """Read the login's event-contract orders; ``[]`` when it has no such account."""
     account = yield from resolve_event_contract_account(state)
     return [] if account is None else (yield from read_event_contract_orders(state, account))
