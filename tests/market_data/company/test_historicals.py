@@ -305,7 +305,7 @@ def test_no_symbols_send_nothing(client: Client, http: HttpMock):
     ("symbols", "error", "message"),
     [
         (["AAPL", 5], TypeError, "input_symbols[1] must be a str, not int"),
-        (["AAPL", " "], ValueError, "input_symbols[1] is empty after trimming"),
+        (["AAPL", " "], ValueError, "input_symbols[1] must not be empty or blank"),
     ],
 )
 def test_a_bad_symbol_raises_before_any_request(

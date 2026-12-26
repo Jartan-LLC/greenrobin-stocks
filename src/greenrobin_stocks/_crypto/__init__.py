@@ -1,8 +1,7 @@
-"""The crypto package: crypto data and crypto orders.
+"""The crypto slot: the crypto account, pairs, quotes, historicals, positions and orders.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It fills
-the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
-by the contract ``greenrobin_stocks._core.seam`` states.
+It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
 
 Nothing in this package logs, retries or remembers an answer, or catches a request's exception
 (the cancel-all run that counts a failed cancel is ``_orders.cancel_all``'s). Only the request

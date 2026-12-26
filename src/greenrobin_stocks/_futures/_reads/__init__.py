@@ -1,14 +1,4 @@
-"""The futures slot's reads: futures and event-contract reads.
-
-This sub-package holds the read methods of ``SyncMethods`` and ``AsyncMethods``, one module
-set per product Robinhood serves reads for (``futures_*`` then ``event_contract_*``), and
-what both products share: the exception and batch report in ``errors``, the argument checks
-in ``checks``, the quote matching in ``quotes`` and the accounts list in ``accounts``. The
-futures product's request base, its name, header and account, is ``futures_requests``. Its
-mixins derive from the products' in that order, and ``__all__`` merges ``errors``' then each
-product's models'. At import, a member two products define, or one defines beside the core
-base, and a class two of them export, fail naming it.
-"""
+"""The futures slot's reads: the futures and event-contract reads, their models and exceptions."""
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
 

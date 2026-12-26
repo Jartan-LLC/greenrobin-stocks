@@ -1,9 +1,4 @@
-"""Quote lookups: the routines behind the quote and price methods, and operations for other areas.
-
-Each routine checks its inputs before its first request. Requests go through the request
-path, whose exceptions reach the caller unchanged except where the batched read marks the
-inactive-instruments 400.
-"""
+"""The routines behind the quote and price methods, and quote lookups for other areas."""
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -51,7 +46,9 @@ def _check_price_type(price_type: object) -> PriceType | None:
     if member is not None:
         return cast("PriceType", member)
     listed = ", ".join(repr(value) for value in PRICE_TYPES)
-    msg = f"price_type must be {listed} or None"
+    # match_choice has refused anything but a str.
+    shown = str.__repr__(cast("str", price_type))
+    msg = f"price_type must be {listed} or None, not {shown}"
     raise ValueError(msg)
 
 
@@ -121,10 +118,7 @@ def select_price(
 ) -> Decimal:
     """Pick a quote's latest price by ``get_latest_price``'s rule, raising when it is missing.
 
-    ``get_latest_price`` states the rule, and marks a missing price with ``NoPrice``; this
-    raises instead, for a caller that needs the price. The quote gives no time for
-    ``last_extended_hours_trade_price``, so the rule never compares it: it takes that price
-    only as a last resort, when the quote has neither a last trade nor a non-regular trade.
+    ``get_latest_price`` states the rule; where it returns a ``NoPrice``, this raises.
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError, StockQuote
@@ -137,7 +131,7 @@ def select_price(
         ...     select_price(quote, price_type="bid_price")
         ... except IncompleteResponseError as error:
         ...     print(error)
-        Robinhood's answer for 'AAPL' has no bid_price
+        Robinhood's answer for 'AAPL' has no bid_price; Robinhood may have changed its API: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues
 
     Args:
         quote: The quote.

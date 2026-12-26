@@ -1,14 +1,8 @@
 """Company data: fundamentals, ratings, earnings, news, splits and historicals.
 
-It imports the shared lookup names as the slot root's docstring says.
-
-``methods`` holds the two mixins, each method a thin pair over one routine of
-``fundamentals``, ``historicals`` or ``reads``; ``models`` holds the models, ``arguments``
-the historicals options and their check, and ``urls`` the endpoints.
-``fundamentals_for_symbols`` is the routine behind ``get_fundamentals``;
-``fundamentals_for_refs`` serves other areas, as do the historicals ``Interval`` alias, its
-``INTERVALS`` and the historicals check with its ``HistoricalsRule``. None of them is in an
-``__all__``.
+``fundamentals_for_refs``, the historicals ``Interval`` alias, its ``INTERVALS`` and the
+historicals check with its ``HistoricalsRule`` serve other areas, which import them from the slot
+root; none of them is in an ``__all__``.
 """
 
 from greenrobin_stocks._market_data._company.arguments import (

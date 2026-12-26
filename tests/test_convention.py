@@ -28,7 +28,7 @@ from tests.convention import (
 
 pytestmark = pytest.mark.unit
 
-RULE_ID_PATTERN = r"[NARM]-\d+"
+RULE_ID_PATTERN = r"[NARMD]-\d+"
 RULE_ID = re.compile(rf"\b{RULE_ID_PATTERN}\b")
 
 # Conforming samples

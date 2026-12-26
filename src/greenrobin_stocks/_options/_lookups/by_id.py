@@ -46,21 +46,19 @@ def option_for_id(state: ClientState, option_id: str) -> Routine[FoundOption]:
         TypeError: ``option_id`` isn't a ``str``; nothing is sent.
         ValueError: ``option_id`` isn't in id form; nothing is sent.
         OptionNotFoundError: Robinhood answers 404 for the id.
-        UnexpectedResponseError: The answer is the record of another option; its ``body``
-            is the answer and its ``status`` ``None``.
+        UnexpectedResponseError: The answer is the record of another option.
         IncompleteResponseError: The record has no ``id`` or no ``url``.
         UnreadableFieldError: The answer isn't an object, or a field can't be read.
-        RequestFailedError: Any other request failure.
+        RequestFailedError: A request failed.
     """
     sent = check_instrument_id(option_id, argument="option_id")
     return (yield from _option_for_checked_id(state, sent))
 
 
 def option_for_order_by_id(state: ClientState, option_id: str) -> Routine[FoundOption]:
-    """Read one option by an id the order side has checked, with one request.
+    """Read one option by an id the order side has checked, as ``option_for_id`` reads it.
 
-    The caller checks the id with ``check_instrument_id`` first and passes the id it returns;
-    nothing here checks it again. The read and its checks are ``option_for_id``'s.
+    Nothing here checks the id again: pass the id ``check_instrument_id`` returns.
 
     Args:
         state: The client's state.
@@ -92,7 +90,10 @@ def _option_for_checked_id(state: ClientState, sent: str) -> Routine[FoundOption
     # The record of another option would have an order built on the wrong contract.
     if option.id.lower() != sent:
         raise UnexpectedResponseError(
-            method="GET", url=url, body=answer, detail="the record of another option"
+            method="GET",
+            url=url,
+            body=answer,
+            detail="the answer holds the record of another option",
         )
     if option.url is None:
         raise IncompleteResponseError("url", subject=sent)

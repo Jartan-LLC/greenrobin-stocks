@@ -15,6 +15,7 @@ from greenrobin_stocks._market_data._company import models as company_models
 from greenrobin_stocks._models.base import Model, build
 from greenrobin_stocks._options._lookups import indexes
 from greenrobin_stocks._options._lookups.indexes import IndexRecord
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -61,7 +62,9 @@ def test_a_value_that_isnt_a_list_of_ids_names_what_it_expects(
     with pytest.raises(UnreadableFieldError) as raised:
         build(model, {field: value})
 
-    assert str(raised.value) == f"{model.__name__}.{field}: expected a list of hyphenated UUIDs"
+    assert str(raised.value) == (
+        f"{model.__name__}.{field}: expected a list of hyphenated UUIDs; {ANSWER_CLAUSE}"
+    )
 
 
 @pytest.mark.parametrize("value", READ)

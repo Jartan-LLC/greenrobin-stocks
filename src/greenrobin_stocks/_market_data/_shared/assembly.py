@@ -1,8 +1,4 @@
-"""Batched assembly: a list answer matched to the values sent, one entry per value.
-
-Also the batched symbol read: ``?symbols=`` requests of at most the size its endpoint gives,
-each answer assembled so.
-"""
+"""Batched reads: ``?symbols=`` requests, each list answer matched to the values sent."""
 
 import dataclasses
 from collections.abc import Callable, Mapping
@@ -31,10 +27,9 @@ class Matching(Generic[_T, _M]):
         read: Reads that field's value as the value it names, or ``None`` when it names none.
         build: Turns a value sent and the item matched to it into its record.
         missing: Makes the marker for a value no item matches.
-        omitted_is_missing: Whether an answer may leave a value out, as it may answer it
-            ``null``: fewer items than values sent are then read with ``missing`` for each
-            value no item names, and a batched read refuses an answer with a ``next`` link,
-            which may have been cut short. Otherwise the items match the values one to one.
+        omitted_is_missing: Whether an answer may leave a value out, read as ``missing``; a
+            batched read then refuses an answer with a ``next`` link, which may have been cut
+            short. Otherwise the items match the values one to one.
     """
 
     field: str
@@ -101,10 +96,10 @@ def assemble(
             message holds no value from the answer.
     """
     if not isinstance(results, list):
-        raise _mismatch(url, body, "no results list")
+        raise _mismatch(url, body, "the answer has no results list")
     count = len(cast("list[object]", results))
     if count > len(sent) or (count < len(sent) and not matching.omitted_is_missing):
-        raise _mismatch(url, body, "results don't match the values sent one to one")
+        raise _mismatch(url, body, "the results don't match the values sent one to one")
     wanted = set(sent)
     matched: dict[str, Mapping[str, Any]] = {}
     for item in cast("list[object]", results):
@@ -185,7 +180,9 @@ def _read_batch(
         return [UnknownSymbol(symbol) for symbol in symbols]
     if matching.omitted_is_missing and isinstance(answer, dict) and answer.get("next") is not None:
         # A paged answer may stop short of a symbol, which would then read as unknown.
-        raise _mismatch(endpoint.url, answer, "an answer with a next link")
+        raise _mismatch(
+            endpoint.url, answer, "the answer has a next link, so it may leave out a symbol sent"
+        )
     results = answer.get("results") if isinstance(answer, dict) else None
     return assemble(symbols, results, matching, url=endpoint.url, body=answer)
 

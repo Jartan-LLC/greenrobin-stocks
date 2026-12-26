@@ -46,11 +46,9 @@ def stock_historicals(
 ) -> Routine[list[StockHistoricalSeries | UnknownSymbol]]:
     """Read several symbols' price history: ``get_stock_historicals``'s routine.
 
-    Requests of ``HISTORICALS_BATCH`` symbols, each with the options, go out one after
-    another. Robinhood answers an entry with no bars both for a symbol it doesn't know and
-    for a stock with no trade in the span, so after the last batch the symbols of such
-    entries, from every batch, are looked up together with quotes requests of
-    ``QUOTES_BATCH``.
+    ``get_stock_historicals`` states the requests. Robinhood answers an entry with no bars both
+    for a symbol it doesn't know and for a stock with no trade in the span, so those symbols are
+    looked up in the quotes after the last batch.
 
     Args:
         state: The client's state.

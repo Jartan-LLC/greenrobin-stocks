@@ -19,9 +19,9 @@ from greenrobin_stocks._models.money import Money
 class Watchlist(Model):
     """One of the login's watchlists.
 
-    Every field may be ``None`` when Robinhood leaves it out or sends it empty. Fields not
-    listed here stay reachable through ``.raw``. This field came back ``null`` in every live
-    read, so it stays in ``.raw``: ``display_description``.
+    Every field may be ``None`` when Robinhood leaves it out or sends it empty, and every other key
+    Robinhood sends is in ``.raw``. This field came back ``null`` in every live read, so it stays
+    in ``.raw``: ``display_description``.
 
     Attributes:
         id: The list's id.
@@ -42,9 +42,9 @@ class WatchlistItem(Model):
     """One item of a watchlist: a stock or another object, with its market data.
 
     Every field may be ``None`` when Robinhood leaves it out or sends it empty, as for an
-    item that isn't a stock. Fields not listed here stay reachable through ``.raw``. These
-    fields came back ``null`` in every live read, so they stay in ``.raw``: ``open_price``
-    and ``total_return_percentage``.
+    item that isn't a stock, and every other key Robinhood sends is in ``.raw``. These fields
+    came back ``null`` in every live read, so they stay in ``.raw``: ``open_price`` and
+    ``total_return_percentage``.
 
     Attributes:
         id: The item's id.
@@ -110,8 +110,8 @@ class WatchlistItem(Model):
 class OptionWatchlistItem(Model):
     """One item of an options watchlist: an option strategy, with its prices.
 
-    Every field may be ``None`` when Robinhood leaves it out or sends it empty. Fields not
-    listed here stay reachable through ``.raw``.
+    Every field may be ``None`` when Robinhood leaves it out or sends it empty, and every
+    other key Robinhood sends is in ``.raw``.
 
     Attributes:
         id: The item's id.
@@ -159,10 +159,8 @@ class WatchlistEdit(Model):
 class WatchlistOwner(Model):
     """The user's profile, read only for its id, which is sent as a new list's owner.
 
-    Not exported.
-
-    Every field may be ``None`` when Robinhood leaves it out or sends it empty. Fields not
-    listed here stay reachable through ``.raw``.
+    Every field may be ``None`` when Robinhood leaves it out or sends it empty, and every other key
+    Robinhood sends is in ``.raw``.
 
     Attributes:
         id: The user's id.

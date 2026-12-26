@@ -1,9 +1,8 @@
 """Where a downloaded document is saved, and the one callable that saves it.
 
-Every function here is pure except the callable ``saver`` returns, which is the only code
-of the documents that touches the disk. Each routine passes it to ``blocking`` once per
-file, after that file's bytes have arrived, so a failed download writes nothing and the
-writes run off ``AsyncClient``'s event loop.
+Only the callable ``saver`` returns touches the disk. Each routine runs it through ``blocking``
+once per file, after that file's bytes have arrived, so a failed download writes nothing and
+the writes run off ``AsyncClient``'s event loop.
 """
 
 import datetime
@@ -70,11 +69,10 @@ def saver(path: Path, content: bytes) -> Callable[[], Path]:
 
     The callable creates the missing directories, then probes ``path`` (``existing_file_mode``),
     so a directory there raises ``IsADirectoryError`` and another file that isn't a regular file
-    an ``OSError``, without blocking and with nothing written, then replaces the file whole
-    through ``replace_whole``.
-    A failed write leaves the previous file as it was, or no file; a file already at ``path``
-    keeps its permission bits; a symlink stays a link to the new content. It reads the working
-    directory for the absolute path. An ``OSError`` propagates.
+    an ``OSError``, without blocking and with nothing written. It then replaces the file whole
+    through ``replace_whole``: a failed write leaves the previous file as it was, or no file; a
+    file already at ``path`` keeps its permission bits; a symlink stays a link to the new content.
+    It reads the working directory for the absolute path.
     """
 
     def save() -> Path:

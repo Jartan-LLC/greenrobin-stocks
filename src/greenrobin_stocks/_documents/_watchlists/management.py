@@ -1,9 +1,4 @@
-"""Creating, renaming and deleting a watchlist: one read, then exactly one write.
-
-Each routine checks its names before its first effect, reads what the write needs (the
-owner's id, or the list by its name), then sends one POST, PATCH or DELETE through the
-request path, which raises every failure. None catches, logs or remembers anything.
-"""
+"""Creating, renaming and deleting a watchlist: one read, then exactly one write."""
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._documents._watchlists.lists import resolve_list_id

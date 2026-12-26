@@ -66,7 +66,7 @@ ACCOUNT_METHODS = (
 )
 ACCOUNT_ONLY_METHODS = ("get_all_open_option_orders", "cancel_all_option_orders")
 NOT_A_SEQUENCE = (
-    r"^account_number must be a string of ASCII letters and digits, or a sequence of them$"
+    r"^account_number must be a string of ASCII letters and digits, or a sequence of them, not {}$"
 )
 RETURNS: dict[str, object] = {
     "get_all_option_orders": list[OptionOrder],
@@ -166,7 +166,7 @@ def test_an_empty_account_number_is_refused_and_sends_nothing(
 ):
     with pytest.raises(
         ValueError,
-        match=r"^account_number must be a non-empty string of ASCII letters and digits only$",
+        match=r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
     ):
         getattr(client, name)(account_number="")
 
@@ -188,7 +188,7 @@ def test_an_account_number_of_anything_but_ascii_letters_and_digits_is_refused_a
 ):
     with pytest.raises(
         ValueError,
-        match=r"^account_number must be a non-empty string of ASCII letters and digits only$",
+        match=r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
     ):
         getattr(client, name)(account_number=account_number)
 
@@ -199,7 +199,7 @@ def test_an_account_number_of_anything_but_ascii_letters_and_digits_is_refused_a
 def test_an_account_number_that_isnt_a_string_is_refused_and_sends_nothing(
     client: Client, http: HttpMock, name: str
 ):
-    with pytest.raises(TypeError, match=NOT_A_SEQUENCE) as raised:
+    with pytest.raises(TypeError, match=NOT_A_SEQUENCE.format("int")) as raised:
         getattr(client, name)(account_number=900000001)
 
     assert "900000001" not in str(raised.value)
@@ -208,8 +208,10 @@ def test_an_account_number_that_isnt_a_string_is_refused_and_sends_nothing(
 
 # Each refused form: the argument, the error and its message.
 REFUSED_FORMS = [
-    pytest.param(({ACCOUNT_1}, TypeError, NOT_A_SEQUENCE), id="set"),
-    pytest.param(((n for n in [ACCOUNT_1]), TypeError, NOT_A_SEQUENCE), id="generator"),
+    pytest.param(({ACCOUNT_1}, TypeError, NOT_A_SEQUENCE.format("set")), id="set"),
+    pytest.param(
+        ((n for n in [ACCOUNT_1]), TypeError, NOT_A_SEQUENCE.format("generator")), id="generator"
+    ),
     pytest.param(
         (
             list[str](),
@@ -222,7 +224,7 @@ REFUSED_FORMS = [
         (
             [ACCOUNT_1, "90000 0002"],
             ValueError,
-            r"^account_number\[1\] must be a non-empty string of ASCII letters and digits only$",
+            r"^account_number\[1\] must be one or more ASCII letters and digits; the value isn't shown$",
         ),
         id="malformed-entry",
     ),
@@ -230,7 +232,7 @@ REFUSED_FORMS = [
         (
             (ACCOUNT_1, 900000002),
             TypeError,
-            r"^account_number\[1\] must be a string of ASCII letters and digits$",
+            r"^account_number\[1\] must be a string of ASCII letters and digits, not int$",
         ),
         id="entry-not-str",
     ),
@@ -322,29 +324,17 @@ READ_RAISES: set[type[BaseException]] = {
     UnreadableFieldError,
 }
 # The settled texts every account method's entries open with.
-SEQUENCE_ARG = (
-    "The account or accounts to read (a ``str``, or a sequence of ``str``); ``None`` reads "
-    "the default account."
-)
-SEQUENCE_TYPE_ERROR = (
-    "``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a generator "
-    "raises it too."
-)
+SEQUENCE_ARG = "The account or accounts to read; ``None`` reads the default account."
+SEQUENCE_TYPE_ERROR = "An argument has the wrong type, such as a set for ``account_number``"
 SEQUENCE_VALUE_ERROR = (
-    "A number in ``account_number`` isn't ASCII letters and digits, the sequence is empty, "
-    "or a number isn't one the listing holds, or matches two listed numbers only when letter case "
-    "is ignored; a sequence's entry is named ``account_number[i]``"
+    "An argument's value is invalid, such as an empty sequence or an account number that isn't "
+    "one of the listed accounts"
 )
 DEFAULT_ACCOUNT_ERROR = (
     "Without ``account_number``, Robinhood lists no account, or lists several and marks none or "
     "several as the default"
 )
-LISTING_CLAUSE = (
-    "a listed entry isn't a JSON object, or, without ``account_number``, has an ``is_default`` "
-    "that can't be read, or, given ``account_number``, has an ``account_number`` that isn't a "
-    "string; or, without ``account_number``, the default account has no number or one that isn't "
-    "ASCII letters and digits"
-)
+LISTING_CLAUSE = "Robinhood answered with a value a field can't read"
 ORDER_OF_ANOTHER_ACCOUNT = (
     "A page isn't a page of results, or links off Robinhood's hosts, or an order is of an account "
     "not asked for, or names none."
@@ -353,6 +343,22 @@ ORDER_OF_ANOTHER_ACCOUNT = (
 UNASKED_ENTRY = {
     "get_all_option_orders": ORDER_OF_ANOTHER_ACCOUNT,
     "get_all_open_option_orders": ORDER_OF_ANOTHER_ACCOUNT.replace("an order", "an open order"),
+}
+# The all-orders read also takes ``start_date``; the open read skips closed orders unread.
+READ_ENTRIES = {
+    "get_all_option_orders": {
+        "TypeError": f"{SEQUENCE_TYPE_ERROR} or a ``datetime`` with no time zone.",
+        "ValueError": f"{SEQUENCE_VALUE_ERROR}, or a blank ``start_date``.",
+        "UnreadableFieldError": f"{LISTING_CLAUSE}, in the account listing or an order.",
+    },
+    "get_all_open_option_orders": {
+        "TypeError": f"{SEQUENCE_TYPE_ERROR}.",
+        "ValueError": f"{SEQUENCE_VALUE_ERROR}.",
+        "UnreadableFieldError": (
+            f"{LISTING_CLAUSE}, in the account listing or an open order; a closed order is "
+            "skipped unread."
+        ),
+    },
 }
 RESULT_ORDER = (
     "in the order of the accounts given, each account's records in Robinhood's order; ``[]`` "
@@ -381,10 +387,9 @@ def test_each_read_states_the_accounts_it_reads_in_the_settled_words(
     assert ", or those of the account or accounts given" in doc.split(". ")[0]
     assert f"account_number: {SEQUENCE_ARG}" in doc
     assert RESULT_ORDER in doc
-    assert found["TypeError"].startswith(SEQUENCE_TYPE_ERROR)
-    assert found["ValueError"].startswith(SEQUENCE_VALUE_ERROR + ".")
+    for entry, text in READ_ENTRIES[name].items():
+        assert found[entry] == text, entry
     assert found["DefaultAccountError"] == DEFAULT_ACCOUNT_ERROR + "."
-    assert f"; or {LISTING_CLAUSE}" in found["UnreadableFieldError"]
     assert found["UnexpectedResponseError"] == UNASKED_ENTRY[name]
 
 
@@ -406,11 +411,12 @@ def test_cancel_all_states_the_accounts_it_cancels_in_in_the_settled_words(
         )
         in doc
     )
-    assert found["TypeError"] == f"{SEQUENCE_TYPE_ERROR.removesuffix('.')}; no cancel is sent."
+    assert found["TypeError"] == f"{SEQUENCE_TYPE_ERROR}; no cancel is sent."
     assert found["ValueError"] == f"{SEQUENCE_VALUE_ERROR}; no cancel is sent."
     assert found["DefaultAccountError"] == f"{DEFAULT_ACCOUNT_ERROR}; no cancel is sent."
-    assert found["UnreadableFieldError"] == (
-        f"{LISTING_CLAUSE[0].upper()}{LISTING_CLAUSE[1:]}; no cancel is sent."
+    assert (
+        found["UnreadableFieldError"]
+        == f"{LISTING_CLAUSE} in the account listing; no cancel is sent."
     )
     assert "Given an ``account_number``" not in doc
     assert (

@@ -34,8 +34,6 @@ class SyncMethods(SyncCore):
     def get_option_market_data_by_id(self, option_id: str) -> OptionQuote:
         """Read one option's market data by its id, with one request.
 
-        Nothing is remembered: every call asks Robinhood.
-
         Args:
             option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case.
 
@@ -64,16 +62,14 @@ class SyncMethods(SyncCore):
     ) -> list[OptionQuote | UnknownSymbol]:
         """Read the market data of one contract on each ticker.
 
-        Each ticker's option is looked up as ``get_option_instrument_data`` looks it up; each
-        ticker is trimmed, upper-cased and asked once. The indexes SPX, NDX, VIX, RUT and XSP
-        are accepted too; a contract two of an index's chains list raises ``AmbiguousOptionError``.
-        Nothing is remembered: every call asks Robinhood.
+        Each ticker's option is looked up as ``get_option_instrument_data`` looks it up, the
+        indexes SPX, NDX, VIX, RUT and XSP included.
 
         Args:
-            input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
-                ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            input_symbols: One ticker, or an iterable of tickers; each is trimmed,
+                upper-cased and asked once.
+            expiration_date: The expiration date; a ``str`` is written ``YYYY-MM-DD``.
+            strike_price: The strike, greater than zero.
             option_type: ``"call"`` or ``"put"``, in any case.
 
         Returns:
@@ -82,11 +78,10 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker or one holding a comma, a malformed date, a strike that
-                isn't a finite number, a ``strike_price`` at or below zero, or a type other
-                than call or put.
+            TypeError: An argument has the wrong type, such as a ``datetime`` expiration date
+                or a ``float`` strike.
+            ValueError: An argument's value is invalid, such as a ticker holding a comma, a
+                malformed date or a ``strike_price`` at or below zero.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: No option matches on a ticker, or Robinhood has no market
                 data for an option found.
@@ -113,29 +108,27 @@ class SyncMethods(SyncCore):
     ) -> list[QuotedOption | UnknownSymbol | NoTradableChain]:
         """Find each ticker's tradable options of one expiration date, with their market data.
 
-        Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
-        only the expiration date and type asked; each ticker is trimmed, upper-cased and asked
-        once. The indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every
-        chain an index lists. Nothing is remembered: every call asks Robinhood.
+        Each ticker's options are searched as ``find_tradable_options`` searches them. The
+        indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every chain an
+        index lists.
 
         Args:
-            input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
-                ``YYYY-MM-DD``.
+            input_symbols: One ticker, or an iterable of tickers; each is trimmed,
+                upper-cased and asked once.
+            expiration_date: The expiration date; a ``str`` is written ``YYYY-MM-DD``.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
             in the place of a ticker Robinhood doesn't know, and a ``NoTradableChain`` in
-            the place of one with no tradable option chain, for which no market data is
-            read; ``[]`` when none. An option Robinhood has no market data for yet comes
-            with ``quote`` ``None``.
+            the place of one with no tradable option chain; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: An argument of the wrong type, a ``datetime`` expiration date included.
-            ValueError: A blank ticker or one holding a comma, a malformed date or a type other
-                than call or put.
+            TypeError: An argument has the wrong type, such as a ``datetime`` expiration date.
+            ValueError: An argument's value is invalid, such as a ticker holding a comma or a
+                malformed date.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -158,29 +151,27 @@ class SyncMethods(SyncCore):
     ) -> list[QuotedOption | UnknownSymbol | NoTradableChain]:
         """Find each ticker's tradable options of one strike, with their market data.
 
-        Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
-        only the strike and type asked, every expiration date included; each ticker is
-        trimmed, upper-cased and asked once. The indexes SPX, NDX, VIX, RUT and XSP are taken
-        too, with the options of every chain an index lists. Nothing is remembered: every
-        call asks Robinhood.
+        Each ticker's options are searched as ``find_tradable_options`` searches them, every
+        expiration date included. The indexes SPX, NDX, VIX, RUT and XSP are accepted too, with
+        the options of every chain an index lists.
 
         Args:
-            input_symbols: One ticker, or an iterable of tickers.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            input_symbols: One ticker, or an iterable of tickers; each is trimmed,
+                upper-cased and asked once.
+            strike_price: The strike, greater than zero.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
             in the place of a ticker Robinhood doesn't know, and a ``NoTradableChain`` in
-            the place of one with no tradable option chain, for which no market data is
-            read; ``[]`` when none. An option Robinhood has no market data for yet comes
-            with ``quote`` ``None``.
+            the place of one with no tradable option chain; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker or one holding a comma, a strike that isn't a finite
-                number, a ``strike_price`` at or below zero or a type other than call or put.
+            TypeError: An argument has the wrong type, such as a ``float`` strike.
+            ValueError: An argument's value is invalid, such as a ticker holding a comma or a
+                ``strike_price`` at or below zero.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -202,32 +193,29 @@ class SyncMethods(SyncCore):
     ) -> list[QuotedOption | UnknownSymbol | NoTradableChain]:
         """Find each ticker's tradable options of one expiration date and strike, with market data.
 
-        Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
-        only the expiration date, strike and type asked; each ticker is trimmed, upper-cased
-        and asked once. The indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options
-        of every chain an index lists. Nothing is remembered: every call asks Robinhood.
+        Each ticker's options are searched as ``find_tradable_options`` searches them. The
+        indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every chain an
+        index lists.
 
         Args:
-            input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
-                ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            input_symbols: One ticker, or an iterable of tickers; each is trimmed,
+                upper-cased and asked once.
+            expiration_date: The expiration date; a ``str`` is written ``YYYY-MM-DD``.
+            strike_price: The strike, greater than zero.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
             in the place of a ticker Robinhood doesn't know, and a ``NoTradableChain`` in
-            the place of one with no tradable option chain, for which no market data is
-            read; ``[]`` when none. An option Robinhood has no market data for yet comes
-            with ``quote`` ``None``.
+            the place of one with no tradable option chain; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker or one holding a comma, a malformed date, a strike that
-                isn't a finite number, a ``strike_price`` at or below zero or a type other than
-                call or put.
+            TypeError: An argument has the wrong type, such as a ``datetime`` expiration date
+                or a ``float`` strike.
+            ValueError: An argument's value is invalid, such as a ticker holding a comma, a
+                malformed date or a ``strike_price`` at or below zero.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -249,44 +237,30 @@ class SyncMethods(SyncCore):
         """Find each ticker's tradable options whose chance of profit lies in a range.
 
         Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
-        only those that equal the filters given and whose chance of profit lies between the
-        floor and the ceiling, both included. An option with no market data yet, or no chance
-        of profit, is left out. Each ticker is trimmed, upper-cased and asked once. The
+        only those whose chance of profit lies between the floor and the ceiling, both
+        included. An option with no market data yet, or no chance of profit, is left out. The
         indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every chain an
-        index lists. Nothing is remembered: every call asks Robinhood.
+        index lists.
 
         Args:
-            input_symbols: One ticker, or an iterable of tickers.
-            **options: Only these keywords, each optional; any other raises
-                ``TypeError``, and a filter given as ``None`` is the same as one left out:
-
-                - ``expiration_date``: only options expiring on this day, a
-                  ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
-                - ``strike_price``: only options of this strike, a ``Decimal``, ``str`` or
-                  ``int`` greater than zero.
-                - ``option_type``: only ``"call"`` or only ``"put"`` options, in any case.
-                - ``type_profit``: the chance compared, ``"chance_of_profit_short"``
-                  (the default) or ``"chance_of_profit_long"``.
-                - ``profit_floor``: the lowest chance kept, a fraction from 0 to 1 given
-                  as a ``Decimal``, ``str`` or ``int``; ``0`` by default.
-                - ``profit_ceiling``: the highest chance kept, a fraction from 0 to 1
-                  given as a ``Decimal``, ``str`` or ``int``; ``1`` by default.
+            input_symbols: One ticker, or an iterable of tickers; each is trimmed,
+                upper-cased and asked once.
+            **options: The search filters, the chance compared and its range, each optional;
+                ``ProfitabilityKeywords`` lists them and the values each takes.
 
         Returns:
             Each ticker's options kept, in search order, ticker by ticker; an
             ``UnknownSymbol`` in the place of a ticker Robinhood doesn't know, and a
-            ``NoTradableChain`` in the place of one with no tradable option chain, for
-            which no market data is read; ``[]`` when none.
+            ``NoTradableChain`` in the place of one with no tradable option chain; ``[]``
+            when none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: A keyword the finder doesn't take, or an argument of the wrong type, a
-                ``datetime`` expiration date or a ``float`` or ``bool`` strike or bound
-                included.
-            ValueError: A blank ticker or one holding a comma, a malformed date, a strike or
-                bound that isn't a finite number, a ``strike_price`` at or below zero, a bound
-                that isn't from 0 to 1, a floor above the ceiling, a type other than call or
-                put, or another ``type_profit``.
+            TypeError: A keyword the finder doesn't take, or an argument has the wrong type,
+                such as a ``datetime`` expiration date or a ``float`` strike or bound.
+            ValueError: An argument's value is invalid, such as a ticker holding a comma, a
+                ``strike_price`` at or below zero, a bound that isn't from 0 to 1 or a floor
+                above the ceiling.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -304,8 +278,6 @@ class AsyncMethods(AsyncCore):
     @requires_login
     async def get_option_market_data_by_id(self, option_id: str) -> OptionQuote:
         """Read one option's market data by its id, with one request.
-
-        Nothing is remembered: every call asks Robinhood.
 
         Args:
             option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case.
@@ -335,16 +307,14 @@ class AsyncMethods(AsyncCore):
     ) -> list[OptionQuote | UnknownSymbol]:
         """Read the market data of one contract on each ticker.
 
-        Each ticker's option is looked up as ``get_option_instrument_data`` looks it up; each
-        ticker is trimmed, upper-cased and asked once. The indexes SPX, NDX, VIX, RUT and XSP
-        are accepted too; a contract two of an index's chains list raises ``AmbiguousOptionError``.
-        Nothing is remembered: every call asks Robinhood.
+        Each ticker's option is looked up as ``get_option_instrument_data`` looks it up, the
+        indexes SPX, NDX, VIX, RUT and XSP included.
 
         Args:
-            input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
-                ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            input_symbols: One ticker, or an iterable of tickers; each is trimmed,
+                upper-cased and asked once.
+            expiration_date: The expiration date; a ``str`` is written ``YYYY-MM-DD``.
+            strike_price: The strike, greater than zero.
             option_type: ``"call"`` or ``"put"``, in any case.
 
         Returns:
@@ -353,11 +323,10 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker or one holding a comma, a malformed date, a strike that
-                isn't a finite number, a ``strike_price`` at or below zero, or a type other
-                than call or put.
+            TypeError: An argument has the wrong type, such as a ``datetime`` expiration date
+                or a ``float`` strike.
+            ValueError: An argument's value is invalid, such as a ticker holding a comma, a
+                malformed date or a ``strike_price`` at or below zero.
             NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: No option matches on a ticker, or Robinhood has no market
                 data for an option found.
@@ -384,29 +353,27 @@ class AsyncMethods(AsyncCore):
     ) -> list[QuotedOption | UnknownSymbol | NoTradableChain]:
         """Find each ticker's tradable options of one expiration date, with their market data.
 
-        Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
-        only the expiration date and type asked; each ticker is trimmed, upper-cased and asked
-        once. The indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every
-        chain an index lists. Nothing is remembered: every call asks Robinhood.
+        Each ticker's options are searched as ``find_tradable_options`` searches them. The
+        indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every chain an
+        index lists.
 
         Args:
-            input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
-                ``YYYY-MM-DD``.
+            input_symbols: One ticker, or an iterable of tickers; each is trimmed,
+                upper-cased and asked once.
+            expiration_date: The expiration date; a ``str`` is written ``YYYY-MM-DD``.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
             in the place of a ticker Robinhood doesn't know, and a ``NoTradableChain`` in
-            the place of one with no tradable option chain, for which no market data is
-            read; ``[]`` when none. An option Robinhood has no market data for yet comes
-            with ``quote`` ``None``.
+            the place of one with no tradable option chain; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: An argument of the wrong type, a ``datetime`` expiration date included.
-            ValueError: A blank ticker or one holding a comma, a malformed date or a type other
-                than call or put.
+            TypeError: An argument has the wrong type, such as a ``datetime`` expiration date.
+            ValueError: An argument's value is invalid, such as a ticker holding a comma or a
+                malformed date.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -429,29 +396,27 @@ class AsyncMethods(AsyncCore):
     ) -> list[QuotedOption | UnknownSymbol | NoTradableChain]:
         """Find each ticker's tradable options of one strike, with their market data.
 
-        Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
-        only the strike and type asked, every expiration date included; each ticker is
-        trimmed, upper-cased and asked once. The indexes SPX, NDX, VIX, RUT and XSP are taken
-        too, with the options of every chain an index lists. Nothing is remembered: every
-        call asks Robinhood.
+        Each ticker's options are searched as ``find_tradable_options`` searches them, every
+        expiration date included. The indexes SPX, NDX, VIX, RUT and XSP are accepted too, with
+        the options of every chain an index lists.
 
         Args:
-            input_symbols: One ticker, or an iterable of tickers.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            input_symbols: One ticker, or an iterable of tickers; each is trimmed,
+                upper-cased and asked once.
+            strike_price: The strike, greater than zero.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
             in the place of a ticker Robinhood doesn't know, and a ``NoTradableChain`` in
-            the place of one with no tradable option chain, for which no market data is
-            read; ``[]`` when none. An option Robinhood has no market data for yet comes
-            with ``quote`` ``None``.
+            the place of one with no tradable option chain; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker or one holding a comma, a strike that isn't a finite
-                number, a ``strike_price`` at or below zero or a type other than call or put.
+            TypeError: An argument has the wrong type, such as a ``float`` strike.
+            ValueError: An argument's value is invalid, such as a ticker holding a comma or a
+                ``strike_price`` at or below zero.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -475,32 +440,29 @@ class AsyncMethods(AsyncCore):
     ) -> list[QuotedOption | UnknownSymbol | NoTradableChain]:
         """Find each ticker's tradable options of one expiration date and strike, with market data.
 
-        Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
-        only the expiration date, strike and type asked; each ticker is trimmed, upper-cased
-        and asked once. The indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options
-        of every chain an index lists. Nothing is remembered: every call asks Robinhood.
+        Each ticker's options are searched as ``find_tradable_options`` searches them. The
+        indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every chain an
+        index lists.
 
         Args:
-            input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
-                ``YYYY-MM-DD``.
-            strike_price: The strike, a ``Decimal``, ``str`` or ``int`` greater than zero.
+            input_symbols: One ticker, or an iterable of tickers; each is trimmed,
+                upper-cased and asked once.
+            expiration_date: The expiration date; a ``str`` is written ``YYYY-MM-DD``.
+            strike_price: The strike, greater than zero.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
             in the place of a ticker Robinhood doesn't know, and a ``NoTradableChain`` in
-            the place of one with no tradable option chain, for which no market data is
-            read; ``[]`` when none. An option Robinhood has no market data for yet comes
-            with ``quote`` ``None``.
+            the place of one with no tradable option chain; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included.
-            ValueError: A blank ticker or one holding a comma, a malformed date, a strike that
-                isn't a finite number, a ``strike_price`` at or below zero or a type other than
-                call or put.
+            TypeError: An argument has the wrong type, such as a ``datetime`` expiration date
+                or a ``float`` strike.
+            ValueError: An argument's value is invalid, such as a ticker holding a comma, a
+                malformed date or a ``strike_price`` at or below zero.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -522,44 +484,30 @@ class AsyncMethods(AsyncCore):
         """Find each ticker's tradable options whose chance of profit lies in a range.
 
         Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
-        only those that equal the filters given and whose chance of profit lies between the
-        floor and the ceiling, both included. An option with no market data yet, or no chance
-        of profit, is left out. Each ticker is trimmed, upper-cased and asked once. The
+        only those whose chance of profit lies between the floor and the ceiling, both
+        included. An option with no market data yet, or no chance of profit, is left out. The
         indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every chain an
-        index lists. Nothing is remembered: every call asks Robinhood.
+        index lists.
 
         Args:
-            input_symbols: One ticker, or an iterable of tickers.
-            **options: Only these keywords, each optional; any other raises
-                ``TypeError``, and a filter given as ``None`` is the same as one left out:
-
-                - ``expiration_date``: only options expiring on this day, a
-                  ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
-                - ``strike_price``: only options of this strike, a ``Decimal``, ``str`` or
-                  ``int`` greater than zero.
-                - ``option_type``: only ``"call"`` or only ``"put"`` options, in any case.
-                - ``type_profit``: the chance compared, ``"chance_of_profit_short"``
-                  (the default) or ``"chance_of_profit_long"``.
-                - ``profit_floor``: the lowest chance kept, a fraction from 0 to 1 given
-                  as a ``Decimal``, ``str`` or ``int``; ``0`` by default.
-                - ``profit_ceiling``: the highest chance kept, a fraction from 0 to 1
-                  given as a ``Decimal``, ``str`` or ``int``; ``1`` by default.
+            input_symbols: One ticker, or an iterable of tickers; each is trimmed,
+                upper-cased and asked once.
+            **options: The search filters, the chance compared and its range, each optional;
+                ``ProfitabilityKeywords`` lists them and the values each takes.
 
         Returns:
             Each ticker's options kept, in search order, ticker by ticker; an
             ``UnknownSymbol`` in the place of a ticker Robinhood doesn't know, and a
-            ``NoTradableChain`` in the place of one with no tradable option chain, for
-            which no market data is read; ``[]`` when none.
+            ``NoTradableChain`` in the place of one with no tradable option chain; ``[]``
+            when none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: A keyword the finder doesn't take, or an argument of the wrong type, a
-                ``datetime`` expiration date or a ``float`` or ``bool`` strike or bound
-                included.
-            ValueError: A blank ticker or one holding a comma, a malformed date, a strike or
-                bound that isn't a finite number, a ``strike_price`` at or below zero, a bound
-                that isn't from 0 to 1, a floor above the ceiling, a type other than call or
-                put, or another ``type_profit``.
+            TypeError: A keyword the finder doesn't take, or an argument has the wrong type,
+                such as a ``datetime`` expiration date or a ``float`` strike or bound.
+            ValueError: An argument's value is invalid, such as a ticker holding a comma, a
+                ``strike_price`` at or below zero, a bound that isn't from 0 to 1 or a floor
+                above the ceiling.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.

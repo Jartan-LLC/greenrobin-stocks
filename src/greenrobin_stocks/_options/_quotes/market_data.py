@@ -66,8 +66,8 @@ def market_data_for_contract(
         of a ticker Robinhood doesn't know.
 
     Raises:
-        TypeError: An argument of a type its rule refuses; nothing is sent.
-        ValueError: An argument its rule can't read; nothing is sent.
+        TypeError: An argument has the wrong type; nothing is sent.
+        ValueError: An argument's value is invalid; nothing is sent.
         NoTradableChainError: A ticker has no tradable chain; no market data is read.
         OptionNotFoundError: No option matches on a ticker, or an option's entry is missing
             or ``null``.

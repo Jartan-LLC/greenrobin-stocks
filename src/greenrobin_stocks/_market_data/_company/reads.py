@@ -1,10 +1,8 @@
 """The one-symbol company reads: ratings, earnings, news and splits.
 
-Ratings and splits are read by instrument id, so each looks the symbol up first,
-and that lookup raises for an unknown symbol. Robinhood answers earnings and news for a
-symbol it doesn't know with nothing, as for a stock with nothing to report, so an empty
-answer is followed by one lookup to tell the two apart. Request failures reach the caller
-unchanged.
+Robinhood answers earnings and news for a symbol it doesn't know with nothing, as for a stock
+with nothing to report, so an empty answer is followed by one instrument lookup, which raises for
+an unknown symbol.
 """
 
 from collections.abc import Mapping

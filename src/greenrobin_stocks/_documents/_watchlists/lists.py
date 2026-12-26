@@ -1,8 +1,4 @@
-"""The routines every watchlist method shares: the lists read, the name resolution and the kind.
-
-Each routine runs over a client's ``ClientState`` and sends through the request path, which
-raises every failure. None catches, logs or remembers anything.
-"""
+"""The routines every watchlist method shares: the lists read, the name resolution and the kind."""
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._documents._keys import read_key

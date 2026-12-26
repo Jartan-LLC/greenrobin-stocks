@@ -1,9 +1,4 @@
-"""The shared lookup vocabulary: markers, the unknown-symbol exception and the symbol input rules.
-
-``_lookups`` re-exports the ones its ``__all__`` lists, which are exported from the package;
-the rest serve this slot's sub-packages and other areas, which import them from ``_shared`` or
-from the slot root.
-"""
+"""The lookup vocabulary: markers, the unknown-symbol exception and the symbol input rules."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -113,7 +108,7 @@ class UnknownSymbolError(GreenrobinStocksError):
 def _trimmed(symbol: str, argument: str) -> str:
     trimmed = symbol.strip().upper()
     if not trimmed:
-        msg = f"{argument} is empty after trimming"
+        msg = f"{argument} must not be empty or blank"
         raise ValueError(msg)
     # Robinhood reads ``?symbols=`` as a comma-separated list: a symbol holding a comma would
     # go out as several.

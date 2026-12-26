@@ -237,7 +237,7 @@ def test_a_time_in_force_outside_the_four_raises_and_sends_nothing(
     "refusal",
     [
         pytest.param((5, TypeError, "symbol must be a str, not int"), id="int"),
-        pytest.param(("  ", ValueError, "symbol is empty after trimming"), id="blank"),
+        pytest.param(("  ", ValueError, "symbol must not be empty or blank"), id="blank"),
     ],
 )
 @pytest.mark.parametrize("method", DEFAULTS)
@@ -288,7 +288,7 @@ def test_an_empty_or_blank_client_order_id_raises_and_sends_nothing(
 
     client = build_keyed_client(cls, handler=handler, clock=FakeClock())
     try:
-        with pytest.raises(ValueError, match=r"^client_order_id is empty after trimming$"):
+        with pytest.raises(ValueError, match=r"^client_order_id must not be empty or blank$"):
             finish(placer(method, client_order_id=value)(client))
     finally:
         finish(client.close())
@@ -404,14 +404,14 @@ OFF_INCREMENT = [
     pytest.param(
         "order_crypto_api_market",
         {"quantity": "100.5"},
-        "quantity 100.5 is not a whole multiple of DOGE-USD's asset_increment 1",
+        "quantity is 100.5, not a multiple of DOGE-USD's asset_increment 1",
         id="market-quantity",
     ),
     *[
         pytest.param(
             method,
             {"quantity_or_price": "100.5"},
-            "quantity_or_price 100.5 is not a whole multiple of DOGE-USD's asset_increment 1",
+            "quantity_or_price is 100.5, not a multiple of DOGE-USD's asset_increment 1",
             id=f"{method.removeprefix('order_crypto_api_')}-quantity",
         )
         for method in (
@@ -424,7 +424,7 @@ OFF_INCREMENT = [
         pytest.param(
             method,
             {name: "0.1234567"},
-            f"{name} 0.1234567 is not a whole multiple of DOGE-USD's quote_increment 0.000001",
+            f"{name} is 0.1234567, not a multiple of DOGE-USD's quote_increment 0.000001",
             id=f"{method.removeprefix('order_crypto_api_')}-{name}",
         )
         for method, name in (
@@ -452,7 +452,7 @@ def test_a_value_off_the_increment_raises_after_the_pair_read_and_before_any_pos
 def test_a_value_is_never_rounded_onto_the_increment(client: Client, http: HttpMock):
     serve_pair(http, quote_increment="0.000001")
 
-    with pytest.raises(ValueError, match=r"^limit_price 0\.1234560001 "):
+    with pytest.raises(ValueError, match=r"^limit_price is 0\.1234560001, "):
         placer("order_crypto_api_limit", limit_price="0.1234560001")(keyed(client))
 
     assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
@@ -609,7 +609,7 @@ def test_an_unusable_increment_raises_naming_pair_and_field_and_sends_no_post(
         f"CryptoApiTradingPair.{field}",
     )
     assert str(raised.value) == (
-        f"cannot place a crypto order for 'DOGE-USD': CryptoApiTradingPair.{field} is absent, "
+        f"can't place a crypto order for 'DOGE-USD': CryptoApiTradingPair.{field} is absent, "
         "zero or negative"
     )
     assert methods_sent(http) == [("GET", PAIR_READ_PATH)]

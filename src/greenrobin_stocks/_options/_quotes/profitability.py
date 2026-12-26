@@ -1,15 +1,15 @@
 """The profitability finder: options whose chance of profit lies in a range, as ``Decimal``s.
 
-The finder's keywords are typed by ``ProfitabilityKeywords`` and checked here, before
-anything is sent: an unknown one raises ``TypeError`` as Python would, and the bounds go
-through the numeric-input rule, since a ``float`` can't be compared exactly.
+The finder's keywords are checked here, before anything is sent: an unknown one raises
+``TypeError`` as Python would, and the bounds go through the numeric-input rule, since a
+``float`` can't be compared exactly.
 """
 
 import datetime
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Literal, TypeAlias, TypedDict
+from typing import Literal, TypeAlias, TypedDict, cast
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
@@ -28,17 +28,14 @@ class ProfitabilityKeywords(TypedDict, total=False):
     A filter given as ``None`` is the same as one left out.
 
     Attributes:
-        expiration_date: Only options expiring on this day, a ``datetime.date`` or a
-            ``str`` written ``YYYY-MM-DD``.
-        strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int`` greater
-            than zero.
+        expiration_date: Only options expiring on this day; a ``str`` is written
+            ``YYYY-MM-DD``.
+        strike_price: Only options of this strike, greater than zero.
         option_type: Only ``"call"`` or only ``"put"`` options, in any case.
-        type_profit: The chance compared, default ``"chance_of_profit_short"``; one of
-            ``"chance_of_profit_short"`` and ``"chance_of_profit_long"``.
-        profit_floor: The lowest chance kept, a fraction from 0 to 1 given as a ``Decimal``,
-            ``str`` or ``int``; ``0`` by default.
-        profit_ceiling: The highest chance kept, a fraction from 0 to 1 given as a
-            ``Decimal``, ``str`` or ``int``; ``1`` by default.
+        type_profit: The chance compared; ``"chance_of_profit_short"`` when left out.
+        profit_floor: The lowest chance kept, a fraction from 0 to 1; ``0`` when left out.
+        profit_ceiling: The highest chance kept, a fraction from 0 to 1; ``1`` when left
+            out.
     """
 
     expiration_date: str | datetime.date | None
@@ -100,22 +97,27 @@ def check_profitability(keywords: Mapping[str, object]) -> ProfitRule:
         The rule the results are kept by.
 
     Raises:
-        ValueError: ``type_profit`` is a ``str`` other than its two values, a bound is a
-            string that isn't a finite number, a bound isn't from 0 to 1, or the floor is
+        ValueError: A value is invalid, such as a bound that isn't from 0 to 1, or a floor
             above the ceiling.
-        TypeError: ``type_profit`` isn't a ``str``, ``None`` included; or a bound of a type
-            the numeric-input rule refuses, ``float``, ``bool`` and ``None`` included.
+        TypeError: A value has the wrong type, such as a ``float`` bound or ``None``.
     """
     given = {**_PROFIT_DEFAULTS, **keywords}
     field = match_choice(given["type_profit"], "type_profit", tuple(_CHANCES))
     if field is None:
-        msg = "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long'"
+        # match_choice has refused anything but a str.
+        shown = str.__repr__(cast("str", given["type_profit"]))
+        msg = (
+            f"type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long', not {shown}"
+        )
         raise ValueError(msg)
     floor = _check_bound(given["profit_floor"], "profit_floor")
     ceiling = _check_bound(given["profit_ceiling"], "profit_ceiling")
     # An empty range would read as "no option matches" after every request was sent.
     if floor > ceiling:
-        msg = f"profit_floor must not be above profit_ceiling, got {floor} and {ceiling}"
+        msg = (
+            f"profit_floor {plain_decimal(floor)} must not be above "
+            f"profit_ceiling {plain_decimal(ceiling)}"
+        )
         raise ValueError(msg)
     return ProfitRule(_CHANCES[field], floor, ceiling)
 
@@ -147,9 +149,9 @@ def options_by_profitability(
         where given, and only the results whose chance lies in the range.
 
     Raises:
-        TypeError: A keyword the finder doesn't take, or an argument of a type its rule
-            refuses; nothing is sent.
-        ValueError: An argument its rule can't read; nothing is sent.
+        TypeError: A keyword the finder doesn't take, or an argument has the wrong type;
+            nothing is sent.
+        ValueError: An argument's value is invalid; nothing is sent.
     """
     unknown = [name for name in keywords if name not in _KEYWORDS]
     if unknown:

@@ -1,8 +1,4 @@
-"""The app crypto orders endpoint's URLs and its reply reader.
-
-Placement and history share them: the URL of the orders endpoint, the URLs of one order and
-of its cancel, and the reader of a reply to an order's or a cancel's POST.
-"""
+"""The app crypto orders endpoint's URLs and its reply reader, shared by placement and history."""
 
 from greenrobin_stocks._crypto.models import CryptoOrder
 from greenrobin_stocks._models.base import build
@@ -24,8 +20,8 @@ def order_cancel_url(order_id: str) -> str:
 def order_of_reply(answer: Answer, *, url: str, outcome: str) -> CryptoOrder:
     """Read the reply to an order's or a cancel's POST as an order with an id.
 
-    It reads it with ``reply_record``, whose docstring gives the rule; a caller that returns
-    ``None`` for a reply with no body decides that first.
+    ``reply_record`` gives the rule; a caller that returns ``None`` for a reply with no body
+    decides that first.
 
     Args:
         answer: The POST's answer.

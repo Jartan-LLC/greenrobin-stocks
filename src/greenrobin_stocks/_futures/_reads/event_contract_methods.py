@@ -1,6 +1,6 @@
-"""The event-contract read methods of ``Client`` and ``AsyncClient``: each guarded, over one routine.
+"""The event-contract read methods of ``Client`` and ``AsyncClient``.
 
-The two mixins hold the same methods with the same docstrings, and nothing else.
+The mixins hold nothing else, so the clients' member check finds no helper to clash with.
 """
 
 from collections.abc import Iterable
@@ -27,9 +27,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def get_event_contract_quote_by_id(self, contract_id: str) -> EventContractQuote:
-        """Read the quote of the event contract with one id, in one request.
-
-        Every call reads it again; nothing is remembered.
+        """Read the quote of the event contract with one id, with one request.
 
         Args:
             contract_id: The event contract's id.
@@ -43,13 +41,13 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: The answer has no ``data`` list, an item holds no
                 quote, a quote names no id or an id not asked, or two quotes name one id.
-            UnknownContractError: Robinhood answers 404, saying no event contract has the id,
-                with the 404 chained as the ``__cause__``; or answers with no quote for the
-                id, saying no quote was found, with no ``__cause__``. Robinhood's answer
+            UnknownContractError: Robinhood answers 404, chained as the ``__cause__``, and the
+                message says no event contract has the id; or it answers with no quote for the id,
+                with no ``__cause__``, and the message says no quote was found. Robinhood's answer
                 doesn't tell an id no contract has from a contract with no quote.
             TypeError: ``contract_id`` isn't a ``str``.
-            ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
-                as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
+            ValueError: ``contract_id`` is empty once trimmed, or can't go into a URL, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``.
         """
         return self._run(read_event_contract_quote_by_id(self._state, contract_id))
 
@@ -57,7 +55,7 @@ class SyncMethods(SyncCore):
     def get_event_contract_quotes_by_id(
         self, contract_ids: str | Iterable[str]
     ) -> list[EventContractQuote | UnknownContract]:
-        """Read the quotes of several event contracts by id, in one request.
+        """Read the quotes of several event contracts by id, with one request.
 
         Each distinct id is sent once, lower-cased. A contract Robinhood leaves out, or answers
         with ``null``, is reported, not raised for.
@@ -76,27 +74,26 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: The answer has no ``data`` list, an item holds no
                 quote, a quote names no id or an id not asked, or two quotes name one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``.
-            ValueError: An id is empty once trimmed, or can't be sent as given, such as
-                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
+            ValueError: An id is empty once trimmed, or can't go into a URL, such as ``"a/b"``,
+                ``"a,b"`` or ``".."``.
         """
         return self._run(read_event_contract_quotes_by_id(self._state, contract_ids))
 
     @requires_login
     def load_event_contract_profile(self) -> EventContractAccount | None:
-        """Read the login's event-contract account.
+        """Read the login's event-contract account, from every page of the accounts list.
 
-        A futures account doesn't count as one. Every call reads it again; nothing is
-        remembered.
+        A futures account doesn't count as one.
 
         Returns:
-            The event-contract account, or ``None`` when the login has no event-contract account.
+            The event-contract account, or ``None`` when the login has none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts. Also when an account entry isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                or an account entry isn't an object.
             MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
                 login.
         """
@@ -106,9 +103,8 @@ class SyncMethods(SyncCore):
     def get_all_event_contract_positions(self) -> list[EventContractPosition]:
         """Read the positions of the login's event-contract account.
 
-        It reads the event-contract account, then its positions. Every position Robinhood sends
-        is returned, none filtered out; only ``contract_id`` is modelled, and every other key stays
-        in ``.raw``. Every call reads them again.
+        The event-contract account is read first, then its positions. Every position is returned,
+        none filtered out. Only ``contract_id`` is modelled; every other key stays in ``.raw``.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none, or when the login
@@ -119,8 +115,8 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The event-contract account has no id.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts. Also when an account entry isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                or an account entry isn't an object.
             MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
                 login.
         """
@@ -130,7 +126,7 @@ class SyncMethods(SyncCore):
     def get_all_event_contract_orders(self) -> list[EventContractOrder]:
         """Read every order of the login's event-contract account.
 
-        It reads the event-contract account, then its orders. Every call reads them again.
+        The event-contract account is read first, then its orders.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there is none, or when the login has
@@ -141,8 +137,8 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The event-contract account has no id.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts. Also when an account entry isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                or an account entry isn't an object.
             MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
                 login.
         """
@@ -154,9 +150,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_event_contract_quote_by_id(self, contract_id: str) -> EventContractQuote:
-        """Read the quote of the event contract with one id, in one request.
-
-        Every call reads it again; nothing is remembered.
+        """Read the quote of the event contract with one id, with one request.
 
         Args:
             contract_id: The event contract's id.
@@ -170,13 +164,13 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: The answer has no ``data`` list, an item holds no
                 quote, a quote names no id or an id not asked, or two quotes name one id.
-            UnknownContractError: Robinhood answers 404, saying no event contract has the id,
-                with the 404 chained as the ``__cause__``; or answers with no quote for the
-                id, saying no quote was found, with no ``__cause__``. Robinhood's answer
+            UnknownContractError: Robinhood answers 404, chained as the ``__cause__``, and the
+                message says no event contract has the id; or it answers with no quote for the id,
+                with no ``__cause__``, and the message says no quote was found. Robinhood's answer
                 doesn't tell an id no contract has from a contract with no quote.
             TypeError: ``contract_id`` isn't a ``str``.
-            ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
-                as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
+            ValueError: ``contract_id`` is empty once trimmed, or can't go into a URL, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``.
         """
         return await self._run(read_event_contract_quote_by_id(self._state, contract_id))
 
@@ -184,7 +178,7 @@ class AsyncMethods(AsyncCore):
     async def get_event_contract_quotes_by_id(
         self, contract_ids: str | Iterable[str]
     ) -> list[EventContractQuote | UnknownContract]:
-        """Read the quotes of several event contracts by id, in one request.
+        """Read the quotes of several event contracts by id, with one request.
 
         Each distinct id is sent once, lower-cased. A contract Robinhood leaves out, or answers
         with ``null``, is reported, not raised for.
@@ -203,27 +197,26 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: The answer has no ``data`` list, an item holds no
                 quote, a quote names no id or an id not asked, or two quotes name one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``.
-            ValueError: An id is empty once trimmed, or can't be sent as given, such as
-                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
+            ValueError: An id is empty once trimmed, or can't go into a URL, such as ``"a/b"``,
+                ``"a,b"`` or ``".."``.
         """
         return await self._run(read_event_contract_quotes_by_id(self._state, contract_ids))
 
     @requires_login
     async def load_event_contract_profile(self) -> EventContractAccount | None:
-        """Read the login's event-contract account.
+        """Read the login's event-contract account, from every page of the accounts list.
 
-        A futures account doesn't count as one. Every call reads it again; nothing is
-        remembered.
+        A futures account doesn't count as one.
 
         Returns:
-            The event-contract account, or ``None`` when the login has no event-contract account.
+            The event-contract account, or ``None`` when the login has none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts. Also when an account entry isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                or an account entry isn't an object.
             MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
                 login.
         """
@@ -233,9 +226,8 @@ class AsyncMethods(AsyncCore):
     async def get_all_event_contract_positions(self) -> list[EventContractPosition]:
         """Read the positions of the login's event-contract account.
 
-        It reads the event-contract account, then its positions. Every position Robinhood sends
-        is returned, none filtered out; only ``contract_id`` is modelled, and every other key stays
-        in ``.raw``. Every call reads them again.
+        The event-contract account is read first, then its positions. Every position is returned,
+        none filtered out. Only ``contract_id`` is modelled; every other key stays in ``.raw``.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none, or when the login
@@ -246,8 +238,8 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The event-contract account has no id.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts. Also when an account entry isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                or an account entry isn't an object.
             MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
                 login.
         """
@@ -257,7 +249,7 @@ class AsyncMethods(AsyncCore):
     async def get_all_event_contract_orders(self) -> list[EventContractOrder]:
         """Read every order of the login's event-contract account.
 
-        It reads the event-contract account, then its orders. Every call reads them again.
+        The event-contract account is read first, then its orders.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there is none, or when the login has
@@ -268,8 +260,8 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The event-contract account has no id.
-            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-                hosts. Also when an account entry isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                or an account entry isn't an object.
             MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
                 login.
         """

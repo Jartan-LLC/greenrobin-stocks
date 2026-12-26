@@ -24,16 +24,10 @@ from tests.harness import HarnessRun
 
 pytestmark = pytest.mark.unit
 
-API_KEY_TYPE = "api_key must be a str: pass the API key as a string, not "
-PRIVATE_KEY_TYPE = "private_key must be a str: pass the private key as a string, not "
-API_KEY_VALUE = (
-    "api_key is not an API key: it must be the key Robinhood shows, "
-    "non-empty visible ASCII characters"
-)
-PRIVATE_KEY_VALUE = (
-    "private_key is not a private key: it must be the standard base64 text of a 32-byte "
-    "Ed25519 private key"
-)
+API_KEY_TYPE = "api_key must be a str, not "
+PRIVATE_KEY_TYPE = "private_key must be a str, not "
+API_KEY_VALUE = "api_key must be the key Robinhood shows, non-empty visible ASCII characters"
+PRIVATE_KEY_VALUE = "private_key must be the standard base64 text of a 32-byte Ed25519 private key"
 
 # A seed whose standard base64 holds "+" and "/", so its URL-safe spelling differs.
 SLASHED_SEED = bytes([0xFB, 0xEF, 0xFF] * 10 + [0xFB, 0xEF])
@@ -174,7 +168,7 @@ def test_the_api_key_type_is_checked_before_the_private_keys_value():
 
 
 def test_the_api_key_value_is_checked_before_the_private_keys():
-    with pytest.raises(ValueError, match=r"^api_key is not an API key"):
+    with pytest.raises(ValueError, match=f"^{re.escape(API_KEY_VALUE)}$"):
         build_keys("", "")
 
 

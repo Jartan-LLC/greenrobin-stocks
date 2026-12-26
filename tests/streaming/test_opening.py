@@ -42,6 +42,7 @@ from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 from tests.streaming import messages
 from tests.streaming.conftest import Subscriber
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -266,7 +267,7 @@ def test_a_missing_stream_token_raises_naming_the_field_and_opens_nothing(
         subscriber.subscribe()
 
     assert excinfo.value.field == "data.data.token"
-    assert str(excinfo.value) == "Robinhood's answer has no data.data.token"
+    assert str(excinfo.value) == f"Robinhood's answer has no data.data.token; {ANSWER_CLAUSE}"
     assert subscriber.stream.openings == []
 
 
@@ -302,7 +303,7 @@ def test_a_stream_token_answer_of_the_wrong_kind_raises_unreadable_and_opens_not
     with pytest.raises(UnreadableFieldError) as excinfo:
         subscriber.subscribe()
 
-    assert str(excinfo.value) == message
+    assert str(excinfo.value) == f"{message}; {ANSWER_CLAUSE}"
     assert subscriber.stream.openings == []
 
 
@@ -352,18 +353,20 @@ def test_a_share_class_symbol_is_subscribed_as_the_stream_spells_it(subscriber: 
         pytest.param(
             [],
             ValueError,
-            "^stream_quotes needs at least one symbol; the set is empty$",
+            "^input_symbols must not be empty$",
             id="empty",
         ),
-        pytest.param((), ValueError, "the set is empty", id="empty-tuple"),
-        pytest.param(iter(()), ValueError, "the set is empty", id="empty-iterator"),
+        pytest.param((), ValueError, "^input_symbols must not be empty$", id="empty-tuple"),
+        pytest.param(
+            iter(()), ValueError, "^input_symbols must not be empty$", id="empty-iterator"
+        ),
         pytest.param(
             ["AAPL", " "],
             ValueError,
-            r"input_symbols\[1\] is empty after trimming",
+            r"input_symbols\[1\] must not be empty or blank",
             id="blank-item",
         ),
-        pytest.param("  ", ValueError, "input_symbols is empty after trimming", id="blank-str"),
+        pytest.param("  ", ValueError, "input_symbols must not be empty or blank", id="blank-str"),
         pytest.param(
             ["AAPL", "BRK,B"], ValueError, r"input_symbols\[1\] holds a comma", id="comma"
         ),
@@ -410,9 +413,7 @@ def test_unknown_symbols_raise_naming_every_one_in_order_and_open_nothing(subscr
     error = excinfo.value
     assert isinstance(error, UnknownQuoteSymbolsError)
     assert (error.symbols, error.symbol) == (("ZZZZ", "YYYY"), "ZZZZ")
-    assert str(error) == (
-        "Robinhood doesn't know these symbols, so nothing was subscribed: ZZZZ, YYYY"
-    )
+    assert str(error) == "Robinhood doesn't know the symbols 'ZZZZ', 'YYYY'; nothing was subscribed"
     assert requested(subscriber) == [f"GET {messages.QUOTES_URL}"]
     assert subscriber.stream.openings == []
 
@@ -454,7 +455,9 @@ def test_a_failed_lookup_passes_its_exception_through_and_opens_nothing(
 def test_a_client_not_logged_in_raises_and_sends_nothing(subscriber: Subscriber):
     subscriber.state.set_logged_in(False)
 
-    with pytest.raises(LoginRequiredError, match="stream_quotes can only be called when logged in"):
+    with pytest.raises(
+        LoginRequiredError, match=r"stream_quotes needs a logged-in client: call login\(\) first"
+    ):
         subscriber.subscribe()
 
     assert subscriber.http.calls == []
@@ -534,7 +537,9 @@ def test_a_success_status_other_than_101_raises_an_unexpected_answer(subscriber:
     subscriber.prepare()
     subscriber.stream.refuse(200, json={"detail": "synthetic"})
 
-    with pytest.raises(UnexpectedResponseError, match="the server didn't switch to a WebSocket"):
+    with pytest.raises(
+        UnexpectedResponseError, match="Robinhood didn't switch the connection to a WebSocket"
+    ):
         subscriber.subscribe()
 
 
@@ -638,14 +643,24 @@ def test_a_retried_opening_that_then_opens_sends_the_subscription_once(subscribe
 
 
 @pytest.mark.parametrize(
-    ("failure", "error"),
+    ("failure", "error", "words"),
     [
-        pytest.param(httpx2.ConnectTimeout("synthetic"), RequestTimeoutError, id="timeout"),
-        pytest.param(httpx2.ConnectError("synthetic"), ConnectionFailedError, id="connect"),
+        pytest.param(
+            httpx2.ConnectTimeout("synthetic"),
+            RequestTimeoutError,
+            "the connection wasn't made within the timeout",
+            id="timeout",
+        ),
+        pytest.param(
+            httpx2.ConnectError("synthetic"),
+            ConnectionFailedError,
+            "the connection couldn't be made",
+            id="connect",
+        ),
     ],
 )
 def test_a_transport_failure_of_the_upgrade_raises_the_request_paths_exception_unchained(
-    subscriber: Subscriber, failure: Exception, error: type[Exception]
+    subscriber: Subscriber, failure: Exception, error: type[Exception], words: str
 ):
     http = subscriber.state.http
 
@@ -666,7 +681,7 @@ def test_a_transport_failure_of_the_upgrade_raises_the_request_paths_exception_u
     with pytest.raises(error) as excinfo:
         subscriber.subscribe()
 
-    assert str(excinfo.value).endswith(f": {type(failure).__name__}")
+    assert str(excinfo.value).endswith(f": {words}")
     assert excinfo.value.__cause__ is None
     assert excinfo.value.__context__ is None
 
@@ -684,7 +699,7 @@ def test_a_handshake_not_authorized_within_the_read_bound_times_out_and_closes(
     subscriber.stream.text(messages.UNAUTHORIZED)
     started = subscriber.clock.now()
 
-    with pytest.raises(RequestTimeoutError, match="the stream didn't open within the read bound"):
+    with pytest.raises(RequestTimeoutError, match="the stream didn't open within the timeout"):
         subscriber.subscribe()
 
     assert subscriber.clock.now() - started == pytest.approx(5.0)
@@ -741,7 +756,10 @@ def test_a_connection_lost_during_the_opening_raises_connection_failed(subscribe
     with pytest.raises(ConnectionFailedError) as excinfo:
         subscriber.subscribe()
 
-    assert str(excinfo.value).endswith(": WebSocketNetworkError")
+    assert str(excinfo.value).endswith(": the connection was lost")
+    # The open stream's end names the same failure in the same words.
+    lost_end = str(QuoteStreamEndedError("lost")).removeprefix("the quote stream ended: ")
+    assert str(excinfo.value).endswith(f": {lost_end}")
     assert excinfo.value.__cause__ is None
     assert excinfo.value.__context__ is None
 

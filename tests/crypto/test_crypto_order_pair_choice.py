@@ -127,7 +127,7 @@ def test_no_single_usd_pair_raises_after_the_account_and_pairs_reads_only(
         reason,
     )
     assert error.args == (
-        f"cannot place a crypto order for {symbol!r}: CryptoCurrencyPair.quote_currency {reason}",
+        f"can't place a crypto order for {symbol!r}: CryptoCurrencyPair.quote_currency {reason}",
     )
     assert sent_requests(http) == [("GET", ACCOUNTS_URL), ("GET", PAIRS_URL)]
 
@@ -158,8 +158,8 @@ def test_a_pair_quoted_in_another_currency_is_refused_with_nothing_sent(
         order(client, symbol)
 
     assert str(raised.value) == (
-        "symbol must be an asset code or a pair quoted in USD: crypto orders are sized in US "
-        "dollars"
+        f"symbol must be an asset code or a pair quoted in USD, not {symbol!r}: crypto orders "
+        "are sized in US dollars"
     )
     assert http.calls == []
     assert_nothing_logged(caplog)

@@ -260,7 +260,7 @@ def test_a_sale_and_a_refusal_emit_no_record_of_their_own_and_remember_nothing(
     answer_sale(http)
 
     client.order_sell_tax_lot(SYMBOL, LOTS)
-    with pytest.raises(ValueError, match=r"^lots is empty"):
+    with pytest.raises(ValueError, match=r"^lots must not be empty$"):
         client.order_sell_tax_lot(SYMBOL, [])
 
     assert [r for r in caplog.records if within(r.name, _tax_lots.__name__)] == []

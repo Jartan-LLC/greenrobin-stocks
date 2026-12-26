@@ -1,11 +1,8 @@
 """How an index symbol reaches its option chains: its ``indexes/`` record, then each chain.
 
 SPX, NDX, VIX, RUT and XSP are not stock instruments: each has an index record listing the
-ids of its tradable chains, and each listed chain is read by id. Exactly those symbols
-take this path; any other symbol, ``SPXW`` included, never causes an ``indexes/`` request.
-
-This module imports its sibling modules directly, not the ``_lookups`` package: the
-package imports the resolver's module, which imports this one.
+ids of its tradable chains. Only those symbols take this path; any other symbol, ``SPXW``
+included, never causes an ``indexes/`` request.
 """
 
 from collections.abc import Mapping
@@ -31,7 +28,7 @@ def is_index_symbol(symbol: str) -> bool:
         symbol: The symbol as it is sent.
 
     Returns:
-        Whether it is SPX, NDX, VIX, RUT or XSP. Nothing is sent.
+        Whether it is one of ``INDEX_SYMBOLS``.
     """
     return symbol in INDEX_SYMBOLS
 
@@ -63,29 +60,29 @@ def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
         ValueError: ``symbol`` is blank or isn't an index symbol; nothing is sent.
         UnknownSymbolError: Robinhood has no record for the index.
-        UnexpectedResponseError: The answer isn't a page of results; or it holds more than
-            one record, an item that isn't an object, or the record of another index, its
-            ``body`` then the records read and its ``status`` ``None``.
+        UnexpectedResponseError: The answer isn't a page of results, or holds more than one
+            record, an item that isn't an object, or the record of another index.
         NoTradableChainError: The record lists no chain.
         UnreadableFieldError: ``tradable_chain_ids`` isn't a list of ids.
         RequestFailedError: The request failed.
     """
     asked = normalize_symbol(symbol)
     if not is_index_symbol(asked):
-        msg = f"symbol must be one of {', '.join(INDEX_SYMBOLS)}, got {symbol!r}"
+        listed = ", ".join(repr(index) for index in INDEX_SYMBOLS)
+        msg = f"symbol must be one of {listed}, not {str.__repr__(symbol)}"
         raise ValueError(msg)
     results = yield from paginate(state, INDEXES, params={"symbol": asked})
     if not results:
         raise UnknownSymbolError(asked)
     if len(results) > 1:
-        raise _unexpected(INDEXES, results, "more than one index record")
+        raise _unexpected(INDEXES, results, "the answer holds more than one index record")
     item = results[0]
     if not isinstance(item, Mapping):
         raise _unexpected(INDEXES, results, "a result isn't an object")
     record = build(IndexRecord, item)
     # The record is another index's: its chains would give another index's options.
     if record.symbol is not None and record.symbol.strip().upper() != asked:
-        raise _unexpected(INDEXES, results, "the record of another index")
+        raise _unexpected(INDEXES, results, "the answer holds the record of another index")
     if not record.tradable_chain_ids:
         raise NoTradableChainError(asked)
     distinct: dict[str, str] = {}
@@ -99,9 +96,8 @@ def listed_chains(
 ) -> Routine[list[tuple[ChainRef, Mapping[str, object]]]]:
     """Read an index's listed chains unbuilt: its record, then one ``options/chains/`` read per id.
 
-    Of each chain only ``symbol`` is read, so the caller builds only the chains it keeps. A
-    chain that raises stops the reads: no later chain is read. Everything
-    ``index_chain_ids`` raises, and any failed request, passes unchanged.
+    Of each chain only ``symbol`` is read, so the caller builds only the chains it keeps.
+    Everything ``index_chain_ids`` raises passes unchanged.
 
     Args:
         state: The client's state.
@@ -113,7 +109,7 @@ def listed_chains(
 
     Raises:
         UnexpectedResponseError: A listed chain's answer isn't a page of results, or
-            doesn't hold exactly one chain of that id, its ``body`` then the page's records.
+            doesn't hold exactly one chain of that id.
         IncompleteResponseError: A listed chain has no ``symbol``.
         UnreadableFieldError: A listed chain's ``symbol`` isn't a string.
         RequestFailedError: A request failed.
@@ -125,7 +121,9 @@ def listed_chains(
         items = yield from paginate(state, OPTION_CHAINS, params={"ids": chain_id})
         found = [item for item in items if _is_chain(item, chain_id)]
         if len(found) != 1:
-            raise _unexpected(OPTION_CHAINS, items, "no single chain of the listed id")
+            raise _unexpected(
+                OPTION_CHAINS, items, "the answer doesn't hold exactly one chain of the listed id"
+            )
         record = cast("Mapping[str, object]", found[0])
         chain_symbol = _chain_symbol(record, subject=f"{asked} chain {chain_id}")
         listed.append((ChainRef(chain_id, chain_symbol), record))

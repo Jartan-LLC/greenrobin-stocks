@@ -68,7 +68,9 @@ def test_a_client_not_logged_in_raises_and_does_nothing(
     register_pages(http, [document(ID_1)])
     http.get(download_url(ID_1), body=pdf(ID_1))
 
-    with pytest.raises(LoginRequiredError, match=r"can only be called when logged in$"):
+    with pytest.raises(
+        LoginRequiredError, match=r"needs a logged-in client: call login\(\) first$"
+    ):
         call(logged_out_client, tmp_path / "d")
 
     assert http.calls == []

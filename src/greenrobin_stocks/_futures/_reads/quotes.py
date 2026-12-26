@@ -1,8 +1,7 @@
 """The quote reads' shared steps: a quotes answer's payloads, matched to the ids sent.
 
-Both products read quotes by id, one request for any number of ids; a read of one id
-reduces the batch to its single quote here. A read of one quote, or of one contract, turns a
-404 into ``UnknownContractError`` through ``unknown_on_not_found``.
+Both products read quotes by id, one request for any number of ids; a read of one id reduces
+the batch to its single quote here.
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -52,7 +51,7 @@ def matched_by_id(
         key = None if quote_id is None else quote_id.lower()
         if key is None or key not in wanted or key in found:
             raise UnexpectedResponseError(
-                method="GET", url=url, body=body, detail="quotes don't match the ids sent"
+                method="GET", url=url, body=body, detail="the quotes don't match the ids sent"
             )
         found[key] = quote
     return [found.get(i, UnknownContract(product, contract_id=i)) for i in asked]
@@ -78,7 +77,9 @@ def quote_payloads(
     """
     data = answer.get("data") if isinstance(answer, dict) else None
     if not isinstance(data, list):
-        raise UnexpectedResponseError(method="GET", url=url, body=answer, detail="no data list")
+        raise UnexpectedResponseError(
+            method="GET", url=url, body=answer, detail="the answer has no data list"
+        )
     quotes: list[JSONValue] = []
     for item in data:
         if item is None:

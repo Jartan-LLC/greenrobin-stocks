@@ -8,7 +8,7 @@ block imports from the package, and check that every rule ``trial.md``'s rule ma
 guide rule heading or an entry kind. They check that each listed entry holds, not that the lists
 are complete: the repository records no 3.4.0 signature to compare with, so a 3.4.0 function or
 argument a list leaves out is for review to catch. A method whose ``**`` keywords are typed
-``Unpack[...]`` lists that TypedDict's keys, or names it in its ``**`` entry, in which case the
+``Unpack[...]`` names that TypedDict in its ``**`` entry, rather than listing its keys, and the
 TypedDict's ``Attributes:`` lists its keys in order. Each removed ``info`` argument's entry is
 checked against the model it names: an entry that lists keys as only in ``.raw`` lists exactly
 the keys the model's docstring keeps there, an entry that lists none is for a model whose
@@ -194,9 +194,11 @@ def args_entry(doc: str, name: str) -> str:
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_a_typed_keywords_docstring_lists_its_keys_or_names_a_typed_dict_that_does(cls: type):
-    # An Unpack[...] TypedDict is what pyright holds a caller to: a docstring lists exactly its
-    # keys, or its ** entry points to the TypedDict, whose Attributes: lists them.
+def test_a_typed_keywords_docstring_names_its_typed_dict_whose_attributes_list_the_keys(
+    cls: type,
+):
+    # An Unpack[...] TypedDict is what pyright holds a caller to, so its Attributes: is the one
+    # list of the keys, and the ** entry points to it rather than repeating them.
     problems: dict[str, object] = {}
     checked: list[str] = []
     for name, method in inspect.getmembers(cls, callable):
@@ -211,10 +213,9 @@ def test_a_typed_keywords_docstring_lists_its_keys_or_names_a_typed_dict_that_do
             checked.append(name)
             keys = list(keywords.__annotations__)
             if listed:
-                if listed != sorted(keys):
-                    problems[name] = (listed, sorted(keys))
+                problems[name] = f"lists keys {listed} rather than naming {keywords.__name__}"
             elif f"``{keywords.__name__}``" not in args_entry(doc, f"**{param.name}"):
-                problems[name] = f"**{param.name} neither names {keywords.__name__} nor lists keys"
+                problems[name] = f"**{param.name} doesn't name {keywords.__name__}"
             elif (entered := [key for key, _ in attribute_entries(keywords)]) != keys:
                 problems[name] = (keywords.__name__, entered, keys)
 

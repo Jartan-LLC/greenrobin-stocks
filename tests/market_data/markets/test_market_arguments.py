@@ -30,10 +30,20 @@ DATED_READS = [
 ]
 BAD_MARKETS = [
     pytest.param(5, TypeError, "market must be a str, not int", id="int"),
-    pytest.param("", ValueError, "market is empty after trimming", id="empty"),
-    pytest.param("   ", ValueError, "market is empty after trimming", id="blank"),
-    pytest.param("XN/AS", ValueError, "market must hold only letters and digits", id="slash"),
-    pytest.param("XN AS", ValueError, "market must hold only letters and digits", id="space"),
+    pytest.param("", ValueError, "market must not be empty or blank", id="empty"),
+    pytest.param("   ", ValueError, "market must not be empty or blank", id="blank"),
+    pytest.param(
+        "XN/AS",
+        ValueError,
+        "market must hold only ASCII letters and digits, not 'XN/AS'",
+        id="slash",
+    ),
+    pytest.param(
+        " XN AS ",
+        ValueError,
+        "market must hold only ASCII letters and digits, not ' XN AS '",
+        id="space",
+    ),
 ]
 FORM = "date must be a calendar day written YYYY-MM-DD, not "
 BAD_DATES = [
@@ -134,7 +144,7 @@ def test_the_market_is_checked_before_the_date(
         http,
         caplog,
         ValueError,
-        "market must hold only letters and digits",
+        "market must hold only ASCII letters and digits, not 'XN/AS'",
     )
 
 

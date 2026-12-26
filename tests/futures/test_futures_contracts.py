@@ -5,6 +5,7 @@ Payloads keep the shapes of Robinhood's contract lookup and contract listing ans
 """
 
 import datetime
+import re
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any, cast
@@ -52,7 +53,7 @@ from tests.futures.support import (
     watch_logs,
 )
 from tests.harness import build_client, run_routine
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED, ReprRaises
 
 pytestmark = pytest.mark.unit
 
@@ -272,46 +273,70 @@ def test_a_contract_found_with_no_id_raises_incomplete(
 
 
 MALFORMED: list[Any] = [
-    pytest.param(on_client(lambda c: c.get_futures_contract("ESZ26")), [], id="symbol-list"),
     pytest.param(
-        on_client(lambda c: c.get_futures_contract("ESZ26")), {"result": []}, id="symbol-result"
+        on_client(lambda c: c.get_futures_contract("ESZ26")),
+        [],
+        "the answer isn't an object",
+        id="symbol-list",
     ),
-    pytest.param(on_client(lambda c: c.get_futures_contract_by_id(CONTRACT_ID)), [], id="id-list"),
+    pytest.param(
+        on_client(lambda c: c.get_futures_contract("ESZ26")),
+        {"result": []},
+        "the answer holds no contract",
+        id="symbol-result",
+    ),
+    pytest.param(
+        on_client(lambda c: c.get_futures_contract_by_id(CONTRACT_ID)),
+        [],
+        "the answer holds no contract",
+        id="id-list",
+    ),
 ]
 
 
-@pytest.mark.parametrize(("call", "answer"), MALFORMED)
+@pytest.mark.parametrize(("call", "answer", "reason"), MALFORMED)
 def test_a_lookup_answer_that_isnt_an_object_raises_as_malformed(
-    client: Client, http: HttpMock, call: Callable[[Client], object], answer: object
+    client: Client, http: HttpMock, call: Callable[[Client], object], answer: object, reason: str
 ):
     http.get(CONTRACT_BY_SYMBOL_URL, json=answer)
     http.get(ID_URL, json=answer)
 
-    with pytest.raises(UnexpectedResponseError):
+    with pytest.raises(UnexpectedResponseError, match=rf": {reason}; {re.escape(ANSWER_CLAUSE)}$"):
         call(client)
 
 
 # An identifier is refused before any request
 
+
+def _shown(value: str) -> str:
+    """The refused symbol as its message shows it, escaped for a pattern."""
+    return re.escape(repr(value))
+
+
 REFUSED: list[Any] = [
     pytest.param(5, TypeError, r"^symbol must be a str, not int$", id="int"),
     pytest.param(None, TypeError, r"^symbol must be a str, not NoneType$", id="none"),
-    pytest.param("  ", ValueError, r"^symbol is empty after trimming$", id="blank"),
+    pytest.param("  ", ValueError, r"^symbol must not be empty or blank$", id="blank"),
     *(
-        pytest.param(f"ES{c}Z26", ValueError, r"^symbol must not hold any of / \? # , % \\$", id=c)
+        pytest.param(
+            f"ES{c}Z26",
+            ValueError,
+            rf"^symbol must hold none of / \? # , % \\, not {_shown(f'ES{c}Z26')}$",
+            id=c,
+        )
         for c in "/?#,%\\"
     ),
     *(
         pytest.param(
             f"ES{c}Z26",
             ValueError,
-            r"^symbol must not hold whitespace or a control character$",
+            rf"^symbol must hold no whitespace or control character, not {_shown(f'ES{c}Z26')}$",
             id=name,
         )
         for c, name in (("\n", "newline"), ("\t", "tab"), (" ", "space"), ("\0", "nul"))
     ),
     *(
-        pytest.param(dots, ValueError, r"^symbol must not be \. or \.\.$", id=dots)
+        pytest.param(dots, ValueError, r"^symbol must not be '\.' or '\.\.'$", id=dots)
         for dots in (".", " .. ")
     ),
 ]
@@ -323,6 +348,13 @@ def test_a_bad_symbol_is_refused_before_sending(
 ):
     with pytest.raises(error, match=message):
         client.get_futures_contract(value)
+
+    assert http.calls == []
+
+
+def test_a_refused_symbol_is_shown_by_its_text_not_its_own_repr(client: Client, http: HttpMock):
+    with pytest.raises(ValueError, match=r"^symbol must hold none of / \? # , % \\, not 'ES/Z26'$"):
+        client.get_futures_contract(ReprRaises("ES/Z26"))
 
     assert http.calls == []
 
@@ -451,7 +483,7 @@ def test_the_listing_refuses_anything_but_one_criterion_before_sending(
     [
         ({"contract_ids": 5}, TypeError, r"^contract_ids must be a str or an iterable of str"),
         ({"product_ids": [PRODUCT_ID, 5]}, TypeError, r"^product_ids\[1\] must be a str"),
-        ({"product_ids": [" "]}, ValueError, r"^product_ids\[0\] is empty after trimming$"),
+        ({"product_ids": [" "]}, ValueError, r"^product_ids\[0\] must not be empty or blank$"),
     ],
     ids=["not-iterable", "item", "blank-item"],
 )

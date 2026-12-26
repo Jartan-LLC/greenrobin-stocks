@@ -1,11 +1,10 @@
 """Where an export's CSV goes, and the one callable that writes it.
 
-Every function here is pure except the callables ``csv_locator`` and ``csv_saver``
-return, where the export's disk work starts. Each routine passes each to
-``blocking`` once: the CSV's location, with its folder's check and the target probe, before
-its first read, so a missing folder, or a directory or FIFO at the path, raises before anything
-is sent, and the write to that location after every read and every row, so a failed read writes
-nothing. Both run off ``AsyncClient``'s event loop.
+The disk work is in the callables ``csv_locator`` and ``csv_saver`` return; every other
+function is pure. Each routine runs each once through ``blocking``, off ``AsyncClient``'s event
+loop: the locator before its first read, so a missing folder, or a directory or FIFO at the
+path, raises before anything is sent, and the saver after every read, so a failed read writes
+nothing.
 """
 
 import csv

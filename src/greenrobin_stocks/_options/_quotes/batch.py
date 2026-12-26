@@ -1,19 +1,15 @@
 """The one routine that reads option market data, for many options in few requests.
 
-Market data goes out in batches of instrument URLs, each built from the option's id, so
-no option record is read just to learn its URL. Each entry is matched to its option by the
-id it names, and an option asked for with no entry fails the whole call, so no option's data
-is dropped silently.
+Each entry is matched to its option by the id it names, and an option asked for with no entry
+fails the whole call, so no option's data is dropped silently.
 
-Robinhood answers ``null`` in an option's place while it has no market data for the
-option, such as one listed ahead of its issue date. A ``null`` names no id, so it is matched
-by position: the answer lists its entries in the order the options were asked, and the
-position is trusted only when the answer has exactly one entry per id asked. The option then
-gets no quote. With any other count a ``null`` is ignored, and its option fails the call as
-one with no entry. A ``null`` out of place can't give a wrong result silently: on an option
-that also has an entry naming it, it is a second entry for that option; on any other, it
-leaves the option it stands for with no entry. Two ``null`` entries trading places give the
-same result.
+Robinhood answers ``null`` in an option's place while it has no market data for the option,
+such as one listed ahead of its issue date. A ``null`` names no id, so it is matched by
+position, trusted only when the answer has exactly one entry per id asked; the option then gets
+no quote. With any other count a ``null`` is ignored, and its option fails the call as one with
+no entry. A ``null`` out of place can't give a wrong result silently: on an option that also has
+an entry naming it, it is a second entry for that option; on any other, it leaves the option it
+stands for with no entry. Two ``null`` entries trading places give the same result.
 """
 
 from collections.abc import Mapping, Sequence
@@ -55,7 +51,7 @@ def quotes_for_options(
     Raises:
         UnexpectedResponseError: An answer isn't an object with a ``results`` list, or
             holds a second entry for an option, a ``null`` matched by position counting
-            as one; its ``body`` is the answer and its ``status`` ``None``.
+            as one.
         OptionNotFoundError: An answer has no entry for an option asked.
         UnreadableFieldError: An entry can't be read.
         RequestFailedError: A request failed.
@@ -120,13 +116,13 @@ def _matched(chunk: Sequence[str], answer: JSONValue | None) -> dict[str, Option
     # as a second entry, not as UnreadableFieldError.
     results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
-        raise _unexpected(answer, "no results list")
+        raise _unexpected(answer, "the answer has no results list")
     items = cast("list[object]", results)
     found: dict[str, OptionQuote | None] = {}
 
     def record(option_id: str, item: object) -> None:
         if option_id in found:
-            raise _unexpected(answer, "two entries for one option")
+            raise _unexpected(answer, "the answer holds two entries for one option")
         found[option_id] = None if item is None else build(OptionQuote, item)
 
     for item in items:

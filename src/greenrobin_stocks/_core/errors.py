@@ -1,8 +1,16 @@
 """The core exceptions: the base of every one greenrobin-stocks defines, and the client's own."""
 
-from typing import TypeVar, cast
+from typing import Final, TypeVar, cast
 
 _Error = TypeVar("_Error", bound="GreenrobinStocksError")
+
+_ISSUES_URL: Final = "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+
+# Ends the message of a check that fails only through a defect in this library.
+REPORT_BUG: Final = f"this is a bug in greenrobin-stocks: report it at {_ISSUES_URL}"
+
+# Ends the message of an error about an answer of Robinhood's the library can't use.
+REPORT_ANSWER: Final = f"Robinhood may have changed its API: report it at {_ISSUES_URL}"
 
 
 class GreenrobinStocksError(Exception):

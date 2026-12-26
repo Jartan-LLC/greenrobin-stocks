@@ -1,14 +1,7 @@
-"""Option chain and option lookups, and the vocabulary the slot shares.
+"""Option chain and option lookups, and the option names the rest of the slot shares.
 
-This sub-package holds the lookup methods of ``SyncMethods`` and ``AsyncMethods``, their
-models and exceptions, and the names every option lookup shares: the input rules, the
-chain reference and pick, the search and its match rule, the endpoints, and the
-operations other areas call.
-
-Modules inside this sub-package import their sibling modules directly, since the package
-imports them. Where ``_quotes``, ``_positions`` and the other slots import these names from
-is set in the ``greenrobin_stocks._options`` docstring. Only the classes in ``__all__`` are
-exported from the package.
+Its modules import their sibling modules directly, since this package imports them. Only the
+classes in ``__all__`` are exported from the package.
 """
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.

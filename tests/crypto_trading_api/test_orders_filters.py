@@ -81,7 +81,7 @@ def test_the_query_holds_the_given_filters_in_field_order_with_order_type_as_typ
         pytest.param(
             {"symbol": " ", "side": 5},
             ValueError,
-            "symbol is empty after trimming",
+            "symbol must not be empty or blank",
             id="symbol-before-side",
         ),
         pytest.param(

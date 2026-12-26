@@ -1,15 +1,7 @@
-"""Option market data and finders.
+"""Option market data and finders: their methods and models, and ``quotes_for_options``.
 
-Where it imports the shared option vocabulary and operations from is set in the
-``greenrobin_stocks._options`` docstring.
-
-This sub-package holds the market-data and finder methods of ``SyncMethods`` and
-``AsyncMethods``, the ``OptionQuote`` model, the ``QuotedOption`` finder result, the
-``NoTradableChain`` finder marker, ``ProfitabilityKeywords``, the profitability finder's
-keyword class, and ``quotes_for_options``, the one routine that reads option market data, in
-batches of ``MARKET_DATA_BATCH`` options. The market-data names (``UnknownSymbol``, the symbol
-and id rules) come from ``greenrobin_stocks._market_data``. The routine and its batch limit are
-importable from here, and are in no ``__all__``.
+``quotes_for_options``, the one routine that reads option market data, and its batch limit
+``MARKET_DATA_BATCH`` are importable from here and in no ``__all__``.
 """
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.

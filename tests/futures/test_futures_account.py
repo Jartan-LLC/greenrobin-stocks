@@ -6,6 +6,7 @@ one ``results`` list of every Ceres account, ``FUTURES`` marking the futures one
 from the accounts read alone: no request names an account id.
 """
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -43,7 +44,7 @@ from tests.futures.support import (
     sent_header,
     sent_requests,
 )
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -199,7 +200,7 @@ def test_a_futures_account_without_an_id_raises_incomplete_response_error(
     error = raised.value
     assert not isinstance(error, RequestFailedError)
     assert (error.field, error.subject) == ("id", "futures account")
-    assert str(error) == "Robinhood's answer for 'futures account' has no id"
+    assert str(error) == f"Robinhood's answer for 'futures account' has no id; {ANSWER_CLAUSE}"
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 
@@ -258,7 +259,10 @@ def test_an_entry_that_isnt_an_object_raises(client: Client, http: HttpMock, bef
     entries = [not_an_account, account()] if before else [account(), not_an_account]
     http.get(ACCOUNTS_URL, json=page(*entries))
 
-    with pytest.raises(UnexpectedResponseError, match="not an object"):
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": an account isn't an object; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.load_futures_profile()
 
 

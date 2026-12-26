@@ -141,7 +141,7 @@ def test_an_account_without_id_is_unusable_data(client: Client, http: HttpMock, 
 
     error = caught.value
     assert (error.symbol, error.crypto_id, error.field) == ("DOGE", None, "CryptoAccount.id")
-    assert error.args == ("cannot place a crypto order for 'DOGE': CryptoAccount.id is absent",)
+    assert error.args == ("can't place a crypto order for 'DOGE': CryptoAccount.id is absent",)
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 

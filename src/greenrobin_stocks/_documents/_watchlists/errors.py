@@ -1,8 +1,4 @@
-"""The watchlists' exceptions.
-
-They are raised for a name that matches no list or several, for a list of the other kind, for
-symbols Robinhood doesn't know, and for symbols a list doesn't hold.
-"""
+"""The watchlists' exceptions."""
 
 from collections.abc import Iterable
 
@@ -53,7 +49,7 @@ class AmbiguousWatchlistError(GreenrobinStocksError):
         ...     print(error.name)
         ...     print(error)
         Tech
-        several watchlists are named 'Tech'
+        several watchlists are named 'Tech': rename one of them in Robinhood
 
     Attributes:
         name: The name asked for.
@@ -66,19 +62,18 @@ class AmbiguousWatchlistError(GreenrobinStocksError):
             name: The name asked for.
         """
         self.name = name
-        super().__init__(f"several watchlists are named {name!r}")
+        super().__init__(f"several watchlists are named {name!r}: rename one of them in Robinhood")
 
 
 class WatchlistKindError(GreenrobinStocksError):
     """The watchlist named isn't of the kind the method reads or edits.
 
     An options watchlist is a ``Watchlist`` whose ``.raw["allowed_object_types"]`` is exactly
-    ``["option_strategy"]``. ``get_watchlist_by_name`` raises this for an options watchlist,
-    and ``get_option_watchlist_by_name`` for a list of another kind; ``post_symbols_to_watchlist``
-    and ``delete_symbols_from_watchlist`` raise it for an options watchlist, since the library
-    doesn't add or remove items on one; given an empty ``input_symbols``, they send nothing,
-    return ``[]`` and don't raise it. Each raises it after the lists are read, before anything
-    else is sent.
+    ``["option_strategy"]``. ``get_watchlist_by_name`` raises this for an options watchlist, and
+    ``get_option_watchlist_by_name`` for any other list. ``post_symbols_to_watchlist`` and
+    ``delete_symbols_from_watchlist`` raise it for an options watchlist, whose items the library
+    doesn't edit, unless ``input_symbols`` is empty: then they send nothing and return ``[]``.
+    Each raises it after the lists are read, before anything else is sent.
 
     Example:
         >>> from greenrobin_stocks import WatchlistKindError

@@ -1,8 +1,8 @@
 """The option finders: each searches every ticker, then reads all market data in batches.
 
-The finders differ only in the filters they search with and, for the profitability
-finder, which results they keep; one assembly runs them all, so their request counts and
-failure rules are the same.
+The finders differ only in the filters they search with and, for the profitability finder,
+which results they keep; ``find_quoted`` runs them all, so their requests and failures can't
+differ.
 """
 
 from collections.abc import Callable
@@ -36,10 +36,8 @@ def find_quoted(
     Args:
         state: The client's state.
         symbols: The symbols, already normalized.
-        filters: The search's filters, already checked; one left ``None`` is not sent.
-            Only options whose expiration date, strike and type equal those given, that
-            are ``active`` and that belong to the chain searched are kept; the others are
-            not sent for market data.
+        filters: The search's filters, already checked; only the options ``was_asked``
+            accepts are kept and sent for market data.
         keep: Keep only the results it accepts; every result when ``None``.
 
     Returns:
@@ -47,7 +45,7 @@ def find_quoted(
         the place of a symbol Robinhood doesn't know, and a ``NoTradableChain`` in the
         place of one with no tradable chain, for which no chain, option or market-data
         request is sent. A result's ``quote`` is ``None`` when its market-data entry is
-        ``null``, as ``quotes_for_options`` matches it.
+        ``null``.
 
     Raises:
         UnexpectedResponseError: An answer isn't the shape the call reads, such as a
@@ -108,8 +106,8 @@ def options_by_expiration(
         As ``find_quoted`` returns them, keeping only the date and type asked.
 
     Raises:
-        TypeError: An argument of a type its rule refuses; nothing is sent.
-        ValueError: An argument its rule can't read; nothing is sent.
+        TypeError: An argument has the wrong type; nothing is sent.
+        ValueError: An argument's value is invalid; nothing is sent.
     """
     with led_by("find_options_by_expiration"):
         symbols = normalize_symbols(input_symbols)
@@ -138,8 +136,8 @@ def options_by_strike(
         expiration date kept.
 
     Raises:
-        TypeError: An argument of a type its rule refuses; nothing is sent.
-        ValueError: An argument its rule can't read; nothing is sent.
+        TypeError: An argument has the wrong type; nothing is sent.
+        ValueError: An argument's value is invalid; nothing is sent.
     """
     with led_by("find_options_by_strike"):
         symbols = normalize_symbols(input_symbols)
@@ -171,8 +169,8 @@ def options_by_expiration_and_strike(
         As ``find_quoted`` returns them, keeping only the date, strike and type asked.
 
     Raises:
-        TypeError: An argument of a type its rule refuses; nothing is sent.
-        ValueError: An argument its rule can't read; nothing is sent.
+        TypeError: An argument has the wrong type; nothing is sent.
+        ValueError: An argument's value is invalid; nothing is sent.
     """
     with led_by("find_options_by_expiration_and_strike"):
         symbols = normalize_symbols(input_symbols)

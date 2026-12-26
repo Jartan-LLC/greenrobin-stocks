@@ -1,9 +1,4 @@
-"""Markets: markets, their hours and the movers.
-
-This sub-package holds the markets methods of ``SyncMethods`` and ``AsyncMethods``, their
-models and ``UnknownMarketError``. Only the classes in ``__all__`` are exported from the
-package.
-"""
+"""Markets: the markets Robinhood lists, their hours and the S&P 500 movers."""
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
 

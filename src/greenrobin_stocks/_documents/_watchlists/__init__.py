@@ -1,13 +1,7 @@
-"""Watchlists: watchlist reads, then watchlist edits.
+"""Watchlists: the reads, the symbol edits, and the lists' creation, renaming and deletion.
 
-The sub-package holds the reads, the symbol edits, and the lists' creation, renaming and
-deletion.
-
-The methods of ``SyncMethods`` and ``AsyncMethods`` are each guarded and one line over a
-routine: ``lists.py`` holds the routines every method shares, ``items.py`` the items read,
-``edits.py`` the symbol edits, and ``management.py`` the lists' creation, renaming and
-deletion. Each module imports the shared routines from ``lists.py``, not from this root: the
-root imports those modules while it initialises.
+Each module imports the shared routines from ``lists.py``, not from this root, which imports
+those modules while it initialises.
 """
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
@@ -58,8 +52,6 @@ class SyncMethods(SyncCore):
     def get_all_watchlists(self) -> list[Watchlist]:
         """Read the login's watchlists, from every page of the lists.
 
-        Sends one GET of the lists per page.
-
         Returns:
             Every watchlist, in Robinhood's order; ``[]`` when there is none.
 
@@ -75,9 +67,9 @@ class SyncMethods(SyncCore):
     def get_watchlist_by_name(self, name: str) -> list[WatchlistItem]:
         """Read the items of the watchlist named ``name``, from every page.
 
-        The list's ``display_name`` must be exactly ``name``, letter case and spaces included.
-        An options watchlist is a ``Watchlist`` from ``get_all_watchlists`` whose
-        ``.raw["allowed_object_types"]`` is exactly ``["option_strategy"]``.
+        The list's ``display_name`` must be exactly ``name``, letter case and spaces included. An
+        options watchlist, one whose ``.raw["allowed_object_types"]`` is exactly
+        ``["option_strategy"]``, is read with ``get_option_watchlist_by_name``.
 
         Args:
             name: The list's name.
@@ -104,9 +96,9 @@ class SyncMethods(SyncCore):
     def get_option_watchlist_by_name(self, name: str) -> list[OptionWatchlistItem]:
         """Read the items of the options watchlist named ``name``, from every page.
 
-        The list's ``display_name`` must be exactly ``name``, letter case and spaces included.
-        An options watchlist is a ``Watchlist`` from ``get_all_watchlists`` whose
-        ``.raw["allowed_object_types"]`` is exactly ``["option_strategy"]``.
+        The list's ``display_name`` must be exactly ``name``, letter case and spaces included. An
+        options watchlist is one whose ``.raw["allowed_object_types"]`` is exactly
+        ``["option_strategy"]``; ``get_watchlist_by_name`` reads the others.
 
         Args:
             name: The list's name.
@@ -141,8 +133,7 @@ class SyncMethods(SyncCore):
 
         Args:
             input_symbols: One symbol, or an iterable of symbols.
-            name: The list's name, matched exactly against its ``display_name``. Required:
-                the edits have no default list.
+            name: The list's name, matched exactly against its ``display_name``.
 
         Returns:
             Robinhood's reply to each POST, in order, or ``None`` for a reply with no
@@ -183,18 +174,17 @@ class SyncMethods(SyncCore):
     ) -> list[WatchlistEdit | None]:
         """Remove the symbols from the watchlist named ``name``: one POST per item it holds.
 
-        Nothing is posted until the list and the items it holds under every symbol are known.
-        The list's items are read once, every page; an item is held under a symbol when it is
-        an instrument whose ``symbol`` is that symbol, so a symbol with no quote today, such as
-        a delisted ticker's, is removed all the same. Then one POST is sent per held item:
-        symbols in the order first asked, each symbol's items in the list's order, and an
-        instrument the list holds twice once. Symbols are trimmed and upper-cased, as
-        ``get_quotes`` takes them.
+        Nothing is posted until the list and the items it holds under every symbol are known: the
+        list's items are read once, every page. An item is held under a symbol when it is an
+        instrument whose ``symbol`` is that symbol, so a symbol with no quote today, such as a
+        delisted ticker, is removed all the same. One POST is sent per held item, symbols in the
+        order first asked and each symbol's items in the list's order; an instrument the list holds
+        twice is removed with one POST. Symbols are trimmed and upper-cased, as ``get_quotes`` takes
+        them.
 
         Args:
             input_symbols: One symbol, or an iterable of symbols.
-            name: The list's name, matched exactly against its ``display_name``. Required:
-                the edits have no default list.
+            name: The list's name, matched exactly against its ``display_name``.
 
         Returns:
             Robinhood's reply to each POST, in order, or ``None`` for a reply with no
@@ -323,8 +313,6 @@ class AsyncMethods(AsyncCore):
     async def get_all_watchlists(self) -> list[Watchlist]:
         """Read the login's watchlists, from every page of the lists.
 
-        Sends one GET of the lists per page.
-
         Returns:
             Every watchlist, in Robinhood's order; ``[]`` when there is none.
 
@@ -340,9 +328,9 @@ class AsyncMethods(AsyncCore):
     async def get_watchlist_by_name(self, name: str) -> list[WatchlistItem]:
         """Read the items of the watchlist named ``name``, from every page.
 
-        The list's ``display_name`` must be exactly ``name``, letter case and spaces included.
-        An options watchlist is a ``Watchlist`` from ``get_all_watchlists`` whose
-        ``.raw["allowed_object_types"]`` is exactly ``["option_strategy"]``.
+        The list's ``display_name`` must be exactly ``name``, letter case and spaces included. An
+        options watchlist, one whose ``.raw["allowed_object_types"]`` is exactly
+        ``["option_strategy"]``, is read with ``get_option_watchlist_by_name``.
 
         Args:
             name: The list's name.
@@ -369,9 +357,9 @@ class AsyncMethods(AsyncCore):
     async def get_option_watchlist_by_name(self, name: str) -> list[OptionWatchlistItem]:
         """Read the items of the options watchlist named ``name``, from every page.
 
-        The list's ``display_name`` must be exactly ``name``, letter case and spaces included.
-        An options watchlist is a ``Watchlist`` from ``get_all_watchlists`` whose
-        ``.raw["allowed_object_types"]`` is exactly ``["option_strategy"]``.
+        The list's ``display_name`` must be exactly ``name``, letter case and spaces included. An
+        options watchlist is one whose ``.raw["allowed_object_types"]`` is exactly
+        ``["option_strategy"]``; ``get_watchlist_by_name`` reads the others.
 
         Args:
             name: The list's name.
@@ -406,8 +394,7 @@ class AsyncMethods(AsyncCore):
 
         Args:
             input_symbols: One symbol, or an iterable of symbols.
-            name: The list's name, matched exactly against its ``display_name``. Required:
-                the edits have no default list.
+            name: The list's name, matched exactly against its ``display_name``.
 
         Returns:
             Robinhood's reply to each POST, in order, or ``None`` for a reply with no
@@ -450,18 +437,17 @@ class AsyncMethods(AsyncCore):
     ) -> list[WatchlistEdit | None]:
         """Remove the symbols from the watchlist named ``name``: one POST per item it holds.
 
-        Nothing is posted until the list and the items it holds under every symbol are known.
-        The list's items are read once, every page; an item is held under a symbol when it is
-        an instrument whose ``symbol`` is that symbol, so a symbol with no quote today, such as
-        a delisted ticker's, is removed all the same. Then one POST is sent per held item:
-        symbols in the order first asked, each symbol's items in the list's order, and an
-        instrument the list holds twice once. Symbols are trimmed and upper-cased, as
-        ``get_quotes`` takes them.
+        Nothing is posted until the list and the items it holds under every symbol are known: the
+        list's items are read once, every page. An item is held under a symbol when it is an
+        instrument whose ``symbol`` is that symbol, so a symbol with no quote today, such as a
+        delisted ticker, is removed all the same. One POST is sent per held item, symbols in the
+        order first asked and each symbol's items in the list's order; an instrument the list holds
+        twice is removed with one POST. Symbols are trimmed and upper-cased, as ``get_quotes`` takes
+        them.
 
         Args:
             input_symbols: One symbol, or an iterable of symbols.
-            name: The list's name, matched exactly against its ``display_name``. Required:
-                the edits have no default list.
+            name: The list's name, matched exactly against its ``display_name``.
 
         Returns:
             Robinhood's reply to each POST, in order, or ``None`` for a reply with no

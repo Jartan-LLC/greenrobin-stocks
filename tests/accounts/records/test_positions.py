@@ -45,7 +45,7 @@ from tests.accounts.records.support import (
 from tests.conftest import HttpMock
 from tests.declared_keys import assert_kept_in_raw
 from tests.harness import run_routine
-from tests.support import LETTERED, LETTERED_LOWER, REMOVED, edited
+from tests.support import ANSWER_CLAUSE, LETTERED, LETTERED_LOWER, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -81,8 +81,8 @@ REFUSED = [
     ),
 ]
 NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/positions/: a position is of an account "
-    "not asked for, or names none"
+    "unexpected answer: GET https://api.robinhood.com/positions/: a position names no account, or "
+    "an account not asked for"
 )
 # (method, the query every page request carries besides the number)
 READS = [
@@ -286,7 +286,7 @@ def test_a_position_of_an_account_not_asked_for_or_naming_none_raises(
     with pytest.raises(UnexpectedResponseError) as raised:
         getattr(client, method)(account_number=given)
 
-    assert str(raised.value) == NOT_ASKED
+    assert str(raised.value) == f"{NOT_ASKED}; {ANSWER_CLAUSE}"
     assert raised.value.status is None
     assert raised.value.body == stray
     assert sent(http) == [LISTING_REQUEST, get(POSITIONS, **query, account_number=FIRST)]
@@ -305,7 +305,7 @@ def test_two_reads_answered_with_the_same_positions_raise_and_never_return_them_
     with pytest.raises(UnexpectedResponseError) as raised:
         getattr(client, method)(account_number=[FIRST, SECOND])
 
-    assert str(raised.value) == NOT_ASKED
+    assert str(raised.value) == f"{NOT_ASKED}; {ANSWER_CLAUSE}"
     assert raised.value.body == positions()[0]
     assert sent(http) == [
         LISTING_REQUEST,
@@ -436,7 +436,7 @@ def test_an_average_cost_reason_not_a_list_of_strings_raises(
         client.get_open_stock_positions()
 
     assert str(raised.value) == (
-        "StockPosition.avg_cost_affected_reason: expected a list of strings"
+        f"StockPosition.avg_cost_affected_reason: expected a list of strings; {ANSWER_CLAUSE}"
     )
 
 
@@ -530,7 +530,10 @@ def test_read_positions_matches_another_letter_case_only_against_a_listing(
     if kept:
         assert [position.raw for position in run_routine(client, run)] == [entry]
     else:
-        with pytest.raises(UnexpectedResponseError, match="a position is of an account"):
+        with pytest.raises(
+            UnexpectedResponseError,
+            match="a position names no account, or an account not asked for",
+        ):
             run_routine(client, run)
 
 
