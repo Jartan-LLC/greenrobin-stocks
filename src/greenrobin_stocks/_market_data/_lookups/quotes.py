@@ -51,7 +51,9 @@ def _check_price_type(price_type: object) -> PriceType | None:
     if member is not None:
         return cast("PriceType", member)
     listed = ", ".join(repr(value) for value in PRICE_TYPES)
-    msg = f"price_type must be {listed} or None"
+    # match_choice has refused anything but a str.
+    shown = str.__repr__(cast("str", price_type))
+    msg = f"price_type must be {listed} or None, not {shown}"
     raise ValueError(msg)
 
 
@@ -137,7 +139,7 @@ def select_price(
         ...     select_price(quote, price_type="bid_price")
         ... except IncompleteResponseError as error:
         ...     print(error)
-        Robinhood's answer for 'AAPL' has no bid_price
+        Robinhood's answer for 'AAPL' has no bid_price; Robinhood may have changed its API: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues
 
     Args:
         quote: The quote.

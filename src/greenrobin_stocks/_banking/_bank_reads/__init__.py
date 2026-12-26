@@ -1,9 +1,6 @@
-"""Bank reads: linked bank accounts and the transfer history.
+"""The reads of linked bank accounts and transfer history, on both clients.
 
-The reads are on both clients, each guarded and one line over a routine of
-``reads``, whose input checks run before anything is sent. The sub-package imports the
-shared records from ``greenrobin_stocks._banking._bank_records``. The rules every banking
-sub-package follows are in ``greenrobin_stocks._banking``.
+``greenrobin_stocks._banking`` states the rules every banking sub-package follows.
 """
 
 from typing import Literal
@@ -30,13 +27,12 @@ class SyncMethods(SyncCore):
     def get_linked_bank_accounts(self) -> list[BankAccount]:
         """List the bank accounts linked to the login, from every page, unlinked ones included.
 
-        Nothing is filtered out: an unlinked relationship is listed with its
-        ``unlinked_at`` and ``state``. Each ``BankAccount.account`` is the URL of the
-        brokerage account it is linked to, equal to that account's ``Account.url``, so a
-        caller matches it to ``get_all_accounts`` without another request.
+        An unlinked account is listed with its ``unlinked_at`` and ``state``. Each
+        ``BankAccount.account`` equals the linked brokerage account's ``Account.url``, so it
+        matches ``get_all_accounts`` without another request.
 
         Returns:
-            Every ``BankAccount``, in Robinhood's order; ``[]`` when there is none.
+            Every bank account, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -55,7 +51,7 @@ class SyncMethods(SyncCore):
             bank_id: The bank account's id (``BankAccount.id``).
 
         Returns:
-            The ``BankAccount``.
+            The bank account.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -79,7 +75,7 @@ class SyncMethods(SyncCore):
                 ``"received"`` for the transfers Robinhood received.
 
         Returns:
-            Every ``BankTransfer``, in Robinhood's order; ``[]`` when there is none.
+            Every transfer, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -96,11 +92,11 @@ class SyncMethods(SyncCore):
     def get_unified_transfers(self) -> list[UnifiedTransfer]:
         """List the transfers between accounts from the unified transfer list, from every page.
 
-        Each ``UnifiedTransfer`` declares both sides' account ids and types; what the ids
-        name is confirmed only on internal records, as ``UnifiedTransfer`` says.
+        What each record's account ids name is confirmed only on internal records, as
+        ``UnifiedTransfer`` says.
 
         Returns:
-            Every ``UnifiedTransfer``, in Robinhood's order; ``[]`` when there is none.
+            Every transfer, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -119,13 +115,12 @@ class AsyncMethods(AsyncCore):
     async def get_linked_bank_accounts(self) -> list[BankAccount]:
         """List the bank accounts linked to the login, from every page, unlinked ones included.
 
-        Nothing is filtered out: an unlinked relationship is listed with its
-        ``unlinked_at`` and ``state``. Each ``BankAccount.account`` is the URL of the
-        brokerage account it is linked to, equal to that account's ``Account.url``, so a
-        caller matches it to ``get_all_accounts`` without another request.
+        An unlinked account is listed with its ``unlinked_at`` and ``state``. Each
+        ``BankAccount.account`` equals the linked brokerage account's ``Account.url``, so it
+        matches ``get_all_accounts`` without another request.
 
         Returns:
-            Every ``BankAccount``, in Robinhood's order; ``[]`` when there is none.
+            Every bank account, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -144,7 +139,7 @@ class AsyncMethods(AsyncCore):
             bank_id: The bank account's id (``BankAccount.id``).
 
         Returns:
-            The ``BankAccount``.
+            The bank account.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -168,7 +163,7 @@ class AsyncMethods(AsyncCore):
                 ``"received"`` for the transfers Robinhood received.
 
         Returns:
-            Every ``BankTransfer``, in Robinhood's order; ``[]`` when there is none.
+            Every transfer, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -185,11 +180,11 @@ class AsyncMethods(AsyncCore):
     async def get_unified_transfers(self) -> list[UnifiedTransfer]:
         """List the transfers between accounts from the unified transfer list, from every page.
 
-        Each ``UnifiedTransfer`` declares both sides' account ids and types; what the ids
-        name is confirmed only on internal records, as ``UnifiedTransfer`` says.
+        What each record's account ids name is confirmed only on internal records, as
+        ``UnifiedTransfer`` says.
 
         Returns:
-            Every ``UnifiedTransfer``, in Robinhood's order; ``[]`` when there is none.
+            Every transfer, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.

@@ -1,9 +1,8 @@
-"""The sessions package: login, logout and session renewal.
+"""The sessions slot: login, logout and session renewal, for both clients.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It fills
-the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
-by the contract ``greenrobin_stocks._core.seam`` states. Its ``construct`` also takes the
-client's session settings, each by keyword.
+It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states; its ``construct`` also
+takes the client's session settings.
 """
 
 import os
@@ -78,7 +77,7 @@ class SessionConstructArgs(TypedDict):
     """The constructors' session settings, which both pass to ``construct`` on every client.
 
     Each key is the constructor parameter of the same name, passed as the caller gave it or
-    as its default. The hook's body reads them as ``settings[...]``.
+    as its default.
     """
 
     session_dir: str | os.PathLike[str] | None
@@ -122,27 +121,25 @@ class SyncMethods(SyncCore):
             force_sms: Whether to ask for the verification by SMS instead of app approval.
 
         Raises:
-            TypeError: ``username``, ``password`` or ``gr_token`` is not a ``str`` or ``None``,
-                or ``force_sms`` is not a ``bool``; the message names it. Nothing is sent, and
-                the client's login and the session file are as they were.
+            TypeError: An argument has the wrong type; nothing is sent, and the client's login
+                and the session file are as they were.
             SessionUsernameMismatchError: With ``store_session`` on, the session file records
-                another username than the one given, or none, such as one ``login_with_tokens``
-                wrote, or another than the one typed at the prompt; the file is left as it is.
-                A full login's save checks the file again, since the login may have waited
-                minutes for its approval: when another username's session was saved there
-                meanwhile, the new session is dropped and the client stays logged out.
+                another username than the one given, or none (as a ``login_with_tokens`` file
+                does), or another than the one typed at the prompt; the file is left as it is.
+                A full login's save checks the file again, since the approval may take minutes:
+                when another username's session was saved there meanwhile, the new session is
+                dropped and the client stays logged out.
             RequestRefusedError: Robinhood refused the login, such as for wrong credentials.
             VerificationTimeoutError: The verification was not completed in time.
             UnexpectedResponseError: Robinhood's answer is one the login can't use, such as a
                 token answer with no access token or token type, a verification that names no
                 machine id, or a challenge the login can't answer.
-            RetryLaterError: Robinhood answered a request of the login 429 or 503, the
-                credentials' post and the verification's requests included. When it answered
-                the stored session's refresh so, no full login follows, and the session file is
-                kept.
-            RequestFailedError: Another request of the login failed, the stored session's
-                check included, or the stored session's refresh failed before its connection
-                was made, which goes on to no full login; the session file is then kept.
+            RetryLaterError: Robinhood answered a request of the login 429 or 503. When that
+                request was the stored session's refresh, no full login follows and the session
+                file is kept.
+            RequestFailedError: Another request of the login failed; when it was the stored
+                session's check, or its refresh that failed before connecting, no full login
+                follows and the session file is kept.
             OSError: With ``store_session`` on, the session file, its lock file or their
                 directory can't be read, created or locked; raised before Robinhood issues or
                 rotates any token.
@@ -168,11 +165,11 @@ class SyncMethods(SyncCore):
     ) -> None:
         """Log in from an access token, a refresh token or both that you already hold.
 
-        The login sends nothing: Robinhood first sees the tokens on the client's next request.
-        The client first ends its current login. With ``store_session`` on, the tokens are
-        written to the session file, readable by its owner only, so a later ``login`` given no
-        username can reuse them; if the session file or its lock file can't be read, written or
-        locked, a WARNING names the file and the client stays logged in. When the file it
+        It sends nothing: Robinhood first sees the tokens on the client's next request. Once the
+        arguments pass, the client's current login ends. With ``store_session`` on, the tokens
+        are written to the session file, readable by its owner only, so a later ``login`` given
+        no username can reuse them; if the session file or its lock file can't be read, written
+        or locked, a WARNING names the file and the client stays logged in. When the file it
         replaces records a username, a WARNING names the file: the clients logged in with that
         username and sharing the file raise ``SessionUsernameMismatchError`` at their next
         renewal. ``None`` and ``""`` count as a token not given.
@@ -188,10 +185,9 @@ class SyncMethods(SyncCore):
                 ``Authorization``.
 
         Raises:
-            TypeError: An argument is not a ``str`` (or ``None`` for a token); the message
-                names it.
+            TypeError: An argument has the wrong type.
             ValueError: Neither ``access_token`` nor ``refresh_token`` is given, or
-                ``token_type`` is empty; the message names what is missing.
+                ``token_type`` is empty.
         """
         self._run(
             token_login(
@@ -226,13 +222,13 @@ class SyncMethods(SyncCore):
     def refresh_token(self) -> None:
         """Renew the session once, and save the new pair for every sharer of the session file.
 
-        A scheduled job calls this to keep a stored session alive; the authentication guide
+        Call it from a scheduled job to keep a stored session alive; the authentication guide
         shows how. The refresh rotates the pair, so every other copy of the old tokens stops
         working: the refresh token at once, the access token within minutes. When another
-        sharer of the session file received a new pair from Robinhood after the call started,
-        the call takes that pair instead and sends nothing. The new pair is not handed back.
-        With ``store_session`` off, the new pair stays in memory. A new pair that can't be saved
-        doesn't raise: a WARNING names the file, and the client goes on with the pair.
+        sharer of the session file got a new pair from Robinhood after the call started, the
+        call takes that pair and sends nothing. The new pair isn't returned; with
+        ``store_session`` off it stays in memory. A new pair that can't be saved doesn't raise:
+        a WARNING names the file and the client goes on with the pair.
 
         Raises:
             LoginRequiredError: The client is not logged in, or a logout ended its login during
@@ -292,27 +288,25 @@ class AsyncMethods(AsyncCore):
             force_sms: Whether to ask for the verification by SMS instead of app approval.
 
         Raises:
-            TypeError: ``username``, ``password`` or ``gr_token`` is not a ``str`` or ``None``,
-                or ``force_sms`` is not a ``bool``; the message names it. Nothing is sent, and
-                the client's login and the session file are as they were.
+            TypeError: An argument has the wrong type; nothing is sent, and the client's login
+                and the session file are as they were.
             SessionUsernameMismatchError: With ``store_session`` on, the session file records
-                another username than the one given, or none, such as one ``login_with_tokens``
-                wrote, or another than the one typed at the prompt; the file is left as it is.
-                A full login's save checks the file again, since the login may have waited
-                minutes for its approval: when another username's session was saved there
-                meanwhile, the new session is dropped and the client stays logged out.
+                another username than the one given, or none (as a ``login_with_tokens`` file
+                does), or another than the one typed at the prompt; the file is left as it is.
+                A full login's save checks the file again, since the approval may take minutes:
+                when another username's session was saved there meanwhile, the new session is
+                dropped and the client stays logged out.
             RequestRefusedError: Robinhood refused the login, such as for wrong credentials.
             VerificationTimeoutError: The verification was not completed in time.
             UnexpectedResponseError: Robinhood's answer is one the login can't use, such as a
                 token answer with no access token or token type, a verification that names no
                 machine id, or a challenge the login can't answer.
-            RetryLaterError: Robinhood answered a request of the login 429 or 503, the
-                credentials' post and the verification's requests included. When it answered
-                the stored session's refresh so, no full login follows, and the session file is
-                kept.
-            RequestFailedError: Another request of the login failed, the stored session's
-                check included, or the stored session's refresh failed before its connection
-                was made, which goes on to no full login; the session file is then kept.
+            RetryLaterError: Robinhood answered a request of the login 429 or 503. When that
+                request was the stored session's refresh, no full login follows and the session
+                file is kept.
+            RequestFailedError: Another request of the login failed; when it was the stored
+                session's check, or its refresh that failed before connecting, no full login
+                follows and the session file is kept.
             OSError: With ``store_session`` on, the session file, its lock file or their
                 directory can't be read, created or locked; raised before Robinhood issues or
                 rotates any token.
@@ -338,11 +332,11 @@ class AsyncMethods(AsyncCore):
     ) -> None:
         """Log in from an access token, a refresh token or both that you already hold.
 
-        The login sends nothing: Robinhood first sees the tokens on the client's next request.
-        The client first ends its current login. With ``store_session`` on, the tokens are
-        written to the session file, readable by its owner only, so a later ``login`` given no
-        username can reuse them; if the session file or its lock file can't be read, written or
-        locked, a WARNING names the file and the client stays logged in. When the file it
+        It sends nothing: Robinhood first sees the tokens on the client's next request. Once the
+        arguments pass, the client's current login ends. With ``store_session`` on, the tokens
+        are written to the session file, readable by its owner only, so a later ``login`` given
+        no username can reuse them; if the session file or its lock file can't be read, written
+        or locked, a WARNING names the file and the client stays logged in. When the file it
         replaces records a username, a WARNING names the file: the clients logged in with that
         username and sharing the file raise ``SessionUsernameMismatchError`` at their next
         renewal. ``None`` and ``""`` count as a token not given.
@@ -358,10 +352,9 @@ class AsyncMethods(AsyncCore):
                 ``Authorization``.
 
         Raises:
-            TypeError: An argument is not a ``str`` (or ``None`` for a token); the message
-                names it.
+            TypeError: An argument has the wrong type.
             ValueError: Neither ``access_token`` nor ``refresh_token`` is given, or
-                ``token_type`` is empty; the message names what is missing.
+                ``token_type`` is empty.
         """
         await self._run(
             token_login(
@@ -396,13 +389,13 @@ class AsyncMethods(AsyncCore):
     async def refresh_token(self) -> None:
         """Renew the session once, and save the new pair for every sharer of the session file.
 
-        A scheduled job calls this to keep a stored session alive; the authentication guide
+        Call it from a scheduled job to keep a stored session alive; the authentication guide
         shows how. The refresh rotates the pair, so every other copy of the old tokens stops
         working: the refresh token at once, the access token within minutes. When another
-        sharer of the session file received a new pair from Robinhood after the call started,
-        the call takes that pair instead and sends nothing. The new pair is not handed back.
-        With ``store_session`` off, the new pair stays in memory. A new pair that can't be saved
-        doesn't raise: a WARNING names the file, and the client goes on with the pair.
+        sharer of the session file got a new pair from Robinhood after the call started, the
+        call takes that pair and sends nothing. The new pair isn't returned; with
+        ``store_session`` off it stays in memory. A new pair that can't be saved doesn't raise:
+        a WARNING names the file and the client goes on with the pair.
 
         Raises:
             LoginRequiredError: The client is not logged in, or a logout ended its login during
@@ -426,7 +419,7 @@ class AsyncMethods(AsyncCore):
 
 
 def construct(state: ClientState, **settings: Unpack[SessionConstructArgs]) -> None:
-    r"""Set up this slot's part of a new client; its constructor calls this once.
+    """Set up this slot's part of a new client; its constructor calls this once.
 
     ``CLIENT_DOC`` states the settings: each one's type, default and the values it refuses.
 
@@ -436,10 +429,9 @@ def construct(state: ClientState, **settings: Unpack[SessionConstructArgs]) -> N
             them.
 
     Raises:
-        TypeError: A setting has a type it doesn't accept; the message names it.
-        ValueError: A setting is outside the range ``CLIENT_DOC`` states, or ``session_name``
-            holds ``/``, ``..`` or the system's path separator (``\`` on Windows); the
-            message names it.
+        TypeError: A setting has the wrong type.
+        ValueError: A setting's value is invalid, such as an ``expires_in`` below 1 or a
+            ``session_name`` holding ``/``.
         RuntimeError: ``session_dir`` names no directory and there is no home directory,
             or starts with a ``~`` or ``~user`` that can't be expanded.
     """

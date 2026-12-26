@@ -264,7 +264,7 @@ REFUSALS: list[Any] = [
         id="iterator",
     ),
     pytest.param({"lots": [lot("1"), "x"]}, TypeError, r"^lots\[1\] must be a mapping", id="entry"),
-    pytest.param({"lots": []}, ValueError, r"^lots is empty", id="empty"),
+    pytest.param({"lots": []}, ValueError, r"^lots must not be empty$", id="empty"),
     pytest.param(
         {"lots": [{"open_lot_id": LOT_A}]}, ValueError, r"missing 'quantity'$", id="no-quantity"
     ),
@@ -279,7 +279,12 @@ REFUSALS: list[Any] = [
         {"lots": [lot("1", None)]}, TypeError, r'^lots\[0\]\["open_lot_id"\]', id="None-id"
     ),
     pytest.param({"lots": [lot("1", 123)]}, TypeError, r'^lots\[0\]\["open_lot_id"\]', id="int-id"),
-    pytest.param({"lots": [lot("1", " ")]}, ValueError, r"is empty after trimming$", id="blank-id"),
+    pytest.param(
+        {"lots": [lot("1", " ")]},
+        ValueError,
+        r'^lots\[0\]\["open_lot_id"\] must not be empty or blank$',
+        id="blank-id",
+    ),
     pytest.param(
         {"lots": [lot("1"), lot("2")]}, ValueError, r"^lots\[0\], lots\[1\] have", id="duplicate"
     ),

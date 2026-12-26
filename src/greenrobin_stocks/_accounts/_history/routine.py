@@ -1,9 +1,4 @@
-"""The portfolio-history routine, its URL and the chart's fixed query.
-
-The routine checks its arguments' form before its first request, reads the account listing
-and matches the account against it, then reads the chart. It checks the answer's lines, the
-account it names and its span list, and catches nothing, logs nothing and remembers nothing.
-"""
+"""The portfolio-history routine, its URL and the chart's fixed query."""
 
 from collections.abc import Mapping
 from typing import Final
@@ -40,7 +35,7 @@ def portfolio_history(
     Args:
         state: The client's state.
         span: How far back the history goes; checked before anything is sent.
-        account_number: The account's number, or ``None`` for the default account.
+        account_number: The account's number; ``None`` reads the default account.
 
     Returns:
         The history.
@@ -50,10 +45,10 @@ def portfolio_history(
         TypeError: ``account_number`` isn't a ``str``.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
-        UnexpectedResponseError: A page of the account listing isn't a page of results,
-            or links off Robinhood's hosts; or the chart's answer isn't the chart's shape,
-            names another account than the one read or none, or its span list doesn't hold
-            ``span``.
+        UnexpectedResponseError: A page of the account listing isn't a page of results, or links off
+            Robinhood's hosts; or the chart's answer has no ``lines`` list of objects holding one
+            ``returns`` line whose segments each hold a ``points`` list, names another account than
+            the one read or none, or its span list doesn't hold ``span``.
         UnreadableFieldError: A value can't be read.
     """
     checked = check_history_arguments(span)
@@ -79,7 +74,7 @@ def portfolio_history(
     # no error. With no span listed, the check is skipped on purpose: the history doesn't need
     # the list, and raising would fail every call if Robinhood dropped it.
     if listed and checked not in listed:
-        raise _unexpected(url, answer, "the span asked isn't listed")
+        raise _unexpected(url, answer, "the answer's span list doesn't hold the span asked for")
     return series
 
 
@@ -100,24 +95,24 @@ def _returns_points(url: str, answer: dict[str, JSONValue]) -> list[JSONValue]:
     """
     lines = answer.get("lines")
     if not isinstance(lines, list):
-        raise _unexpected(url, answer, "no lines list")
+        raise _unexpected(url, answer, "the answer holds no lines list")
     if not all(isinstance(line, dict) for line in lines):
-        raise _unexpected(url, answer, "a line that isn't an object")
+        raise _unexpected(url, answer, "a line of the answer isn't an object")
     found = [
         line for line in lines if isinstance(line, dict) and line.get("identifier") == "returns"
     ]
     if not found:
-        raise _unexpected(url, answer, "no returns line")
+        raise _unexpected(url, answer, "the answer holds no returns line")
     if len(found) > 1:
-        raise _unexpected(url, answer, "more than one returns line")
+        raise _unexpected(url, answer, "the answer holds more than one returns line")
     segments = found[0].get("segments")
     if not isinstance(segments, list):
-        raise _unexpected(url, answer, "no segments list")
+        raise _unexpected(url, answer, "the returns line holds no segments list")
     points: list[JSONValue] = []
     for segment in segments:
         listed = segment.get("points") if isinstance(segment, dict) else None
         if not isinstance(listed, list):
-            raise _unexpected(url, answer, "a segment without a points list")
+            raise _unexpected(url, answer, "a segment of the returns line holds no points list")
         points.extend(listed)
     return points
 

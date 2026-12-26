@@ -1,36 +1,13 @@
 """Crypto data through the official Crypto Trading API: the account, pairs, holdings and prices.
 
-Every read sends only signed GETs, through ``signed_request`` and ``signed_pages``; none falls
-back to the app's private crypto endpoints or the session's request path.
+The reads go to the v1 endpoints, except the holdings read: v2's holdings take the account's number,
+so that read first reads the account the keys belong to, for that number alone.
 
-The reads go to the v1 endpoints, except the holdings read, which goes to v2. v2's holdings take
-the account's number, so the holdings read first reads the account the keys belong to, for that
-number alone (``read_account_number``).
-
-A paginated read follows every ``next`` link and returns every page's results, or raises. Several
-symbols go in requests of at most ``SYMBOLS_PER_REQUEST``, one after another, the ``symbol`` key
-repeated once per symbol in each path's query. Each request's results come back matched by their
-``symbol`` field against the symbols it sent, and the call returns them in the order asked, one
-an answer leaves out marked ``UnknownSymbol`` in its place.
-
-Robinhood refuses the whole request for a symbol it doesn't list, and best bid/ask also for one it
-doesn't quote, rather than leave it out: a 400 validation error on ``symbol``
-(``refuses_the_symbol``). The two public symbol reads then search that request (``_search``):
-each unknown symbol gets an ``UnknownSymbol`` entry and the others are read, every search request
-a signed GET of some of the refused request's symbols. Any other failure of any request, the
-search's included, raises for the whole call. ``trading_pairs_for_normalized_symbols``, the order
-path's pair read, doesn't search: it raises the 400.
-
-A list read raises ``UnexpectedResponseError`` for a page or answer with no ``results`` list, a
-``next`` link off the official host or back to a page already read, or results it can't match to
-what it asked for. Every other answer or result is built into its model. A model raises
-``UnreadableFieldError`` for an answer that isn't an object or holds a value it can't read, and
-reads a missing field as ``None``. ``_estimated_price`` also raises ``IncompleteResponseError``
-for an estimate with no ``symbol``, ``side`` or ``quantity``. ``read_account_number`` reads the
-account answer itself, without a model, and checks its number, as its docstring says.
-
-``read_account_number``, ``trading_pairs_for_normalized_symbols`` and ``refuses_the_symbol``,
-which other modules import, are in no ``__all__``.
+Several symbols go in requests of at most ``SYMBOLS_PER_REQUEST``, one after another. Each request's
+results are matched by their ``symbol`` field against the symbols it sent, never by position, and a
+symbol an answer leaves out gets ``UnknownSymbol``. Robinhood refuses a whole request for a symbol
+it doesn't list, and best bid/ask also for one it doesn't quote, with a 400 validation error on
+``symbol`` (``refuses_the_symbol``).
 """
 
 from collections.abc import Callable, Iterable, Iterator, Sequence
@@ -109,7 +86,7 @@ def _results(answer: JSONValue | None, path: str) -> list[JSONValue]:
     """
     results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
-        raise _unexpected(path, answer, "no results list")
+        raise _unexpected(path, answer, "the answer has no results list")
     return results
 
 
@@ -291,22 +268,21 @@ def trading_pairs_for_normalized_symbols(
 ) -> Routine[list[CryptoApiTradingPair | UnknownSymbol]]:
     """Read the v1 trading pairs of symbols already normalized, matched in their order.
 
-    The symbols go in requests of at most ``SYMBOLS_PER_REQUEST``, one after another, each
-    with its pages read before the next is sent; each request's results are matched against
-    the symbols it sent. Raises what ``signed_pages`` raises, and the errors below; a failure
-    of any request raises for the whole call.
+    The symbols go in requests of at most ``SYMBOLS_PER_REQUEST``, one after another, and a refused
+    request isn't searched: a failure of any request raises for the whole call, as ``signed_pages``
+    raises it or as below.
 
     Args:
         state: The client's state.
-        symbols: The distinct symbols, trimmed and upper-cased; they are sent as given.
+        symbols: The distinct symbols, trimmed and upper-cased; sent as given.
 
     Returns:
-        One entry per symbol, in order: its pair, or ``UnknownSymbol`` when the answer
-        leaves it out. ``[]``, with nothing sent, for no symbols.
+        One entry per symbol, in order: its pair, or ``UnknownSymbol`` when the answer leaves it
+        out; ``[]``, with nothing sent, for no symbols.
 
     Raises:
-        UnexpectedResponseError: A result isn't an object, or names no symbol, one its
-            request didn't send, or one twice.
+        UnexpectedResponseError: A result isn't an object, or names no symbol, one its request
+            didn't send, or one twice.
         UnreadableFieldError: A pair holds a value its model can't read.
     """
     pairs: list[CryptoApiTradingPair | UnknownSymbol] = []
@@ -395,7 +371,9 @@ def _estimated_price(
     answer = yield from signed_request(state, "GET", f"{ESTIMATED_PRICE_PATH}?{query}")
     results = _results(answer, ESTIMATED_PRICE_PATH)
     if len(results) != 1:
-        raise _unexpected(ESTIMATED_PRICE_PATH, answer, "not exactly one estimate")
+        raise _unexpected(
+            ESTIMATED_PRICE_PATH, answer, "the answer doesn't hold exactly one estimate"
+        )
     estimate = build(CryptoApiEstimatedPrice, results[0])
     for field, value in (
         ("symbol", estimate.symbol),
@@ -427,7 +405,7 @@ class SyncMethods(SyncCore):
         The request is signed with the keys the client holds; no app login is needed.
 
         Returns:
-            The account; ``CryptoApiAccount`` says how exact its amounts are.
+            The account.
 
         Raises:
             CryptoApiKeysMissingError: The client holds no keys.
@@ -471,10 +449,9 @@ class SyncMethods(SyncCore):
         and the pairs come back in the order asked.
 
         Robinhood refuses a whole request for a symbol it doesn't list, with a 400 validation
-        error on ``symbol`` that doesn't say which. The read then asks again for half of the
-        symbols in doubt until one is left, which it doesn't list, and asks once more for the
-        symbols after it. One such symbol costs at most log2 of the request's size, rounded
-        up, plus one more requests. Each search request is a signed GET retried as any other.
+        error on ``symbol`` that doesn't say which. The read then searches the request, asking
+        again for half of the symbols in doubt at a time: one such symbol costs at most log2 of
+        the request's size, rounded up, plus one more request.
 
         Args:
             input_symbols: One pair symbol, or an iterable of them.
@@ -503,13 +480,11 @@ class SyncMethods(SyncCore):
     def get_crypto_api_holdings(self) -> list[CryptoApiHolding]:
         """Read every crypto asset the account holds, through the official API.
 
-        The account's number is read first, from the account the API keys belong to; the
-        holdings are read on that account. Every page is read, and a failure on any page
-        raises: no partial list is returned.
+        The account the API keys belong to is read first, for its number. Every page is read,
+        and a failure on any page raises: no partial list is returned.
 
         Returns:
-            The holdings, quantities as ``Decimal`` (``CryptoApiHolding`` says how exact);
-            ``[]`` when there are none.
+            The holdings; ``[]`` when there are none.
 
         Raises:
             CryptoApiKeysMissingError: The client holds no keys.
@@ -538,8 +513,8 @@ class SyncMethods(SyncCore):
 
         Robinhood refuses a whole request for a symbol it doesn't list, with a 400 validation
         error on ``symbol`` naming it. The read then asks again for the other symbols, once
-        per symbol refused; a refusal that names no symbol sent is searched as the trading
-        pairs read searches one. Each such request is a signed GET retried as any other.
+        per symbol refused; a refusal that names no symbol sent is searched as
+        ``get_crypto_api_trading_pairs_by_symbols`` searches one.
 
         Args:
             input_symbols: One pair symbol, such as ``"BTC-USD"``, or an iterable of them.
@@ -576,8 +551,7 @@ class SyncMethods(SyncCore):
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
-            quantity: The quantity, greater than zero, as a ``Decimal``, a ``str`` or an
-                ``int``.
+            quantity: The quantity, greater than zero.
             side: ``"bid"`` for the price you would sell at, or ``"ask"`` for the price you
                 would buy at.
 
@@ -585,11 +559,11 @@ class SyncMethods(SyncCore):
             The estimate for the symbol, side and quantity sent.
 
         Raises:
-            TypeError: ``symbol`` or ``side`` isn't a ``str``, or ``quantity`` is a
-                ``bool``, a ``float`` or another type.
-            ValueError: ``symbol`` is empty after trimming or holds a comma, ``quantity``
-                isn't a finite decimal number greater than zero, or ``side`` is neither
-                ``"bid"`` nor ``"ask"``.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool``
+                ``quantity``.
+            ValueError: An argument's value is invalid, such as a ``symbol`` that is empty or
+                holds a comma, a ``quantity`` not greater than zero, or a ``side`` other than
+                ``"bid"`` or ``"ask"``.
             IncompleteResponseError: The estimate has no ``symbol``, ``side`` or
                 ``quantity``.
             CryptoApiKeysMissingError: The client holds no keys.
@@ -616,7 +590,7 @@ class AsyncMethods(AsyncCore):
         The request is signed with the keys the client holds; no app login is needed.
 
         Returns:
-            The account; ``CryptoApiAccount`` says how exact its amounts are.
+            The account.
 
         Raises:
             CryptoApiKeysMissingError: The client holds no keys.
@@ -660,10 +634,9 @@ class AsyncMethods(AsyncCore):
         and the pairs come back in the order asked.
 
         Robinhood refuses a whole request for a symbol it doesn't list, with a 400 validation
-        error on ``symbol`` that doesn't say which. The read then asks again for half of the
-        symbols in doubt until one is left, which it doesn't list, and asks once more for the
-        symbols after it. One such symbol costs at most log2 of the request's size, rounded
-        up, plus one more requests. Each search request is a signed GET retried as any other.
+        error on ``symbol`` that doesn't say which. The read then searches the request, asking
+        again for half of the symbols in doubt at a time: one such symbol costs at most log2 of
+        the request's size, rounded up, plus one more request.
 
         Args:
             input_symbols: One pair symbol, or an iterable of them.
@@ -692,13 +665,11 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_api_holdings(self) -> list[CryptoApiHolding]:
         """Read every crypto asset the account holds, through the official API.
 
-        The account's number is read first, from the account the API keys belong to; the
-        holdings are read on that account. Every page is read, and a failure on any page
-        raises: no partial list is returned.
+        The account the API keys belong to is read first, for its number. Every page is read,
+        and a failure on any page raises: no partial list is returned.
 
         Returns:
-            The holdings, quantities as ``Decimal`` (``CryptoApiHolding`` says how exact);
-            ``[]`` when there are none.
+            The holdings; ``[]`` when there are none.
 
         Raises:
             CryptoApiKeysMissingError: The client holds no keys.
@@ -727,8 +698,8 @@ class AsyncMethods(AsyncCore):
 
         Robinhood refuses a whole request for a symbol it doesn't list, with a 400 validation
         error on ``symbol`` naming it. The read then asks again for the other symbols, once
-        per symbol refused; a refusal that names no symbol sent is searched as the trading
-        pairs read searches one. Each such request is a signed GET retried as any other.
+        per symbol refused; a refusal that names no symbol sent is searched as
+        ``get_crypto_api_trading_pairs_by_symbols`` searches one.
 
         Args:
             input_symbols: One pair symbol, such as ``"BTC-USD"``, or an iterable of them.
@@ -765,8 +736,7 @@ class AsyncMethods(AsyncCore):
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
-            quantity: The quantity, greater than zero, as a ``Decimal``, a ``str`` or an
-                ``int``.
+            quantity: The quantity, greater than zero.
             side: ``"bid"`` for the price you would sell at, or ``"ask"`` for the price you
                 would buy at.
 
@@ -774,11 +744,11 @@ class AsyncMethods(AsyncCore):
             The estimate for the symbol, side and quantity sent.
 
         Raises:
-            TypeError: ``symbol`` or ``side`` isn't a ``str``, or ``quantity`` is a
-                ``bool``, a ``float`` or another type.
-            ValueError: ``symbol`` is empty after trimming or holds a comma, ``quantity``
-                isn't a finite decimal number greater than zero, or ``side`` is neither
-                ``"bid"`` nor ``"ask"``.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool``
+                ``quantity``.
+            ValueError: An argument's value is invalid, such as a ``symbol`` that is empty or
+                holds a comma, a ``quantity`` not greater than zero, or a ``side`` other than
+                ``"bid"`` or ``"ask"``.
             IncompleteResponseError: The estimate has no ``symbol``, ``side`` or
                 ``quantity``.
             CryptoApiKeysMissingError: The client holds no keys.

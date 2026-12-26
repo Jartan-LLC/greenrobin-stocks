@@ -68,20 +68,21 @@ def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
     """
     asked = normalize_symbol(symbol)
     if not is_index_symbol(asked):
-        msg = f"symbol must be one of {', '.join(INDEX_SYMBOLS)}, got {symbol!r}"
+        listed = ", ".join(repr(index) for index in INDEX_SYMBOLS)
+        msg = f"symbol must be one of {listed}, not {str.__repr__(symbol)}"
         raise ValueError(msg)
     results = yield from paginate(state, INDEXES, params={"symbol": asked})
     if not results:
         raise UnknownSymbolError(asked)
     if len(results) > 1:
-        raise _unexpected(INDEXES, results, "more than one index record")
+        raise _unexpected(INDEXES, results, "the answer holds more than one index record")
     item = results[0]
     if not isinstance(item, Mapping):
         raise _unexpected(INDEXES, results, "a result isn't an object")
     record = build(IndexRecord, item)
     # The record is another index's: its chains would give another index's options.
     if record.symbol is not None and record.symbol.strip().upper() != asked:
-        raise _unexpected(INDEXES, results, "the record of another index")
+        raise _unexpected(INDEXES, results, "the answer holds the record of another index")
     if not record.tradable_chain_ids:
         raise NoTradableChainError(asked)
     distinct: dict[str, str] = {}
@@ -120,7 +121,9 @@ def listed_chains(
         items = yield from paginate(state, OPTION_CHAINS, params={"ids": chain_id})
         found = [item for item in items if _is_chain(item, chain_id)]
         if len(found) != 1:
-            raise _unexpected(OPTION_CHAINS, items, "no single chain of the listed id")
+            raise _unexpected(
+                OPTION_CHAINS, items, "the answer doesn't hold exactly one chain of the listed id"
+            )
         record = cast("Mapping[str, object]", found[0])
         chain_symbol = _chain_symbol(record, subject=f"{asked} chain {chain_id}")
         listed.append((ChainRef(chain_id, chain_symbol), record))

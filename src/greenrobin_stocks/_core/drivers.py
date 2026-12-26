@@ -59,6 +59,7 @@ from greenrobin_stocks._core.effects import (
     SendEffect,
     WaitEffect,
 )
+from greenrobin_stocks._core.errors import REPORT_BUG
 from greenrobin_stocks._core.state import ClientState, async_http, sync_http
 
 _T = TypeVar("_T")
@@ -97,14 +98,14 @@ def _loop_lock(name: str) -> asyncio.Lock:
 
 def _sync_connection(connection: Connection) -> SyncConnection:
     if not isinstance(connection, SyncConnection):
-        msg = "the sync driver needs a connection a Client opened"
+        msg = f"the sync driver needs a connection a Client opened; {REPORT_BUG}"
         raise TypeError(msg)
     return connection
 
 
 def _async_connection(connection: Connection) -> AsyncConnection:
     if not isinstance(connection, AsyncConnection):
-        msg = "the async driver needs a connection an AsyncClient opened"
+        msg = f"the async driver needs a connection an AsyncClient opened; {REPORT_BUG}"
         raise TypeError(msg)
     return connection
 

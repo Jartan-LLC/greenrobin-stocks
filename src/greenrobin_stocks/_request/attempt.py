@@ -1,32 +1,24 @@
 """One logical request: the session hook, the sends, the 401 resend and the 429/503 retry.
 
-Each pass of ``attempt_with`` calls the hook, builds the request anew from the same inputs
-and runs the send step through ``send_attempt``; then the 401 resend (``ResendStep``) and the
-429/503 retry (``RetryStep``), each a step of its own with its own state, may ask for one
-more pass. ``attempt`` is that loop with
-``send_following`` as its step, or ``send_once`` for a signed request; the quote stream's
-upgrade gives it a step that opens a WebSocket, whose answer is a connection or a response.
+``attempt_with`` runs the loop: each pass calls the hook, builds the request anew from the same
+inputs and runs the send step through ``send_attempt``; the 401 resend (``ResendStep``) and the
+429/503 retry (``RetryStep``) may each ask for one more pass. ``attempt`` is that loop with
+``send_following`` as its step, or ``send_once`` for a signed request (the signed mode
+``signing.py`` states); the quote stream's upgrade passes a step that opens a WebSocket.
 ``build_request`` is the only place a request is built, and so the only place a signed request
-is signed. ``attempt`` ends at the final response; judging it is the caller's.
+is signed. Judging the final response is the caller's.
 
 An unsigned request's redirects are followed here, hop by hop, whatever the httpx2 client's
-own setting, so each hop is checked before it is sent: a hop that would carry a POST, PATCH
-or DELETE, with its body, to a URL ``is_robinhood_url`` rejects is the final response, and
-nothing is sent to that URL. No hop is sent with the httpx2 client's own ``auth``.
+own setting, so ``send_following`` checks each hop before it is sent. No hop is sent with the
+httpx2 client's own ``auth``.
 
-With ``signed=`` (a ``SignedMode``) a request is sent in the signed mode, which ``signing.py``
-states.
+Once the client's close has begun, every pass is refused with ``ConnectionFailedError``
+holding ``CLIENT_CLOSED`` before it sends anything, as ``attempt_with`` and ``send_attempt``
+say.
 
-Once the client's close has begun (its state's closed mark), every pass is refused with
-``ConnectionFailedError`` holding ``CLIENT_CLOSED``, before its hook and again just before its
-send, so nothing is sent; httpx2's own refusal to send on a closed httpx2 client, met by a
-send that got past those checks as another thread closed the client, raises the same.
-
-Records go to this module's logger, ``greenrobin_stocks._request.attempt``: one DEBUG per
-send with the method, the redacted URL the routine asked for and the final status or the
-failure's kind (``SENT``, ``SEND_FAILED``), and one INFO before each resend: the 401 resend
-(``RESENDING``) and each 429/503 retry (``RETRYING``). Redirect hops, hook calls and
-exceptions the path lets through get none, and nothing is logged above INFO: failures raise.
+The logging page (``docs/logging.md``) lists the records this module's logger emits: one per
+send, and one before each resend or retry. Redirect hops, hook calls and exceptions the path
+lets through get none, and nothing is logged above INFO: failures raise.
 """
 
 import logging
@@ -37,6 +29,7 @@ from typing import Final, TypeVar, cast
 import httpx2
 
 from greenrobin_stocks._core import (
+    REPORT_BUG,
     SWITCHING_PROTOCOLS,
     ClientState,
     Effect,
@@ -100,6 +93,32 @@ _FAILURES: tuple[tuple[type[Exception], type[RequestFailedError]], ...] = (
     (httpx2.DecodingError, UnexpectedResponseError),
 )
 _MAPPED: tuple[type[Exception], ...] = tuple(raised for raised, _ in _FAILURES)
+# What failed, in words, ending the message; first match wins. Apart from ``_FAILURES`` because
+# the kind keys on broad classes and the words on fine ones: one table would repeat the kind on
+# each fine row.
+_FAILURE_WORDS: tuple[tuple[type[Exception], str], ...] = (
+    (httpx2.ConnectTimeout, "the connection wasn't made within the timeout"),
+    (httpx2.WriteTimeout, "the request wasn't sent within the timeout"),
+    (httpx2.ReadTimeout, "no answer came within the timeout"),
+    (httpx2.PoolTimeout, "no connection came free within the timeout"),
+    (httpx2.TimeoutException, "a wait ran past the timeout"),
+    (httpx2.ConnectError, "the connection couldn't be made"),
+    (httpx2.WriteError, "the connection broke while sending the request"),
+    (httpx2.ReadError, "the connection broke while reading the answer"),
+    (httpx2.CloseError, "the connection broke while closing"),
+    (httpx2.NetworkError, "the connection broke"),
+    (
+        httpx2.RemoteProtocolError,
+        "the server broke HTTP or closed the connection without an answer",
+    ),
+    (httpx2.LocalProtocolError, "the request broke HTTP"),
+    (httpx2.ProtocolError, "the exchange broke HTTP"),
+    (httpx2.ProxyError, "the proxy failed"),
+    (httpx2.UnsupportedProtocol, "the URL's scheme isn't supported"),
+    (httpx2.TransportError, "the transport failed"),
+    (httpx2.TooManyRedirects, "too many redirects"),
+    (httpx2.DecodingError, "the answer's content encoding can't be decoded"),
+)
 # The failures httpx2 raises before a connection is made, so no byte of the request was sent.
 _BEFORE_CONNECTION: tuple[type[httpx2.RequestError], ...] = (
     httpx2.ConnectError,
@@ -129,8 +148,7 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     carries its bound (``request_timeout``), so a redirect hop keeps it.
 
     A signed request carries no ``Authorization`` and no ``Cookie``, whatever the httpx2
-    client would add, as ``signing.py`` describes, and gets the mode's signer's headers over
-    the others.
+    client would add, and gets the mode's signer's headers over the others.
 
     Args:
         state: The client's state.
@@ -142,8 +160,7 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
         headers: This request's own headers, each replacing a package header of that name;
             not ``Authorization`` or ``User-Agent``, in any letter case, which ``attempt``
             refuses.
-        signed: The signed mode, whose signer signs the built request; ``None``, the default,
-            signs nothing.
+        signed: The signed mode, whose signer signs the built request; ``None`` signs nothing.
         authorized: Whether the request carries ``Authorization``, as ``request`` takes it.
     """
     sent = state.headers()
@@ -274,7 +291,7 @@ def send_attempt(  # noqa: PLR0913 -- the step, its request and the pass it belo
         answer = yield from _noting_sends(send, sends)
     except _MAPPED as exc:
         failure = next(kind for raised, kind in _FAILURES if isinstance(exc, raised))
-        detail = type(exc).__name__
+        detail = next(words for raised, words in _FAILURE_WORDS if isinstance(exc, raised))
         # httpx2 sets the failed request on the exception; a redirect hop's is another one.
         before_connection = isinstance(exc, _BEFORE_CONNECTION) and _failed_request(exc) is request
     except RuntimeError:
@@ -288,7 +305,7 @@ def send_attempt(  # noqa: PLR0913 -- the step, its request and the pass it belo
         return answer
     # The kind phrase the exception's message starts with, so the two can't drift. Read
     # private: a public attribute would add to the exported exceptions' API.
-    kind = failure._phrase.lower()  # pyright: ignore[reportPrivateUsage]
+    kind = failure._phrase  # pyright: ignore[reportPrivateUsage]
     logger.debug(SEND_FAILED, method, redacted_url(url), kind)
     error = failure(method=method, url=url, detail=detail)
     if before_connection:
@@ -387,10 +404,8 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     resend and the retries count apart, and no other answer or failure is sent again. Each
     send is built from the same parts, ``headers`` included.
 
-    An unsigned request's redirects are followed by ``send_following``, which reads the
-    httpx2 client's redirect settings once, at the start: a redirect that would carry a POST,
-    PATCH or DELETE, with its body, to a URL ``is_robinhood_url`` rejects is the final
-    response, which the caller's judge refuses, and nothing is sent to that URL.
+    An unsigned request's redirects are followed by ``send_following``, with the httpx2
+    client's redirect settings as they were when the request started.
 
     A signed request (``signed`` given) calls no hook, whatever ``hooked`` says, so a 401 is
     final; it is signed anew for each send, and sent by ``send_once``, so a redirect is final
@@ -424,15 +439,15 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
     """
     if json is not None and data is not None:
-        msg = "pass the body as json= or as data=, not both: json= and data= were given"
+        msg = f"pass the body as json= or as data=, not both: json= and data= were given; {REPORT_BUG}"
         raise ValueError(msg)
     if refused := [name for name in headers or {} if name.lower() in _PROTECTED_HEADERS]:
         # Names only: a value may be a token.
-        msg = f"a request's headers= may not set {', '.join(refused)}"
+        msg = f"a request's headers= may not set {', '.join(refused)}; {REPORT_BUG}"
         raise ValueError(msg)
     if not authorized and hooked and signed is None:
         # The hook's 401 call matches the refused request to the session by its Authorization.
-        msg = "a request sent with authorized=False needs hooked=False"
+        msg = f"a request sent with authorized=False needs hooked=False; {REPORT_BUG}"
         raise ValueError(msg)
 
     def build() -> httpx2.Request:

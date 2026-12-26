@@ -19,6 +19,7 @@ from greenrobin_stocks._request import JSONValue, paginate
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun, run_routine
 from tests.request.support import API, FAILURES, NUMMUS, assert_unchained, run_built
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -125,7 +126,10 @@ def test_a_page_without_a_results_list_raises_unexpected_with_its_status_and_bod
     exc = unexpected(client)
 
     assert (exc.status, exc.body) == (201, body)
-    assert str(exc) == f"Unexpected answer: GET {FIRST}, status 201: page has no results list"
+    assert (
+        str(exc)
+        == f"unexpected answer: GET {FIRST}, status 201: the page has no results list; {ANSWER_CLAUSE}"
+    )
 
 
 # A next link off Robinhood's HTTPS hosts is refused, and nothing sent to it
@@ -152,7 +156,10 @@ def test_a_next_link_off_robinhood_is_refused_naming_its_scheme_and_host_only(
     exc = unexpected(client)
 
     assert (exc.status, exc.body) == (200, body)
-    assert str(exc) == f"Unexpected answer: GET {FIRST}, status 200: next link to {origin} refused"
+    assert (
+        str(exc)
+        == f"unexpected answer: GET {FIRST}, status 200: the next link, to {origin}, isn't one the read follows; {ANSWER_CLAUSE}"
+    )
     assert len(http.calls) == 1
 
 
@@ -168,7 +175,10 @@ def test_a_next_link_that_isnt_a_string_is_refused(client: Client, http: HttpMoc
     exc = unexpected(client)
 
     assert (exc.status, exc.body) == (200, body)
-    assert str(exc) == f"Unexpected answer: GET {FIRST}, status 200: next link refused"
+    assert (
+        str(exc)
+        == f"unexpected answer: GET {FIRST}, status 200: the next link isn't one the read follows; {ANSWER_CLAUSE}"
+    )
     assert len(http.calls) == 1
 
 
@@ -184,7 +194,10 @@ def test_an_unparsable_schemeless_or_hostless_link_is_refused_without_an_origin(
 
     exc = unexpected(client)
 
-    assert str(exc) == f"Unexpected answer: GET {FIRST}, status 200: next link refused"
+    assert (
+        str(exc)
+        == f"unexpected answer: GET {FIRST}, status 200: the next link isn't one the read follows; {ANSWER_CLAUSE}"
+    )
     assert len(http.calls) == 1
 
 
@@ -199,7 +212,7 @@ def test_a_next_link_to_the_page_just_read_is_refused(client: Client, http: Http
         read(client)
 
     assert str(raised.value) == (
-        f"Unexpected answer: GET {SECOND_REDACTED}, status 200: next link repeats a page"
+        f"unexpected answer: GET {SECOND_REDACTED}, status 200: the next link leads back to a page already read; {ANSWER_CLAUSE}"
     )
     assert raised.value.body == page([2], SECOND)
     assert_unchained(raised.value)
@@ -213,7 +226,9 @@ def test_a_next_link_back_to_an_earlier_page_is_refused(client: Client, http: Ht
     with pytest.raises(UnexpectedResponseError) as raised:
         read(client, symbol="AAPL")
 
-    assert str(raised.value).endswith("next link repeats a page")
+    assert str(raised.value).endswith(
+        f"the next link leads back to a page already read; {ANSWER_CLAUSE}"
+    )
     assert len(http.calls) == 2
 
 
@@ -224,7 +239,9 @@ def test_a_next_link_back_with_its_query_reordered_is_refused(client: Client, ht
     with pytest.raises(UnexpectedResponseError) as raised:
         read(client)
 
-    assert str(raised.value).endswith("next link repeats a page")
+    assert str(raised.value).endswith(
+        f"the next link leads back to a page already read; {ANSWER_CLAUSE}"
+    )
     assert len(http.calls) == 2
 
 
@@ -236,7 +253,9 @@ def test_a_next_link_back_with_a_fragment_is_refused(client: Client, http: HttpM
     with pytest.raises(UnexpectedResponseError) as raised:
         read(client)
 
-    assert str(raised.value).endswith("next link repeats a page")
+    assert str(raised.value).endswith(
+        f"the next link leads back to a page already read; {ANSWER_CLAUSE}"
+    )
     assert len(http.calls) == 2
 
 

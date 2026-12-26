@@ -33,6 +33,6 @@ def news_url(symbol: str) -> str:
         ValueError: ``symbol`` is ``.`` or ``..``.
     """
     if symbol in _DOT_SEGMENTS:
-        msg = "symbol can't be '.' or '..'"
+        msg = "symbol must not be '.' or '..'"
         raise ValueError(msg)
     return f"https://api.robinhood.com/midlands/news/{quote(symbol, safe='')}/"

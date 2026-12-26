@@ -27,7 +27,7 @@ def test_a_logged_out_client_raises_naming_the_method_and_sends_nothing(
     answer_placement(http, name)
 
     with pytest.raises(
-        LoginRequiredError, match=exactly(f"{name} can only be called when logged in")
+        LoginRequiredError, match=exactly(f"{name} needs a logged-in client: call login() first")
     ):
         call(logged_out_client, name)
 

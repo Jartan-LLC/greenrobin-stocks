@@ -16,10 +16,8 @@ M = TypeVar("M", bound=Model)
 def read_records(state: ClientState, url: str, model: type[M]) -> Routine[list[M]]:
     """Read every page from ``url`` and build one ``model`` per record, in page order.
 
-    No query string is sent: the first GET is ``url`` as given, and each later page is its
-    ``next`` link. Records are built only after the last page, so a failed page raises the
-    request path's exception and an unreadable record raises ``UnreadableFieldError``;
-    neither returns a list.
+    The first GET is ``url`` as given, with no query string, and each later page its ``next``
+    link. Records are built only after the last page is read.
     """
     items = yield from paginate(state, url)
     return [build(model, item) for item in items]

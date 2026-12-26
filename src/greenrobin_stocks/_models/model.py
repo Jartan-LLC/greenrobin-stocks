@@ -37,6 +37,12 @@ _KIND = "greenrobin_stocks.kind"
 _OBJECT = "a JSON object"
 _OBJECTS = "a list of JSON objects"
 
+# Ends the message of a check on the library's own call, which only a bug in it can fail.
+_REPORT_BUG = (
+    "this is a bug in greenrobin-stocks: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
+
 # What a kind raises for a value it can't read: Python's own errors for bad input, or a
 # nested build's refusal.
 _REFUSALS = (TypeError, ValueError, ArithmeticError, UnreadableFieldError)
@@ -369,7 +375,7 @@ def build(model: type[_M], payload: object) -> _M:
         ...     build(Quote, {"symbol": 5})
         ... except UnreadableFieldError as error:
         ...     print(error)
-        Quote.symbol: expected a string
+        Quote.symbol: expected a string; Robinhood may have changed its API: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues
     """
     return _build(model, payload, model.__name__, None)
 
@@ -416,7 +422,7 @@ def read_field(model: type[Model], payload: object, *names: str) -> object:
         ...     build(Pair, item)
         ... except UnreadableFieldError as error:
         ...     print(error)
-        Pair.id: expected a hyphenated UUID
+        Pair.id: expected a hyphenated UUID; Robinhood may have changed its API: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues
     """
     # The path is resolved before the payload is read: a bad path is the caller's defect.
     where = model.__name__
@@ -426,18 +432,21 @@ def read_field(model: type[Model], payload: object, *names: str) -> object:
     for name in names:
         if kind is not None:
             if not isinstance(kind, _NestedKind) or kind.many:
-                msg = f"{where}: not a model_field, so the path can't go on to {name!r}"
+                msg = (
+                    f"{where}: not a model_field, so the path can't go on to {name!r}; "
+                    f"{_REPORT_BUG}"
+                )
                 raise TypeError(msg)
             fields = _keyed_kinds(kind.model)
         where = f"{where}.{name}"
         found = fields.get(name)
         if found is None:
-            msg = f"{where}: not a field its model declares"
+            msg = f"{where}: not a field its model declares; {_REPORT_BUG}"
             raise TypeError(msg)
         key, kind = found
         keys.append(key)
     if kind is None:
-        msg = f"{where}: name the field to read"
+        msg = f"{where}: name the field to read; {_REPORT_BUG}"
         raise TypeError(msg)
     # Each step repeats _build's object check and _read's absent rule; the field itself is
     # read by _read, so its kind, absent rule and message are build's.
@@ -495,7 +504,10 @@ def set_at_construction(instance: object, /, **values: object) -> None:
     """
     fields = _dataclass_fields(instance)
     if not isinstance(instance, Model) and fields is None:
-        msg = f"{type(instance).__name__}: expected a model or a frozen dataclass instance"
+        msg = (
+            f"{type(instance).__name__}: expected a model or a frozen dataclass instance; "
+            f"{_REPORT_BUG}"
+        )
         raise TypeError(msg)
     # Every target is checked before any is set, so a refused call sets nothing.
     attributes = [_attribute(instance, fields, name) for name in values]
@@ -522,11 +534,14 @@ def _attribute(instance: object, fields: frozenset[str] | None, name: str) -> st
         private = name.startswith("_") and not name.startswith("__") and name != "_payload"
         if private or name in declared_fields(type(instance)):
             return name
-        msg = f"{type(instance).__name__}.{name}: not a declared field, raw or a private name"
+        msg = (
+            f"{type(instance).__name__}.{name}: not a declared field, raw or a private name; "
+            f"{_REPORT_BUG}"
+        )
         raise TypeError(msg)
     if fields is not None and name in fields:
         return name
-    msg = f"{type(instance).__name__}.{name}: not a field of the dataclass"
+    msg = f"{type(instance).__name__}.{name}: not a field of the dataclass; {_REPORT_BUG}"
     raise TypeError(msg)
 
 

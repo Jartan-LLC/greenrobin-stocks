@@ -150,6 +150,9 @@ def chain_for_symbol(state: ClientState, symbol: str) -> Routine[OptionChain]:
         raise IncompleteResponseError("id", subject=sent)
     if chain.id.lower() != ref.id.lower():
         raise UnexpectedResponseError(
-            method="GET", url=url, body=answer, detail="the record of another chain"
+            method="GET",
+            url=url,
+            body=answer,
+            detail="the answer holds the record of another chain",
         )
     return chain

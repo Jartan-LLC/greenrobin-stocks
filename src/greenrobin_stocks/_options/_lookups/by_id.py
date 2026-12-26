@@ -90,7 +90,10 @@ def _option_for_checked_id(state: ClientState, sent: str) -> Routine[FoundOption
     # The record of another option would have an order built on the wrong contract.
     if option.id.lower() != sent:
         raise UnexpectedResponseError(
-            method="GET", url=url, body=answer, detail="the record of another option"
+            method="GET",
+            url=url,
+            body=answer,
+            detail="the answer holds the record of another option",
         )
     if option.url is None:
         raise IncompleteResponseError("url", subject=sent)

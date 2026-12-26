@@ -1,8 +1,7 @@
 """The exceptions a crypto order raises before it is sent, for account state or pair data.
 
-Neither is a ``ValueError``, which a refused argument raises, nor a request failure: both
-derive from ``GreenrobinStocksError`` alone, so a caller can handle them apart, and one
-``except GreenrobinStocksError`` catches them with every other library exception.
+Both derive from ``GreenrobinStocksError`` alone, not ``ValueError`` or ``RequestFailedError``,
+so a caller can handle them apart from a refused argument or a failed request.
 """
 
 from typing import Final, Literal, TypeAlias
@@ -56,9 +55,8 @@ UnusableReason: TypeAlias = Literal[
 class NoCryptoAccountError(GreenrobinStocksError):
     """The login has no crypto account, so a crypto order can't be placed.
 
-    Raised by every crypto order method after the crypto account read, when that read
-    finds no crypto account; nothing else is sent: no pair, quote or order request. Open a
-    crypto account in Robinhood before trading crypto.
+    Raised by every crypto order method after the crypto account read finds none; nothing else
+    is sent. Open a crypto account in Robinhood before trading crypto.
     """
 
     def __init__(self) -> None:
@@ -69,12 +67,10 @@ class NoCryptoAccountError(GreenrobinStocksError):
 class UnusableCryptoDataError(GreenrobinStocksError):
     """Robinhood's account, pair or quote data can't place the crypto order asked for.
 
-    Raised by the app's crypto orders and the official Crypto Trading API's
-    ``order_crypto_api_*`` methods before the order is sent, and nothing is sent after it: the
-    crypto account has no id, the pairs the symbol names hold no single pair quoted in USD, the
-    pair has no id or an unusable price or quantity increment, or the quote price a market order
-    uses is unusable. The message names the symbol, the field, the reason and, once known, the
-    pair's id, and no other value Robinhood sent.
+    Raised by the app's crypto order methods and the Crypto Trading API's
+    ``order_crypto_api_*`` methods before the order is sent; nothing is sent after it. The
+    message names the symbol, the field, the reason and, once known, the pair's id, and no other
+    value Robinhood sent.
 
     Attributes:
         symbol: The symbol of the order, as the caller gave it.
@@ -112,7 +108,7 @@ class UnusableCryptoDataError(GreenrobinStocksError):
         self.crypto_id = crypto_id
         self.field = field
         self.reason = reason
-        message = f"cannot place a crypto order for {symbol!r}: {field} {reason}"
+        message = f"can't place a crypto order for {symbol!r}: {field} {reason}"
         if crypto_id is not None:
             message += f" (pair {crypto_id})"
         super().__init__(message)

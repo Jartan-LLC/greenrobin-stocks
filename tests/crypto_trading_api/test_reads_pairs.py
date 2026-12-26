@@ -4,6 +4,7 @@ Every request is checked as the mock received it: a signed GET to the v1 path, w
 exact query, and no body. Pages follow ``next`` links on the official host only.
 """
 
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -30,6 +31,7 @@ from tests.crypto_trading_api.support import (
     pair,
 )
 from tests.harness import HarnessRun
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -225,8 +227,8 @@ def test_an_empty_iterable_returns_an_empty_list_and_sends_nothing(client: Clien
     [
         (5, TypeError, "input_symbols must be a str or an iterable of str, not int"),
         (["BTC-USD", 5], TypeError, r"input_symbols\[1\] must be a str, not int"),
-        (["BTC-USD", "  "], ValueError, r"input_symbols\[1\] is empty after trimming"),
-        ("", ValueError, "input_symbols is empty after trimming"),
+        (["BTC-USD", "  "], ValueError, r"input_symbols\[1\] must not be empty or blank"),
+        ("", ValueError, "input_symbols must not be empty or blank"),
     ],
 )
 def test_a_bad_symbol_raises_before_anything_is_sent(
@@ -273,7 +275,7 @@ def test_a_result_that_doesnt_fit_raises_unexpected_response(
     with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).get_crypto_api_trading_pairs_by_symbols("BTC-USD")
 
-    assert str(raised.value).endswith(f": {detail}")
+    assert str(raised.value).endswith(f": {detail}; {ANSWER_CLAUSE}")
     assert (raised.value.status, raised.value.body) == (None, results)
     assert raised.value.url == f"{OFFICIAL_HOST}/api/v1/crypto/trading/trading_pairs/"
 
@@ -282,7 +284,10 @@ def test_a_duplicate_across_pages_raises_unexpected_response(client: Client, htt
     http.get(PAIRS, query={"symbol": "BTC-USD"}, json=page([pair("BTC-USD")], PAGE_2))
     http.get(PAGE_2, json=page([pair("BTC-USD")]))
 
-    with pytest.raises(UnexpectedResponseError, match=r"two results have the same symbol$"):
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf"two results have the same symbol; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         keyed(client).get_crypto_api_trading_pairs_by_symbols("BTC-USD")
 
 

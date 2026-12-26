@@ -18,6 +18,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._models.base import Model, build
 from greenrobin_stocks._options._lookups.indexes import IndexRecord
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -122,4 +123,4 @@ def test_a_refused_value_names_the_value_the_field_expects(
     with pytest.raises(UnreadableFieldError) as raised:
         build(model, {key: value})
 
-    assert str(raised.value) == f"{field}: expected {description}"
+    assert str(raised.value) == f"{field}: expected {description}; {ANSWER_CLAUSE}"

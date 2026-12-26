@@ -1,7 +1,4 @@
-"""The summary of one account: its equity, cash and dividend total.
-
-It also holds the method of both clients that reads the summary.
-"""
+"""The summary of one account: its equity, cash and dividend total."""
 
 from decimal import Decimal
 
@@ -19,9 +16,9 @@ from greenrobin_stocks._models.base import Model, guaranteed, number_field
 class AccountSummary(Model):
     """The summary of one account: its equity, cash and dividend total, all that account's.
 
-    It is computed from the account, its portfolio and its dividends. Its ``.raw`` holds each figure
-    as a written decimal string. ``dividend_total`` is always set, ``0`` when no dividend counts.
-    Every other field, and its ``.raw`` entry, may be ``None`` when its source is absent or null.
+    Its ``.raw`` holds each figure as a decimal string. ``dividend_total`` is always set, ``0`` when
+    no dividend counts; every other field, and its ``.raw`` entry, may be ``None`` when its source
+    is absent or null.
 
     Attributes:
         equity: The account's equity, from its portfolio.
@@ -87,7 +84,7 @@ class SyncMethods(SyncCore):
         """Summarize one account: its equity, cash and dividend total.
 
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The account's summary; ``AccountSummary`` says where each figure comes from.
@@ -96,15 +93,11 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
-            UnreadableFieldError: A value can't be read, a dividend isn't a JSON object or its
-                ``account`` isn't text, or a paid or reinvested dividend has no amount; or a
-                listed entry isn't a JSON object, or, without ``account_number``, has an
-                ``is_default`` other than ``true``, ``false``, ``null`` or ``""``, or, given
-                ``account_number``, has an ``account_number`` that isn't a string; or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits; or the account's entry holds a value its model can't read.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing, the portfolio or a dividend; or a dividend isn't a JSON object or its
+                ``account`` isn't text, or a paid or reinvested dividend has no amount.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts, or the portfolio or a dividend is of another account, or names none.
             RequestFailedError: A request failed.
@@ -121,7 +114,7 @@ class AsyncMethods(AsyncCore):
         """Summarize one account: its equity, cash and dividend total.
 
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The account's summary; ``AccountSummary`` says where each figure comes from.
@@ -130,15 +123,11 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
-            UnreadableFieldError: A value can't be read, a dividend isn't a JSON object or its
-                ``account`` isn't text, or a paid or reinvested dividend has no amount; or a
-                listed entry isn't a JSON object, or, without ``account_number``, has an
-                ``is_default`` other than ``true``, ``false``, ``null`` or ``""``, or, given
-                ``account_number``, has an ``account_number`` that isn't a string; or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits; or the account's entry holds a value its model can't read.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing, the portfolio or a dividend; or a dividend isn't a JSON object or its
+                ``account`` isn't text, or a paid or reinvested dividend has no amount.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts, or the portfolio or a dividend is of another account, or names none.
             RequestFailedError: A request failed.

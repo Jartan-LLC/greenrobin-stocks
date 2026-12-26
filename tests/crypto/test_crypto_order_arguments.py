@@ -227,7 +227,7 @@ def test_a_number_zero_or_below_is_refused(  # noqa: PLR0913, PLR0917 -- pytest 
         caplog,
         lambda: call(client, value),
         ValueError,
-        rf"^{name} must be greater than zero; got {shown}$",
+        rf"^{name} must be greater than zero, not {shown}$",
     )
 
 
@@ -349,8 +349,8 @@ def test_the_checks_run_in_order_numbers_before_side(
     [
         (5, TypeError, r"^symbol must be a str, not int$"),
         (None, TypeError, r"^symbol must be a str, not NoneType$"),
-        ("", ValueError, r"^symbol must name a crypto asset, got ''$"),
-        ("   ", ValueError, r"^symbol must name a crypto asset, got '   '$"),
+        ("", ValueError, r"^symbol must not be empty or blank$"),
+        ("   ", ValueError, r"^symbol must not be empty or blank$"),
     ],
     ids=["int", "none", "empty", "blank"],
 )
@@ -379,7 +379,7 @@ def test_a_bad_symbol_is_refused(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     refused(http, caplog, lambda: call(Renamed()), error, detail)
 
 
-ONLY_GTC = r"^time_in_force must be 'gtc', the only time in force crypto orders accept; got "
+ONLY_GTC = r"^time_in_force must be 'gtc', the only time in force crypto orders accept, not "
 
 
 @pytest.mark.parametrize(

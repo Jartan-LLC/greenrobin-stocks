@@ -196,7 +196,13 @@ def test_send_order_names_the_ref_id_its_body_carries_on_a_failed_post(
 def test_send_order_refuses_a_body_without_a_str_ref_id_before_any_request(
     client: Client, http: HttpMock, body: dict[str, JSONValue]
 ):
-    with pytest.raises(TypeError, match=r"^the order body's ref_id isn't a str$"):
+    with pytest.raises(
+        TypeError,
+        match=(
+            r"^the order body's ref_id isn't a str; this is a bug in greenrobin-stocks: report it "
+            r"at https://github\.com/Jartan-LLC/greenrobin-stocks/issues$"
+        ),
+    ):
         run_routine(client, send_order(client._state, body))
 
     assert requests(http) == []

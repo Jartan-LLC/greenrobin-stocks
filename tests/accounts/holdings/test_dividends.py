@@ -41,14 +41,14 @@ from tests.accounts.holdings.support import (
     sent,
 )
 from tests.conftest import HttpMock
-from tests.support import edited
+from tests.support import ANSWER_CLAUSE, edited
 
 pytestmark = pytest.mark.unit
 
 FIGURES = ("dividend_rate", "first_dividend_amount", "amount_paid_to_date")
 NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend is of an account "
-    "not asked for, or names none"
+    "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend names no account, or "
+    "an account not asked for"
 )
 
 
@@ -131,7 +131,7 @@ def test_another_accounts_dividend_raises_and_is_never_dropped(
     with pytest.raises(UnexpectedResponseError) as raised:
         client.build_holdings(with_dividends=True)
 
-    assert str(raised.value) == NOT_ASKED
+    assert str(raised.value) == f"{NOT_ASKED}; {ANSWER_CLAUSE}"
     assert raised.value.body == stray
     assert sent(http)[-1] == dividends_read(A)
 
@@ -176,7 +176,7 @@ def test_a_dividend_spelling_the_number_in_another_letter_case_counts_as_the_acc
             B,
             {"account": None},
             UnexpectedResponseError,
-            "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account "
+            "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account "
             "isn't an account URL",
             id="unattributable",
         ),
@@ -198,7 +198,7 @@ def test_an_own_or_unattributable_unreadable_dividend_raises(  # noqa: PLR0913, 
     with pytest.raises(error) as raised:
         client.build_holdings(with_dividends=True)
 
-    assert str(raised.value) == expected
+    assert str(raised.value) == f"{expected}; {ANSWER_CLAUSE}"
 
 
 def test_without_with_dividends_no_holding_carries_dividend_figures(client: Client, http: HttpMock):
@@ -265,6 +265,6 @@ def test_a_dividend_read_for_one_account_of_another_raises_for_every_account(
     with pytest.raises(UnexpectedResponseError) as raised:
         client.build_all_holdings(with_dividends=True)
 
-    assert str(raised.value) == NOT_ASKED
+    assert str(raised.value) == f"{NOT_ASKED}; {ANSWER_CLAUSE}"
     assert raised.value.body == stray
     assert sent(http)[-1] == dividends_read(A)

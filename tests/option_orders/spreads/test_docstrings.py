@@ -1,7 +1,8 @@
 """Each spread method's docstring: its safety warnings and section names, never the whole text.
 
-Whitespace is collapsed and only the warnings are checked, so a rewrap doesn't break the
-test. Each method's Raises section also names ``InactiveOptionError``.
+Whitespace is collapsed and only the warnings, the ``RequestFailedError`` entry whole among them,
+are checked, so a rewrap doesn't break the test. Each method's Raises section also names
+``InactiveOptionError``.
 """
 
 import inspect
@@ -24,7 +25,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from tests.docstring_raises import entries, raised
-from tests.option_orders.placement.support import AFTER_THE_POST, MAY_HAVE_BEEN_PLACED
+from tests.option_orders.placement.support import AFTER_THE_POST, OPTION_PLACEMENT_REQUEST_FAILED
 from tests.option_orders.spreads.support import METHOD_NAMES
 
 pytestmark = pytest.mark.unit
@@ -62,10 +63,7 @@ def test_each_docstring_states_its_day_order_expiry_warning(cls: type, name: str
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHOD_NAMES)
 def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
-    entry = entries(getattr(cls, name))["RequestFailedError"]
-
-    for warning in MAY_HAVE_BEEN_PLACED:
-        assert warning in entry, warning
+    assert entries(getattr(cls, name))["RequestFailedError"] == OPTION_PLACEMENT_REQUEST_FAILED
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

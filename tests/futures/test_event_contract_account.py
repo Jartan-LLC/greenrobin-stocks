@@ -7,6 +7,7 @@ known source shows event contracts trading from it. With no ``SWAP`` entry, the
 account-scoped reads answer ``[]`` from the accounts read alone.
 """
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -32,6 +33,7 @@ from tests.futures.fixtures.event_contract_payloads import (
     positions_url,
 )
 from tests.futures.support import FAILURES, Failure, on_client, sent_header, sent_requests
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -124,7 +126,10 @@ def test_an_entry_after_the_event_contract_account_that_isnt_an_object_raises(
     not_an_account: Any = "not an account"
     http.get(ACCOUNTS_URL, json=page(account(), not_an_account))
 
-    with pytest.raises(UnexpectedResponseError, match="not an object"):
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": an account isn't an object; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.load_event_contract_profile()
 
 
@@ -158,7 +163,9 @@ def test_an_event_contract_account_without_an_id_raises_incomplete_response_erro
     error = raised.value
     assert not isinstance(error, RequestFailedError)
     assert (error.field, error.subject) == ("id", "event-contract account")
-    assert str(error) == "Robinhood's answer for 'event-contract account' has no id"
+    assert (
+        str(error) == f"Robinhood's answer for 'event-contract account' has no id; {ANSWER_CLAUSE}"
+    )
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 

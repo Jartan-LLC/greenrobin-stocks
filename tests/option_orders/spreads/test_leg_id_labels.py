@@ -21,7 +21,11 @@ Refusal: TypeAlias = tuple[object, type[Exception], str]
 REFUSED_IDS = [
     pytest.param((None, TypeError, " must be a str, not NoneType"), id="none"),
     pytest.param(
-        ("nope", ValueError, " must be an instrument id (8-4-4-4-12 hexadecimal digits)"),
+        (
+            "nope",
+            ValueError,
+            " must be an instrument id, 8-4-4-4-12 hexadecimal digits; the value isn't shown",
+        ),
         id="nope",
     ),
 ]

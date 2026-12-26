@@ -222,7 +222,7 @@ def test_the_by_id_twin_takes_no_option_type_and_refuses_nothing_about_one():
             LIMIT,
             {"account_number": "AB 12", "time_in_force": "day"},
             ValueError,
-            "account_number must be a non-empty string of ASCII letters and digits only",
+            "account_number must be one or more ASCII letters and digits; the value isn't shown",
             id="account-number",
         ),
         pytest.param(

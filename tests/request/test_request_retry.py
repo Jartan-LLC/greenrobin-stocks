@@ -167,7 +167,7 @@ def test_without_retry_after_the_backoff_runs_and_no_wait_is_carried(
     assert harness_run.clock.waits == list(BACKOFF)
     assert len(http.calls) == len(BACKOFF) + 1
     assert exc.retry_after is None
-    assert str(exc).endswith("no wait given")
+    assert str(exc).endswith("Robinhood didn't say how long to wait")
 
 
 # A POST, PATCH or DELETE answered 429 or 503 raises at once, carrying the wait

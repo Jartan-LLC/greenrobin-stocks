@@ -1,7 +1,4 @@
-"""The argument checks the official API's reads and orders share, so each refuses alike.
-
-Package-private: in no ``__all__``.
-"""
+"""The argument checks the official API's reads and orders share, so each refuses alike."""
 
 from collections.abc import Sequence
 from decimal import Decimal

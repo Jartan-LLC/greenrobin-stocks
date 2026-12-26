@@ -37,7 +37,7 @@ from tests.accounts.history.support import (
 )
 from tests.conftest import HttpMock
 from tests.declared_keys import assert_kept_in_raw
-from tests.support import REMOVED, edited
+from tests.support import ANSWER_CLAUSE, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -311,7 +311,7 @@ def test_a_level_above_the_amounts_of_another_type_raises_naming_its_path(
         read(client, http, answer)
 
     assert str(raised.value) == (
-        f"PortfolioHistoricalSeries.points[{POINT}].{path}: expected a JSON object"
+        f"PortfolioHistoricalSeries.points[{POINT}].{path}: expected a JSON object; {ANSWER_CLAUSE}"
     )
 
 
@@ -327,7 +327,7 @@ def test_a_money_object_of_another_type_raises_naming_its_field(
         read(client, http, answer)
 
     assert str(raised.value) == (
-        f"PortfolioHistoricalSeries.points[{POINT}].{name}: expected a JSON object"
+        f"PortfolioHistoricalSeries.points[{POINT}].{name}: expected a JSON object; {ANSWER_CLAUSE}"
     )
 
 
@@ -342,7 +342,8 @@ def test_an_unreadable_amount_raises_naming_the_field_not_the_value(
         read(client, http, answer)
 
     assert str(raised.value) == (
-        f"PortfolioHistoricalSeries.points[{POINT}].{name}.amount: expected a decimal number"
+        f"PortfolioHistoricalSeries.points[{POINT}].{name}.amount: expected a decimal number; "
+        f"{ANSWER_CLAUSE}"
     )
     assert "abc12" not in str(raised.value)
 
@@ -366,7 +367,7 @@ def test_an_unreadable_timestamp_raises_naming_the_field_not_the_value(
 
     assert str(raised.value) == (
         f"PortfolioHistoricalSeries.points[{POINT}].timestamp: "
-        "expected a number of seconds since the epoch"
+        f"expected a number of seconds since the epoch; {ANSWER_CLAUSE}"
     )
     assert "1764000000" not in str(raised.value)
 
@@ -384,7 +385,9 @@ def test_a_point_that_isnt_an_object_raises_naming_its_index(
     with pytest.raises(UnreadableFieldError) as raised:
         read(client, http, answer)
 
-    assert str(raised.value) == f"PortfolioHistoricalSeries.points[{POINT}]: expected a JSON object"
+    assert str(raised.value) == (
+        f"PortfolioHistoricalSeries.points[{POINT}]: expected a JSON object; {ANSWER_CLAUSE}"
+    )
 
 
 # The builder keeps each received object itself as .raw

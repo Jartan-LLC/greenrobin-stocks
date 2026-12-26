@@ -25,14 +25,14 @@ class CryptoAccount(Model):
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
 
     Attributes:
-        id: The crypto account's id, as text.
-        user_id: The id of the user the account belongs to, as text.
-        status: The account's status, as text.
-        status_reason_code: Why the account has its status, as text.
-        apex_account_number: The account's number at the clearing firm, as text.
-        rhs_account_number: The account's Robinhood Securities number, as text.
-        created_at: When the account was opened, a timezone-aware timestamp.
-        updated_at: When the account last changed, a timezone-aware timestamp.
+        id: The crypto account's id.
+        user_id: The id of the user the account belongs to.
+        status: The account's status.
+        status_reason_code: Why the account has its status.
+        apex_account_number: The account's number at the clearing firm.
+        rhs_account_number: The account's Robinhood Securities number.
+        created_at: When the account was opened.
+        updated_at: When the account last changed.
     """
 
     id: str | None = text_field()
@@ -50,14 +50,14 @@ class CryptoCurrency(Model):
 
     Attributes:
         id: The currency's id, a hyphenated UUID.
-        code: The currency's code, as text, such as ``"DOGE"`` or ``"USD"``.
-        name: The currency's name, as text.
-        type: The currency's type, as text, such as ``"cryptocurrency"`` or ``"fiat"``.
-        increment: The smallest step of the currency, an exact ``Decimal``.
-        brand_color: Robinhood's ``brand_color`` value, as text.
-        crypto_type: Robinhood's ``crypto_type`` value, as text.
-        display_code: Robinhood's ``display_code`` value, as text.
-        display_only: Robinhood's ``display_only`` value, a boolean.
+        code: The currency's code, such as ``"DOGE"`` or ``"USD"``.
+        name: The currency's name.
+        type: The currency's type, such as ``"cryptocurrency"`` or ``"fiat"``.
+        increment: The smallest step of the currency.
+        brand_color: Robinhood's ``brand_color`` value.
+        crypto_type: Robinhood's ``crypto_type`` value.
+        display_code: Robinhood's ``display_code`` value.
+        display_only: Robinhood's ``display_only`` value.
     """
 
     id: str | None = id_field()
@@ -123,42 +123,30 @@ class CryptoCurrencyPair(Model):
 
     Attributes:
         id: The pair's id, a hyphenated UUID: the ``crypto_id`` other methods take.
-        symbol: The pair's symbol, as text, such as ``"DOGE-USD"``.
-        name: The pair's name, as text.
-        tradability: Whether the pair can be traded, as text, such as ``"tradable"``.
-        display_only: Whether the pair is only shown, not traded, a boolean.
-        min_order_price_increment: The step an order's price must be a multiple of, an
-            exact ``Decimal``.
-        min_order_quantity_increment: The step an order's quantity must be a multiple of,
-            an exact ``Decimal``.
-        min_order_size: The pair's minimum order size as Robinhood reports it, an exact
-            ``Decimal``.
-        max_order_size: The pair's maximum order size as Robinhood reports it, an exact
-            ``Decimal``.
-        asset_currency: The currency traded, a ``CryptoCurrency``.
-        quote_currency: The currency the pair is priced in, a ``CryptoCurrency``.
-        display_symbol: Robinhood's ``display_symbol`` value, as text.
-        features: Robinhood's ``features`` value, a list of ``int``.
-        is_stablecoin: Robinhood's ``is_stablecoin`` value, a boolean.
-        market_orders_only: Robinhood's ``market_orders_only`` value, a boolean.
-        min_fee_order_quote_amount: Robinhood's ``min_fee_order_quote_amount`` value, an exact
-            ``Decimal``.
-        min_order_quote_amount: Robinhood's ``min_order_quote_amount`` value, an exact ``Decimal``.
-        order_book_default_zoom_index: Robinhood's ``order_book_default_zoom_index`` value, a
-            whole number.
-        order_book_min_tick_size: Robinhood's ``order_book_min_tick_size`` value, an exact
-            ``Decimal``.
-        order_book_starting_bin_size: Robinhood's ``order_book_starting_bin_size`` value, an exact
-            ``Decimal``.
-        order_book_zoom_multipliers: Robinhood's ``order_book_zoom_multipliers`` value, a list of
-            ``Decimal``.
-        price_stepper_increment: Robinhood's ``price_stepper_increment`` value, an exact
-            ``Decimal``.
-        quantity_stepper_increment: Robinhood's ``quantity_stepper_increment`` value, an exact
-            ``Decimal``.
-        supported_monetization_models: Robinhood's ``supported_monetization_models`` value, a list
-            of ``str``.
-        type: Robinhood's ``type`` value, as text.
+        symbol: The pair's symbol, such as ``"DOGE-USD"``.
+        name: The pair's name.
+        tradability: Whether the pair can be traded, such as ``"tradable"``.
+        display_only: Whether the pair is only shown, not traded.
+        min_order_price_increment: The step an order's price must be a multiple of.
+        min_order_quantity_increment: The step an order's quantity must be a multiple of.
+        min_order_size: The pair's minimum order size as Robinhood reports it.
+        max_order_size: The pair's maximum order size as Robinhood reports it.
+        asset_currency: The currency traded.
+        quote_currency: The currency the pair is priced in.
+        display_symbol: Robinhood's ``display_symbol`` value.
+        features: Robinhood's ``features`` value.
+        is_stablecoin: Robinhood's ``is_stablecoin`` value.
+        market_orders_only: Robinhood's ``market_orders_only`` value.
+        min_fee_order_quote_amount: Robinhood's ``min_fee_order_quote_amount`` value.
+        min_order_quote_amount: Robinhood's ``min_order_quote_amount`` value.
+        order_book_default_zoom_index: Robinhood's ``order_book_default_zoom_index`` value.
+        order_book_min_tick_size: Robinhood's ``order_book_min_tick_size`` value.
+        order_book_starting_bin_size: Robinhood's ``order_book_starting_bin_size`` value.
+        order_book_zoom_multipliers: Robinhood's ``order_book_zoom_multipliers`` value.
+        price_stepper_increment: Robinhood's ``price_stepper_increment`` value.
+        quantity_stepper_increment: Robinhood's ``quantity_stepper_increment`` value.
+        supported_monetization_models: Robinhood's ``supported_monetization_models`` value.
+        type: Robinhood's ``type`` value.
     """
 
     id: str | None = id_field()
@@ -191,19 +179,19 @@ class CryptoCurrencyPair(Model):
 
 
 class CryptoQuote(Model):
-    """A crypto pair's quote, with exact prices.
+    """A crypto pair's quote.
 
     Attributes:
         id: The pair's id, a hyphenated UUID.
-        symbol: The quote's symbol, as text, such as ``"BTCUSD"``.
-        ask_price: The ask price, an exact ``Decimal``.
-        bid_price: The bid price, an exact ``Decimal``.
-        mark_price: The mark price, an exact ``Decimal``.
-        high_price: The high price, an exact ``Decimal``.
-        low_price: The low price, an exact ``Decimal``.
-        open_price: The open price, an exact ``Decimal``.
-        volume: The volume traded, an exact ``Decimal``, fractional units included.
-        updated_at: When the quote was made, a timezone-aware timestamp.
+        symbol: The quote's symbol, such as ``"BTCUSD"``.
+        ask_price: The ask price.
+        bid_price: The bid price.
+        mark_price: The mark price.
+        high_price: The high price.
+        low_price: The low price.
+        open_price: The open price.
+        volume: The volume traded, fractional units included.
+        updated_at: When the quote was made.
     """
 
     id: str | None = id_field()
@@ -222,16 +210,16 @@ class CryptoHistoricalBar(Model):
     """One bar of a crypto pair's historicals. Its ``.raw`` is the data point as received.
 
     Attributes:
-        begins_at: When the bar begins, a timezone-aware timestamp.
-        open_price: The price at the bar's open, an exact ``Decimal``.
-        close_price: The price at the bar's close, an exact ``Decimal``.
-        high_price: The bar's highest price, an exact ``Decimal``.
-        low_price: The bar's lowest price, an exact ``Decimal``.
-        volume: The volume traded in the bar, an exact ``Decimal``.
-        session: The trading session of the bar, as text.
-        interpolated: Whether Robinhood filled the bar in, a boolean.
-        symbol: The symbol of the historicals the bar belongs to, as text, such as
-            ``"BTCUSD"``; it comes from the answer, not from the data point.
+        begins_at: When the bar begins.
+        open_price: The price at the bar's open.
+        close_price: The price at the bar's close.
+        high_price: The bar's highest price.
+        low_price: The bar's lowest price.
+        volume: The volume traded in the bar.
+        session: The trading session of the bar.
+        interpolated: Whether Robinhood filled the bar in.
+        symbol: The symbol of the historicals the bar belongs to, such as ``"BTCUSD"``; it comes
+            from the answer, not from the data point.
     """
 
     begins_at: datetime | None = timestamp_field()
@@ -249,7 +237,7 @@ class CryptoHistoricalSeries(Model):
     """The historicals answer as read, private: the methods return its bars.
 
     Attributes:
-        symbol: The series' symbol, as text.
+        symbol: The series' symbol.
         data_points: The series' bars, each read from one data point.
     """
 
@@ -258,19 +246,18 @@ class CryptoHistoricalSeries(Model):
 
 
 class CryptoPosition(Model):
-    """One crypto holding, with exact quantities.
+    """One crypto holding.
 
     Attributes:
-        id: The holding's id, as text.
-        account_id: The id of the crypto account that holds it, as text.
-        quantity: The quantity held, an exact ``Decimal``.
-        quantity_available: The quantity free to sell, an exact ``Decimal``.
-        quantity_held_for_buy: The quantity held for open buy orders, an exact ``Decimal``.
-        quantity_held_for_sell: The quantity held for open sell orders, an exact
-            ``Decimal``.
-        currency: The currency held, a ``CryptoCurrency``.
-        created_at: When the holding was opened, a timezone-aware timestamp.
-        updated_at: When the holding last changed, a timezone-aware timestamp.
+        id: The holding's id.
+        account_id: The id of the crypto account that holds it.
+        quantity: The quantity held.
+        quantity_available: The quantity free to sell.
+        quantity_held_for_buy: The quantity held for open buy orders.
+        quantity_held_for_sell: The quantity held for open sell orders.
+        currency: The currency held.
+        created_at: When the holding was opened.
+        updated_at: When the holding last changed.
     """
 
     id: str | None = text_field()
@@ -290,12 +277,12 @@ class CryptoOrderExecution(Model):
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
 
     Attributes:
-        effective_price: Robinhood's ``effective_price`` value, an exact ``Decimal``.
-        fee_ratio: Robinhood's ``fee_ratio`` value, an exact ``Decimal``.
-        id: Robinhood's ``id`` value, as text.
-        notional: Robinhood's ``notional`` value, an exact ``Decimal``.
-        quantity: Robinhood's ``quantity`` value, an exact ``Decimal``.
-        timestamp: Robinhood's ``timestamp`` value, a timezone-aware timestamp.
+        effective_price: Robinhood's ``effective_price`` value.
+        fee_ratio: Robinhood's ``fee_ratio`` value.
+        id: Robinhood's ``id`` value.
+        notional: Robinhood's ``notional`` value.
+        quantity: Robinhood's ``quantity`` value.
+        timestamp: Robinhood's ``timestamp`` value.
     """
 
     effective_price: Decimal | None = number_field()
@@ -319,50 +306,46 @@ class CryptoOrder(Model):
 
     Attributes:
         id: The order's id, a hyphenated UUID.
-        ref_id: The client reference id Robinhood holds for the order, as text; for an
-            order this library placed, the id it sent.
-        account_id: The id of the crypto account the order is in, as text.
+        ref_id: The client reference id Robinhood holds for the order; for an order this
+            library placed, the id it sent.
+        account_id: The id of the crypto account the order is in.
         currency_pair_id: The id of the order's currency pair, a hyphenated UUID: a
             ``CryptoCurrencyPair``'s ``id``.
-        side: The order's side, as text: ``"buy"`` or ``"sell"``.
-        type: The order's type, as text: ``"market"`` or ``"limit"``.
-        state: The order's state, as text, such as ``"queued"`` or ``"filled"``.
-        time_in_force: The order's time in force, as text, such as ``"gtc"``.
-        price: The order's price, an exact ``Decimal``.
-        quantity: The quantity ordered, an exact ``Decimal``.
-        cumulative_quantity: The quantity filled so far, an exact ``Decimal``.
-        created_at: When the order was placed, a timezone-aware timestamp.
-        updated_at: When the order last changed, a timezone-aware timestamp.
-        cancel_url: The URL Robinhood gives for cancelling the order, as text. The library
-            takes an order with a ``cancel_url`` as open, whatever its ``state``.
-        average_price: The average price the order filled at, an exact ``Decimal``.
-        last_transaction_at: When the order last filled, a timezone-aware timestamp.
-        canceled_at: Robinhood's ``canceled_at`` value, a timezone-aware timestamp.
-        canceled_quantity: Robinhood's ``canceled_quantity`` value, an exact ``Decimal``.
-        currency_code: Robinhood's ``currency_code`` value, as text.
-        derived_state: Robinhood's ``derived_state`` value, as text.
-        entered_price: Robinhood's ``entered_price`` value, an exact ``Decimal``.
-        executions: Robinhood's ``executions`` value, a list of ``CryptoOrderExecution``.
-        funding_source_id: Robinhood's ``funding_source_id`` value, as text.
-        initiator_type: Robinhood's ``initiator_type`` value, as text.
-        is_quantity_variable: Robinhood's ``is_quantity_variable`` value, a boolean.
-        is_visible_to_user: Robinhood's ``is_visible_to_user`` value, a boolean.
-        net_rounded_estimated_notional: Robinhood's ``net_rounded_estimated_notional`` value,
-            an exact ``Decimal``.
-        net_rounded_executed_notional: Robinhood's ``net_rounded_executed_notional`` value,
-            an exact ``Decimal``.
-        placed_agent: Robinhood's ``placed_agent`` value, as text.
+        side: The order's side: ``"buy"`` or ``"sell"``.
+        type: The order's type: ``"market"`` or ``"limit"``.
+        state: The order's state, such as ``"queued"`` or ``"filled"``.
+        time_in_force: The order's time in force, such as ``"gtc"``.
+        price: The order's price.
+        quantity: The quantity ordered.
+        cumulative_quantity: The quantity filled so far.
+        created_at: When the order was placed.
+        updated_at: When the order last changed.
+        cancel_url: The URL Robinhood gives for cancelling the order. The library takes an order
+            with a ``cancel_url`` as open, whatever its ``state``.
+        average_price: The average price the order filled at.
+        last_transaction_at: When the order last filled.
+        canceled_at: Robinhood's ``canceled_at`` value.
+        canceled_quantity: Robinhood's ``canceled_quantity`` value.
+        currency_code: Robinhood's ``currency_code`` value.
+        derived_state: Robinhood's ``derived_state`` value.
+        entered_price: Robinhood's ``entered_price`` value.
+        executions: Robinhood's ``executions`` value.
+        funding_source_id: Robinhood's ``funding_source_id`` value.
+        initiator_type: Robinhood's ``initiator_type`` value.
+        is_quantity_variable: Robinhood's ``is_quantity_variable`` value.
+        is_visible_to_user: Robinhood's ``is_visible_to_user`` value.
+        net_rounded_estimated_notional: Robinhood's ``net_rounded_estimated_notional`` value.
+        net_rounded_executed_notional: Robinhood's ``net_rounded_executed_notional`` value.
+        placed_agent: Robinhood's ``placed_agent`` value.
         rounded_estimated_notional_with_estimated_fee: Robinhood's
-            ``rounded_estimated_notional_with_estimated_fee`` value, an exact ``Decimal``.
-        rounded_executed_notional: Robinhood's ``rounded_executed_notional`` value, an exact
-            ``Decimal``.
+            ``rounded_estimated_notional_with_estimated_fee`` value.
+        rounded_executed_notional: Robinhood's ``rounded_executed_notional`` value.
         rounded_executed_notional_with_fee: Robinhood's ``rounded_executed_notional_with_fee``
-            value, an exact ``Decimal``.
-        speculative: Robinhood's ``speculative`` value, a boolean.
-        state_group: Robinhood's ``state_group`` value, as text.
-        total_executed_notional: Robinhood's ``total_executed_notional`` value, an exact
-            ``Decimal``.
-        monetization_model: Robinhood's ``monetization_model`` value, as text.
+            value.
+        speculative: Robinhood's ``speculative`` value.
+        state_group: Robinhood's ``state_group`` value.
+        total_executed_notional: Robinhood's ``total_executed_notional`` value.
+        monetization_model: Robinhood's ``monetization_model`` value.
     """
 
     id: str | None = id_field()

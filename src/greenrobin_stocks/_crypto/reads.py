@@ -1,14 +1,12 @@
 """The crypto read routines, their URLs and the argument checks that run before them.
 
-Each read is a routine over a client's ``ClientState``, so the crypto methods, and the
-crypto order and history routines, compose them with ``yield from``: a call's requests go
-out in the order of its ``yield from`` lines, on either driver. The checks are plain
-functions. ``checked_crypto_id`` runs at the top of ``read_pair_by_id`` and in
-``get_crypto_quote_by_id``, before ``read_quote_by_id``, because order placement passes that
-routine the id Robinhood sent; the other checks run at the top of their routines, before the
-first request. A pair id Robinhood sent is checked when the pair is built
-(``CryptoCurrencyPair.id`` is an ``id_field``), so only a hyphenated UUID reaches the quote or
-historicals URL. The package docstring states what no routine does.
+Each read is a routine over a client's ``ClientState``, composed with ``yield from``, so a
+call's requests go out in the order of its ``yield from`` lines. ``checked_crypto_id`` runs at
+the top of ``read_pair_by_id`` and in ``get_crypto_quote_by_id``, before ``read_quote_by_id``, not
+inside it, because order placement passes that routine the id Robinhood sent; the other checks
+run at the top of their routines, before the first request. A pair id Robinhood sent is checked
+when the pair is built (``CryptoCurrencyPair.id`` is an ``id_field``), so only a hyphenated UUID
+reaches the quote or historicals URL. The package docstring states what no routine does.
 """
 
 from dataclasses import dataclass
@@ -63,9 +61,9 @@ HISTORICALS_RULE = HistoricalsRule(
     intervals=INTERVALS,
     spans=SPANS,
     bounds=BOUNDS,
-    refusal="{name} must be one of {listed}; got {value!r}",
-    quoted=False,
-    day_only="bounds {bounds!r} needs span 'day'; got span {span!r}",
+    refusal="{name} must be one of {listed}, not {value!r}",
+    quoted=True,
+    day_only="bounds={bounds!r} needs span='day', not span={span!r}",
     day_only_bounds=("extended", "trading"),
 )
 
@@ -84,8 +82,8 @@ def checked_crypto_id(crypto_id: object) -> str:
     """Return a caller's ``crypto_id`` unchanged when it can name one pair in a URL path.
 
     The id is held to the order-id rule's pattern (``_orders.ids.is_order_id``), which keeps it
-    one path segment, so a change to that rule changes this check too. As in
-    ``check_order_id``, neither message holds the value.
+    one path segment, so a change to that rule changes this check too. The ``ValueError``'s
+    message shows the value.
 
     Raises:
         TypeError: ``crypto_id`` isn't a ``str``.
@@ -96,7 +94,11 @@ def checked_crypto_id(crypto_id: object) -> str:
         msg = f"crypto_id must be a str, not {type(crypto_id).__name__}"
         raise TypeError(msg)
     if not is_order_id(crypto_id):
-        msg = "crypto_id must be one or more ASCII letters, digits or '-'"
+        # The base class's own method, so a subclass can't change the message or raise.
+        msg = (
+            "crypto_id must be one or more ASCII letters, digits or '-', "
+            f"not {str.__repr__(crypto_id)}"
+        )
         raise ValueError(msg)
     return crypto_id
 
@@ -113,7 +115,7 @@ def checked_symbol(symbol: object) -> str:
         raise TypeError(msg)
     normalized = symbol.strip().upper()
     if not normalized:
-        msg = f"symbol must name a crypto asset, got {symbol!r}"
+        msg = "symbol must not be empty or blank"
         raise ValueError(msg)
     return normalized
 
@@ -192,9 +194,8 @@ def read_pair_by_symbol(state: ClientState, symbol: object) -> Routine[CryptoCur
 
     Raises:
         UnknownCryptoPairError: No pair matches; it names the symbol, trimmed and upper-cased.
-        UnreadableFieldError: A listed item's asset code, or for the pair form the quote code
-            of an item with that asset code, can't be read, or the pair found holds a value a
-            field can't read.
+        UnreadableFieldError: A listed item's asset or quote code, or the pair found, holds a
+            value a field can't read.
     """
     matches = yield from _matching_items(state, parsed_symbol(symbol))
     return build(CryptoCurrencyPair, matches[0])
@@ -213,8 +214,8 @@ def read_order_pair(state: ClientState, code: str, *, symbol: str) -> Routine[Cr
         UnknownCryptoPairError: No pair matches, as :func:`read_pair_by_symbol` raises it.
         UnusableCryptoDataError: The pairs ``code`` names hold none quoted in USD, or more
             than one; its ``crypto_id`` is ``None``.
-        UnreadableFieldError: A listed item's asset code, or the quote code of an item with
-            that asset code, can't be read, or the pair found holds a value a field can't read.
+        UnreadableFieldError: A listed item's asset or quote code, or the pair found, holds a
+            value a field can't read.
     """
     matches = yield from _matching_items(state, parsed_symbol(code))
     in_usd = [item for item in matches if _listed_quote_code(item) == ORDER_QUOTE_CODE]
@@ -352,7 +353,7 @@ def read_historicals(
     series = build(CryptoHistoricalSeries, answer)
     if series.data_points is None:
         raise UnexpectedResponseError(
-            method="GET", url=url, body=answer, detail="no data_points list"
+            method="GET", url=url, body=answer, detail="the answer has no data_points list"
         )
     return _set_series_symbol(series)
 

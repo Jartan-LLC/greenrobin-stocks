@@ -74,6 +74,7 @@ from mocked Robinhood endpoints.
   behaviour, so judge a change to those yourself: a type-only change follows
   [Type-only changes](docs/support.md#type-only-changes), and a behaviour change is judged by
   its runtime effect.
+- Docstrings follow the [docstring rules](docs/api-convention.md#docstrings).
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code. An exported
   exception's or stream's example shows what a caller reads from it by catching it from a

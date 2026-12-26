@@ -1,16 +1,13 @@
 """Spread placement: the legs' options, the checks they allow, the account, then one POST.
 
-A spread sends, in this order, each leg's lookup requests in leg order, for a spread with a
-leg by id one read of the chains its symbol trades on (``indexes/`` for an index, the
+A spread sends, in this order, each leg's lookup requests in leg order, for a spread with a leg
+by id one read of the chains its symbol trades on (``indexes/`` for an index, the
 ``instruments/`` record for any other symbol), the reads of the chains the legs sit on (for an
 index its ``indexes/`` record and one ``options/chains/`` read per listed chain, for any other
 symbol its ``instruments/`` record and ``options/chains/<id>/``), the account read and one POST,
 and nothing else. A net price off a used chain's multi-leg tick stops it after the chain reads,
-before the account read. The find step with its opening rule, the tick step, and the
-account, body and send step, are placement's: the single leg calls the same find and send
-definitions. No exception is caught here: any raised after the POST, an unreadable reply
-included, may follow an order Robinhood accepted, and the spread methods' docstrings say what a
-caller does then.
+before the account read. Nothing is caught, so an exception raised after the POST, which may
+follow an order Robinhood accepted, reaches the caller.
 """
 
 from collections.abc import Sequence
@@ -46,7 +43,7 @@ def place_spread(state: ClientState, spec: SpreadSpec, *, ref_id: str) -> Routin
         ref_id: The order's ``ref_id``, already checked, which its one POST carries.
 
     Returns:
-        The order Robinhood sends back, with ``.raw``.
+        The order Robinhood sends back.
 
     Raises:
         ValueError: An opening leg's option isn't tradable, two legs found the same option, or a

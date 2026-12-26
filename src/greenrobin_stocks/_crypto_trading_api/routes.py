@@ -1,10 +1,8 @@
 """The official Crypto Trading API's host, and the rules a path passes before a request is signed.
 
-Every signed entry point in ``signed`` runs a caller's path through ``checked_path`` before the
-keys are read or anything is sent: these rules are what keep the keys and their signature on the
-official host.
-
-Package-private: in no ``__all__``.
+Every signed entry point in ``signed`` runs a caller's path through ``checked_path`` before the keys
+are read or anything is sent: these rules are what keep the keys and their signature on the official
+host.
 """
 
 import string

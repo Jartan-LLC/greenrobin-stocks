@@ -49,6 +49,8 @@ QUERY_VALUE = "synthetic-query-value"
 ACCOUNT_URL = f"{API}/accounts/{ACCOUNT_NUMBER}/positions/?cursor={QUERY_VALUE}"
 REDACTED_ACCOUNT_URL = f"{API}/accounts/{{id}}/positions/"
 REFUSAL = {"detail": "Not enough buying power."}
+# How a refusal's message quotes REFUSAL's reason, after the status.
+SAID = ", saying 'Not enough buying power.'"
 HTML = "<html><body>synthetic error page</body></html>"
 PDF = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\nsynthetic statement\n%%EOF\n"
 # Every value a message must never hold, beside the body it was answered with.

@@ -1,9 +1,6 @@
-"""Activity: card transactions, payments, fees, referrals and devices.
+"""The activity reads on both clients: card transactions, payments, fees, referrals and devices.
 
-The reads are on both clients, each guarded and one line over
-``greenrobin_stocks._banking._paged_read.read_records``, which returns every page or
-raises. The models of ``models`` are this sub-package's exports. The rules every banking
-sub-package follows are in ``greenrobin_stocks._banking``.
+``greenrobin_stocks._banking`` states the rules every banking sub-package follows.
 """
 
 from greenrobin_stocks._banking._activity.models import (
@@ -52,13 +49,13 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def get_card_transactions(self) -> list[CardTransaction]:
-        """List the debit card's transactions, from every page, with no filter.
+        """List the debit card's transactions, from every page.
 
         Only ``direction``, ``state`` and ``amount`` are modelled; every other key stays in
         ``.raw``.
 
         Returns:
-            Every ``CardTransaction``, in Robinhood's order; ``[]`` when there is none.
+            Every transaction, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -73,11 +70,10 @@ class SyncMethods(SyncCore):
     def get_stock_loan_payments(self) -> list[StockLoanPayment]:
         """List the payments for shares lent out through stock lending, from every page.
 
-        Each record's fields are reachable through ``raw``: ``StockLoanPayment`` declares
-        none; its docstring says why.
+        ``StockLoanPayment`` declares no field: read each record's ``raw``.
 
         Returns:
-            Every ``StockLoanPayment``, in Robinhood's order; ``[]`` when there is none.
+            Every payment, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -92,10 +88,8 @@ class SyncMethods(SyncCore):
     def get_interest_payments(self) -> list[InterestPayment]:
         """List the interest payments on uninvested cash, from every page.
 
-        Each payment names the account it was paid to (``account_number``).
-
         Returns:
-            Every ``InterestPayment``, in Robinhood's order; ``[]`` when there is none.
+            Every payment, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -110,11 +104,10 @@ class SyncMethods(SyncCore):
     def get_margin_interest(self) -> list[MarginInterestCharge]:
         """List the interest charges on money borrowed on margin, from every page.
 
-        Each record's fields are reachable through ``raw``: ``MarginInterestCharge`` declares
-        none; its docstring says why.
+        ``MarginInterestCharge`` declares no field: read each record's ``raw``.
 
         Returns:
-            Every ``MarginInterestCharge``, in Robinhood's order; ``[]`` when there is none.
+            Every charge, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -133,7 +126,7 @@ class SyncMethods(SyncCore):
         account's fees.
 
         Returns:
-            Every ``SubscriptionFee``, in Robinhood's order; ``[]`` when there is none.
+            Every fee, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -149,7 +142,7 @@ class SyncMethods(SyncCore):
         """List the login's referrals, both those it sent and those it received, from every page.
 
         Returns:
-            Every ``Referral``, in Robinhood's order; ``[]`` when there is none.
+            Every referral, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -167,7 +160,7 @@ class SyncMethods(SyncCore):
         Each device's push ``token`` and ``arn`` are in ``raw`` only.
 
         Returns:
-            Every ``NotificationDevice``, in Robinhood's order; ``[]`` when there is none.
+            Every device, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -184,13 +177,13 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_card_transactions(self) -> list[CardTransaction]:
-        """List the debit card's transactions, from every page, with no filter.
+        """List the debit card's transactions, from every page.
 
         Only ``direction``, ``state`` and ``amount`` are modelled; every other key stays in
         ``.raw``.
 
         Returns:
-            Every ``CardTransaction``, in Robinhood's order; ``[]`` when there is none.
+            Every transaction, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -205,11 +198,10 @@ class AsyncMethods(AsyncCore):
     async def get_stock_loan_payments(self) -> list[StockLoanPayment]:
         """List the payments for shares lent out through stock lending, from every page.
 
-        Each record's fields are reachable through ``raw``: ``StockLoanPayment`` declares
-        none; its docstring says why.
+        ``StockLoanPayment`` declares no field: read each record's ``raw``.
 
         Returns:
-            Every ``StockLoanPayment``, in Robinhood's order; ``[]`` when there is none.
+            Every payment, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -224,10 +216,8 @@ class AsyncMethods(AsyncCore):
     async def get_interest_payments(self) -> list[InterestPayment]:
         """List the interest payments on uninvested cash, from every page.
 
-        Each payment names the account it was paid to (``account_number``).
-
         Returns:
-            Every ``InterestPayment``, in Robinhood's order; ``[]`` when there is none.
+            Every payment, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -242,11 +232,10 @@ class AsyncMethods(AsyncCore):
     async def get_margin_interest(self) -> list[MarginInterestCharge]:
         """List the interest charges on money borrowed on margin, from every page.
 
-        Each record's fields are reachable through ``raw``: ``MarginInterestCharge`` declares
-        none; its docstring says why.
+        ``MarginInterestCharge`` declares no field: read each record's ``raw``.
 
         Returns:
-            Every ``MarginInterestCharge``, in Robinhood's order; ``[]`` when there is none.
+            Every charge, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -265,7 +254,7 @@ class AsyncMethods(AsyncCore):
         account's fees.
 
         Returns:
-            Every ``SubscriptionFee``, in Robinhood's order; ``[]`` when there is none.
+            Every fee, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -281,7 +270,7 @@ class AsyncMethods(AsyncCore):
         """List the login's referrals, both those it sent and those it received, from every page.
 
         Returns:
-            Every ``Referral``, in Robinhood's order; ``[]`` when there is none.
+            Every referral, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
@@ -299,7 +288,7 @@ class AsyncMethods(AsyncCore):
         Each device's push ``token`` and ``arn`` are in ``raw`` only.
 
         Returns:
-            Every ``NotificationDevice``, in Robinhood's order; ``[]`` when there is none.
+            Every device, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
