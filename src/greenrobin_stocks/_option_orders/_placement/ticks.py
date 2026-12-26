@@ -14,10 +14,9 @@ at any price, is checked on the ``min_ticks_multileg`` tick of each chain its le
 both below and at or above 3.00, as live checks confirmed (a spread on the multi-leg tick and off
 its legs' tick was accepted below 3.00, one off the multi-leg tick refused at or above 3.00).
 
-``is_multiple`` is the order areas' shared function; ``_orders.increments`` states its
-exactness rules. Each argument is a finite ``Decimal``: the price is the one
-``checks.check_price`` returned and the ticks come from the option model, which reads only
-finite numbers. A comparison of two finite values reads no context.
+``_orders.increments`` states ``is_multiple``'s exactness rules. Each argument is a finite
+``Decimal`` (the checked price, and ticks from the option model, which reads only finite numbers),
+so a comparison reads no context.
 """
 
 from collections.abc import Iterable

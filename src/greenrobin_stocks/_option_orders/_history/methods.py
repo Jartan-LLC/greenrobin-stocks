@@ -1,7 +1,6 @@
-"""The option order history methods of ``Client`` and ``AsyncClient``, each guarded.
+"""The option order history methods of ``Client`` and ``AsyncClient``.
 
-Each method runs one routine. The two mixins hold the same methods with the same docstrings,
-and nothing else, so the clients' member check finds no helper to clash with.
+The mixins hold nothing else, so the clients' member check finds no helper to clash with.
 """
 
 import datetime
@@ -27,16 +26,14 @@ class SyncMethods(SyncCore):
     ) -> list[OptionOrder]:
         """Read the default account's option orders, or those of the account or accounts given.
 
-        Without ``account_number``, the default account's orders are read; given one number or
-        several, only those accounts'. Each account's history is read on its own, every page
-        of it, after one read of the account listing.
+        The account listing is read first, to find the default account or to match each number
+        given; then each account's history is read, every page of it, with requests of its own.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
-            start_date: Only the orders updated at or after it. A ``datetime`` must have a time
-                zone; a ``datetime.date`` means midnight UTC that day; a ``str``, such as
-                ``"2026-01-02"``, is sent as given, surrounding whitespace removed.
+            account_number: The account or accounts to read; ``None`` reads the default account.
+            start_date: Only the orders updated at or after this point in time. A ``datetime``
+                needs a time zone; a ``datetime.date`` means midnight UTC that day; a ``str``,
+                such as ``"2026-01-02"``, is sent with surrounding whitespace removed.
 
         Returns:
             Every order, in the order of the accounts given, each account's records in
@@ -44,24 +41,17 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too. A ``start_date`` that is a ``datetime`` without a time
-                zone, or isn't a ``datetime``, ``datetime.date`` or ``str``, raises it too.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                A ``start_date`` that is an empty or blank string, or a ``datetime`` outside the
-                years 1 to 9999 in UTC, raises it too.
+            TypeError: An argument has the wrong type, such as a set for ``account_number`` or a
+                ``datetime`` with no time zone.
+            ValueError: An argument's value is invalid, such as an empty sequence or an account
+                number that isn't one of the listed accounts, or a blank ``start_date``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts, or an order is of an account not asked for, or names none.
-            UnreadableFieldError: Robinhood answered with a value a field can't read; or a listed
-                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                that can't be read, or, given ``account_number``, has an ``account_number`` that
-                isn't a string; or, without ``account_number``, the default account has no number
-                or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing or an order.
         """
         return self._run(
             read_option_orders(self._state, account_number=account_number, start_date=start_date)
@@ -85,8 +75,8 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             RequestRefusedError: No order has that id (a 404).
             UnexpectedResponseError: Robinhood answered with an object that has no order id.
-            UnreadableFieldError: Robinhood answered with a value a field can't read, or with a
-                success answer that isn't a JSON object, such as an empty body.
+            UnreadableFieldError: Robinhood's answer isn't a JSON object, such as an empty body,
+                or holds a value a field can't read.
         """
         return self._run(read_option_order(self._state, order_id))
 
@@ -103,16 +93,14 @@ class AsyncMethods(AsyncCore):
     ) -> list[OptionOrder]:
         """Read the default account's option orders, or those of the account or accounts given.
 
-        Without ``account_number``, the default account's orders are read; given one number or
-        several, only those accounts'. Each account's history is read on its own, every page
-        of it, after one read of the account listing.
+        The account listing is read first, to find the default account or to match each number
+        given; then each account's history is read, every page of it, with requests of its own.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
-            start_date: Only the orders updated at or after it. A ``datetime`` must have a time
-                zone; a ``datetime.date`` means midnight UTC that day; a ``str``, such as
-                ``"2026-01-02"``, is sent as given, surrounding whitespace removed.
+            account_number: The account or accounts to read; ``None`` reads the default account.
+            start_date: Only the orders updated at or after this point in time. A ``datetime``
+                needs a time zone; a ``datetime.date`` means midnight UTC that day; a ``str``,
+                such as ``"2026-01-02"``, is sent with surrounding whitespace removed.
 
         Returns:
             Every order, in the order of the accounts given, each account's records in
@@ -120,24 +108,17 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too. A ``start_date`` that is a ``datetime`` without a time
-                zone, or isn't a ``datetime``, ``datetime.date`` or ``str``, raises it too.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
-                A ``start_date`` that is an empty or blank string, or a ``datetime`` outside the
-                years 1 to 9999 in UTC, raises it too.
+            TypeError: An argument has the wrong type, such as a set for ``account_number`` or a
+                ``datetime`` with no time zone.
+            ValueError: An argument's value is invalid, such as an empty sequence or an account
+                number that isn't one of the listed accounts, or a blank ``start_date``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts, or an order is of an account not asked for, or names none.
-            UnreadableFieldError: Robinhood answered with a value a field can't read; or a listed
-                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                that can't be read, or, given ``account_number``, has an ``account_number`` that
-                isn't a string; or, without ``account_number``, the default account has no number
-                or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the
+                account listing or an order.
         """
         return await self._run(
             read_option_orders(self._state, account_number=account_number, start_date=start_date)
@@ -161,7 +142,7 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             RequestRefusedError: No order has that id (a 404).
             UnexpectedResponseError: Robinhood answered with an object that has no order id.
-            UnreadableFieldError: Robinhood answered with a value a field can't read, or with a
-                success answer that isn't a JSON object, such as an empty body.
+            UnreadableFieldError: Robinhood's answer isn't a JSON object, such as an empty body,
+                or holds a value a field can't read.
         """
         return await self._run(read_option_order(self._state, order_id))

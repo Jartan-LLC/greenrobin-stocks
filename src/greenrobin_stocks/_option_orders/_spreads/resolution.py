@@ -1,9 +1,7 @@
 """The legs' options: each leg's lookup in leg order, and the checks on the found options.
 
-Every leg's values are checked before any request (``spread_order``), so a refused leg sends
-nothing for any leg. :func:`resolve_spread_legs` runs placement's find step on each leg in leg
-order, one ``yield from`` after another; an opening leg gets the opening rule right after its
-lookup, so a refused leg stops the later legs' lookups.
+An opening leg gets the opening rule right after its lookup, so a refused leg stops the later legs'
+lookups.
 """
 
 from collections.abc import Sequence

@@ -1,22 +1,13 @@
 """The effectful stages of an option order, one definition each for single legs and spreads.
 
-Both pipelines, ``place_single_leg`` here and the spreads' ``place_spread``, call the same
-steps: :func:`find_option` finds an order's or leg's option and applies the opening rule
-(:func:`check_opening`) to an opening one, and :func:`place_order` reads the account, writes
-the body and sends it. The tick steps are ``ticks``': ``check_tick`` on a single leg's found
-option, ``check_multileg_tick`` on a spread's chains. A single-leg placement sends, in this order,
-the lookup's reads, the account read and one POST, and nothing else. An opening order on an
-option that isn't active and tradable, or a price off the found option's tick, stops it after
-the lookup, with no account read and no POST. Any exception raised after the POST may follow an
-order Robinhood accepted; the order methods' docstrings and ``_request.entries``'
-``PLACED_OUTCOME`` say what a caller does then.
-
-The body carries the ``ref_id`` the method resolved with ``check_ref_id`` before any request; no
-stage draws another. The send step posts with ``post_with_ref_id``, so a failure of the POST that
-``noting_outcome`` notes carries ``PLACED_OUTCOME`` naming that ``ref_id`` as its note, and holds
-it as ``ref_id``. It reads the reply with history's ``order_of_reply``, which raises a reply that
-holds no order with an id as ``UnexpectedResponseError``, a ``RequestFailedError``, ending its
-message with the same outcome and holding the same ``ref_id``, so that advice applies to it too.
+Both pipelines, ``place_single_leg`` here and the spreads' ``place_spread``, call
+:func:`find_option`, which finds an order's or leg's option and applies the opening rule to an
+opening one, and :func:`place_order`, which reads the account, writes the body and sends it. A
+single-leg placement sends, in this order, the lookup's reads, the account read and one POST,
+and nothing else; the opening rule or the tick check stops it after the lookup, with no account
+read and no POST. Nothing is caught, so an exception raised after the POST, which may follow an
+order Robinhood accepted, reaches the caller. The body carries the ``ref_id`` the method checked
+before any request; no stage draws another.
 """
 
 from collections.abc import Sequence
@@ -145,11 +136,10 @@ def place_order(  # noqa: PLR0913 -- the account asked for, then one argument pe
         ref_id: The order's ``ref_id``, already checked, which the body carries.
 
     Returns:
-        The order Robinhood sends back, with ``.raw``.
+        The order Robinhood sends back.
 
     Raises:
-        ValueError: ``account_number`` isn't one of the listed accounts, or matches two of them
-            only when letter case is ignored; no order is sent.
+        ValueError: ``account_number`` isn't one of the listed accounts; no order is sent.
         DefaultAccountError: Without an account number, Robinhood lists no account, or lists several
             and marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results, or links
@@ -190,14 +180,13 @@ def send_option_order(
         ref_id: The ``ref_id`` ``body`` carries.
 
     Returns:
-        The order Robinhood sends back, with ``.raw``.
+        The order Robinhood sends back.
 
     Raises:
         UnexpectedResponseError: The success reply has no body, isn't a JSON object, holds a
             value a field can't read, or has no order id. Robinhood may have placed the
             order: its message ends with that outcome, its ``ref_id`` is ``ref_id``, and
-            ``body`` holds the reply. It is a ``RequestFailedError``, as every
-            ``UnexpectedResponseError`` is.
+            ``body`` holds the reply.
         RequestFailedError: The POST failed; only a 401 resends it. A failure that
             ``noting_outcome`` notes carries ``PLACED_OUTCOME`` naming ``ref_id`` as its note,
             and ``ref_id`` as its ``ref_id``.
@@ -229,7 +218,7 @@ def place_single_leg(
         ref_id: The order's ``ref_id``, already checked, which its one POST carries.
 
     Returns:
-        The order Robinhood sends back, with ``.raw``.
+        The order Robinhood sends back.
 
     Raises:
         ValueError: An opening order's option isn't tradable, a price is off the found option's
