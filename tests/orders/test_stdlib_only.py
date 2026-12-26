@@ -1,7 +1,6 @@
-"""The shared argument checks import only the standard library, so any area imports them freely.
+"""The shared argument checks import only the standard library, besides ``_core`` in ``increments``.
 
-``increments`` also imports ``_core`` for its bug clause: ``_core`` imports no other slot
-(``tests/client/test_core_imports.py``), so that import opens no cycle.
+Why any area can still import them is in the ``greenrobin_stocks._orders`` package docstring.
 """
 
 import sys
@@ -24,7 +23,7 @@ pytestmark = pytest.mark.unit
         pytest.param(increments, {"greenrobin_stocks._core"}, id="increments"),
     ],
 )
-def test_the_module_imports_only_the_standard_library(
+def test_the_module_imports_only_the_standard_library_and_what_it_allows(
     module: ModuleType, allowed: set[str]
 ) -> None:
     assert module.__file__ is not None

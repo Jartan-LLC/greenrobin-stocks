@@ -65,6 +65,11 @@ from greenrobin_stocks._stock_orders import (
 # The crypto export takes no account_number, so its opening checks none.
 _NO_ACCOUNTS: Final = object()
 
+_BAD_INSTRUMENT: Final = (
+    "an order's instrument isn't an https instrument URL on robinhood.com or a subdomain with no "
+    "query, fragment, user name or password"
+)
+
 
 def stock_export(
     state: ClientState,
@@ -272,12 +277,6 @@ def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list
     return symbols
 
 
-_BAD_INSTRUMENT: Final = (
-    "an order's instrument isn't an https instrument URL on robinhood.com or a subdomain with no "
-    "query, fragment, user name or password"
-)
-
-
 def _check_instrument_link(order: StockOrder, url: str) -> None:
     """Refuse ``order``'s ``instrument`` by the rule ``symbol_by_url`` applies, before its read.
 
@@ -286,8 +285,8 @@ def _check_instrument_link(order: StockOrder, url: str) -> None:
 
     Raises:
         UnexpectedResponseError: ``url`` isn't an ``https`` instrument URL on a Robinhood host
-            with no query, fragment or user name; ``body`` is the order as sent, raised from the
-            ``ValueError``.
+            with no query, fragment, user name or password; ``body`` is the order as sent, raised
+            from the ``ValueError``.
     """
     try:
         check_instrument_url(url, argument="an order's instrument")
