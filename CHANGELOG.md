@@ -57,8 +57,10 @@ Put a breaking change first under its heading, starting with "Breaking:".
   client_order_id in get_all_crypto_api_orders() before placing it again; its client_order_id
   is <client_order_id>.", as an app order's failure carries one. The note follows the same
   failures as an app order's, which the [error handling] page lists, and a success answer that
-  isn't JSON or is nested too deeply to decode. No note is added after a 401, a 429 or any other
-  4xx answer except a 408 or 409, or after a connection that failed before the POST went out.
+  isn't JSON or is nested too deeply to decode. For those two success answers the message no
+  longer ends "; the order may have been placed": the note says it instead. No note is added
+  after a 401, a 429 or any other 4xx answer except a 408 or 409, or after a connection that
+  failed before the POST went out.
 - When Robinhood's success answer to an `order_crypto_api_*` call can't be read as the order in
   any other way, such as an answer with no body or `{}`, the
   `CryptoApiOrderUnexpectedResponseError` ends its message with the note's words instead of
