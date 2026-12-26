@@ -123,7 +123,7 @@ def test_a_strike_reads_as_its_exact_decimal(given: object, read: str):
         ({"strike_price": True}, TypeError, r"^strike_price must be a Decimal, a str or an int"),
         ({"strike_price": "abc"}, ValueError, r"^strike_price must be a finite decimal number"),
         ({"strike_price": "nan"}, ValueError, r"^strike_price must be a finite decimal number"),
-        ({"option_type": "both"}, ValueError, r"^option_type must be 'call' or 'put'$"),
+        ({"option_type": "both"}, ValueError, r"^option_type must be 'call' or 'put', not 'both'$"),
         ({"option_type": 1}, TypeError, r"^option_type must be a str, 'call' or 'put', not int$"),
         (
             {"expiration_date": "2026-1-2"},
@@ -180,7 +180,7 @@ def test_the_option_type_rule_names_the_argument_and_no_method():
         check_filters(option_type=5)
     with pytest.raises(TypeError, match=r"^option_type must be a str\b.*not NoneType$"):
         check_contract("2026-01-02", "1", None)
-    with pytest.raises(ValueError, match=r"^option_type must be 'call' or 'put'$"):
+    with pytest.raises(ValueError, match=r"^option_type must be 'call' or 'put', not 'both'$"):
         check_filters(option_type="both")
 
 

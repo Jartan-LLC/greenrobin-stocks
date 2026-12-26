@@ -39,8 +39,8 @@ from greenrobin_stocks._crypto.order_errors import (
 )
 from greenrobin_stocks._models.base import declared_fields
 from tests.conftest import HttpMock
-from tests.crypto.support import DOGE_PAIR_ID, LIVE_READ_ORDER_FIELDS, on_client, placed_note
-from tests.docstring_raises import entries, raised
+from tests.crypto.support import DOGE_PAIR_ID, LIVE_READ_ORDER_FIELDS, on_client
+from tests.docstring_raises import MAY_HAVE_BEEN_PLACED_FRAGMENT, entries, raised
 
 pytestmark = pytest.mark.unit
 
@@ -144,29 +144,29 @@ def test_the_numeric_parameters_take_decimal_str_or_int(cls: type[Client] | type
 
 # What each docstring says
 
-# The may-have-been-placed warning, by where each part stands: where to look before placing
-# again, in the paragraphs, and which failures carry the note, in the RequestFailedError entry.
-MAY_HAVE_BEEN_PLACED = {
-    "docstring": (
-        "read the open orders (``get_all_open_crypto_orders``) and the recent order history "
-        "(``get_all_crypto_orders``) before placing it again, because an order that filled "
-        "meanwhile is no longer open."
-    ),
-    "RequestFailedError": (
-        "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or "
-        f'a dropped connection, carries the note "{placed_note("<ref_id>")}" in ``__notes__``, '
-        "and its ``ref_id`` holds the ``ref_id`` sent; a 4xx refusal other than a 408 or 409 and "
-        "a POST never sent, such as a refused connection, carry neither."
-    ),
-}
+# The whole RequestFailedError entry of every app crypto placement: its may-have-been-placed
+# warning and where to find the order, on one line, as ``entries`` gives it.
+CRYPTO_PLACEMENT_REQUEST_FAILED = (
+    "A request failed. After some failures, such as a timeout or a 5xx, the order may have been "
+    "placed: the error then says so, and its ``ref_id`` holds the ``ref_id`` sent. Find the order "
+    "as the ``CryptoOrder`` with that ``ref_id`` among ``get_all_crypto_orders()`` before placing "
+    "it again; don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page "
+    "gives the full rules: https://jartan-llc.github.io/greenrobin-stocks/error-handling.html"
+    f"#{MAY_HAVE_BEEN_PLACED_FRAGMENT}"
+)
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_each_docstring_warns_against_placing_the_order_twice(cls: type, name: str):
+def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
+    assert entries(getattr(cls, name))["RequestFailedError"] == CRYPTO_PLACEMENT_REQUEST_FAILED
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_returns_an_order_never_none(cls: type, name: str):
     doc = doc_of(cls, name)
 
-    assert MAY_HAVE_BEEN_PLACED["docstring"] in doc
     returns = doc.split(" Returns: ", maxsplit=1)[1].split(" Raises: ", maxsplit=1)[0]
     assert "None" not in returns
 
@@ -267,16 +267,6 @@ def test_each_unexpected_answer_entry_says_which_side_of_the_post_it_is_on(cls: 
     assert "the order may have been placed" not in before
 
 
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", METHODS)
-def test_each_docstring_states_which_post_failures_say_the_order_may_have_been_placed(
-    cls: type, name: str
-):
-    entry = entries(getattr(cls, name))["RequestFailedError"]
-
-    assert MAY_HAVE_BEEN_PLACED["RequestFailedError"] in entry
-
-
 # The exports
 
 
@@ -347,12 +337,12 @@ def test_no_crypto_account_takes_nothing_and_has_its_message():
     [
         (
             DOGE_PAIR_ID,
-            "cannot place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
+            "can't place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
             f"is absent, zero or negative (pair {DOGE_PAIR_ID})",
         ),
         (
             None,
-            "cannot place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
+            "can't place a crypto order for ' doge ': CryptoCurrencyPair.min_order_price_increment "
             "is absent, zero or negative",
         ),
     ],
@@ -456,7 +446,9 @@ def test_the_guard_covers_every_order_method():
 def test_each_order_method_needs_a_logged_in_client(
     logged_out_client: Client, http: HttpMock, call: Callable[[Client], object]
 ):
-    with pytest.raises(LoginRequiredError, match=r"can only be called when logged in$"):
+    with pytest.raises(
+        LoginRequiredError, match=r"needs a logged-in client: call login\(\) first$"
+    ):
         call(logged_out_client)
 
     assert http.calls == []

@@ -6,6 +6,7 @@ without the field, keeping only records naming a value it sent, or setting the f
 Client cases run on ``Client`` and ``AsyncClient``.
 """
 
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -25,12 +26,12 @@ from tests.accounts.records.support import (
 )
 from tests.conftest import HttpMock
 from tests.futures.fixtures import event_contract_payloads as events, futures_payloads as futures
-from tests.support import REMOVED, edited
+from tests.support import ANSWER_CLAUSE, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
 INSTRUMENT = "https://api.robinhood.com/instruments/a0a0a0a0-0000-4000-8000-000000000001/"
-MISMATCH = r"quotes don't match the ids sent$"
+MISMATCH = rf": the quotes don't match the ids sent; {re.escape(ANSWER_CLAUSE)}$"
 
 
 @pytest.mark.parametrize(

@@ -6,6 +6,7 @@ on both clients.
 """
 
 import datetime
+import re
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
@@ -44,6 +45,7 @@ from tests.futures.support import (
     sent_requests,
     watch_logs,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -182,7 +184,10 @@ def test_a_404_quote_raises_chained_from_the_refusal(client: Client, http: HttpM
 def test_a_quote_for_another_id_raises_as_malformed(client: Client, http: HttpMock):
     register_quotes(http, CONTRACT_ID, item(quote(SECOND_ID)))
 
-    with pytest.raises(UnexpectedResponseError, match=r"quotes don't match the ids sent$"):
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": the quotes don't match the ids sent; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.get_futures_quote_by_id(CONTRACT_ID)
 
 
@@ -272,19 +277,28 @@ def test_a_batch_answered_with_an_error_raises_for_the_whole_call(client: Client
 def test_a_batch_answer_not_one_to_one_raises(client: Client, http: HttpMock, items: list[Any]):
     register_quotes(http, f"{CONTRACT_ID},{SECOND_ID}", *items)
 
-    with pytest.raises(UnexpectedResponseError, match=r"quotes don't match the ids sent$"):
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": the quotes don't match the ids sent; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.get_futures_quotes_by_id([CONTRACT_ID, SECOND_ID])
 
 
 @pytest.mark.parametrize(
-    "answer",
-    [[], {"status": "SUCCESS"}, {"data": {}}, quotes_answer("text"), quotes_answer({"status": 1})],
+    ("answer", "reason"),
+    [
+        ([], "the answer has no data list"),
+        ({"status": "SUCCESS"}, "the answer has no data list"),
+        ({"data": {}}, "the answer has no data list"),
+        (quotes_answer("text"), "a data item holds no quote"),
+        (quotes_answer({"status": 1}), "a data item holds no quote"),
+    ],
     ids=["list", "no-data", "data-object", "text-item", "no-data-key"],
 )
-def test_a_malformed_quotes_answer_raises(client: Client, http: HttpMock, answer: Any):
+def test_a_malformed_quotes_answer_raises(client: Client, http: HttpMock, answer: Any, reason: str):
     http.get(QUOTES_URL, json=answer)
 
-    with pytest.raises(UnexpectedResponseError):
+    with pytest.raises(UnexpectedResponseError, match=rf": {reason}; {re.escape(ANSWER_CLAUSE)}$"):
         client.get_futures_quotes_by_id([CONTRACT_ID])
 
 
@@ -297,17 +311,31 @@ def test_no_ids_return_an_empty_list_and_send_nothing(client: Client, http: Http
     assert http.calls == []
 
 
+# An id's refusal shows no part of the value: an account number may be typed for one.
+CHARACTER_RULE = r"must hold none of / \? # , % \\; the value isn't shown"
+SPACE_RULE = "must hold no whitespace or control character; the value isn't shown"
+
+
 @pytest.mark.parametrize(
     ("ids", "error", "message"),
     [
         (5, TypeError, r"^contract_ids must be a str or an iterable of str, not int$"),
         ([CONTRACT_ID, 5], TypeError, r"^contract_ids\[1\] must be a str, not int$"),
-        ([CONTRACT_ID, "  "], ValueError, r"^contract_ids\[1\] is empty after trimming$"),
-        ([f"{CONTRACT_ID},{SECOND_ID}"], ValueError, r"^contract_ids\[0\] must not hold"),
-        ([CONTRACT_ID, ".."], ValueError, r"^contract_ids\[1\] must not be \. or \.\.$"),
-        ([CONTRACT_ID, ".%2e"], ValueError, r"^contract_ids\[1\] must not hold"),
+        ([CONTRACT_ID, "  "], ValueError, r"^contract_ids\[1\] must not be empty or blank$"),
+        ([f"{CONTRACT_ID},{SECOND_ID}"], ValueError, rf"^contract_ids\[0\] {CHARACTER_RULE}$"),
+        ([CONTRACT_ID, ".."], ValueError, r"^contract_ids\[1\] must not be '\.' or '\.\.'$"),
+        ([CONTRACT_ID, ".%2e"], ValueError, rf"^contract_ids\[1\] {CHARACTER_RULE}$"),
+        ([CONTRACT_ID, "5QR 12345"], ValueError, rf"^contract_ids\[1\] {SPACE_RULE}$"),
     ],
-    ids=["not-iterable", "item-type", "blank-item", "comma", "dot-dot", "encoded-dot-dot"],
+    ids=[
+        "not-iterable",
+        "item-type",
+        "blank-item",
+        "comma",
+        "dot-dot",
+        "encoded-dot-dot",
+        "spaced-account-number",
+    ],
 )
 def test_a_bad_id_is_refused_before_sending(
     client: Client, http: HttpMock, ids: Any, error: type[Exception], message: str

@@ -8,17 +8,17 @@ import httpx2
 # The library's fixed endpoint words that hold a digit: names, never identifiers.
 # ``tests/request/test_redaction_words.py`` keeps the set equal to the source's URLs.
 ENDPOINT_WORDS: Final = frozenset({"oauth2", "sp500", "v1", "v2"})
+# ``errors.py`` marks what it masks in a refusal's quoted reason with it too.
+ID_PLACEHOLDER: Final = "{id}"
 
 
 def redacted_url(url: str) -> str:
     """Return ``url`` fit for a message: no userinfo, no query string, and no IDs in its path.
 
-    Every path segment holding a digit becomes ``{id}``: account numbers, order,
-    challenge and machine IDs all carry one. The fixed endpoint words in
-    ``ENDPOINT_WORDS`` (``v1``, ``v2``, ``sp500`` and ``oauth2``) are kept as they are; a
-    segment is kept only when it equals one exactly, letter case included. Redacting a
-    redacted URL changes nothing.
-    It never raises, so a message naming the URL can always be written.
+    Every path segment holding a digit becomes ``{id}``: account numbers, order, challenge
+    and machine IDs all carry one. A segment equal to one of ``ENDPOINT_WORDS``, letter case
+    included, is kept. Redacting a redacted URL changes nothing. It never raises, so a message
+    naming the URL can always be written.
 
     Args:
         url: The request URL.
@@ -46,7 +46,9 @@ def redacted_url(url: str) -> str:
         # None of it is shown: without the split, no part is known not to be the userinfo.
         return "<unparsable URL>"
     path = "/".join(
-        "{id}" if segment not in ENDPOINT_WORDS and any(c.isdigit() for c in segment) else segment
+        ID_PLACEHOLDER
+        if segment not in ENDPOINT_WORDS and any(c.isdigit() for c in segment)
+        else segment
         for segment in parts.path.split("/")
     )
     host = parts.netloc.rpartition("@")[2]

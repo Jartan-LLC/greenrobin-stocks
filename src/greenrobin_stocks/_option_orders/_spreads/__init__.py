@@ -48,8 +48,7 @@ refused at 3.03 and sent at 3.05 on its 0.05 tick, and a spread whose legs tick 
 3.00 on a chain whose multi-leg tick is 0.01 there is sent at 1.03. A chain whose
 ``min_ticks_multileg`` gives no tick at that price (absent, zero or negative, or no cutoff and
 unequal ticks) is left out, and with none giving one whole cents is the whole rule. Those chains
-are read after the legs' lookups and before the account read (for an index, its record and each
-chain it lists; for a stock, its instrument and its chain), so a refused spread sends no order.
+are read after the legs' lookups and before the account read, so a refused spread sends no order.
 The library never rounds a price; it sends the one given.
 
 The library sends a spread as given, without checking the account's options level;

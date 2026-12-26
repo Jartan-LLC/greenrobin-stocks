@@ -1,17 +1,11 @@
-"""The request path's package: its settings, construction hook and doc fragments.
+"""The request path's slot: its exceptions, settings, construction hook and doc fragments.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It fills
-the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
-by the contract ``greenrobin_stocks._core.seam`` states. Its ``construct`` also takes the
-client's ``timeout`` and ``max_retries`` and runs first of all the slots' hooks, and it alone
-also fills ``TIMEOUT_DOC`` and ``MAX_RETRIES_DOC``, since ``timeout`` and ``max_retries`` are
-its settings.
-
-The construction hook checks ``timeout`` and ``max_retries`` and registers the client's
-``RequestSettings``: the timeout, the retry limit and the session hook, ``NO_SESSION_HOOK``
-until the session side installs its own with ``install_session_hook``. ``SessionHook``,
-``NO_SESSION_HOOK`` and ``install_session_hook`` are imported from here and are in no
-``__all__``. The fragments state the limits ``settings.py`` holds.
+It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states, and alone also fills
+``TIMEOUT_DOC`` and ``MAX_RETRIES_DOC``. Its ``construct`` takes the client's ``timeout`` and
+``max_retries``, runs first of all the slots' hooks, and registers the client's
+``RequestSettings``, whose session hook is ``NO_SESSION_HOOK`` until the sessions slot installs
+its own with ``install_session_hook``.
 """
 
 from greenrobin_stocks._core import AsyncCore, SyncCore

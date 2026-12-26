@@ -1,15 +1,9 @@
-"""The Crypto Trading API package: Robinhood's official Crypto Trading API.
+"""The official Crypto Trading API slot: its methods, models and exceptions, for both clients.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It fills
-the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
-by the contract ``greenrobin_stocks._core.seam`` states.
-
-The slot reaches Robinhood's official Crypto Trading API: it holds a client's API key
-and Ed25519 private key, and signs each request with them instead of the app session, for
-the account and market reads and the orders. ``SyncMethods`` and ``AsyncMethods`` here
-derive from the ``key_methods``, ``reads``, ``order_placement``, ``order_reads``,
-``order_cancels`` and ``raw_requests`` mixins in that order; at import, a member two define
-fails naming it.
+It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states. Its methods sign each
+request with the API key and Ed25519 private key the client holds, not the app session. At import, a
+member two of its mixins define fails naming it.
 """
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, check_members

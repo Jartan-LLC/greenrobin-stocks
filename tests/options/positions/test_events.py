@@ -43,7 +43,7 @@ from tests.options.positions.fixtures import (
     page,
     sent,
 )
-from tests.support import LETTERED_RX, REMOVED, edited
+from tests.support import ANSWER_CLAUSE, LETTERED_RX, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -203,7 +203,7 @@ def test_an_event_whose_account_isnt_an_account_url_raises(
 
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", EVENTS, None, stray)
-    assert str(error).endswith(": an event's account isn't an account URL")
+    assert str(error).endswith(f": an event's account isn't an account URL; {ANSWER_CLAUSE}")
     assert sent(http) == READ
 
 
@@ -214,7 +214,7 @@ def test_an_event_whose_account_isnt_an_account_url_raises(
     "case",
     [
         (5, TypeError, "symbol must be a str, not int"),
-        ("  ", ValueError, "symbol is empty after trimming"),
+        ("  ", ValueError, "symbol must not be empty or blank"),
     ],
     ids=["not-a-str", "blank"],
 )
@@ -233,7 +233,11 @@ def test_a_bad_symbol_raises_before_any_request(
 @pytest.mark.parametrize(
     ("value", "error", "message"),
     [
-        ("a/b", ValueError, "account_number must be a non-empty string of ASCII letters and"),
+        (
+            "a/b",
+            ValueError,
+            "account_number must be one or more ASCII letters and digits; the value isn't shown",
+        ),
         (
             5,
             TypeError,
@@ -244,7 +248,7 @@ def test_a_bad_symbol_raises_before_any_request(
         (
             [ACCOUNT_A, "a/b"],
             ValueError,
-            r"account_number\[1\] must be a non-empty string of ASCII letters and digits only$",
+            r"account_number\[1\] must be one or more ASCII letters and digits; the value isn't shown$",
         ),
     ],
     ids=["str", "int", "set", "empty-list", "entry"],

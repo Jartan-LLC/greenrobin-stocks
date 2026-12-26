@@ -1,9 +1,7 @@
-"""The account-selection operations, the ones other areas call included, and their URLs.
+"""The account-selection routines, the ones other slots call included, and their URLs.
 
-Each operation checks its input's form before its first request and remembers nothing: each
-call that needs the account reads the listing again, with or without a number, and a given
-number is matched against it. Requests go through the request path, whose exceptions reach
-the caller unchanged.
+Each checks its input's form before its first request and caches nothing: each call that needs
+the account reads the listing again. The request path's exceptions reach the caller unchanged.
 """
 
 from dataclasses import dataclass
@@ -52,7 +50,7 @@ def list_accounts(state: ClientState) -> Routine[list[Account]]:
 def list_account_entries(state: ClientState) -> Routine[list[JSONValue]]:
     """Read every page of the account listing, with ``list_accounts``' query, building nothing.
 
-    For a read that picks or checks accounts on each entry and builds only those it keeps.
+    For a read that builds only the entries it keeps.
 
     Args:
         state: The client's state.
@@ -66,8 +64,7 @@ def list_account_entries(state: ClientState) -> Routine[list[JSONValue]]:
 def choose_account(state: ClientState, account_number: str | None = None) -> Routine[Account]:
     """Build the account a call acts on, the one given or the default, from one listing read.
 
-    Only the chosen entry is built, so an unreadable value in another account doesn't fail
-    the call.
+    Only the chosen entry is built, so an unreadable value in another account doesn't fail it.
 
     Args:
         state: The client's state.
@@ -85,10 +82,8 @@ def choose_account(state: ClientState, account_number: str | None = None) -> Rou
             marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts.
-        UnreadableFieldError: A listed entry isn't a JSON object; with a number, an entry's
-            ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
-            ``true``, ``false``, ``null`` or ``""``; or the account's entry holds a value its model
-            can't read.
+        UnreadableFieldError: A listed entry isn't a JSON object, or holds an ``account_number`` or
+            a default marker that can't be read; or the account holds a value its model can't read.
     """
     return build(Account, (yield from listed_account_entry(state, account_number)))
 
@@ -114,8 +109,7 @@ def read_chosen_account(
 ) -> Routine[ChosenAccount]:
     """Choose the account as ``choose_account`` does, with its checked number and the listing's.
 
-    The listing is read once. The steps fail in this order: the number's form, before any
-    request; the listing; the entry chosen; the account built; its number checked.
+    The listing is read once.
 
     Args:
         state: The client's state.
@@ -163,10 +157,8 @@ def resolve_account(state: ClientState, account_number: str | None = None) -> Ro
 def listed_account_entry(state: ClientState, account_number: object = None) -> Routine[JSONValue]:
     """Return the listing entry of the given account, or of the default, unbuilt.
 
-    A given number is checked for its form before anything is sent, then matched against one
-    read of the listing by ``listed_entries``; the first matching entry is returned. Without
-    one, that read gives ``default_entry``'s entry. For a caller that builds ``Account`` from
-    the entry.
+    A given number is matched by ``listed_entries`` and the first match returned; without one,
+    ``default_entry`` gives the entry. For a caller that builds ``Account`` from the entry.
 
     Args:
         state: The client's state.
@@ -184,9 +176,8 @@ def listed_account_entry(state: ClientState, account_number: object = None) -> R
             and marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts.
-        UnreadableFieldError: A listed entry isn't a JSON object; with a number, an entry's
-            ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
-            ``true``, ``false``, ``null`` or ``""``.
+        UnreadableFieldError: A listed entry isn't a JSON object, or holds an ``account_number`` or
+            a default marker that can't be read.
     """
     _, entry = yield from _listing_and_entry(state, account_number)
     return entry
@@ -228,10 +219,9 @@ def read_accounts_asked(
             and marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts.
-        UnreadableFieldError: A listed entry isn't a JSON object; with a number, an entry's
-            ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
-            ``true``, ``false``, ``null`` or ``""``, or the default account has no number or one
-            that isn't ASCII letters and digits.
+        UnreadableFieldError: A listed entry isn't a JSON object, or holds an ``account_number`` or
+            a default marker that can't be read; or the default account has no number, or one that
+            isn't ASCII letters and digits.
     """
     entries = yield from list_account_entries(state)
     listed = listed_numbers(entries)

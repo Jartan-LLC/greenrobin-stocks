@@ -245,7 +245,8 @@ def _bad_record(document: Document, detail: str) -> UnexpectedResponseError:
 
 def _check_robinhood_url(url: str) -> None:
     if not is_robinhood_link(url):
-        msg = "url must be an https URL on robinhood.com or a subdomain"
+        # A URL may carry a query, a user name or a password, so the message leaves it out.
+        msg = "url must be an https URL on robinhood.com or a subdomain; the value isn't shown"
         raise ValueError(msg)
 
 

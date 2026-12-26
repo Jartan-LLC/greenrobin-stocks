@@ -243,7 +243,9 @@ def test_a_guarded_method_runs_on_the_logged_in_client_and_raises_on_the_other(h
     a._state.set_logged_in(True)
 
     assert a.guarded(URL) == 204
-    with pytest.raises(LoginRequiredError, match=r"^guarded can only be called when logged in$"):
+    with pytest.raises(
+        LoginRequiredError, match=r"^guarded needs a logged-in client: call login\(\) first$"
+    ):
         b.guarded(URL)
 
     assert len(http.calls) == 1
@@ -257,7 +259,9 @@ def test_a_guarded_coroutine_runs_on_the_logged_in_client_and_raises_on_the_othe
     a._state.set_logged_in(True)
 
     assert asyncio.run(a.guarded(URL)) == 204
-    with pytest.raises(LoginRequiredError, match=r"^guarded can only be called when logged in$"):
+    with pytest.raises(
+        LoginRequiredError, match=r"^guarded needs a logged-in client: call login\(\) first$"
+    ):
         asyncio.run(b.guarded(URL))
 
     assert len(http.calls) == 1

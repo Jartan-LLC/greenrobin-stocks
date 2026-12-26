@@ -17,6 +17,11 @@ from greenrobin_stocks._core import (
 
 pytestmark = pytest.mark.unit
 
+BUG_CLAUSE = (
+    "this is a bug in greenrobin-stocks: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
+
 
 @dataclass
 class SlotState:
@@ -134,16 +139,18 @@ def test_a_registered_slot_state_reads_back_by_its_class(state: ClientState):
 def test_a_second_registration_of_one_class_raises_naming_it(state: ClientState):
     state.register(SlotState(1))
 
-    with pytest.raises(ValueError, match="SlotState"):
+    with pytest.raises(ValueError, match="SlotState") as raised:
         state.register(SlotState(2))
+    assert str(raised.value) == f"SlotState is already registered on this client; {BUG_CLAUSE}"
     assert state.get(SlotState).value == 1
 
 
 def test_reading_an_unregistered_class_raises_naming_it(state: ClientState):
     state.register(SlotState(1))
 
-    with pytest.raises(LookupError, match="OtherSlotState"):
+    with pytest.raises(LookupError, match="OtherSlotState") as raised:
         state.get(OtherSlotState)
+    assert str(raised.value) == f"OtherSlotState is not registered on this client; {BUG_CLAUSE}"
 
 
 def test_each_state_has_its_own_registry():

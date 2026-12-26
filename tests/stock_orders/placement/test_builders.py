@@ -323,7 +323,7 @@ def test_a_fractional_market_quantity_outside_regular_hours_raises_the_session_r
 def test_a_bad_symbol_comes_before_a_bad_number() -> None:
     with _refusal(TypeError, "symbol must be a str, not NoneType"):
         quantity_order(None, 0.5, "buy", **REGULAR)
-    with _refusal(ValueError, "symbol is empty after trimming"):
+    with _refusal(ValueError, "symbol must not be empty or blank"):
         dollar_order(" ", "0", "buy", **REGULAR)
     with _refusal(TypeError, "symbol must be a str, not int"):
         trailing_order(1, "0", "buy", "0", trail_type="x", **REGULAR)

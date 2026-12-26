@@ -52,6 +52,7 @@ from tests.banking.transfers.support import (
 from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, raising, renew
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -140,7 +141,7 @@ def test_a_timed_out_transfer_raises_the_request_paths_exception_with_no_status_
         None,
         None,
     )
-    assert str(error) == f"Timed out: POST {TRANSFERS_URL}: ReadTimeout"
+    assert str(error) == f"timed out: POST {TRANSFERS_URL}: no answer came within the timeout"
     assert error.args == (str(error),)
     assert error.__notes__ == [made_note(sent_ref_id(http))]
     assert error.__cause__ is None
@@ -248,8 +249,8 @@ def assert_unreadable_reply(
         reply,
     )
     assert str(error) == (
-        f"Unexpected answer: POST {TRANSFERS_URL}, status 201: the reply can't be read "
-        f"as a BankTransfer ({reason}); {made(sent_ref_id(http))}"
+        f"unexpected answer: POST {TRANSFERS_URL}, status 201: the reply can't be read "
+        f"as a BankTransfer ({reason}); {ANSWER_CLAUSE}; {made(sent_ref_id(http))}"
     )
     assert_one_post(http)
 

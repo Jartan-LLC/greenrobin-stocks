@@ -66,5 +66,5 @@ def test_a_failed_positions_read_raises(client: Client, http: HttpMock, failure:
 def test_a_next_that_isnt_a_link_raises_rather_than_dropping_pages(client: Client, http: HttpMock):
     http.get(positions_url(), json=page(position(), next_value="synthetic-cursor"))
 
-    with pytest.raises(UnexpectedResponseError, match="next link refused"):
+    with pytest.raises(UnexpectedResponseError, match="the next link isn't one the read follows"):
         client.get_all_event_contract_positions()

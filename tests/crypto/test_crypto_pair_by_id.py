@@ -1,7 +1,7 @@
-"""A caller's ``crypto_id`` is checked once, before any request, by one rule echoing no value.
+"""A caller's ``crypto_id`` is checked once, before any request, by one rule.
 
 ``get_crypto_info_by_id`` refuses what ``get_crypto_quote_by_id`` refuses, with nothing sent,
-and neither message holds any part of the id given.
+and both messages show the id given.
 """
 
 from collections.abc import Callable
@@ -25,7 +25,10 @@ from tests.crypto.support import (
 
 pytestmark = pytest.mark.unit
 
-MESSAGE = "crypto_id must be one or more ASCII letters, digits or '-'"
+
+def message(crypto_id: str) -> str:
+    return f"crypto_id must be one or more ASCII letters, digits or '-', not {crypto_id!r}"
+
 
 # A well-formed hyphenated UUID no listed pair has.
 UNLISTED_ID = "0e0e0000-0000-4000-8000-0000000000aa"
@@ -58,14 +61,14 @@ def test_the_pair_lookup_refuses_a_malformed_id_before_any_request(
     with pytest.raises(ValueError, match=r"^crypto_id must be") as raised:
         client.get_crypto_info_by_id(crypto_id)
 
-    assert str(raised.value) == MESSAGE
+    assert str(raised.value) == message(crypto_id)
     assert http.calls == []
     assert_nothing_logged(caplog)
 
 
 @pytest.mark.parametrize("lookup", BY_ID)
 @pytest.mark.parametrize("crypto_id", REFUSED)
-def test_neither_by_id_message_holds_the_id(
+def test_both_by_id_methods_refuse_the_id_with_one_message(
     client: Client,
     http: HttpMock,
     lookup: Callable[[Client, Any], object],
@@ -74,7 +77,7 @@ def test_neither_by_id_message_holds_the_id(
     with pytest.raises(ValueError, match=r"^crypto_id must be") as raised:
         lookup(client, crypto_id)
 
-    assert str(raised.value) == MESSAGE
+    assert str(raised.value) == message(crypto_id)
     assert http.calls == []
 
 

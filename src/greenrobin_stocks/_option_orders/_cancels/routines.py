@@ -1,13 +1,9 @@
 """The open option orders, the cancel and the cancel-all routines.
 
 Robinhood's ``cancel_url`` is only read, never requested: every cancel is a POST to
-``OPTION_ORDERS_URL`` plus the order's checked id. The single cancel sends through
-``_orders``' ``noted_cancel``, so a failure Robinhood may have acted on carries the cancel note;
-cancel-all's cancels are sent bare, since its failures are counted, not noted. Cancel-all
-reads the whole history, names its open orders with :func:`_named_open_orders` and hands them
-to ``_orders.cancel_all``'s run, which checks their accounts, sends each cancel and notes the
-outcomes on an exception that stops it. ``Client.cancel_all_option_orders`` states
-cancel-all's rules.
+``OPTION_ORDERS_URL`` plus the order's checked id. The single cancel sends through ``_orders``'
+``noted_cancel``, so a failure Robinhood may have acted on carries the cancel note; cancel-all's
+cancels go through :func:`send_cancel`, bare, since the run counts their failures.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -64,17 +60,15 @@ def list_open_option_orders(
         order asked.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``.
-        ValueError: A number isn't ASCII letters and digits, or the sequence is empty; or a
-            number isn't one of the listed accounts, or matches two of them only when letter
-            case is ignored.
+        TypeError: An argument has the wrong type, such as a set; nothing is sent.
+        ValueError: An argument's value is invalid, such as a number that isn't one of the listed
+            accounts.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several
             and marks none or several as the default.
         RequestFailedError: A request failed.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
             hosts, or an open order is of an account not asked for, or names none.
-        UnreadableFieldError: The listing holds an entry ``read_accounts_asked`` can't read,
-            or an open order holds a field the model can't read.
+        UnreadableFieldError: An open order or the account listing holds a value that can't be read.
     """
     numbers = checked_account_numbers(account_number)
     accounts = yield from read_accounts_asked(state, numbers)
@@ -158,15 +152,9 @@ def cancel_open_option_orders(
 ) -> Routine[list[OptionOrder]]:
     """Cancel every open order once, by its id: ``cancel_all_option_orders``'s routine.
 
-    ``Client.cancel_all_option_orders`` states the rules a caller sees. ``account_number`` is
-    checked before the listing read, and every page of each asked account's whole history is
-    read before the first POST; only the items :func:`build_open_orders` would keep are built,
-    and an order listed twice is cancelled once. A record the model can't read, one whose id
-    isn't a UUID included, is counted, as is an order with no id, and the run's
-    ``sort_open_orders`` names no order by an id ``is_order_id`` refuses. An ``Exception`` from
-    a cancel, other than a ``RequestFailedError``, stops the run and propagates with a note
-    counting each outcome; a ``KeyboardInterrupt`` or a task cancellation gets the same note
-    from the method's guard around this routine, which reads ``progress``.
+    It runs as ``cancel_all_option_orders`` describes; only the items :func:`build_open_orders`
+    would keep are built. A ``KeyboardInterrupt`` or a task cancellation gets its note from the
+    method's guard around this routine, which reads ``progress``.
 
     Args:
         state: The client's state.
@@ -178,14 +166,13 @@ def cancel_open_option_orders(
         The open orders, as read before cancelling, when every cancel succeeded.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; nothing is sent.
-        ValueError: A number isn't ASCII letters and digits, or the sequence is empty, and nothing
-            is sent; or a number isn't one of the listed accounts, or matches two of them only when
-            letter case is ignored, and nothing is cancelled.
+        TypeError: An argument has the wrong type, such as a set; nothing is sent.
+        ValueError: An argument's value is invalid, such as a number that isn't one of the listed
+            accounts; nothing is cancelled.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several
             and marks none or several as the default; nothing is cancelled.
-        UnreadableFieldError: The listing holds an entry ``read_accounts_asked`` can't read;
-            nothing is cancelled.
+        UnreadableFieldError: The account listing holds a value that can't be read; nothing is
+            cancelled.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
             hosts; or an open order the model can read is of an account not asked for, or names
             none, and ``body`` holds the order. Nothing is cancelled.

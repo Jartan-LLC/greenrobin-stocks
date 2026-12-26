@@ -1,8 +1,8 @@
 """Each method's docstring states its safety warnings, on both clients and on the page.
 
-Each warning is a phrase the docstring must hold, compared with whitespace collapsed, so a
-rewrap doesn't break it. Each Raises section names the exceptions its method raises, each
-``_by_id`` method's ``InactiveOptionError`` included.
+Each warning is a phrase the docstring must hold, or the whole ``RequestFailedError`` entry,
+compared with whitespace collapsed, so a rewrap doesn't break it. Each Raises section names the
+exceptions its method raises, each ``_by_id`` method's ``InactiveOptionError`` included.
 """
 
 import importlib.util
@@ -32,8 +32,8 @@ from tests.option_orders.placement.support import (
     AFTER_THE_POST,
     CONTRACT_METHODS,
     ID_METHODS,
-    MAY_HAVE_BEEN_PLACED,
     METHODS,
+    OPTION_PLACEMENT_REQUEST_FAILED,
     PRICE_METHODS,
     STOP_LIMIT_METHODS,
 )
@@ -103,10 +103,7 @@ def test_each_docstring_states_its_day_order_expiry_warning(cls: type, name: str
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
 @pytest.mark.parametrize("name", METHODS)
 def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
-    entry = words(entries(getattr(cls, name))["RequestFailedError"])
-
-    for warning in MAY_HAVE_BEEN_PLACED:
-        assert words(warning) in entry, warning
+    assert entries(getattr(cls, name))["RequestFailedError"] == OPTION_PLACEMENT_REQUEST_FAILED
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])

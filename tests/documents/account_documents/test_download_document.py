@@ -306,7 +306,8 @@ def test_a_url_off_robinhoods_hosts_raises_before_any_request(
     url = off_host.format(id=ID_1)
 
     with pytest.raises(
-        ValueError, match=r"^url must be an https URL on robinhood\.com or a subdomain$"
+        ValueError,
+        match=r"^url must be an https URL on robinhood\.com or a subdomain; the value isn't shown$",
     ):
         client.download_document(url, file_name="statement", dir_path=tmp_path / "d")
 

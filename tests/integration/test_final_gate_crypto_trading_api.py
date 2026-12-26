@@ -1469,7 +1469,7 @@ PLANTED_NUMBER = {"detail": [f"planted for {ACCOUNT_NUMBER}"]}
         pytest.param(
             "ok",
             "html",
-            "UnexpectedResponseError, status 201, body is not JSON",
+            "UnexpectedResponseError, status 201, the body isn't JSON",
             id="not-json",
         ),
     ],

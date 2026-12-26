@@ -4,11 +4,14 @@ A figure whose exponent is positive reads as its plain form, in the model and in
 one past the number kind's exponent bound can't be read, naming the field.
 """
 
+import re
+
 import pytest
 
 from greenrobin_stocks import Client, UnreadableFieldError
 from tests.accounts.holdings.support import ACCOUNT, PORTFOLIO, POSITION, one_holding
 from tests.conftest import HttpMock
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -37,7 +40,8 @@ def test_a_figure_past_the_exponent_bound_is_refused_naming_the_field(
     client: Client, http: HttpMock
 ):
     with pytest.raises(
-        UnreadableFieldError, match=r"^StockHolding\.equity: expected a decimal number$"
+        UnreadableFieldError,
+        match=rf"^StockHolding\.equity: expected a decimal number; {re.escape(ANSWER_CLAUSE)}$",
     ):
         one_holding(
             client,

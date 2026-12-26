@@ -1,15 +1,12 @@
-"""The holdings routines: one request plan, composed from consumed operations, in a fixed order.
+"""The holdings routines: one request plan, from other areas' operations, in a fixed order.
 
-Every request comes from an operation another sub-package or slot owns, run with
-``yield from``, each step starting only after the one before has returned: the account
-step, each account's positions, each portfolio, the instruments by id, the quotes and the
-fundamentals, then each account's dividends when asked. The quotes and fundamentals
-requests are both left out when no holding that isn't inactive has a symbol, and the
-fundamentals requests when every quote names an instrument no holding has. The
-instruments, quotes and fundamentals are read in batches, of ``INSTRUMENTS_BATCH`` ids,
-``QUOTES_BATCH`` symbols and ``FUNDAMENTALS_BATCH`` symbols (``_market_data``'s constants),
-so their requests grow by one per batch, and a read grows by one at each page boundary. Every
-failure raises for the whole call; nothing is remembered between calls.
+The steps run one after another: the account step, each account's positions, each portfolio,
+the instruments by id, the quotes and the fundamentals, then each account's dividends when
+asked. The quotes and fundamentals are left out when no holding that isn't inactive has a
+symbol, and the fundamentals when every quote names an instrument no holding has. Instruments,
+quotes and fundamentals are read in batches of ``INSTRUMENTS_BATCH`` ids, ``QUOTES_BATCH``
+symbols and ``FUNDAMENTALS_BATCH`` symbols (``_market_data``'s constants). Every failure raises
+for the whole call.
 """
 
 from collections.abc import Sequence
@@ -60,7 +57,7 @@ def holdings_of_account(
 
     Args:
         state: The client's state.
-        account_number: The account's number, or ``None`` for the default account.
+        account_number: The account's number; ``None`` reads the default account.
         with_dividends: Whether to read the account's dividends too.
 
     Returns:

@@ -7,6 +7,7 @@ pair-form miss names the symbol; an asset-code miss keeps its message, and a tex
 ``-`` in any other shape is looked up as an asset code.
 """
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -38,6 +39,7 @@ from tests.crypto.support import (
     register_order_reads,
     sent_requests,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -235,6 +237,7 @@ def test_an_unreadable_quote_code_of_the_asset_s_pair_raises(client: Client, htt
 
     with pytest.raises(
         UnreadableFieldError,
-        match=r"^CryptoCurrencyPair\.quote_currency\.code: expected a string$",
+        match=r"^CryptoCurrencyPair\.quote_currency\.code: expected a string"
+        f"; {re.escape(ANSWER_CLAUSE)}$",
     ):
         client.get_crypto_id("DOGE-USD")

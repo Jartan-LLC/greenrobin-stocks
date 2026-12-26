@@ -18,9 +18,9 @@ from greenrobin_stocks._models.base import (
 class AccountCashBalance(Model):
     """The cash balances of a cash account: an ``Account``'s ``cash_balances``.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string. These
-    fields came back ``null`` in every live read, so they stay in ``.raw``:
+    Every field may be ``None`` when Robinhood leaves it out, sends it null or sends an empty
+    string, and every other key Robinhood sends is in ``.raw``. These fields came back ``null``
+    in every live read, so they stay in ``.raw``:
     ``marked_pattern_day_trader_date`` and ``pattern_day_trader_expiry_date``. The
     Limitations page's "Response fields" section says which accounts were read.
 
@@ -91,9 +91,9 @@ class AccountCashBalance(Model):
 class AccountMarginBalance(Model):
     """The margin balances of a margin account: an ``Account``'s ``margin_balances``.
 
-    It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string. These
-    fields came back ``null`` in every live read, so they stay in ``.raw``:
+    Every field may be ``None`` when Robinhood leaves it out, sends it null or sends an empty
+    string, and every other key Robinhood sends is in ``.raw``. These fields came back ``null``
+    in every live read, so they stay in ``.raw``:
     ``margin_withdrawal_limit``, ``marked_pattern_day_trader_date`` and
     ``pattern_day_trader_expiry_date``. The Limitations page's "Response fields" section says
     which accounts were read.
@@ -166,10 +166,10 @@ _IRA_BROKERAGE_ACCOUNT_TYPES = frozenset({"ira_traditional", "ira_roth"})
 class Account(Model):
     """One brokerage account of the login, as Robinhood's account listing gives it.
 
-    ``is_ira`` says whether the account is an IRA. It declares the fields below; every other
-    key, such as ``rhs_account_number``, is in ``.raw``. Every field may be ``None`` when
-    Robinhood leaves it out, sends it null or sends an empty string. These fields came back
-    ``null`` in every live read, so they stay in ``.raw``: ``advisory_account_variant``,
+    ``is_ira`` says whether the account is an IRA. Every field may be ``None`` when Robinhood
+    leaves it out, sends it null or sends an empty string, and every other key Robinhood sends,
+    such as ``rhs_account_number``, is in ``.raw``. These fields came back ``null`` in every
+    live read, so they stay in ``.raw``: ``advisory_account_variant``,
     ``cash_available_trading_only_expiry_date``, ``group_id``, ``group_tax_type``,
     ``group_type``, ``ipo_access_restricted_reason``, ``is_pending_ownership_transition``,
     ``sbloc_enabled_at`` and ``user_option_level``. The Limitations page's "Response fields"
@@ -229,30 +229,28 @@ class Account(Model):
         updated_at: When the account last changed.
         cash_balances: The balances of a cash account.
         margin_balances: The balances of a margin account.
-        affiliate: Robinhood's ``affiliate`` value, as text.
-        agentic_allowed: Robinhood's ``agentic_allowed`` value, a boolean.
-        agentic_audience: Robinhood's ``agentic_audience`` value, as text.
-        car_valid_until: Robinhood's ``car_valid_until`` value, a timezone-aware timestamp.
-        cash_available_trading_only: Robinhood's ``cash_available_trading_only`` value, a boolean.
-        disable_adt: Robinhood's ``disable_adt`` value, a boolean.
-        dynamic_instant_limit: Robinhood's ``dynamic_instant_limit`` value, an exact ``Decimal``.
-        equity_trading_lock: Robinhood's ``equity_trading_lock`` value, as text.
-        has_futures_account: Robinhood's ``has_futures_account`` value, a boolean.
-        ipo_access_restricted: Robinhood's ``ipo_access_restricted`` value, a boolean.
-        is_cboe_pro_trader: Robinhood's ``is_cboe_pro_trader`` value, a boolean.
-        is_limited_margin: Robinhood's ``is_limited_margin`` value, a boolean.
-        is_original: Robinhood's ``is_original`` value, a boolean.
-        nickname: Robinhood's ``nickname`` value, as text.
-        option_trading_lock: Robinhood's ``option_trading_lock`` value, as text.
-        ref_id: Robinhood's ``ref_id`` value, as text.
-        sbloc_enabled: Robinhood's ``sbloc_enabled`` value, a boolean.
+        affiliate: Robinhood's ``affiliate`` value.
+        agentic_allowed: Robinhood's ``agentic_allowed`` value.
+        agentic_audience: Robinhood's ``agentic_audience`` value.
+        car_valid_until: Robinhood's ``car_valid_until`` value.
+        cash_available_trading_only: Robinhood's ``cash_available_trading_only`` value.
+        disable_adt: Robinhood's ``disable_adt`` value.
+        dynamic_instant_limit: Robinhood's ``dynamic_instant_limit`` value.
+        equity_trading_lock: Robinhood's ``equity_trading_lock`` value.
+        has_futures_account: Robinhood's ``has_futures_account`` value.
+        ipo_access_restricted: Robinhood's ``ipo_access_restricted`` value.
+        is_cboe_pro_trader: Robinhood's ``is_cboe_pro_trader`` value.
+        is_limited_margin: Robinhood's ``is_limited_margin`` value.
+        is_original: Robinhood's ``is_original`` value.
+        nickname: Robinhood's ``nickname`` value.
+        option_trading_lock: Robinhood's ``option_trading_lock`` value.
+        ref_id: Robinhood's ``ref_id`` value.
+        sbloc_enabled: Robinhood's ``sbloc_enabled`` value.
         second_trade_suitability_completed: Robinhood's ``second_trade_suitability_completed``
-            value, a boolean.
-        sweep_enrolled: Robinhood's ``sweep_enrolled`` value, a boolean.
-        user_dynamic_instant_limit: Robinhood's ``user_dynamic_instant_limit`` value, an exact
-            ``Decimal``.
-        user_real_instant_limit: Robinhood's ``user_real_instant_limit`` value, an exact
-            ``Decimal``.
+            value.
+        sweep_enrolled: Robinhood's ``sweep_enrolled`` value.
+        user_dynamic_instant_limit: Robinhood's ``user_dynamic_instant_limit`` value.
+        user_real_instant_limit: Robinhood's ``user_real_instant_limit`` value.
     """
 
     url: str | None = text_field()
@@ -330,9 +328,8 @@ class Account(Model):
     def is_ira(self) -> bool | None:
         """Whether the account is an IRA, read from ``brokerage_account_type`` alone.
 
-        ``True`` when ``brokerage_account_type`` is ``"ira_traditional"`` or ``"ira_roth"``, the
-        values the library knows as IRAs, matched exactly. ``False`` for any other value.
-        ``None`` when Robinhood sends no type: the field is absent, null or empty.
+        ``True`` for ``"ira_traditional"`` or ``"ira_roth"``, matched exactly; ``False`` for any
+        other type; ``None`` when Robinhood sends no type.
         """
         account_type = self.brokerage_account_type
         if account_type is None:
@@ -343,9 +340,9 @@ class Account(Model):
 class Portfolio(Model):
     """The portfolio profile of one account: its equity, market value and margin figures.
 
-    It declares the fields below; every other key is in ``.raw``. Every field but ``account``,
-    which the read checks is the URL of the account read, may be ``None`` when Robinhood leaves
-    it out, sends it null or sends an empty string. Robinhood's ``intraday_excess_maintenance``,
+    Every field but ``account``, which the read checks is the URL of the account read, may be
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string, and every
+    other key Robinhood sends is in ``.raw``. Robinhood's ``intraday_excess_maintenance``,
     ``is_primary_account`` and ``non_usd_currency_equity`` aren't attributes: read them from
     ``.raw`` when the answer holds them.
 
@@ -376,9 +373,8 @@ class Portfolio(Model):
         withdrawable_amount: The amount that can be withdrawn.
         unwithdrawable_deposits: Deposits that can't be withdrawn yet.
         unwithdrawable_grants: Grants that can't be withdrawn.
-        display_currency: Robinhood's ``display_currency`` value, as text.
-        last_core_market_value_absolute: Robinhood's ``last_core_market_value_absolute`` value, an
-            exact ``Decimal``.
+        display_currency: Robinhood's ``display_currency`` value.
+        last_core_market_value_absolute: Robinhood's ``last_core_market_value_absolute`` value.
     """
 
     url: str | None = text_field()

@@ -13,7 +13,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._request import read_document
 from tests.conftest import HttpMock
 from tests.harness import run_routine
-from tests.request.support import PDF, REFUSAL, URL, assert_unchained
+from tests.request.support import PDF, REFUSAL, SAID, URL, assert_unchained
 
 pytestmark = pytest.mark.unit
 
@@ -47,19 +47,27 @@ def test_a_refused_document_read_raises_refused_with_status_and_body(
         run_routine(client, read_document(client._state, URL))
 
     assert (raised.value.status, raised.value.body) == (404, REFUSAL)
-    assert str(raised.value) == f"Robinhood refused: GET {URL}, status 404"
+    assert str(raised.value) == f"Robinhood refused: GET {URL}, status 404{SAID}"
     assert_unchained(raised.value)
 
 
 @pytest.mark.parametrize(
-    ("error", "kind"),
+    ("error", "kind", "words"),
     [
-        (httpx2.ReadTimeout("synthetic"), RequestTimeoutError),
-        (httpx2.ConnectError("synthetic"), ConnectionFailedError),
+        (httpx2.ReadTimeout("synthetic"), RequestTimeoutError, "no answer came within the timeout"),
+        (
+            httpx2.ConnectError("synthetic"),
+            ConnectionFailedError,
+            "the connection couldn't be made",
+        ),
     ],
 )
 def test_a_document_read_without_a_response_raises_its_kind(
-    client: Client, http: HttpMock, error: httpx2.TransportError, kind: type[RequestFailedError]
+    client: Client,
+    http: HttpMock,
+    error: httpx2.TransportError,
+    kind: type[RequestFailedError],
+    words: str,
 ):
     http.get(URL, body=error)
 
@@ -67,5 +75,5 @@ def test_a_document_read_without_a_response_raises_its_kind(
         run_routine(client, read_document(client._state, URL))
 
     assert (raised.value.status, raised.value.body) == (None, None)
-    assert str(raised.value).endswith(f"GET {URL}: {type(error).__name__}")
+    assert str(raised.value).endswith(f"GET {URL}: {words}")
     assert_unchained(raised.value)
