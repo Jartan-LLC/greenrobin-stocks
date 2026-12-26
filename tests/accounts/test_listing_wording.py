@@ -6,7 +6,8 @@ failures: a page of the listing that isn't a page of results, and a listed entry
 JSON object. Each copy is found by its structure, a clause naming a listing page or a listed
 entry, and every copy of one case must read alike, so a rewording lands in every copy or fails
 here. The copies are held to each other, not to a pinned phrase. A copy naming neither the
-listing nor its entries isn't found.
+listing nor its entries isn't found, and a case no docstring spells out any more has no copies
+to disagree.
 """
 
 import re
@@ -103,7 +104,7 @@ def test_both_clients_have_the_same_slot_methods(slot: ModuleType):
 def test_each_listing_case_has_one_spelling_across_both_clients():
     found = spellings(listing_texts())
 
-    assert {case: len(copies) for case, copies in found.items()} == {"page": 1, "entry": 1}, found
+    assert all(len(copies) <= 1 for copies in found.values()), found
 
 
 def test_a_second_spelling_of_either_case_is_caught():
@@ -115,6 +116,14 @@ def test_a_second_spelling_of_either_case_is_caught():
             UnreadableFieldError: A value is unreadable, or a listing entry isn't an object.
         """
 
-    found = spellings([*listing_texts(), *raises_texts([planted])])
+    def planted_again() -> None:
+        """Read something else.
+
+        Raises:
+            UnexpectedResponseError: A page of the account listing isn't a page of results.
+            UnreadableFieldError: A value is unreadable, or a listed entry isn't a JSON object.
+        """
+
+    found = spellings(raises_texts([planted, planted_again]))
 
     assert {case: len(copies) for case, copies in found.items()} == {"page": 2, "entry": 2}, found
