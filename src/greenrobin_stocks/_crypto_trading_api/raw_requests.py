@@ -82,7 +82,7 @@ def _post(state: ClientState, path: str, json: object) -> Routine[JSONValue | No
     # dict and list, they encode, and the encoder raises TypeError for any other value.
     body = cast("JSONValue", _plain_containers(json))
     answer = yield from signed_post_noting_outcome(
-        state, path, json=body, outcome=_RAW_POST_OUTCOME
+        state, path, json=body, outcome=_RAW_POST_OUTCOME, plain_text_ok=True
     )
     return answer.value
 
@@ -133,8 +133,7 @@ class SyncMethods(SyncCore):
                 and only visible ASCII characters with no ``#`` after it.
 
         Returns:
-            The decoded JSON: a ``dict``, ``list``, ``str``, ``int``, ``float``, ``bool`` or
-            ``None``, JSON numbers as ``int`` or ``float``.
+            The decoded JSON, JSON numbers as ``int`` or ``float``.
 
         Raises:
             TypeError: ``path`` isn't a ``str``; nothing is sent.
@@ -169,73 +168,63 @@ class SyncMethods(SyncCore):
 
         - every value in it: pass amounts and prices as strings, such as ``"0.0001"``, as the
           official API's order bodies carry them;
-        - a ``client_order_id``, a UUID you keep: a failure carries no order id, so this is how
-          you find the order after it;
+        - a ``client_order_id``, a UUID you keep: a failure carries no order id, so this is how you
+          find the order after it;
         - the ``account_number`` v2's placement takes in its query, which
           ``get_crypto_api_account().account_number`` gives;
         - v2's routing and cost: a v2 order goes to partner exchanges and pays the fee of the
           account's fee tier when it fills.
 
         A failure once the POST may have reached Robinhood carries a note in ``__notes__`` saying
-        Robinhood may have acted on it: a status that isn't a 2xx or a 4xx (a 5xx, 503 included, or
-        a 3xx, whose redirect isn't followed), a 408 or 409, a timeout, a connection dropped after
-        sending, or a 2xx answer that can't be read. Any other 4xx answer (401 and 429 included), a
-        send that never connected and an input refused before sending carry none; the library takes
-        such a 4xx as Robinhood not acting. The failure is a request failure kind, not a
-        ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError`` doesn't catch it. A call
-        interrupted after sending, by ``KeyboardInterrupt`` or a cancelled task, carries no note and
-        may have sent the POST. After any failure, a 4xx included, look for what the POST did before
-        sending it again, since a failure with no note doesn't prove nothing was done: for an order,
-        look for your ``client_order_id`` in ``get_all_crypto_api_orders()``; for a cancel, read the
-        order with ``get_crypto_api_order_info()``. Whether those reads see an order placed through
-        v2 is unchecked live, as the Limitations page says, so an order they don't show may still
-        exist: look in the Robinhood app too.
+        Robinhood may have acted on it; the Raises entries say which failures carry it. The library
+        takes a 4xx answer other than a 408 or 409 as Robinhood not acting. The failure is a request
+        failure kind, not a ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError``
+        doesn't catch it. A call interrupted after sending, by ``KeyboardInterrupt`` or a cancelled
+        task, carries no note and may have sent the POST. After any failure, a 4xx included, look
+        for what the POST did before sending it again, since a failure with no note doesn't prove
+        nothing was done: for an order, look for your ``client_order_id`` in
+        ``get_all_crypto_api_orders()``; for a cancel, read the order with
+        ``get_crypto_api_order_info()``. Whether those reads see an order placed through v2 is
+        unchecked live, as the Limitations page says, so an order they don't show may still exist:
+        look in the Robinhood app too.
 
         Args:
             path: The official API's path with its query, such as
                 ``"/api/v2/crypto/trading/orders/?account_number=..."``; the rules are
                 ``get_crypto_api_raw``'s.
-            json: The body, sent as JSON; ``None``, the default, sends no body, so a JSON ``null``
-                body can't be sent. Any mapping is sent as a JSON object and any sequence other
-                than a ``str``, ``UserString``, ``bytes``, ``bytearray`` or ``memoryview`` as an
-                array, nested values included, so a ``deque`` or a ``MappingProxyType`` goes out
-                as a ``list`` or a ``dict`` would. A value JSON can't encode, such as a ``set``,
-                ``bytes``, a ``UserString`` or a ``Decimal``, raises ``TypeError`` before anything
-                is sent. Pass ``str`` keys: an ``int``, ``float``, ``bool`` or ``None`` key is sent
-                as its JSON text, so ``{1: "x"}`` goes out as ``{"1": "x"}``, and a key of another
-                kind raises ``TypeError`` before anything is sent.
+            json: The body, sent as JSON; ``None`` sends no body, so a JSON ``null`` body can't be
+                sent. Any mapping is sent as a JSON object and any sequence other than a ``str``,
+                ``UserString``, ``bytes``, ``bytearray`` or ``memoryview`` as an array, nested
+                values included. Pass ``str`` keys: an ``int``, ``float``, ``bool`` or ``None`` key
+                is sent as its JSON text, so ``{1: "x"}`` goes out as ``{"1": "x"}``.
 
         Returns:
             The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
-            v2's cancel gives, comes back as the ``str``. ``None`` for an empty 2xx answer, or for
-            a 2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives. ``None``
-            doesn't prove Robinhood acted, since a proxy's ``text/plain`` page comes back the
-            same way: look for what it did, as after a failure.
+            v2's cancel gives, comes back as the ``str``. ``None`` for an empty 2xx answer, or for a
+            2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives. ``None`` doesn't
+            prove Robinhood acted, since a proxy's ``text/plain`` page comes back the same way: look
+            for what it did, as after a failure.
 
         Raises:
-            TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
-                as a ``set``, ``bytes`` or a ``Decimal``; nothing is sent.
-            ValueError: ``path`` breaks a rule, or ``json`` holds a NaN, an infinity or a
-                reference to itself; nothing is sent, and the message doesn't hold the path.
+            TypeError: ``path`` isn't a ``str``, or ``json`` holds a value or a key JSON can't
+                encode, such as a ``set``, ``bytes``, a ``UserString`` or a ``Decimal``; nothing is
+                sent.
+            ValueError: ``path`` breaks a rule, or ``json`` holds a NaN, an infinity or a reference
+                to itself; nothing is sent, and the message doesn't hold the path.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
                 note.
-            RetryLaterError: Robinhood answered 429, with no note, or 503, with the note: a POST
-                answered 503 may still have been acted on, so look for what it did, as after any
-                failure, before sending it again. The note says Robinhood may have acted on this
-                request.
-            RequestRefusedError: Robinhood answered another status outside 200 to 299; one that
-                isn't a 4xx, such as a 3xx or a 5xx, or a 408 or 409, carries the note. ``status``
-                and ``body`` hold the answer. The note says Robinhood may have acted on this
-                request.
+            RetryLaterError: Robinhood answered 429, with no note, or 503, with the note that
+                Robinhood may have acted on this request.
+            RequestRefusedError: Robinhood answered another status outside 200 to 299; a 3xx, a 5xx,
+                a 408 or a 409 carries the note that Robinhood may have acted on this request.
+                ``status`` and ``body`` hold the answer.
             UnexpectedResponseError: A 2xx answer that isn't JSON and is neither empty nor
-                ``text/plain``, with the note. The note says Robinhood may have acted on this
-                request.
-            RequestTimeoutError: No answer came in time; with the note unless the connection was
-                never made. The note says Robinhood may have acted on this request.
-            ConnectionFailedError: The request couldn't reach Robinhood; with the note when the
-                connection dropped after sending. The note says Robinhood may have acted on this
-                request.
+                ``text/plain``, with the note that Robinhood may have acted on this request.
+            RequestTimeoutError: No answer came in time; with the note that Robinhood may have acted
+                on this request, unless the connection was never made.
+            ConnectionFailedError: The request couldn't reach Robinhood; with the note that
+                Robinhood may have acted on this request when the connection dropped after sending.
         """
         return self._run(_post(self._state, path, json))
 
@@ -338,8 +327,7 @@ class AsyncMethods(AsyncCore):
                 and only visible ASCII characters with no ``#`` after it.
 
         Returns:
-            The decoded JSON: a ``dict``, ``list``, ``str``, ``int``, ``float``, ``bool`` or
-            ``None``, JSON numbers as ``int`` or ``float``.
+            The decoded JSON, JSON numbers as ``int`` or ``float``.
 
         Raises:
             TypeError: ``path`` isn't a ``str``; nothing is sent.
@@ -374,73 +362,63 @@ class AsyncMethods(AsyncCore):
 
         - every value in it: pass amounts and prices as strings, such as ``"0.0001"``, as the
           official API's order bodies carry them;
-        - a ``client_order_id``, a UUID you keep: a failure carries no order id, so this is how
-          you find the order after it;
+        - a ``client_order_id``, a UUID you keep: a failure carries no order id, so this is how you
+          find the order after it;
         - the ``account_number`` v2's placement takes in its query, which
           ``get_crypto_api_account().account_number`` gives;
         - v2's routing and cost: a v2 order goes to partner exchanges and pays the fee of the
           account's fee tier when it fills.
 
         A failure once the POST may have reached Robinhood carries a note in ``__notes__`` saying
-        Robinhood may have acted on it: a status that isn't a 2xx or a 4xx (a 5xx, 503 included, or
-        a 3xx, whose redirect isn't followed), a 408 or 409, a timeout, a connection dropped after
-        sending, or a 2xx answer that can't be read. Any other 4xx answer (401 and 429 included), a
-        send that never connected and an input refused before sending carry none; the library takes
-        such a 4xx as Robinhood not acting. The failure is a request failure kind, not a
-        ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError`` doesn't catch it. A call
-        interrupted after sending, by ``KeyboardInterrupt`` or a cancelled task, carries no note and
-        may have sent the POST. After any failure, a 4xx included, look for what the POST did before
-        sending it again, since a failure with no note doesn't prove nothing was done: for an order,
-        look for your ``client_order_id`` in ``get_all_crypto_api_orders()``; for a cancel, read the
-        order with ``get_crypto_api_order_info()``. Whether those reads see an order placed through
-        v2 is unchecked live, as the Limitations page says, so an order they don't show may still
-        exist: look in the Robinhood app too.
+        Robinhood may have acted on it; the Raises entries say which failures carry it. The library
+        takes a 4xx answer other than a 408 or 409 as Robinhood not acting. The failure is a request
+        failure kind, not a ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError``
+        doesn't catch it. A call interrupted after sending, by ``KeyboardInterrupt`` or a cancelled
+        task, carries no note and may have sent the POST. After any failure, a 4xx included, look
+        for what the POST did before sending it again, since a failure with no note doesn't prove
+        nothing was done: for an order, look for your ``client_order_id`` in
+        ``get_all_crypto_api_orders()``; for a cancel, read the order with
+        ``get_crypto_api_order_info()``. Whether those reads see an order placed through v2 is
+        unchecked live, as the Limitations page says, so an order they don't show may still exist:
+        look in the Robinhood app too.
 
         Args:
             path: The official API's path with its query, such as
                 ``"/api/v2/crypto/trading/orders/?account_number=..."``; the rules are
                 ``get_crypto_api_raw``'s.
-            json: The body, sent as JSON; ``None``, the default, sends no body, so a JSON ``null``
-                body can't be sent. Any mapping is sent as a JSON object and any sequence other
-                than a ``str``, ``UserString``, ``bytes``, ``bytearray`` or ``memoryview`` as an
-                array, nested values included, so a ``deque`` or a ``MappingProxyType`` goes out
-                as a ``list`` or a ``dict`` would. A value JSON can't encode, such as a ``set``,
-                ``bytes``, a ``UserString`` or a ``Decimal``, raises ``TypeError`` before anything
-                is sent. Pass ``str`` keys: an ``int``, ``float``, ``bool`` or ``None`` key is sent
-                as its JSON text, so ``{1: "x"}`` goes out as ``{"1": "x"}``, and a key of another
-                kind raises ``TypeError`` before anything is sent.
+            json: The body, sent as JSON; ``None`` sends no body, so a JSON ``null`` body can't be
+                sent. Any mapping is sent as a JSON object and any sequence other than a ``str``,
+                ``UserString``, ``bytes``, ``bytearray`` or ``memoryview`` as an array, nested
+                values included. Pass ``str`` keys: an ``int``, ``float``, ``bool`` or ``None`` key
+                is sent as its JSON text, so ``{1: "x"}`` goes out as ``{"1": "x"}``.
 
         Returns:
             The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
-            v2's cancel gives, comes back as the ``str``. ``None`` for an empty 2xx answer, or for
-            a 2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives. ``None``
-            doesn't prove Robinhood acted, since a proxy's ``text/plain`` page comes back the
-            same way: look for what it did, as after a failure.
+            v2's cancel gives, comes back as the ``str``. ``None`` for an empty 2xx answer, or for a
+            2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives. ``None`` doesn't
+            prove Robinhood acted, since a proxy's ``text/plain`` page comes back the same way: look
+            for what it did, as after a failure.
 
         Raises:
-            TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
-                as a ``set``, ``bytes`` or a ``Decimal``; nothing is sent.
-            ValueError: ``path`` breaks a rule, or ``json`` holds a NaN, an infinity or a
-                reference to itself; nothing is sent, and the message doesn't hold the path.
+            TypeError: ``path`` isn't a ``str``, or ``json`` holds a value or a key JSON can't
+                encode, such as a ``set``, ``bytes``, a ``UserString`` or a ``Decimal``; nothing is
+                sent.
+            ValueError: ``path`` breaks a rule, or ``json`` holds a NaN, an infinity or a reference
+                to itself; nothing is sent, and the message doesn't hold the path.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
                 note.
-            RetryLaterError: Robinhood answered 429, with no note, or 503, with the note: a POST
-                answered 503 may still have been acted on, so look for what it did, as after any
-                failure, before sending it again. The note says Robinhood may have acted on this
-                request.
-            RequestRefusedError: Robinhood answered another status outside 200 to 299; one that
-                isn't a 4xx, such as a 3xx or a 5xx, or a 408 or 409, carries the note. ``status``
-                and ``body`` hold the answer. The note says Robinhood may have acted on this
-                request.
+            RetryLaterError: Robinhood answered 429, with no note, or 503, with the note that
+                Robinhood may have acted on this request.
+            RequestRefusedError: Robinhood answered another status outside 200 to 299; a 3xx, a 5xx,
+                a 408 or a 409 carries the note that Robinhood may have acted on this request.
+                ``status`` and ``body`` hold the answer.
             UnexpectedResponseError: A 2xx answer that isn't JSON and is neither empty nor
-                ``text/plain``, with the note. The note says Robinhood may have acted on this
-                request.
-            RequestTimeoutError: No answer came in time; with the note unless the connection was
-                never made. The note says Robinhood may have acted on this request.
-            ConnectionFailedError: The request couldn't reach Robinhood; with the note when the
-                connection dropped after sending. The note says Robinhood may have acted on this
-                request.
+                ``text/plain``, with the note that Robinhood may have acted on this request.
+            RequestTimeoutError: No answer came in time; with the note that Robinhood may have acted
+                on this request, unless the connection was never made.
+            ConnectionFailedError: The request couldn't reach Robinhood; with the note that
+                Robinhood may have acted on this request when the connection dropped after sending.
         """
         return await self._run(_post(self._state, path, json))
 

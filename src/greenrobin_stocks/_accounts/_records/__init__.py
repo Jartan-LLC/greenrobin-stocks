@@ -1,17 +1,8 @@
 """Account records: profiles, positions, dividends, trades, tax lots and the unified account.
 
-This sub-package holds the methods on ``SyncMethods`` and ``AsyncMethods`` that read the
-user's profiles, the positions, the dividends, the day trades and margin calls, the account
-summary, the tax lots and one account's unified record, and their models. Each topic module
-holds its own ``SyncMethods`` and ``AsyncMethods`` beside its routines; this module composes
-them, and fails the import when two topics define one member. It reads symbols through the
-stock lookups of ``greenrobin_stocks._market_data``. It imports the account selection from
-``greenrobin_stocks._accounts._selection``, never from ``greenrobin_stocks._accounts``, which
-imports this package.
-
-It also binds, package-private, the routines and helpers ``_holdings`` builds holdings
-with; ``_holdings`` imports them from here. Only the classes in ``__all__`` are exported
-from the package.
+Each topic module holds its own ``SyncMethods`` and ``AsyncMethods``; this module composes them
+and fails the import when two topics define one member. It also binds the routines
+``_holdings`` imports from here.
 """
 
 # Each name but the topic modules re-exported in the form greenrobin_stocks._core.seam describes.

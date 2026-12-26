@@ -52,7 +52,7 @@ from tests.documents.watchlists.support import (
     register_quotes,
     watchlist,
 )
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -206,7 +206,10 @@ def test_a_reply_that_is_not_an_object_raises_after_its_post(
     http.post(ITEMS_URL, json=[1])
     edit_replies(http)
 
-    with pytest.raises(UnreadableFieldError, match=r"^WatchlistEdit: expected a JSON object$"):
+    with pytest.raises(
+        UnreadableFieldError,
+        match=rf"^WatchlistEdit: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         edit(client, method, ["AAPL", "MSFT"], name="L")
 
     assert posts(http) == [("POST", ITEMS_URL, edit_body(LIST_1, AAPL_ID, operation))]
@@ -536,9 +539,11 @@ def test_repeated_symbols_post_once_each_in_the_order_first_asked(
             id="none",
         ),
         pytest.param(
-            ["  "], ValueError, r"^input_symbols\[0\] is empty after trimming$", id="blank"
+            ["  "], ValueError, r"^input_symbols\[0\] must not be empty or blank$", id="blank"
         ),
-        pytest.param("  ", ValueError, r"^input_symbols is empty after trimming$", id="blank-str"),
+        pytest.param(
+            "  ", ValueError, r"^input_symbols must not be empty or blank$", id="blank-str"
+        ),
         pytest.param(
             5, TypeError, r"^input_symbols must be a str or an iterable of str, not int$", id="int5"
         ),

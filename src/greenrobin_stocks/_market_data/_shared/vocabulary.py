@@ -108,7 +108,7 @@ class UnknownSymbolError(GreenrobinStocksError):
 def _trimmed(symbol: str, argument: str) -> str:
     trimmed = symbol.strip().upper()
     if not trimmed:
-        msg = f"{argument} is empty after trimming"
+        msg = f"{argument} must not be empty or blank"
         raise ValueError(msg)
     # Robinhood reads ``?symbols=`` as a comma-separated list: a symbol holding a comma would
     # go out as several.

@@ -149,11 +149,17 @@ def test_the_unknown_symbols_exception_survives_pickle_and_copy(
     copied = copier(error)
 
     assert type(copied) is UnknownQuoteSymbolsError
-    assert str(copied) == (
-        "Robinhood doesn't know these symbols, so nothing was subscribed: ZZZZ, YYYY"
+    assert (
+        str(copied) == "Robinhood doesn't know the symbols 'ZZZZ', 'YYYY'; nothing was subscribed"
     )
     assert copied.args == error.args
     assert (copied.symbols, copied.symbol) == (("ZZZZ", "YYYY"), "ZZZZ")
+
+
+def test_one_unknown_symbol_is_named_in_the_singular():
+    error = UnknownQuoteSymbolsError(["ZZZZ"])
+
+    assert str(error) == "Robinhood doesn't know the symbol 'ZZZZ'; nothing was subscribed"
 
 
 def test_both_stream_ends_derive_from_the_stream_base_alone():

@@ -31,7 +31,7 @@ from tests.accounts.records.support import (
     unified_items,
 )
 from tests.conftest import HttpMock
-from tests.support import LETTERED, LETTERED_LOWER, edited
+from tests.support import ANSWER_CLAUSE, LETTERED, LETTERED_LOWER, edited
 
 pytestmark = pytest.mark.unit
 
@@ -160,13 +160,21 @@ def the_default_twice() -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("body", "detail"),
     [
-        pytest.param(other_accounts_only, "holds no item for the account asked", id="none"),
-        pytest.param(the_default_twice, "holds several items for the account asked", id="two"),
-        pytest.param({"results": []}, "holds no item for the account asked", id="empty"),
-        pytest.param({}, "isn't an object holding a results list", id="no-results"),
-        pytest.param({"results": {}}, "isn't an object holding a results list", id="results-dict"),
-        pytest.param([], "isn't an object holding a results list", id="list"),
-        pytest.param("x", "isn't an object holding a results list", id="string"),
+        pytest.param(
+            other_accounts_only, "the answer holds no item for the account asked for", id="none"
+        ),
+        pytest.param(
+            the_default_twice, "the answer holds several items for the account asked for", id="two"
+        ),
+        pytest.param(
+            {"results": []}, "the answer holds no item for the account asked for", id="empty"
+        ),
+        pytest.param({}, "the answer isn't an object holding a results list", id="no-results"),
+        pytest.param(
+            {"results": {}}, "the answer isn't an object holding a results list", id="results-dict"
+        ),
+        pytest.param([], "the answer isn't an object holding a results list", id="list"),
+        pytest.param("x", "the answer isn't an object holding a results list", id="string"),
     ],
 )
 def test_an_answer_without_one_item_for_the_account_raises(
@@ -179,7 +187,7 @@ def test_an_answer_without_one_item_for_the_account_raises(
     with pytest.raises(UnexpectedResponseError) as raised:
         client.load_unified_account()
 
-    assert detail in str(raised.value)
+    assert str(raised.value) == f"unexpected answer: GET {UNIFIED}: {detail}; {ANSWER_CLAUSE}"
     assert raised.value.body == payload
     assert raised.value.url == UNIFIED
     assert_names_no_account(raised.value)

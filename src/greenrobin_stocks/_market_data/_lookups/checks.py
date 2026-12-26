@@ -1,7 +1,10 @@
 """Checks on the instrument URLs and ids a caller passes, made before anything is sent.
 
 A URL must be an instrument's on a Robinhood host, so the session's ``Authorization`` header
-never reaches another host. A refusal names the argument and the rule broken, never the value.
+never reaches another host. A refusal names the argument and the rule broken, never the value,
+and a ``ValueError`` ends by saying the value isn't shown: a URL can be an account's or carry a
+query or credentials, and an account number, which positions hold beside an id, is easy to pass
+for one.
 """
 
 import re
@@ -12,6 +15,7 @@ from greenrobin_stocks._request import is_robinhood_url, parsed_url
 # The models' id form, so a checked id and one an id field read are the same kind of value.
 _ID_PATTERN = re.compile(ID_REGEX)
 _INSTRUMENT_PATH = re.compile(f"/instruments/({ID_REGEX})/?")
+_NOT_SHOWN = "the value isn't shown"
 
 
 def check_instrument_url(value: object, *, argument: str = "url") -> str:
@@ -34,20 +38,20 @@ def check_instrument_url(value: object, *, argument: str = "url") -> str:
         raise TypeError(msg)
     url = parsed_url(value)
     if url is None:
-        msg = f"{argument} is not a valid URL"
+        msg = f"{argument} must be a valid URL; {_NOT_SHOWN}"
         raise ValueError(msg)
     if not is_robinhood_url(url):
-        msg = f"{argument} must be an https URL on robinhood.com or a subdomain"
+        msg = f"{argument} must be an https URL on robinhood.com or a subdomain; {_NOT_SHOWN}"
         raise ValueError(msg)
     if not _INSTRUMENT_PATH.fullmatch(url.path):
-        msg = f"{argument} must have the path /instruments/<id>/"
+        msg = f"{argument} must have the path /instruments/<id>/; {_NOT_SHOWN}"
         raise ValueError(msg)
     # Read from the string: httpx2 parses a bare "?" or "#" as an empty query or fragment.
     if "?" in value or "#" in value:
-        msg = f"{argument} must have no query or fragment"
+        msg = f"{argument} must have no query or fragment; {_NOT_SHOWN}"
         raise ValueError(msg)
     if url.userinfo:
-        msg = f"{argument} must have no user name or password"
+        msg = f"{argument} must have no user name or password; {_NOT_SHOWN}"
         raise ValueError(msg)
     return value
 
@@ -87,6 +91,6 @@ def check_instrument_id(value: object, *, argument: str) -> str:
         msg = f"{argument} must be a str, not {type(value).__name__}"
         raise TypeError(msg)
     if not _ID_PATTERN.fullmatch(value):
-        msg = f"{argument} must be an instrument id (8-4-4-4-12 hexadecimal digits)"
+        msg = f"{argument} must be an instrument id, 8-4-4-4-12 hexadecimal digits; {_NOT_SHOWN}"
         raise ValueError(msg)
     return value.lower()

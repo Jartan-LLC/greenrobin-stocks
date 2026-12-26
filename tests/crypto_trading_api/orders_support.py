@@ -56,6 +56,23 @@ NOT_TEXT = [
     pytest.param("", "synthetic", id="empty-content-type"),
 ]
 
+
+# Written out, not imported from the library, so a change to its text fails the tests using it.
+def placed_outcome(client_order_id: str = CLIENT_ORDER_ID) -> str:
+    """The clause ending a placement failure's message when the order may have been placed."""
+    return (
+        "the order may have been placed, so look for its client_order_id in "
+        "get_all_crypto_api_orders() before placing it again; its client_order_id is "
+        f"{client_order_id}"
+    )
+
+
+def placed_note(client_order_id: str = CLIENT_ORDER_ID) -> str:
+    """``placed_outcome`` as a placement failure's note: capitalised, with a full stop."""
+    outcome = placed_outcome(client_order_id)
+    return f"{outcome[:1].upper()}{outcome[1:]}."
+
+
 ENDED_STATES = ["canceled", "filled", "failed"]
 # Fields the order model can't read: a malformed decimal and a malformed timestamp.
 UNREADABLE_FIELDS = [

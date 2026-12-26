@@ -53,18 +53,12 @@ re-entrant. It is sent without the session's ``Authorization``: a refresh grant 
 and one carrying a bearer Robinhood had just answered 401 failed live on 2026-12-01, where the
 same refresh token sent with none was accepted.
 
-``renew`` returns what it did (``RenewalOutcome``) with the session it left current, read under
-the lock, so a caller decides from the value rather than reading the session again.
-``renew_then_again`` is the one place a caller renews a second time: the keep-alive and the
-public refresh each pass their rule for the pair the first renewal left.
+``renew`` returns what it did with the session it left current, read under the lock, so a
+caller decides from that value rather than reading the session again. ``renew_then_again`` is
+the one place a caller renews a second time.
 
-The session hook's two calls are ``before_request``, which renews a session that is stale, as
-its docstring defines it, or due for the keep-alive; and ``after_unauthorized``, which, when a
-request carrying the current pair is answered 401, marks that pair refused
-(``SessionState.mark_refused``) and renews once. The mark makes the pair stale, so whether that
-renewal succeeds, fails or is held off, the next request renews before it is sent, under the
-*Held off* rule, rather than send a token Robinhood refused. Each call reads the current session
-once, without a lock, and ``renew`` checks it again under the lock.
+The session hook's two calls, ``before_request`` and ``after_unauthorized``, each read the
+current session once, without a lock, and ``renew`` checks it again under the lock.
 
 Records go to this module's logger; the authentication guide's "Log records" section
 (``docs/authentication.md``) lists them.
@@ -179,7 +173,8 @@ def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[N
     """The session hook's call on a 401: mark the pair the refused request carried, and renew it.
 
     The mark (``SessionState.mark_refused``) is set before the renewal, so a renewal that fails
-    or is held off leaves the pair stale for the next request's ``before_request``. A request
+    or is held off leaves the pair stale: the next request renews before it is sent, under the
+    module docstring's *Held off* rule, rather than send a token Robinhood refused. A request
     that carried another ``Authorization`` than the current session gives was sent with an
     older pair, which the client has already moved on from: nothing to mark or renew, and the
     resend carries the current one.

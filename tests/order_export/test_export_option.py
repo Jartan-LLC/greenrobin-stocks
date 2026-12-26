@@ -1,5 +1,6 @@
 """The option export's rows, account column and account filter."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,7 @@ from tests.order_export.support import (
     register_pages,
     requested,
 )
-from tests.support import LETTERED_QR9, REMOVED
+from tests.support import ANSWER_CLAUSE, LETTERED_QR9, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -214,11 +215,13 @@ def test_an_order_without_fills_or_still_cancellable_is_not_written(
     [
         pytest.param(
             {"processed_quantity": "x"},
-            r"^OptionOrder\.processed_quantity: expected a decimal number$",
+            rf"^OptionOrder\.processed_quantity: expected a decimal number; {re.escape(ANSWER_CLAUSE)}$",
             id="processed_quantity",
         ),
         pytest.param(
-            {"cancel_url": 5}, r"^OptionOrder\.cancel_url: expected a string$", id="cancel_url"
+            {"cancel_url": 5},
+            rf"^OptionOrder\.cancel_url: expected a string; {re.escape(ANSWER_CLAUSE)}$",
+            id="cancel_url",
         ),
     ],
 )
@@ -255,8 +258,14 @@ def test_an_unreadable_order_not_written_stops_nothing(
 @pytest.mark.parametrize(
     ("state", "message"),
     [
-        pytest.param(5, r"^OptionOrder\.state: expected a string$", id="state"),
-        pytest.param(None, r"^OptionOrder: expected a JSON object$", id="not-an-object"),
+        pytest.param(
+            5, rf"^OptionOrder\.state: expected a string; {re.escape(ANSWER_CLAUSE)}$", id="state"
+        ),
+        pytest.param(
+            None,
+            rf"^OptionOrder: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+            id="not-an-object",
+        ),
     ],
 )
 def test_an_order_whose_state_cant_be_read_raises(
@@ -366,8 +375,8 @@ def test_a_written_order_of_an_account_not_asked_for_raises(
     with pytest.raises(
         UnexpectedResponseError,
         match=(
-            rf"^Unexpected answer: GET {OPTION_ORDERS_URL}: an order is of an account not asked "
-            r"for, or names none$"
+            rf"^unexpected answer: GET {OPTION_ORDERS_URL}: an order names no account, or an "
+            rf"account not asked for; {re.escape(ANSWER_CLAUSE)}$"
         ),
     ) as raised:
         client.export_completed_option_orders(tmp_path, file_name="options")

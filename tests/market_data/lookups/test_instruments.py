@@ -49,6 +49,7 @@ from tests.market_data.lookups.fixtures import (
     page,
     sent,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -273,7 +274,7 @@ def test_no_symbols_send_nothing(client: Client, http: HttpMock):
     ("given", "error", "message"),
     [
         (["AAPL", 42], TypeError, r"^input_symbols\[1\] must be a str, not int$"),
-        (["AAPL", " "], ValueError, r"^input_symbols\[1\] is empty after trimming$"),
+        (["AAPL", " "], ValueError, r"^input_symbols\[1\] must not be empty or blank$"),
         (42, TypeError, r"^input_symbols must be a str or an iterable of str, not int$"),
     ],
 )
@@ -314,9 +315,12 @@ def test_a_failed_request_raises_for_the_whole_call(
     [
         (
             page(aapl(), link=f"{INSTRUMENTS}?cursor=c2&symbols=AAPL,MSFT"),
-            "an answer with a next link",
+            "the answer has a next link, so it may leave out a symbol sent",
         ),
-        (page(aapl(), msft(), record("GOOG")), "results don't match the values sent one to one"),
+        (
+            page(aapl(), msft(), record("GOOG")),
+            "the results don't match the values sent one to one",
+        ),
         (page(aapl(), record("NVDA")), "a result's symbol matches no value sent"),
         (page(aapl(), aapl()), "two results have the same symbol"),
     ],
@@ -332,7 +336,10 @@ def test_a_batch_answer_that_doesnt_match_its_symbols_raises_and_no_later_batch_
 
     with pytest.raises(
         UnexpectedResponseError,
-        match=rf"^Unexpected answer: GET https://api\.robinhood\.com/instruments/: {reason}$",
+        match=(
+            rf"^unexpected answer: GET https://api\.robinhood\.com/instruments/: {reason}; "
+            rf"{re.escape(ANSWER_CLAUSE)}$"
+        ),
     ) as raised:
         client.get_instruments_by_symbols(["AAPL", "MSFT", "NVDA"])
 
@@ -346,7 +353,10 @@ def test_a_batch_answer_without_a_results_list_is_refused(
 ):
     answer_symbols(http, ["AAPL"], json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": the answer has no results list; {re.escape(ANSWER_CLAUSE)}$",
+    ) as raised:
         client.get_instruments_by_symbols("AAPL")
 
     assert (raised.value.status, raised.value.body) == (None, answer)
@@ -361,8 +371,8 @@ def test_more_than_one_instrument_for_a_symbol_is_refused(client: Client, http: 
 
     with pytest.raises(
         UnexpectedResponseError,
-        match=r"^Unexpected answer: GET https://api\.robinhood\.com/instruments/: "
-        r"more than one instrument$",
+        match=r"^unexpected answer: GET https://api\.robinhood\.com/instruments/: "
+        rf"the answer holds more than one instrument; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         client.get_name_by_symbol("AAPL")
 
@@ -375,7 +385,10 @@ def test_an_answer_without_a_results_list_is_refused(
 ):
     answer_symbol(http, "AAPL", json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": the answer has no results list; {re.escape(ANSWER_CLAUSE)}$",
+    ) as raised:
         client.get_name_by_symbol("AAPL")
 
     assert (raised.value.status, raised.value.body) == (None, answer)
@@ -386,7 +399,9 @@ def test_a_result_that_isnt_an_object_is_refused(client: Client, http: HttpMock,
     answer = {"next": None, "results": [item]}
     answer_symbol(http, "AAPL", json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r": a result isn't an object$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=rf": a result isn't an object; {re.escape(ANSWER_CLAUSE)}$"
+    ) as raised:
         client.get_name_by_symbol("AAPL")
 
     assert (raised.value.status, raised.value.body) == (None, answer)
@@ -589,8 +604,8 @@ def test_the_search_query_is_sent_trimmed(client: Client, http: HttpMock):
     [
         (None, TypeError, r"^query must be a str, not NoneType$"),
         (123, TypeError, r"^query must be a str, not int$"),
-        ("", ValueError, r"^query is empty after trimming$"),
-        ("  ", ValueError, r"^query is empty after trimming$"),
+        ("", ValueError, r"^query must not be empty or blank$"),
+        ("  ", ValueError, r"^query must not be empty or blank$"),
     ],
     ids=["none", "int", "empty", "blank"],
 )
@@ -810,7 +825,7 @@ def test_an_account_type_tradability_that_isnt_an_object_raises_naming_it():
         build(StockInstrument, record)
 
     assert str(raised.value) == (
-        "StockInstrument.account_type_tradabilities[1]: expected a JSON object"
+        f"StockInstrument.account_type_tradabilities[1]: expected a JSON object; {ANSWER_CLAUSE}"
     )
 
 

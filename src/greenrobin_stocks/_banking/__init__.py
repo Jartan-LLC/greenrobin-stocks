@@ -1,24 +1,13 @@
-"""The banking package: linked bank accounts, transfers and the account's activity reads.
+"""The banking slot: linked bank accounts, transfers and the account's activity reads.
 
-The banking area adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
-``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
-
-The slot is composed from sub-packages, each with its own mixins, ``__all__`` and
-``CLIENT_DOC``, around the shared records of ``_bank_records``: ``_transfers`` (deposits,
-withdrawals and unlinking), ``_internal_transfers`` (cash moved between the login's own
-accounts), ``_bank_reads`` (bank accounts and transfer history) and ``_activity`` (activity
-reads). This module is their only composition: the mixins derive from the sub-packages' in
-that order, ``__all__`` merges ``_bank_records``' and theirs in the same order, and
-``CLIENT_DOC`` joins their non-empty sections. At import, a member two sub-packages define,
-or one defines beside the core base, and a class two parts export, fail naming it.
+It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states, merging its sub-packages'
+own in one order: ``_transfers``, ``_internal_transfers``, ``_bank_reads``, ``_activity``, after
+``_bank_records``' exports. At import, a member two sub-packages define, or one defines beside
+the core base, and a class two parts export, fail naming it.
 
 A sub-package may import ``_bank_records`` (the shared records, checks and URLs) and
-``_paged_read`` (the paged read), never a sibling sub-package, and never this module, which
-imports it; this composition isn't a sub-package's to edit. Each sub-package's two mixins
-hold the same methods with the same docstrings, and nothing else.
-
-Nothing is remembered: the construction hook is empty and the slot has no state.
+``_paged_read``, never a sibling sub-package or this module, which imports them.
 """
 
 from greenrobin_stocks._banking import (

@@ -7,6 +7,7 @@ requests, then the fundamentals requests for the symbols quotes knew.
 
 import datetime
 import logging
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -35,6 +36,7 @@ from tests.market_data.company.fixtures import (
     results,
 )
 from tests.market_data.lookups.fixtures import QUOTES, answer_quotes, quotes_request, sent
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -347,7 +349,7 @@ def test_no_symbols_send_nothing(client: Client, http: HttpMock):
     ("symbols", "error", "message"),
     [
         (["AAPL", 5], TypeError, "input_symbols[1] must be a str, not int"),
-        (["AAPL", "  "], ValueError, "input_symbols[1] is empty after trimming"),
+        (["AAPL", "  "], ValueError, "input_symbols[1] must not be empty or blank"),
         (5, TypeError, "input_symbols must be a str or an iterable of str, not int"),
     ],
 )
@@ -369,8 +371,8 @@ NO_MATCH = "a result's instrument matches no value sent"
 @pytest.mark.parametrize(
     ("records", "reason"),
     [
-        ([None], "results don't match the values sent one to one"),
-        ([None, None, None], "results don't match the values sent one to one"),
+        ([None], "the results don't match the values sent one to one"),
+        ([None, None, None], "the results don't match the values sent one to one"),
         ([None, {"pe_ratio": "1"}], NO_MATCH),
         ([None, {"instrument": "https://api.robinhood.com/quotes/AAPL/"}], NO_MATCH),
         (
@@ -396,7 +398,7 @@ def test_records_that_dont_match_the_symbols_raise(
     with pytest.raises(UnexpectedResponseError) as raised:
         client.get_fundamentals(["AAPL", "MSFT"])
 
-    assert str(raised.value).endswith(f"/fundamentals/: {reason}")
+    assert str(raised.value).endswith(f"/fundamentals/: {reason}; {ANSWER_CLAUSE}")
     assert (raised.value.status, raised.value.body) == (None, {"results": records})
 
 
@@ -404,7 +406,10 @@ def test_two_records_for_one_instrument_raise(client: Client, http: HttpMock):
     answer_quotes(http, "AAPL,MSFT", json=results(quote("AAPL"), quote("MSFT")))
     answer_fundamentals(http, "AAPL,MSFT", json=results(fundamentals("AAPL"), fundamentals("AAPL")))
 
-    with pytest.raises(UnexpectedResponseError, match=r": two results have the same instrument$"):
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": two results have the same instrument; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.get_fundamentals(["AAPL", "MSFT"])
 
 

@@ -1,6 +1,7 @@
 """The stock export's rows, cells, accounts and symbol lookups."""
 
 import json
+import re
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -40,7 +41,7 @@ from tests.order_export.support import (
     requested,
     stock_order,
 )
-from tests.support import LETTERED_QR9, REMOVED
+from tests.support import ANSWER_CLAUSE, LETTERED_QR9, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -236,9 +237,24 @@ def test_an_unreadable_cancelled_order_raises(client: Client, http: HttpMock, tm
 @pytest.mark.parametrize(
     ("key", "value", "message"),
     [
-        pytest.param("state", 5, r"^StockOrder\.state: expected a string$", id="state"),
-        pytest.param("cancel", 5, r"^StockOrder\.cancel: expected a string$", id="cancel"),
-        pytest.param(None, 5, r"^StockOrder: expected a JSON object$", id="not-an-object"),
+        pytest.param(
+            "state",
+            5,
+            rf"^StockOrder\.state: expected a string; {re.escape(ANSWER_CLAUSE)}$",
+            id="state",
+        ),
+        pytest.param(
+            "cancel",
+            5,
+            rf"^StockOrder\.cancel: expected a string; {re.escape(ANSWER_CLAUSE)}$",
+            id="cancel",
+        ),
+        pytest.param(
+            None,
+            5,
+            rf"^StockOrder: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+            id="not-an-object",
+        ),
     ],
 )
 def test_an_order_whose_state_or_cancel_cant_be_read_raises(  # noqa: PLR0913, PLR0917 -- pytest fixtures and cases
@@ -463,7 +479,7 @@ def test_an_unmatched_orders_bad_instrument_link_raises_before_its_lookup(
 
     with pytest.raises(
         UnexpectedResponseError,
-        match=rf"^Unexpected answer: GET {ORDERS_URL}: an order's instrument must ",
+        match=rf"^unexpected answer: GET {ORDERS_URL}: an order's instrument must ",
     ) as raised:
         client.export_completed_stock_orders(tmp_path, file_name="stocks")
 
@@ -582,8 +598,8 @@ def test_a_written_order_of_an_account_not_asked_for_raises(
     with pytest.raises(
         UnexpectedResponseError,
         match=(
-            rf"^Unexpected answer: GET {ORDERS_URL}: an order is of an account not asked for, "
-            r"or names none$"
+            rf"^unexpected answer: GET {ORDERS_URL}: an order names no account, or an account "
+            rf"not asked for; {re.escape(ANSWER_CLAUSE)}$"
         ),
     ) as raised:
         export(client, tmp_path)

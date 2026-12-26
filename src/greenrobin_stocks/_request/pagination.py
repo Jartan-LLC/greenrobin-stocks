@@ -28,14 +28,12 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
 ) -> Routine[list[JSONValue]]:
     """Read every page from ``url`` on, following each page's ``next`` as a link or a cursor.
 
-    As a link (the default), ``next`` is followed only to a URL ``is_robinhood_url`` accepts
-    (``https`` on ``robinhood.com`` or one of its subdomains, on the default port), for a
-    signed read only to one on the mode's host under its path prefix, with no ``.`` or ``..``
-    segment and no userinfo, and never back to a page already read, whatever the order of its
-    query. As a cursor (``cursor_param`` given), each later request goes to ``url`` again with
-    ``params`` and ``cursor_param`` set to the previous page's ``next``. A signed read
-    (``signed`` given) signs each page's request over its own path and query. Raises what
-    ``exchange`` raises, for any page.
+    As a link (the default), ``next`` is followed only to a URL ``is_robinhood_url`` accepts,
+    for a signed read only to one ``is_signed_link`` accepts, and never back to a page already
+    read, whatever the order of its query. As a cursor (``cursor_param`` given), each later
+    request goes to ``url`` again with ``params`` and ``cursor_param`` set to the previous
+    page's ``next``. A signed read signs each page's request over its own path and query.
+    Raises what ``exchange`` raises, for any page.
 
     Args:
         state: The client's state.
@@ -97,7 +95,7 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
                 url=page.url,
                 status=answer.status,
                 body=answer.value,
-                detail=f"next {kind} repeats a page",
+                detail=f"the next {kind} leads back to a page already read",
             )
         page_url, page_params = following.url, following.params
 
@@ -133,7 +131,7 @@ def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], JSONValue]:
             url=url,
             status=answer.status,
             body=page,
-            detail="page has no results list",
+            detail="the page has no results list",
         )
     return results, page.get("next")
 
@@ -145,11 +143,11 @@ _Step: TypeAlias = Callable[[JSONValue, Answer, _Page, httpx2.URL], _Page | None
 def _link_step(
     after: JSONValue, answer: Answer, page: _Page, first: httpx2.URL, *, signed: SignedMode | None
 ) -> _Page | None:
-    """Return the page the ``next`` link names, if any, refusing one off Robinhood.
+    """Return the page the ``next`` link names, if any, refusing one the read doesn't follow.
 
-    A signed read's link is refused unless it is on the mode's host under its path prefix.
-    The link is parsed once, for the rule, the refusal's origin and the page's key; the page
-    is sent to the link as given. ``first`` is unused: a link names its whole page.
+    The rule is ``is_robinhood_url``, or ``is_signed_link`` for a signed read. The link is
+    parsed once, for the rule, the refusal's origin and the page's key; the page is sent to the
+    link as given. ``first`` is unused: a link names its whole page.
     """
     del first
     if after is None or after == "":
@@ -189,7 +187,7 @@ def _cursor_step(  # noqa: PLR0913 -- the step's four arguments, then the mode's
             url=page.url,
             status=answer.status,
             body=answer.value,
-            detail="next cursor refused",
+            detail="the next cursor isn't a non-empty string",
         )
     cursor_params = {**(params or {}), cursor_param: after}
     return _Page(url, cursor_params, _key(first, cursor_params))
@@ -218,7 +216,7 @@ def is_signed_link(parsed: httpx2.URL, signed: SignedMode) -> bool:
 def _refusal(parsed: httpx2.URL | None) -> str:
     origin = None if parsed is None else link_origin(parsed)
     if origin is None:
-        return "next link refused"
+        return "the next link isn't one the read follows"
     # A port link is named with its port, so it doesn't read as the plain host refused.
     port = "" if parsed is None or parsed.port is None else f":{parsed.port}"
-    return f"next link to {origin}{port} refused"
+    return f"the next link, to {origin}{port}, isn't one the read follows"

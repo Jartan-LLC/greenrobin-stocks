@@ -6,6 +6,7 @@ fixtures and synthetic variants of them, and asserts the exact requests sent.
 
 import datetime
 import inspect
+import re
 from decimal import Decimal
 from typing import Any, TypeAlias
 
@@ -52,6 +53,7 @@ from tests.market_data.lookups.quotes_support import (
     quote,
     quotes,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -225,7 +227,7 @@ def test_no_symbols_send_nothing(client: Client, http: HttpMock, method: str):
     "refusal",
     [
         (["AAPL", 42], TypeError, r"^input_symbols\[1\] must be a str, not int$"),
-        (["AAPL", " "], ValueError, r"^input_symbols\[1\] is empty after trimming$"),
+        (["AAPL", " "], ValueError, r"^input_symbols\[1\] must not be empty or blank$"),
         (42, TypeError, r"^input_symbols must be a str or an iterable of str, not int$"),
     ],
     ids=["not-a-str", "blank", "not-iterable"],
@@ -315,13 +317,13 @@ def test_the_docstring_states_the_batch_size(name: str, phrase: str):
 @pytest.mark.parametrize(
     ("results", "reason"),
     [
-        ([quote()], "results don't match the values sent one to one"),
+        ([quote()], "the results don't match the values sent one to one"),
         ([quote(), quote("MSFT", symbol="GOOG")], "a result's symbol matches no value sent"),
         ([quote(), quote()], "two results have the same symbol"),
         ([quote(), quote(symbol=None)], "a result's symbol matches no value sent"),
         ([quote(), "MSFT"], "a result isn't an object"),
-        ("results", "no results list"),
-        (None, "no results list"),
+        ("results", "the answer has no results list"),
+        (None, "the answer has no results list"),
     ],
     ids=["one-fewer", "not-sent", "repeated", "no-symbol", "not-an-object", "a-str", "null"],
 )
@@ -333,7 +335,7 @@ def test_results_not_one_to_one_with_the_symbols_raise(
     with pytest.raises(UnexpectedResponseError) as raised:
         client.get_quotes(["AAPL", "MSFT"])
 
-    assert str(raised.value).endswith(f"/quotes/: {reason}")
+    assert str(raised.value).endswith(f"/quotes/: {reason}; {ANSWER_CLAUSE}")
     assert (raised.value.status, raised.value.body) == (None, {"results": results})
 
 
@@ -348,7 +350,10 @@ def test_a_symbol_holding_a_comma_is_refused_before_any_request(client: Client, 
 def test_an_answer_that_isnt_an_object_raises(client: Client, http: HttpMock, answer: object):
     answer_quotes(http, "AAPL", json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": the answer has no results list; {re.escape(ANSWER_CLAUSE)}$",
+    ) as raised:
         client.get_quotes("AAPL")
 
     assert (raised.value.status, raised.value.body) == (None, answer)
@@ -609,11 +614,16 @@ def test_an_asked_price_type_gives_that_price(
     assert prices == [Decimal(expected)]
 
 
-@pytest.mark.parametrize("price_type", ["last_price", "", "ASK_PRICE"])
+@pytest.mark.parametrize(
+    ("price_type", "shown"),
+    [("last_price", "'last_price'"), ("", "''"), ("ASK_PRICE", "'ASK_PRICE'")],
+)
 def test_a_bad_price_type_is_refused_before_any_request(
-    client: Client, http: HttpMock, price_type: object
+    client: Client, http: HttpMock, price_type: object, shown: str
 ):
-    with pytest.raises(ValueError, match=r"^price_type must be 'ask_price', 'bid_price' or None$"):
+    with pytest.raises(
+        ValueError, match=rf"^price_type must be 'ask_price', 'bid_price' or None, not {shown}$"
+    ):
         call(client, "get_latest_price", ["AAPL"], price_type=price_type)
     assert http.calls == []
 

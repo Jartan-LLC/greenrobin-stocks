@@ -4,7 +4,7 @@ The may-have-acted status rule is the one ``noting_outcome`` applies: the status
 refusal gets the note are read from it here, folded into classes such as ``5xx``, and the error
 guide's "When an order may have been placed" names each class in one paragraph, the only
 paragraph of the guide's request passages that names ``408``. R-9 and the two exceptions point
-to that section and name no status. The section's anchor, which every stock placement's
+to that section and name no status. The section's anchor, which every stock and option placement's
 docstring links, is its heading's. ``CLIENT_DOC``, ``RequestRefusedError`` and
 ``UnexpectedResponseError`` name each case the request path raises.
 These are structure checks: names and numbers, not phrasing.

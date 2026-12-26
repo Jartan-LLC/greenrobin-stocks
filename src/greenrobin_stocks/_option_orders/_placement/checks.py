@@ -2,17 +2,12 @@
 
 Every check is pure and raises before any request, so a refusal sends nothing. Each takes
 ``name``, the caller's label for the value, and shows it verbatim: ``"quantity"`` for a
-single-leg order, or a spread's ``"spread[0].ratio_quantity"``. Numbers go through the
-numeric-input rule first, whose ``TypeError`` and ``ValueError`` reach the caller unchanged.
-No check bounds a quantity or price below that rule's 100 digits: the library has no
-source for Robinhood's size limits, so an order too large is left to Robinhood to refuse.
+single-leg order, or a spread's ``"spread[0].ratio_quantity"``. No check bounds a quantity or
+price below the numeric-input rule's 100 digits: the library has no source for Robinhood's size
+limits, so an order too large is left to Robinhood to refuse.
 
-:func:`single_leg_order` checks that one single-leg call's prices match its kind, then its
-arguments in signature order, ``symbol`` last, and returns a :class:`SingleLegSpec` holding
-only checked values; every later stage reads the spec, never the raw arguments, and checks none
-of them again. Building a spec directly runs no check. :data:`ORDER_KINDS` is the one table of what
-each kind sends and takes: its order ``type``, its ``trigger`` and the class of its prices,
-whose fields are the prices it takes, so a spec's prices can't disagree with its kind.
+Every later stage reads the :class:`SingleLegSpec` that :func:`single_leg_order` returns, never
+the raw arguments, and checks none of them again.
 
 >>> check_choice("open", "position_effect", POSITION_EFFECTS)
 'open'
@@ -101,7 +96,7 @@ def check_price(value: object, name: str) -> Decimal:
     """
     number = check_number(value, name)
     if number <= 0:
-        msg = f"{name} must be a positive price, not {plain_decimal(number)}"
+        msg = f"{name} must be greater than zero, not {plain_decimal(number)}"
         raise ValueError(msg)
     if places(number) > _CENT_PLACES:
         msg = (
@@ -350,10 +345,8 @@ def single_leg_order(
         The checked order.
 
     Raises:
-        TypeError: A number of a type the numeric-input rule refuses, a choice that isn't a
-            ``str``, an ``account_number`` that isn't one, an ``expiration_date`` that is a
-            ``datetime`` or neither a ``datetime.date`` nor a ``str``, or a ``symbol`` or
-            ``option_id`` that isn't a ``str``.
+        TypeError: An argument has the wrong type, such as a ``float`` number or a ``datetime``
+            expiration date.
         ValueError: A value its rule refuses, prices not matching ``kind``, or ``"gtc"`` on a
             market order.
     """
@@ -422,9 +415,7 @@ def check_contract_target(contract: RawContract, prefix: str = "") -> CheckedCon
         The checked contract, which the lookup searches with as it is.
 
     Raises:
-        TypeError: A value of a type its rule refuses: an ``expiration_date`` that is a
-            ``datetime`` or neither a ``datetime.date`` nor a ``str``, a ``strike`` the
-            numeric-input rule refuses, or an ``option_type`` that isn't a ``str``.
+        TypeError: A value has the wrong type, such as a ``datetime`` expiration date.
         ValueError: A value its rule refuses, a ``strike`` at or below zero included.
     """
     day = check_day(contract.expiration_date, f"{prefix}expiration_date")

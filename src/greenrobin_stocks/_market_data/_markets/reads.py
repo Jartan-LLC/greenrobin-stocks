@@ -160,7 +160,7 @@ def _follow(
             method="GET",
             url=answer_url,
             body=record.raw,
-            detail=f"its {field} link isn't an https URL on robinhood.com or a subdomain",
+            detail=f"the {field} link isn't an https URL on robinhood.com or a subdomain",
         )
     answer = yield from request(state, "GET", link)
     return _Read(build(MarketHours, answer), link)

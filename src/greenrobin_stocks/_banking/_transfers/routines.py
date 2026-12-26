@@ -1,14 +1,7 @@
-"""The transfer and unlink routines, each one checked POST through the request path.
+"""The transfer and unlink routines.
 
-Every check of an argument runs before the routine's first effect, so a refused argument
-sends nothing. Neither routine logs or remembers anything. A transfer sends its POST through
-``post_with_ref_id``, which carries its ``ref_id`` on every error the transfer may have been
-made after, and an unlink through ``post_noting_outcome``; their docstrings say which failures
-get a note. A transfer reads its success reply with ``_bank_record``, which raises for one with
-no body; an unlink reads its reply with ``record_of_reply``, which returns ``None`` for one.
-``check_transfer_account`` reads the account listing before every transfer, and a transfer's
-reply naming another account than the one sent raises
-(``_bank_records.names_another_account``).
+Every argument check runs before the routine's first request, so a refused argument sends
+nothing. A transfer's success reply with no body raises; an unlink's returns ``None``.
 """
 
 from collections.abc import Mapping, Sequence
@@ -71,8 +64,8 @@ DEFAULT_UNTYPED_MESSAGE = (
     "IRA; a bank deposit or withdrawal can only use the default account"
 )
 NOT_DEFAULT_MESSAGE = (
-    "account_number names an account other than the default, and a bank deposit or "
-    "withdrawal can only use the default account"
+    "account_number names an account other than the default, the only one a bank deposit or "
+    "withdrawal can use; move cash between your accounts with transfer_funds_between_accounts"
 )
 DEFAULT_NOTE = (
     "A bank deposit or withdrawal can only use the default account, so none can be made "
@@ -83,10 +76,9 @@ DEFAULT_NOTE = (
 def check_transfer_account(state: ClientState, account_number: str | None) -> Routine[str]:
     """Return the default's number, once a fresh read of the listing shows it isn't an IRA.
 
-    Without ``account_number`` the account is the default; with it, every listed entry
-    holding the number, matched as ``listed_entries`` matches, and the number must name the
-    default. Each of those entries must have a type that isn't an IRA; an untyped account
-    can't be shown not to be one. Only those entries are built.
+    Given ``account_number``, every listed entry holding it must be typed and not an IRA, and
+    the number must name the default; an untyped account can't be shown not to be an IRA. Only
+    those entries are built.
 
     Args:
         state: The client's state.
@@ -98,17 +90,11 @@ def check_transfer_account(state: ClientState, account_number: str | None) -> Ro
 
     Raises:
         DefaultAccountError: The listing gives no single default; it carries
-            ``DEFAULT_NOTE``. Given ``account_number``, only once the number has passed the
-            ``ValueError`` checks for an unlisted number, a letter-case match, an IRA and an
-            untyped account, which run first.
+            ``DEFAULT_NOTE``. Given ``account_number``, the ``ValueError`` checks run first.
         ValueError: The number isn't listed, or matches two listed spellings only when letter
             case is ignored, or the account is an IRA or of no type, or the number names an
             account other than the default.
-        UnreadableFieldError: A listed entry isn't an object, or, with several listed, has an
-            ``is_default`` that can't be read, or, given ``account_number``, has an
-            ``account_number`` that isn't a string; or the default has no number or one that
-            isn't ASCII letters and digits; or a chosen entry holds a value its model can't
-            read.
+        UnreadableFieldError: A listed entry, or the default's number, can't be read.
         UnexpectedResponseError: A page of the listing isn't a page of results, or links off
             Robinhood's hosts.
     """
@@ -182,23 +168,19 @@ def transfer(  # noqa: PLR0913 -- the transfer's arguments, each a keyword a met
     Args:
         state: The client's state.
         ach_relationship: A linked bank account's URL.
-        amount: The amount, a ``Decimal``, ``str`` or ``int``.
+        amount: The amount.
         direction: ``deposit`` or ``withdraw``.
         account_number: The brokerage account's number, which must name the default
-            account, or ``None`` for the default account; the default's number is sent as
-            ``account_id`` once the listing shows it isn't an IRA.
-        ref_id: The ``ref_id`` to send, or ``None`` to send a fresh UUID4; resolved by
-            ``check_ref_id`` before the listing read.
+            account, or ``None`` for the default account.
+        ref_id: The ``ref_id`` to send, or ``None`` to send a fresh UUID4.
 
     Returns:
         The transfer.
 
     Raises:
-        TypeError: ``ach_relationship``, ``amount``, ``account_number`` or ``ref_id`` is of a
-            type its check refuses; nothing is sent.
-        ValueError: The value of ``ach_relationship``, ``amount``, ``account_number`` or
-            ``ref_id`` is refused, with nothing sent; or, after the listing read, as
-            ``check_transfer_account`` raises it.
+        TypeError: An argument's type is refused; nothing is sent.
+        ValueError: An argument's value is refused, with nothing sent; or, after the listing
+            read, as ``check_transfer_account`` raises it.
         DefaultAccountError: As ``check_transfer_account`` raises it.
         UnreadableFieldError: As ``check_transfer_account`` raises it.
         RequestFailedError: The POST failed; one Robinhood may have acted on carries the
@@ -207,11 +189,8 @@ def transfer(  # noqa: PLR0913 -- the transfer's arguments, each a keyword a met
         UnexpectedResponseError: A page of the account listing isn't a page of results, or
             links off Robinhood's hosts; or the success reply has no body, isn't a JSON object,
             holds a value a field can't read, has no id, or names an account other than the one
-            sent (its ``account_id``, or the account segment of its ``account`` URL as sent,
-            ASCII letter case ignored; a null or absent value names none, and any other value
-            that isn't an ASCII string counts as another),
-            and its detail says the transfer may have been made, naming the ``ref_id`` sent,
-            which it also carries.
+            sent, as ``_names_another_bank_account`` decides; its detail says the transfer may
+            have been made, naming the ``ref_id`` sent, which it also carries.
     """
     relationship = check_relationship_url(ach_relationship)
     value = check_amount(amount)
@@ -296,7 +275,7 @@ def record_of_reply(
 ) -> _Record | None:
     """Read the success reply to an unlink's POST as a record with an id.
 
-    A reply with a body is read with ``reply_record``, whose docstring gives the rule.
+    A reply with a body is read as ``reply_record`` reads it.
 
     Args:
         model: ``BankTransfer`` or ``BankAccount``.

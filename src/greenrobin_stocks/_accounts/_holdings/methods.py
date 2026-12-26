@@ -32,7 +32,7 @@ class SyncMethods(SyncCore):
         and ``percentage`` are rounded to 28 significant digits.
 
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
             with_dividends: Whether to read the account's dividends, for each holding's
                 ``dividend_rate``, ``first_dividend_amount`` and ``amount_paid_to_date``.
 
@@ -46,23 +46,18 @@ class SyncMethods(SyncCore):
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``, or ``with_dividends`` isn't a
                 ``bool`` (``0`` and ``1`` included); nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; or an answer doesn't match what was asked one to one, or two of the
                 account's open positions name one instrument, or a position or the portfolio is of
                 another account, or names none; or, with ``with_dividends=True``, a dividend is of
                 another account, or names none.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A value can't be read, a position has no instrument id, or two
-                holdings would be keyed alike; or a listed entry isn't a JSON object, or,
-                without ``account_number``, has an ``is_default`` other than ``true``,
-                ``false``, ``null`` or ``""``, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits; or the
-                account's entry holds a value its model can't read; or, with
-                ``with_dividends=True``, a paid or reinvested dividend has no amount, or a
-                dividend isn't a JSON object or its ``account`` isn't text.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or another read; or a position has no instrument id, or two holdings would
+                be keyed alike; or, with ``with_dividends=True``, a paid or reinvested dividend has
+                no amount, or a dividend isn't a JSON object or its ``account`` isn't text.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(holdings_of_account(self._state, account_number, with_dividends))
@@ -107,10 +102,10 @@ class SyncMethods(SyncCore):
                 one account is of another, or names none; or, with ``with_dividends=True``, a
                 dividend read for one account is of another, or names none.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A value can't be read, a listed account has no number or one
-                that isn't ASCII letters and digits, or a position has no instrument id; or,
-                with ``with_dividends=True``, a paid or reinvested dividend has no amount, or a
-                dividend isn't a JSON object or its ``account`` isn't text.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or another read; or a position has no instrument id; or, with
+                ``with_dividends=True``, a paid or reinvested dividend has no amount, or a dividend
+                isn't a JSON object or its ``account`` isn't text.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(holdings_of_every_account(self._state, with_dividends))
@@ -140,7 +135,7 @@ class AsyncMethods(AsyncCore):
         and ``percentage`` are rounded to 28 significant digits.
 
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
             with_dividends: Whether to read the account's dividends, for each holding's
                 ``dividend_rate``, ``first_dividend_amount`` and ``amount_paid_to_date``.
 
@@ -154,23 +149,18 @@ class AsyncMethods(AsyncCore):
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``, or ``with_dividends`` isn't a
                 ``bool`` (``0`` and ``1`` included); nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; or an answer doesn't match what was asked one to one, or two of the
                 account's open positions name one instrument, or a position or the portfolio is of
                 another account, or names none; or, with ``with_dividends=True``, a dividend is of
                 another account, or names none.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A value can't be read, a position has no instrument id, or two
-                holdings would be keyed alike; or a listed entry isn't a JSON object, or,
-                without ``account_number``, has an ``is_default`` other than ``true``,
-                ``false``, ``null`` or ``""``, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits; or the
-                account's entry holds a value its model can't read; or, with
-                ``with_dividends=True``, a paid or reinvested dividend has no amount, or a
-                dividend isn't a JSON object or its ``account`` isn't text.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or another read; or a position has no instrument id, or two holdings would
+                be keyed alike; or, with ``with_dividends=True``, a paid or reinvested dividend has
+                no amount, or a dividend isn't a JSON object or its ``account`` isn't text.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(holdings_of_account(self._state, account_number, with_dividends))
@@ -215,10 +205,10 @@ class AsyncMethods(AsyncCore):
                 one account is of another, or names none; or, with ``with_dividends=True``, a
                 dividend read for one account is of another, or names none.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A value can't be read, a listed account has no number or one
-                that isn't ASCII letters and digits, or a position has no instrument id; or,
-                with ``with_dividends=True``, a paid or reinvested dividend has no amount, or a
-                dividend isn't a JSON object or its ``account`` isn't text.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or another read; or a position has no instrument id; or, with
+                ``with_dividends=True``, a paid or reinvested dividend has no amount, or a dividend
+                isn't a JSON object or its ``account`` isn't text.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(holdings_of_every_account(self._state, with_dividends))
