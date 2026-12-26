@@ -61,9 +61,6 @@ HISTORICALS_RULE = HistoricalsRule(
     intervals=INTERVALS,
     spans=SPANS,
     bounds=BOUNDS,
-    refusal="{name} must be one of {listed}, not {value!r}",
-    quoted=True,
-    day_only="bounds={bounds!r} needs span='day', not span={span!r}",
     day_only_bounds=("extended", "trading"),
 )
 
