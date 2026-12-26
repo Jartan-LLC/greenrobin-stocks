@@ -9,6 +9,8 @@ rule; this module holds the spellings of the official origin it follows, and the
 ``checked_path`` still refuses on the first page though ``paginate`` follows them later.
 """
 
+import re
+
 import httpx2
 import pytest
 
@@ -31,6 +33,7 @@ from tests.crypto_trading_api.orders_support import (
     page,
     serve_account,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -94,7 +97,9 @@ def test_the_predicates_verdict_on_the_first_pages_link_decides_whether_it_is_fo
     if verdict:
         assert ids(keyed(client).get_all_open_crypto_api_orders()) == ["o-1", "o-2"]
     else:
-        with pytest.raises(UnexpectedResponseError, match=r"next link refused$"):
+        with pytest.raises(
+            UnexpectedResponseError, match=rf"next link refused; {re.escape(ANSWER_CLAUSE)}$"
+        ):
             keyed(client).get_all_open_crypto_api_orders()
 
     [(parsed, mode)] = asked
@@ -130,7 +135,9 @@ def test_a_first_page_link_checked_path_refuses_is_refused_and_never_sent(
     serve_account(http)
     http.get(ORDERS_URL, query=SIZED, json=page([order()], link))
 
-    with pytest.raises(UnexpectedResponseError, match=r"next link refused$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=rf"next link refused; {re.escape(ANSWER_CLAUSE)}$"
+    ) as raised:
         keyed(client).get_all_open_crypto_api_orders()
 
     assert raised.value.status is None

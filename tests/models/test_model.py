@@ -4,6 +4,7 @@ client.
 
 import copy
 import dataclasses
+import re
 from decimal import Decimal
 from typing import Any, ClassVar, cast
 
@@ -18,9 +19,11 @@ from greenrobin_stocks._models.base import (
     text_field,
 )
 from tests.models.samples import SampleExecution, SampleOrder
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
+
+ANSWER_PATTERN = re.escape(ANSWER_CLAUSE)
 
 
 def field_names(model: type[Model]) -> list[str]:
@@ -75,7 +78,9 @@ def test_blank_text_empty_list_and_empty_object_are_present():
 
 @pytest.mark.parametrize("value", [5, 0, 0.0, True, False, {}, []])
 def test_a_text_field_refuses_a_value_that_is_not_a_string(value: object):
-    with pytest.raises(UnreadableFieldError, match=r"^SampleOrder\.symbol: expected a string$"):
+    with pytest.raises(
+        UnreadableFieldError, match=rf"^SampleOrder\.symbol: expected a string; {ANSWER_PATTERN}$"
+    ):
         build(SampleOrder, {"symbol": value})
 
 
@@ -250,7 +255,8 @@ def test_nested_objects_and_lists_read_as_models_with_their_own_raw():
 @pytest.mark.parametrize("value", ["x", 5, [], [{"symbol": "ABCD"}]])
 def test_a_nested_field_refuses_a_value_that_is_not_an_object(value: object):
     with pytest.raises(
-        UnreadableFieldError, match=r"^SampleOrder\.execution: expected a JSON object$"
+        UnreadableFieldError,
+        match=rf"^SampleOrder\.execution: expected a JSON object; {ANSWER_PATTERN}$",
     ):
         build(SampleOrder, {"execution": value})
 
@@ -258,7 +264,8 @@ def test_a_nested_field_refuses_a_value_that_is_not_an_object(value: object):
 @pytest.mark.parametrize("value", [{}, {"symbol": "ABCD"}, "x", 5, ({"symbol": "ABCD"},)])
 def test_a_list_field_refuses_a_value_that_is_not_a_list(value: object):
     with pytest.raises(
-        UnreadableFieldError, match=r"^SampleOrder\.executions: expected a list of JSON objects$"
+        UnreadableFieldError,
+        match=rf"^SampleOrder\.executions: expected a list of JSON objects; {ANSWER_PATTERN}$",
     ):
         build(SampleOrder, {"executions": value})
 
@@ -266,7 +273,8 @@ def test_a_list_field_refuses_a_value_that_is_not_a_list(value: object):
 @pytest.mark.parametrize("element", [None, "", 5, "x", []])
 def test_a_list_element_that_is_not_an_object_raises_naming_its_index(element: object):
     with pytest.raises(
-        UnreadableFieldError, match=r"^SampleOrder\.executions\[1\]: expected a JSON object$"
+        UnreadableFieldError,
+        match=rf"^SampleOrder\.executions\[1\]: expected a JSON object; {ANSWER_PATTERN}$",
     ):
         build(SampleOrder, {"executions": [{"symbol": "ABCD"}, element]})
 
@@ -276,7 +284,9 @@ def test_a_list_element_that_is_not_an_object_raises_naming_its_index(element: o
 
 @pytest.mark.parametrize("payload", [[], [{"symbol": "ABCD"}], "x", None, 5])
 def test_a_payload_that_is_not_an_object_raises_naming_the_model(payload: object):
-    with pytest.raises(UnreadableFieldError, match=r"^SampleOrder: expected a JSON object$"):
+    with pytest.raises(
+        UnreadableFieldError, match=rf"^SampleOrder: expected a JSON object; {ANSWER_PATTERN}$"
+    ):
         build(SampleOrder, payload)
 
 

@@ -369,7 +369,7 @@ def build(model: type[_M], payload: object) -> _M:
         ...     build(Quote, {"symbol": 5})
         ... except UnreadableFieldError as error:
         ...     print(error)
-        Quote.symbol: expected a string
+        Quote.symbol: expected a string; Robinhood may have changed its API: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues
     """
     return _build(model, payload, model.__name__, None)
 
@@ -416,7 +416,7 @@ def read_field(model: type[Model], payload: object, *names: str) -> object:
         ...     build(Pair, item)
         ... except UnreadableFieldError as error:
         ...     print(error)
-        Pair.id: expected a hyphenated UUID
+        Pair.id: expected a hyphenated UUID; Robinhood may have changed its API: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues
     """
     # The path is resolved before the payload is read: a bad path is the caller's defect.
     where = model.__name__

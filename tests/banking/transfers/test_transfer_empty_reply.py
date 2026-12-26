@@ -27,6 +27,7 @@ from tests.banking.transfers.support import (
 )
 from tests.conftest import HttpMock
 from tests.docstring_raises import entries
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -42,8 +43,8 @@ NO_BODY = [
 def unreadable(status: int, reason: str, ref_id: str) -> str:
     """The message of a transfer reply ``reason`` makes unreadable, answered ``status``."""
     return (
-        f"Unexpected answer: POST {TRANSFERS_URL}, status {status}: the reply can't be read "
-        f"as a BankTransfer ({reason}); {made(ref_id)}"
+        f"unexpected answer: POST {TRANSFERS_URL}, status {status}: the reply can't be read "
+        f"as a BankTransfer ({reason}); {ANSWER_CLAUSE}; {made(ref_id)}"
     )
 
 
@@ -73,7 +74,7 @@ def test_a_transfer_answered_with_no_body_raises_saying_it_may_have_been_made(
 
     error = raised.value
     assert str(error) == unreadable(status, "it has no body", sent_ref_id(http))
-    assert str(error).endswith(made(sent_ref_id(http)))
+    assert str(error).endswith(f"{ANSWER_CLAUSE}; {made(sent_ref_id(http))}")
     assert (error.method, error.url, error.status, error.body) == (
         "POST",
         TRANSFERS_URL,

@@ -42,6 +42,7 @@ from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 from tests.streaming import messages
 from tests.streaming.conftest import Subscriber
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -266,7 +267,7 @@ def test_a_missing_stream_token_raises_naming_the_field_and_opens_nothing(
         subscriber.subscribe()
 
     assert excinfo.value.field == "data.data.token"
-    assert str(excinfo.value) == "Robinhood's answer has no data.data.token"
+    assert str(excinfo.value) == f"Robinhood's answer has no data.data.token; {ANSWER_CLAUSE}"
     assert subscriber.stream.openings == []
 
 
@@ -302,7 +303,7 @@ def test_a_stream_token_answer_of_the_wrong_kind_raises_unreadable_and_opens_not
     with pytest.raises(UnreadableFieldError) as excinfo:
         subscriber.subscribe()
 
-    assert str(excinfo.value) == message
+    assert str(excinfo.value) == f"{message}; {ANSWER_CLAUSE}"
     assert subscriber.stream.openings == []
 
 
@@ -454,7 +455,9 @@ def test_a_failed_lookup_passes_its_exception_through_and_opens_nothing(
 def test_a_client_not_logged_in_raises_and_sends_nothing(subscriber: Subscriber):
     subscriber.state.set_logged_in(False)
 
-    with pytest.raises(LoginRequiredError, match="stream_quotes can only be called when logged in"):
+    with pytest.raises(
+        LoginRequiredError, match=r"stream_quotes needs a logged-in client: call login\(\) first"
+    ):
         subscriber.subscribe()
 
     assert subscriber.http.calls == []
@@ -638,14 +641,24 @@ def test_a_retried_opening_that_then_opens_sends_the_subscription_once(subscribe
 
 
 @pytest.mark.parametrize(
-    ("failure", "error"),
+    ("failure", "error", "words"),
     [
-        pytest.param(httpx2.ConnectTimeout("synthetic"), RequestTimeoutError, id="timeout"),
-        pytest.param(httpx2.ConnectError("synthetic"), ConnectionFailedError, id="connect"),
+        pytest.param(
+            httpx2.ConnectTimeout("synthetic"),
+            RequestTimeoutError,
+            "the connection wasn't made within the timeout",
+            id="timeout",
+        ),
+        pytest.param(
+            httpx2.ConnectError("synthetic"),
+            ConnectionFailedError,
+            "the connection couldn't be made",
+            id="connect",
+        ),
     ],
 )
 def test_a_transport_failure_of_the_upgrade_raises_the_request_paths_exception_unchained(
-    subscriber: Subscriber, failure: Exception, error: type[Exception]
+    subscriber: Subscriber, failure: Exception, error: type[Exception], words: str
 ):
     http = subscriber.state.http
 
@@ -666,7 +679,7 @@ def test_a_transport_failure_of_the_upgrade_raises_the_request_paths_exception_u
     with pytest.raises(error) as excinfo:
         subscriber.subscribe()
 
-    assert str(excinfo.value).endswith(f": {type(failure).__name__}")
+    assert str(excinfo.value).endswith(f": {words}")
     assert excinfo.value.__cause__ is None
     assert excinfo.value.__context__ is None
 

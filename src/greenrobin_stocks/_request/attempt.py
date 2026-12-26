@@ -37,6 +37,7 @@ from typing import Final, TypeVar, cast
 import httpx2
 
 from greenrobin_stocks._core import (
+    REPORT_BUG,
     SWITCHING_PROTOCOLS,
     ClientState,
     Effect,
@@ -100,6 +101,32 @@ _FAILURES: tuple[tuple[type[Exception], type[RequestFailedError]], ...] = (
     (httpx2.DecodingError, UnexpectedResponseError),
 )
 _MAPPED: tuple[type[Exception], ...] = tuple(raised for raised, _ in _FAILURES)
+# What failed, in words, ending the message; first match wins. Apart from ``_FAILURES`` because
+# the kind keys on broad classes and the words on fine ones: one table would repeat the kind on
+# each fine row.
+_FAILURE_WORDS: tuple[tuple[type[Exception], str], ...] = (
+    (httpx2.ConnectTimeout, "the connection wasn't made within the timeout"),
+    (httpx2.WriteTimeout, "the request wasn't sent within the timeout"),
+    (httpx2.ReadTimeout, "no answer came within the timeout"),
+    (httpx2.PoolTimeout, "no connection came free within the timeout"),
+    (httpx2.TimeoutException, "a wait ran past the timeout"),
+    (httpx2.ConnectError, "the connection couldn't be made"),
+    (httpx2.WriteError, "the connection broke while sending the request"),
+    (httpx2.ReadError, "the connection broke while reading the answer"),
+    (httpx2.CloseError, "the connection broke while closing"),
+    (httpx2.NetworkError, "the connection broke"),
+    (
+        httpx2.RemoteProtocolError,
+        "the server broke HTTP or closed the connection without an answer",
+    ),
+    (httpx2.LocalProtocolError, "the request broke HTTP"),
+    (httpx2.ProtocolError, "the exchange broke HTTP"),
+    (httpx2.ProxyError, "the proxy failed"),
+    (httpx2.UnsupportedProtocol, "the URL's scheme isn't supported"),
+    (httpx2.TransportError, "the transport failed"),
+    (httpx2.TooManyRedirects, "too many redirects"),
+    (httpx2.DecodingError, "the answer's content encoding can't be decoded"),
+)
 # The failures httpx2 raises before a connection is made, so no byte of the request was sent.
 _BEFORE_CONNECTION: tuple[type[httpx2.RequestError], ...] = (
     httpx2.ConnectError,
@@ -274,7 +301,7 @@ def send_attempt(  # noqa: PLR0913 -- the step, its request and the pass it belo
         answer = yield from _noting_sends(send, sends)
     except _MAPPED as exc:
         failure = next(kind for raised, kind in _FAILURES if isinstance(exc, raised))
-        detail = type(exc).__name__
+        detail = next(words for raised, words in _FAILURE_WORDS if isinstance(exc, raised))
         # httpx2 sets the failed request on the exception; a redirect hop's is another one.
         before_connection = isinstance(exc, _BEFORE_CONNECTION) and _failed_request(exc) is request
     except RuntimeError:
@@ -288,7 +315,7 @@ def send_attempt(  # noqa: PLR0913 -- the step, its request and the pass it belo
         return answer
     # The kind phrase the exception's message starts with, so the two can't drift. Read
     # private: a public attribute would add to the exported exceptions' API.
-    kind = failure._phrase.lower()  # pyright: ignore[reportPrivateUsage]
+    kind = failure._phrase  # pyright: ignore[reportPrivateUsage]
     logger.debug(SEND_FAILED, method, redacted_url(url), kind)
     error = failure(method=method, url=url, detail=detail)
     if before_connection:
@@ -424,15 +451,15 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
     """
     if json is not None and data is not None:
-        msg = "pass the body as json= or as data=, not both: json= and data= were given"
+        msg = f"pass the body as json= or as data=, not both: json= and data= were given; {REPORT_BUG}"
         raise ValueError(msg)
     if refused := [name for name in headers or {} if name.lower() in _PROTECTED_HEADERS]:
         # Names only: a value may be a token.
-        msg = f"a request's headers= may not set {', '.join(refused)}"
+        msg = f"a request's headers= may not set {', '.join(refused)}; {REPORT_BUG}"
         raise ValueError(msg)
     if not authorized and hooked and signed is None:
         # The hook's 401 call matches the refused request to the session by its Authorization.
-        msg = "a request sent with authorized=False needs hooked=False"
+        msg = f"a request sent with authorized=False needs hooked=False; {REPORT_BUG}"
         raise ValueError(msg)
 
     def build() -> httpx2.Request:

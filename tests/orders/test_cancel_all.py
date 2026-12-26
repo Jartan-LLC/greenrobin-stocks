@@ -30,6 +30,7 @@ from greenrobin_stocks._request import (
     RequestRefusedError,
     UnexpectedResponseError,
 )
+from tests.support import ANSWER_CLAUSE, BUG_PATTERN
 
 pytestmark = pytest.mark.unit
 
@@ -252,6 +253,7 @@ def test_an_open_order_of_an_account_not_asked_for_refuses_the_run_before_any_ca
     assert raised.value.url == URL
     assert str(raised.value).endswith(
         "an open order is of an account not asked for, or names none; no order was cancelled"
+        f"; {ANSWER_CLAUSE}"
     )
     assert ACCOUNT not in str(raised.value)
 
@@ -298,7 +300,9 @@ def test_unnamed_records_end_the_run_with_their_records_in_the_failure() -> None
     cause = raised.value.__cause__
     assert isinstance(cause, UnexpectedResponseError)
     assert (cause.method, cause.url, cause.body) == ("GET", URL, [no_id, unreadable])
-    assert str(cause).endswith("open orders that can't be cancelled")
+    assert str(cause).endswith(
+        f": open orders with an id or record that can't be read weren't cancelled; {ANSWER_CLAUSE}"
+    )
 
 
 def test_without_accounts_an_unnamed_order_listed_twice_counts_once_and_is_the_body_once() -> None:
@@ -466,7 +470,7 @@ def test_the_note_counts_the_cancel_it_stopped_during_in_none(
 
 
 def test_the_progress_has_no_note_before_its_run_starts() -> None:
-    with pytest.raises(RuntimeError, match="hasn't started"):
+    with pytest.raises(RuntimeError, match=f"^the cancel-all run hasn't started; {BUG_PATTERN}$"):
         CancelAllProgress().note()
 
 

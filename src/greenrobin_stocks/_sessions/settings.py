@@ -139,7 +139,8 @@ def check_keep_alive_age(value: object) -> float | None:
         TypeError: ``value`` is neither ``None`` nor an ``int`` or ``float`` (a ``bool``
             counts as neither); the message names the setting and the type.
         ValueError: ``value`` is zero, negative, NaN or infinite, or an ``int`` too large for
-            a ``float``; the message names the setting.
+            a ``float``; the message names the setting and, except for an ``int`` too large for
+            a ``float``, the value.
     """
     if value is None:
         return None
@@ -149,7 +150,9 @@ def check_keep_alive_age(value: object) -> float | None:
     try:
         seconds = float(value)
     except OverflowError:
-        raise ValueError(_KEEP_ALIVE_RULE) from None
+        msg = f"{_KEEP_ALIVE_RULE}, not an int too large for a float"
+        raise ValueError(msg) from None
     if not 0 < seconds < math.inf:  # NaN fails both comparisons
-        raise ValueError(_KEEP_ALIVE_RULE)
+        msg = f"{_KEEP_ALIVE_RULE}, not {value!r}"
+        raise ValueError(msg)
     return seconds

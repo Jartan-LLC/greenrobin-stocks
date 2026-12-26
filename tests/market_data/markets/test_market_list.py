@@ -4,6 +4,7 @@ Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the co
 fixture and synthetic variants of it, and asserts the exact requests sent.
 """
 
+import re
 from typing import Any
 
 import httpx2
@@ -29,6 +30,7 @@ from tests.market_data.markets.fixtures import (
     page,
     sent,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -119,7 +121,10 @@ def test_a_market_that_cant_be_read_raises_for_the_whole_list(client: Client, ht
     unreadable["name"] = 5
     http.get(MARKETS, query={}, json=page(market("XNYS"), unreadable))
 
-    with pytest.raises(UnreadableFieldError, match=r"^Market\.name: expected a string$"):
+    with pytest.raises(
+        UnreadableFieldError,
+        match=rf"^Market\.name: expected a string; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.get_markets()
     assert sent(http) == [FIRST_PAGE]
 
