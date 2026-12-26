@@ -1,7 +1,6 @@
 """Order machinery every order area shares, owned by none of them.
 
-The choice checks (``choices``) reach further: the account-history, bank, market-data and
-option-quote reads use them too.
+The choice checks (``choices``) serve reads in other areas too.
 
 Package-private: nothing here is exported. The package imports nothing at package level, and
 its argument checks (``increments``, ``ids``, ``choices``) and the open-order window

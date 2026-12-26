@@ -1,7 +1,6 @@
 """The check on a flag a caller passes, such as ``store_session`` or ``with_dividends``.
 
-Owned by no slot, so every flag a caller passes is refused with the same message. Standard
-library only, as the rest of the package.
+Owned by no slot, so every flag a caller passes is refused with the same message.
 """
 
 

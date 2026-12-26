@@ -151,13 +151,11 @@ class Client(
             keep_alive_age: The keep-alive age, in seconds.
 
         Raises:
-            TypeError: ``http_client`` is not an ``httpx2.Client``, or ``timeout``,
-                ``max_retries`` or a session setting has a type it doesn't accept; the
-                message names it.
-            ValueError: ``timeout`` or ``max_retries`` is outside the range its entry above
-                states, a session setting outside the range the class docstring states, or
-                ``session_name`` holds ``/``, ``..`` or the system's path separator (``\``
-                on Windows); the message names it.
+            TypeError: An argument has the wrong type, such as an ``http_client`` that isn't
+                an ``httpx2.Client``.
+            ValueError: An argument's value is invalid: ``timeout`` or ``max_retries`` outside
+                the range its entry above states, a session setting outside the range the
+                class docstring states, or a ``session_name`` its entry above refuses.
             RuntimeError: ``session_dir`` names no directory and there is no home
                 directory, or starts with a ``~`` or ``~user`` that can't be expanded.
         """
@@ -253,13 +251,11 @@ class AsyncClient(
             keep_alive_age: The keep-alive age, in seconds.
 
         Raises:
-            TypeError: ``http_client`` is not an ``httpx2.AsyncClient``, or ``timeout``,
-                ``max_retries`` or a session setting has a type it doesn't accept; the
-                message names it.
-            ValueError: ``timeout`` or ``max_retries`` is outside the range its entry above
-                states, a session setting outside the range the class docstring states, or
-                ``session_name`` holds ``/``, ``..`` or the system's path separator (``\``
-                on Windows); the message names it.
+            TypeError: An argument has the wrong type, such as an ``http_client`` that isn't
+                an ``httpx2.AsyncClient``.
+            ValueError: An argument's value is invalid: ``timeout`` or ``max_retries`` outside
+                the range its entry above states, a session setting outside the range the
+                class docstring states, or a ``session_name`` its entry above refuses.
             RuntimeError: ``session_dir`` names no directory and there is no home
                 directory, or starts with a ``~`` or ``~user`` that can't be expanded.
         """

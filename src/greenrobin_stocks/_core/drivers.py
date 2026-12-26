@@ -8,9 +8,7 @@ run ends, so an answer's exact numbers are paired for that call only.
 
 A connection effect is performed on a connection of the driver's own kind:
 ``SyncConnection`` blocking in the calling thread, ``AsyncConnection`` awaited in the calling
-task. A routine whose results arrive over time runs one step per routine on the same
-driver: an opening routine returns the connection, and each later routine waits for, sends
-or closes on it, while the caller holds the connection between steps (``_core`` states it).
+task. ``_core`` states how a stream's routines share one connection.
 
 Failures: an ``Exception`` raised while performing an effect is thrown into the routine at
 its ``yield`` from outside any handler of the driver, so the driver adds no ``__context__`` or

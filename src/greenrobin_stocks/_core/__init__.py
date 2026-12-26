@@ -19,26 +19,18 @@ A routine whose results arrive over time, such as a stream of updates, keeps a W
 open across several routines, each run by the same driver: an opening routine
 (``open_connection``) returns a ``Connection``, and each later routine waits for its next
 message (``receive_message``, bounded on the client's clock), sends one
-(``send_message``) or closes it (``close_connection``). ``Client`` runs each step blocking
-in the calling thread and ``AsyncClient`` awaits it in the calling task; the caller holds
-the connection between steps. ``Connection.stop`` from another thread (``Client``) or task
+(``send_message``) or closes it (``close_connection``). The caller holds the connection
+between steps. ``Connection.stop`` from another thread (``Client``) or task
 (``AsyncClient``) ends a pending wait with no message. A wait or a send never closes the
 connection: the holder closes it, through ``close_stream_sync`` or ``close_stream_async``,
-which also drop it from the state's open stream connections. The driver records each
-connection an open effect returns among those connections before the routine resumes with
-it, so the client's close ends it whatever ends the run, best effort: a cancellation or
-``KeyboardInterrupt`` landing inside the connection's construction, or before the driver
-records it, leaves it unrecorded.
+which also drop it from the state's open stream connections. ``_core.drivers`` says how the
+client's close reaches a connection whatever ends the run.
 
 Concurrency: one ``Client`` may be used from several threads at once, so its state must
-tolerate concurrent method calls. ``ClientState`` changes a header in one step under its lock,
-hands out headers as one snapshot, and changes the login flag (``set_logged_in``) and the
-clock (``set_clock``) each by one assignment in its own method, and records each open stream
-connection (``add_stream``, ``keep_stream``, ``remove_stream``, ``open_streams``), each
-upgrade in flight (``begin_upgrade``, ``end_upgrade``) and the closed mark
-(``mark_closed``, never cleared) in one step under its lock.
-Every slot's own state class must hold to the same rule: no read-modify-write of shared state
-outside a lock; an idempotent cache fill is allowed.
+tolerate concurrent method calls. ``ClientState`` makes each change, and hands out each value,
+in one step: under its lock, or, for the login flag and the clock, by one assignment. Every
+slot's own state class must hold to the same rule: no read-modify-write of shared state outside
+a lock; an idempotent cache fill is allowed.
 """
 
 from greenrobin_stocks._core.client import (
