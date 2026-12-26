@@ -53,7 +53,7 @@ class AmbiguousWatchlistError(GreenrobinStocksError):
         ...     print(error.name)
         ...     print(error)
         Tech
-        several watchlists are named 'Tech'
+        several watchlists are named 'Tech': rename one of them in Robinhood
 
     Attributes:
         name: The name asked for.
@@ -66,7 +66,7 @@ class AmbiguousWatchlistError(GreenrobinStocksError):
             name: The name asked for.
         """
         self.name = name
-        super().__init__(f"several watchlists are named {name!r}")
+        super().__init__(f"several watchlists are named {name!r}: rename one of them in Robinhood")
 
 
 class WatchlistKindError(GreenrobinStocksError):

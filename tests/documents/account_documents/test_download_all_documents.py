@@ -36,7 +36,7 @@ from tests.documents.account_documents.support import (
     register_pages,
     sent,
 )
-from tests.support import LETTERED_QR9, REMOVED
+from tests.support import ANSWER_CLAUSE, LETTERED_QR9, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -312,8 +312,14 @@ def test_an_unreadable_document_of_the_type_raises_before_any_download(
 @pytest.mark.parametrize(
     ("doc_type", "message"),
     [
-        pytest.param(5, r"^Document\.type: expected a string$", id="type"),
-        pytest.param(None, r"^Document: expected a JSON object$", id="not-an-object"),
+        pytest.param(
+            5, rf"^Document\.type: expected a string; {re.escape(ANSWER_CLAUSE)}$", id="type"
+        ),
+        pytest.param(
+            None,
+            rf"^Document: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+            id="not-an-object",
+        ),
     ],
 )
 def test_a_record_whose_type_cant_be_read_raises_before_any_download(
@@ -419,7 +425,8 @@ def test_a_missing_field_is_named_with_the_documents_id(
     register_pages(http, documents)
 
     with pytest.raises(
-        IncompleteResponseError, match=rf"^Robinhood's answer for '{ID_2}' has no {field}$"
+        IncompleteResponseError,
+        match=rf"^Robinhood's answer for '{ID_2}' has no {field}; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         client.download_all_documents(dir_path=tmp_path / "d")
 
@@ -437,7 +444,8 @@ def test_a_missing_id_is_named_with_the_documents_position(
     register_pages(http, documents)
 
     with pytest.raises(
-        IncompleteResponseError, match=r"^Robinhood's answer for 'documents\[2\]' has no id$"
+        IncompleteResponseError,
+        match=rf"^Robinhood's answer for 'documents\[2\]' has no id; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         client.download_all_documents(dir_path=tmp_path / "d")
 
@@ -454,14 +462,19 @@ def test_the_position_is_in_robinhoods_list(client: Client, http: HttpMock, tmp_
     ]
     register_pages(http, documents)
 
-    with pytest.raises(IncompleteResponseError, match=r"for 'documents\[2\]' has no id$"):
+    with pytest.raises(
+        IncompleteResponseError,
+        match=rf"for 'documents\[2\]' has no id; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.download_all_documents(dir_path=tmp_path, account_number=ACCOUNT_A)
 
 
 def test_the_fields_are_checked_in_order(client: Client, http: HttpMock, tmp_path: Path):
     register_pages(http, [document(ID_1, type=None, created_at=None, download_url=None)])
 
-    with pytest.raises(IncompleteResponseError, match=rf"for '{ID_1}' has no type$"):
+    with pytest.raises(
+        IncompleteResponseError, match=rf"for '{ID_1}' has no type; {re.escape(ANSWER_CLAUSE)}$"
+    ):
         client.download_all_documents(dir_path=tmp_path)
 
 
@@ -490,8 +503,8 @@ def test_a_download_url_off_robinhoods_hosts_raises_before_any_download(
     with pytest.raises(
         UnexpectedResponseError,
         match=(
-            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's download_url isn't "
-            r"an https URL on robinhood\.com or a subdomain$"
+            rf"^unexpected answer: GET {DOCUMENTS_URL}: a document's download_url isn't "
+            rf"an https URL on robinhood\.com or a subdomain; {re.escape(ANSWER_CLAUSE)}$"
         ),
     ) as raised:
         client.download_all_documents(dir_path=tmp_path / "d")
@@ -516,8 +529,8 @@ def test_an_account_that_isnt_an_account_url_raises_before_any_download(
     with pytest.raises(
         UnexpectedResponseError,
         match=(
-            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's account isn't an account "
-            r"URL$"
+            rf"^unexpected answer: GET {DOCUMENTS_URL}: a document's account isn't an account "
+            rf"URL; {re.escape(ANSWER_CLAUSE)}$"
         ),
     ) as raised:
         client.download_all_documents(dir_path=tmp_path / "d")
@@ -558,8 +571,8 @@ def test_a_type_that_isnt_one_safe_part_raises_before_any_download(
     with pytest.raises(
         UnexpectedResponseError,
         match=(
-            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's type isn't ASCII letters, "
-            r"digits, '_' and '-' only$"
+            rf"^unexpected answer: GET {DOCUMENTS_URL}: a document's type isn't ASCII letters, "
+            rf"digits, '_' and '-' only; {re.escape(ANSWER_CLAUSE)}$"
         ),
     ) as raised:
         client.download_all_documents(dir_path=tmp_path / "d")
@@ -577,7 +590,8 @@ def test_an_empty_type_is_a_missing_type(client: Client, http: HttpMock, tmp_pat
     register_pages(http, documents)
 
     with pytest.raises(
-        IncompleteResponseError, match=rf"^Robinhood's answer for '{ID_2}' has no type$"
+        IncompleteResponseError,
+        match=rf"^Robinhood's answer for '{ID_2}' has no type; {re.escape(ANSWER_CLAUSE)}$",
     ):
         client.download_all_documents(dir_path=tmp_path / "d")
 
@@ -619,14 +633,14 @@ def test_a_type_of_letters_digits_underscores_and_dashes_is_saved(
             {"account_number": 5},
             TypeError,
             r"^account_number must be a string of ASCII letters and digits, or a sequence "
-            r"of them$",
+            r"of them, not int$",
             id="account-number",
         ),
         pytest.param(
             {"account_number": {ACCOUNT_A}},
             TypeError,
             r"^account_number must be a string of ASCII letters and digits, or a sequence "
-            r"of them$",
+            r"of them, not set$",
             id="account-number-set",
         ),
         pytest.param(
@@ -638,7 +652,7 @@ def test_a_type_of_letters_digits_underscores_and_dashes_is_saved(
         pytest.param(
             {"account_number": ""},
             ValueError,
-            r"^account_number must be a non-empty string of ASCII letters and digits only$",
+            r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
             id="account-number-empty",
         ),
         pytest.param(

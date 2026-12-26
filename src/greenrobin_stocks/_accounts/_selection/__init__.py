@@ -1,15 +1,7 @@
-"""Account listing and the default account, and the selection other areas share.
+"""Account listing and the default account, and the account selection other slots share.
 
-This sub-package holds ``get_all_accounts``, ``load_account_profile`` and
-``load_portfolio_profile`` on ``SyncMethods`` and ``AsyncMethods``, the ``Account``,
-``AccountCashBalance``, ``AccountMarginBalance`` and ``Portfolio`` models, and
-``DefaultAccountError`` and ``MultipleProductAccountsError``. It also holds,
-package-private, the account-selection routines the other sub-packages and slots call, and
-``ACCOUNT_NOUNS``, the name each product's account takes in a message.
-
-``_records``, ``_holdings`` and ``_history`` import those routines from here; every other slot
-imports the ones it calls from ``greenrobin_stocks._accounts``, which re-imports only those.
-Only the classes in ``__all__`` are exported from the package.
+Other slots import the selection routines from ``greenrobin_stocks._accounts``, which
+re-imports the ones they call.
 """
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.

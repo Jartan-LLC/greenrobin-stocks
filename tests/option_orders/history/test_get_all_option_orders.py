@@ -46,7 +46,7 @@ from tests.option_orders.history.fixtures import (
     unreadable_strike_order,
     written_ratio_order,
 )
-from tests.support import LETTERED_QR1
+from tests.support import ANSWER_CLAUSE, LETTERED_QR1
 
 pytestmark = pytest.mark.unit
 
@@ -478,8 +478,8 @@ def test_an_order_of_an_account_not_asked_for_raises_naming_no_account(
         other,
     )
     assert str(error) == (
-        f"Unexpected answer: GET {OPTION_ORDERS_URL}: an order is of an account not asked for,"
-        " or names none"
+        f"unexpected answer: GET {OPTION_ORDERS_URL}: an order names no account, or an account"
+        f" not asked for; {ANSWER_CLAUSE}"
     )
 
 
@@ -497,8 +497,8 @@ def test_two_reads_answered_with_the_same_orders_raise_and_never_return_them_twi
 
     assert raised.value.body == answered["results"][0]
     assert str(raised.value) == (
-        f"Unexpected answer: GET {OPTION_ORDERS_URL}: an order is of an account not asked for,"
-        " or names none"
+        f"unexpected answer: GET {OPTION_ORDERS_URL}: an order names no account, or an account"
+        f" not asked for; {ANSWER_CLAUSE}"
     )
     assert requests(http) == [
         LISTING_REQUEST,

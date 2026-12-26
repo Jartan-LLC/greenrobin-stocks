@@ -10,6 +10,7 @@ import decimal
 import enum
 import json
 import math
+import re
 from collections.abc import Callable, Iterator
 from decimal import Decimal
 from pathlib import Path
@@ -36,9 +37,15 @@ from greenrobin_stocks._request import judge
 from greenrobin_stocks._request.errors import RequestRefusedError, UnexpectedResponseError
 from greenrobin_stocks._request.judge import json_result
 from tests.models.exact_decode_support import leaves
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
+ANSWER_PATTERN = re.escape(ANSWER_CLAUSE)
+BUG_CLAUSE = (
+    "this is a bug in greenrobin-stocks: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
 URL = "https://api.example.test/things/"
 LONG = "0.123456789012345678901"
 TESTS = Path(__file__).parent.parent
@@ -154,7 +161,8 @@ def test_a_json_number_past_the_exponent_bound_is_unreadable(
     number: str, field: str, expected: str
 ):
     with pytest.raises(
-        UnreadableFieldError, match=rf"^SampleNumbers\.{field}: expected {expected}$"
+        UnreadableFieldError,
+        match=rf"^SampleNumbers\.{field}: expected {expected}; {ANSWER_PATTERN}$",
     ):
         read(f'{{"{field}": {number}}}')
 
@@ -169,7 +177,8 @@ def test_a_number_past_decimals_range_leaves_the_callers_flags_clear_and_the_lea
     assert type(value["price"]) is float
     assert value["price"] == float("inf")
     with pytest.raises(
-        UnreadableFieldError, match=r"^SampleNumbers\.price: expected a decimal number$"
+        UnreadableFieldError,
+        match=rf"^SampleNumbers\.price: expected a decimal number; {ANSWER_PATTERN}$",
     ):
         build(SampleNumbers, value)
     assert not decimal.getcontext().flags[decimal.InvalidOperation]
@@ -178,7 +187,8 @@ def test_a_number_past_decimals_range_leaves_the_callers_flags_clear_and_the_lea
 @pytest.mark.usefixtures("scope")
 def test_a_fraction_in_a_count_field_is_unreadable():
     with pytest.raises(
-        UnreadableFieldError, match=r"^SampleNumbers\.volume: expected a whole number$"
+        UnreadableFieldError,
+        match=rf"^SampleNumbers\.volume: expected a whole number; {ANSWER_PATTERN}$",
     ):
         read('{"volume": 1.5}')
 
@@ -203,7 +213,8 @@ def test_the_non_finite_literals_stay_unpaired_and_unreadable(literal: str):
     assert type(value["price"]) is float
     assert twin_of(value["price"]) is None
     with pytest.raises(
-        UnreadableFieldError, match=r"^SampleNumbers\.price: expected a decimal number$"
+        UnreadableFieldError,
+        match=rf"^SampleNumbers\.price: expected a decimal number; {ANSWER_PATTERN}$",
     ):
         build(SampleNumbers, value)
 
@@ -275,7 +286,9 @@ def test_a_disagreeing_exact_decode_is_a_library_defect(
 
     monkeypatch.setattr(judge, "_exact_tree", other_tree)
 
-    with pytest.raises(RuntimeError, match=r"^the two decodes of one answer disagree$") as caught:
+    with pytest.raises(
+        RuntimeError, match=rf"^the two decodes of one answer disagree; {re.escape(BUG_CLAUSE)}$"
+    ) as caught:
         decoded('{"price": 1.5, "name": "same"}')
 
     assert not isinstance(caught.value, UnexpectedResponseError)

@@ -34,6 +34,7 @@ from tests.crypto.support import (
     sent_requests,
     watch_logs,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -142,9 +143,9 @@ def test_bounds_other_than_extended_and_trading_take_any_span(
 
 # A bad argument raises ValueError before any request, nothing logged
 
-INTERVAL_LIST = ", ".join(INTERVALS)
-SPAN_LIST = ", ".join(SPANS)
-BOUNDS_LIST = ", ".join(BOUNDS)
+INTERVAL_LIST = ", ".join(map(repr, INTERVALS))
+SPAN_LIST = ", ".join(map(repr, SPANS))
+BOUNDS_LIST = ", ".join(map(repr, BOUNDS))
 
 
 @pytest.mark.parametrize(
@@ -152,39 +153,39 @@ BOUNDS_LIST = ", ".join(BOUNDS)
     [
         pytest.param(
             {"interval": "second"},
-            f"interval must be one of {INTERVAL_LIST}; got 'second'",
+            f"interval must be one of {INTERVAL_LIST}, not 'second'",
             id="interval",
         ),
         pytest.param(
             {"interval": "HOUR"},
-            f"interval must be one of {INTERVAL_LIST}; got 'HOUR'",
+            f"interval must be one of {INTERVAL_LIST}, not 'HOUR'",
             id="interval-case",
         ),
         pytest.param(
-            {"span": "decade"}, f"span must be one of {SPAN_LIST}; got 'decade'", id="span"
+            {"span": "decade"}, f"span must be one of {SPAN_LIST}, not 'decade'", id="span"
         ),
-        pytest.param({"span": ""}, f"span must be one of {SPAN_LIST}; got ''", id="span-empty"),
+        pytest.param({"span": ""}, f"span must be one of {SPAN_LIST}, not ''", id="span-empty"),
         pytest.param(
-            {"bounds": "all"}, f"bounds must be one of {BOUNDS_LIST}; got 'all'", id="bounds"
+            {"bounds": "all"}, f"bounds must be one of {BOUNDS_LIST}, not 'all'", id="bounds"
         ),
         pytest.param(
             {"bounds": "extended"},
-            "bounds 'extended' needs span 'day'; got span 'week'",
+            "bounds='extended' needs span='day', not span='week'",
             id="extended-week",
         ),
         pytest.param(
             {"bounds": "trading", "span": "hour"},
-            "bounds 'trading' needs span 'day'; got span 'hour'",
+            "bounds='trading' needs span='day', not span='hour'",
             id="trading-hour",
         ),
         pytest.param(
             {"interval": "x", "span": "y"},
-            f"interval must be one of {INTERVAL_LIST}; got 'x'",
+            f"interval must be one of {INTERVAL_LIST}, not 'x'",
             id="interval-first",
         ),
         pytest.param(
             {"span": "y", "bounds": "z"},
-            f"span must be one of {SPAN_LIST}; got 'y'",
+            f"span must be one of {SPAN_LIST}, not 'y'",
             id="span-before-bounds",
         ),
     ],
@@ -251,8 +252,8 @@ def test_an_answer_without_data_points_raises(client: Client, http: HttpMock, da
 
     error = raised.value
     assert str(error) == (
-        "Unexpected answer: GET https://api.robinhood.com/marketdata/forex/historicals/{id}/"
-        ": no data_points list"
+        "unexpected answer: GET https://api.robinhood.com/marketdata/forex/historicals/{id}/"
+        f": the answer has no data_points list; {ANSWER_CLAUSE}"
     )
     assert error.body == answer
     assert error.status is None
@@ -263,7 +264,10 @@ def test_an_answer_missing_data_points_raises(client: Client, http: HttpMock):
     del answer["data_points"]
     register(http, answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r"no data_points list$"):
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": the answer has no data_points list; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.get_crypto_historicals("BTC")
 
 
@@ -276,8 +280,8 @@ def test_data_points_that_are_not_a_list_raise_naming_the_field(
     with pytest.raises(UnreadableFieldError) as raised:
         client.get_crypto_historicals("BTC")
 
-    assert (
-        str(raised.value) == "CryptoHistoricalSeries.data_points: expected a list of JSON objects"
+    assert str(raised.value) == (
+        f"CryptoHistoricalSeries.data_points: expected a list of JSON objects; {ANSWER_CLAUSE}"
     )
 
 
@@ -289,7 +293,8 @@ def test_an_unreadable_bar_field_raises_naming_its_path(client: Client, http: Ht
         client.get_crypto_historicals("BTC")
 
     assert str(raised.value) == (
-        "CryptoHistoricalSeries.data_points[1].close_price: expected a decimal number"
+        "CryptoHistoricalSeries.data_points[1].close_price: expected a decimal number; "
+        f"{ANSWER_CLAUSE}"
     )
 
 

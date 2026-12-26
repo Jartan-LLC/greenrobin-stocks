@@ -1,11 +1,8 @@
-"""Single-leg option orders on ``Client`` and ``AsyncClient``: guarded method pairs.
+"""The single-leg option order methods on ``Client`` and ``AsyncClient``.
 
-Each method checks its arguments with ``single_leg_order`` after the login guard and before
-any routine exists: on ``Client`` when it is called, on ``AsyncClient`` when its coroutine is
-awaited. A refusal sends nothing on either client. The method then resolves ``ref_id`` with
-``check_ref_id``, which refuses one the same way, and runs ``place_single_leg`` with it. A method
-and its ``_by_id`` twin differ only in how they name the option.
-The two mixins hold the same methods with the same docstrings, and nothing else.
+Each method checks its arguments, ``ref_id`` included, before any routine exists, so a refusal
+sends nothing. A method and its ``_by_id`` twin differ only in how they name the option. The
+mixins hold nothing else, so the clients' member check finds no helper to clash with.
 """
 
 import datetime
@@ -61,14 +58,12 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -84,21 +79,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -159,14 +147,12 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -182,21 +168,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -260,14 +239,12 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -283,21 +260,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -362,14 +332,12 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -385,21 +353,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -460,14 +421,12 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -484,21 +443,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -557,14 +509,12 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -581,21 +531,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -648,14 +591,12 @@ class SyncMethods(SyncCore):
             position_effect: ``"open"`` or ``"close"``.
             price: The limit price per share of the option.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -669,21 +610,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -737,14 +671,12 @@ class SyncMethods(SyncCore):
             position_effect: ``"open"`` or ``"close"``.
             price: The limit price per share of the option.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -758,21 +690,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -829,14 +754,12 @@ class SyncMethods(SyncCore):
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -850,21 +773,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -922,14 +838,12 @@ class SyncMethods(SyncCore):
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -943,21 +857,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1011,14 +918,12 @@ class SyncMethods(SyncCore):
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1033,21 +938,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1099,14 +997,12 @@ class SyncMethods(SyncCore):
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1121,21 +1017,14 @@ class SyncMethods(SyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1199,14 +1088,12 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1222,21 +1109,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1297,14 +1177,12 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1320,21 +1198,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1398,14 +1269,12 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1421,21 +1290,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1500,14 +1362,12 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1523,21 +1383,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1598,14 +1451,12 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1622,21 +1473,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1695,14 +1539,12 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1719,21 +1561,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1786,14 +1621,12 @@ class AsyncMethods(AsyncCore):
             position_effect: ``"open"`` or ``"close"``.
             price: The limit price per share of the option.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1807,21 +1640,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1875,14 +1701,12 @@ class AsyncMethods(AsyncCore):
             position_effect: ``"open"`` or ``"close"``.
             price: The limit price per share of the option.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1896,21 +1720,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -1967,14 +1784,12 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1988,21 +1803,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -2060,14 +1868,12 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -2081,21 +1887,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -2149,14 +1948,12 @@ class AsyncMethods(AsyncCore):
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -2171,21 +1968,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been
@@ -2237,14 +2027,12 @@ class AsyncMethods(AsyncCore):
             quantity: The number of contracts.
             position_effect: ``"open"`` or ``"close"``.
             account_number: The account to place the order in, or ``None`` for the default account.
-            time_in_force: How long the order stays open, ``"gfd"`` by default.
-            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens as
-                ``str(uuid.uuid4())`` writes it, sent as given, or ``None``, the default, to send a
-                fresh one; an error after which the order may have been placed holds it as
-                ``ref_id`` and in its note or message.
+            time_in_force: How long the order stays open.
+            ref_id: The order's ``ref_id``, a UUID in lower case with hyphens, as
+                ``str(uuid.uuid4())`` writes it, sent as given; ``None`` sends a fresh one.
 
         Returns:
-            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
+            The order Robinhood sends back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -2259,21 +2047,14 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state`` or ``tradability``; no order is sent.
-            RequestFailedError: A request failed. The order's POST is never resent after a
-                timeout, a lost connection or any answer but a 401, which gets one resend, with the
-                same ``ref_id``, once the session is renewed. The resend carries a caller's
-                ``ref_id`` unchanged too. A failure of the POST after it was sent, such as a 5xx, a
-                read or write timeout or a dropped connection, carries the note "The order may
-                have been placed, so read the open orders and the recent order history before
-                placing it again; its ref_id is <ref_id>." and its ``ref_id`` holds the ``ref_id``
-                sent. A 4xx refusal other than a 408 or 409 carries neither, and a reply that
-                can't be read as an order ends its message with the same advice, naming the
-                ``ref_id``, and holds it as ``ref_id`` too. The recent order history is
-                ``get_all_option_orders``, called with the ``account_number`` the order was placed
-                with; an order that filled is no longer open, so the open orders alone won't show
-                it. Look the order up by its ``ref_id``, which each ``OptionOrder`` that
-                ``get_all_option_orders`` returns holds, before placing it again: don't rely on
-                Robinhood deduplicating a resent or reused ``ref_id``.
+            RequestFailedError: A request failed. After some failures, such as a timeout or a 5xx,
+                the order may have been placed: the error then says so, and its ``ref_id`` holds
+                the ``ref_id`` sent. Find the order in the account it was sent to, as the
+                ``OptionOrder`` with that ``ref_id`` among
+                ``get_all_option_orders(account_number=...)``, before placing it again; don't rely
+                on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the
+                full rules:
+                https://jartan-llc.github.io/greenrobin-stocks/error-handling.html#when-an-order-may-have-been-placed
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for; no order is sent. After the POST, a reply that can't be
                 read as an order, or holds no order id, raises it too, and the order may have been

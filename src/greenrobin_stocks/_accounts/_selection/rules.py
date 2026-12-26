@@ -1,9 +1,7 @@
-"""The account-number checks, the listing match, the default account and the order account.
+"""The account-number checks, the listing match, the default and order accounts, account URLs.
 
-Also the check that each record a read answers is of an account that read was sent for
-(``account_of_read``), with the one builder and parser of an account URL, the error for a
-record whose ``account`` isn't one, and the ``AccountsAsked`` a collection read carries. Each
-is pure: it sends nothing.
+Also ``account_of_read``, the check that a record is of an account its read was sent for. None
+of it sends a request.
 """
 
 from collections.abc import Sequence
@@ -24,14 +22,15 @@ API = "https://api.robinhood.com"
 UNLISTED_MESSAGE = "{name} isn't one of the accounts Robinhood lists for this login"
 CASE_MESSAGE = "{name} matches more than one listed account when letter case is ignored"
 # A record's refusal names the record, such as "a position", never its account.
-NOT_ASKED_MESSAGE = "{record} is of an account not asked for, or names none"
+NOT_ASKED_MESSAGE = "{record} names no account, or an account not asked for"
 
 
 def check_account_number(value: object, *, name: str = "account_number") -> str:
     """Check an ``account_number`` before it goes into a request's path.
 
     Only ASCII letters and digits are accepted, so a value can't change the path or the
-    query it is put in. The errors name the argument and the rule, never the value.
+    query it is put in. The errors name the argument and the rule, never the value. The
+    ``ValueError`` says the value isn't shown. The ``TypeError`` names the type given.
 
     Args:
         value: The caller's ``account_number``.
@@ -46,10 +45,10 @@ def check_account_number(value: object, *, name: str = "account_number") -> str:
         ValueError: ``value`` is empty, or holds anything but ASCII letters and digits.
     """
     if not isinstance(value, str):
-        msg = f"{name} must be a string of ASCII letters and digits"
+        msg = f"{name} must be a string of ASCII letters and digits, not {type(value).__name__}"
         raise TypeError(msg)
     if not is_account_number(value):
-        msg = f"{name} must be a non-empty string of ASCII letters and digits only"
+        msg = f"{name} must be one or more ASCII letters and digits; the value isn't shown"
         raise ValueError(msg)
     return value
 
@@ -81,7 +80,10 @@ def checked_account_numbers(account_number: object) -> str | tuple[str, ...] | N
         return check_account_number(account_number)
     # bytes and bytearray are sequences, of ints: refused whole, as a value that isn't text.
     if not isinstance(account_number, Sequence) or isinstance(account_number, bytes | bytearray):
-        msg = "account_number must be a string of ASCII letters and digits, or a sequence of them"
+        msg = (
+            "account_number must be a string of ASCII letters and digits, or a sequence of them, "
+            f"not {type(account_number).__name__}"
+        )
         raise TypeError(msg)
     numbers = cast("Sequence[object]", account_number)
     if not numbers:

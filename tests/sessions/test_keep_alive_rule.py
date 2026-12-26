@@ -20,6 +20,7 @@ from tests.sessions.support import NOT_A_NUMBER, NOT_POSITIVE_OR_FINITE, saved_r
 pytestmark = pytest.mark.unit
 
 ACCEPTED = [(86400, 86400.0), (1, 1.0), (0.5, 0.5), (3600.5, 3600.5)]
+RULE = "keep_alive_age must be a positive number of seconds, or None to turn the keep-alive off"
 
 ISSUED_AT = 1_700_000_000.0
 AGE = 3600.0
@@ -45,9 +46,19 @@ def test_zero_a_negative_or_a_non_finite_age_raises_value_error_naming_the_setti
         check_keep_alive_age(value)
 
 
+@pytest.mark.parametrize("value", NOT_POSITIVE_OR_FINITE, ids=repr)
+def test_zero_a_negative_or_a_non_finite_age_is_echoed(value: object) -> None:
+    with pytest.raises(ValueError, match=r"^keep_alive_age ") as excinfo:
+        check_keep_alive_age(value)
+
+    assert str(excinfo.value) == f"{RULE}, not {value!r}"
+
+
 def test_an_int_too_large_for_a_float_raises_value_error_naming_the_setting() -> None:
-    with pytest.raises(ValueError, match=r"^keep_alive_age must be a positive number of seconds"):
+    with pytest.raises(ValueError, match=r"^keep_alive_age ") as excinfo:
         check_keep_alive_age(10**400)
+
+    assert str(excinfo.value) == f"{RULE}, not an int too large for a float"
 
 
 @pytest.mark.parametrize("value", NOT_A_NUMBER, ids=repr)

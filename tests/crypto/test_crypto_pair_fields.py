@@ -10,6 +10,7 @@ from greenrobin_stocks import CryptoCurrency, CryptoCurrencyPair, UnreadableFiel
 from greenrobin_stocks._models.base import Model, build
 from tests.crypto.support import fixture
 from tests.declared_keys import assert_in_raw_only, assert_kept_in_raw, assert_last_declared_fields
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -199,7 +200,7 @@ def test_a_list_holding_an_item_of_another_kind_raises_naming_the_field(
     with pytest.raises(UnreadableFieldError) as raised:
         build(CryptoCurrencyPair, payload)
 
-    assert str(raised.value) == f"CryptoCurrencyPair.{name}: expected {expected}"
+    assert str(raised.value) == f"CryptoCurrencyPair.{name}: expected {expected}; {ANSWER_CLAUSE}"
 
 
 def test_the_pairs_null_or_empty_key_stays_in_raw():

@@ -1,6 +1,7 @@
 """One watchlist's items by name: the name resolution, the items as models, refusals."""
 
 import datetime
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -39,7 +40,7 @@ from tests.documents.watchlists.support import (
     watchlist,
 )
 from tests.harness import run_routine
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -291,7 +292,7 @@ def test_a_shared_name_raises_before_any_items_request(client: Client, http: Htt
 
     error = excinfo.value
     assert error.name == "Tech"
-    assert str(error) == "several watchlists are named 'Tech'"
+    assert str(error) == "several watchlists are named 'Tech': rename one of them in Robinhood"
     assert isinstance(error, GreenrobinStocksError)
     assert greenrobin_stocks.AmbiguousWatchlistError is AmbiguousWatchlistError
     assert sent(http) == [f"GET {LISTS_URL}"]
@@ -402,10 +403,14 @@ def test_a_shared_name_raises_without_reading_either_list(client: Client, http: 
     [
         pytest.param(
             watchlist(LIST_2, display_name=5),
-            r"^Watchlist\.display_name: expected a string$",
+            rf"^Watchlist\.display_name: expected a string; {re.escape(ANSWER_CLAUSE)}$",
             id="name",
         ),
-        pytest.param(5, r"^Watchlist: expected a JSON object$", id="not-an-object"),
+        pytest.param(
+            5,
+            rf"^Watchlist: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+            id="not-an-object",
+        ),
     ],
 )
 def test_a_record_whose_name_cant_be_read_raises(

@@ -1,5 +1,6 @@
 """The crypto export's rows, pairs and failures."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +32,7 @@ from tests.order_export.support import (
     register_pages,
     requested,
 )
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -152,7 +153,8 @@ def test_a_fees_list_that_isnt_empty_raises_naming_no_value(
         target.write_bytes(b"kept,as,it,was\r\n")
 
     with pytest.raises(
-        UnreadableFieldError, match=r"^CryptoOrder\.fees: expected an empty list$"
+        UnreadableFieldError,
+        match=rf"^CryptoOrder\.fees: expected an empty list; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         export(client, tmp_path)
 
@@ -253,11 +255,21 @@ def test_an_unreadable_order_not_written_stops_nothing(
 @pytest.mark.parametrize(
     ("key", "message"),
     [
-        pytest.param("state", r"^CryptoOrder\.state: expected a string$", id="state"),
         pytest.param(
-            "cancel_url", r"^CryptoOrder\.cancel_url: expected a string$", id="cancel_url"
+            "state",
+            rf"^CryptoOrder\.state: expected a string; {re.escape(ANSWER_CLAUSE)}$",
+            id="state",
         ),
-        pytest.param(None, r"^CryptoOrder: expected a JSON object$", id="not-an-object"),
+        pytest.param(
+            "cancel_url",
+            rf"^CryptoOrder\.cancel_url: expected a string; {re.escape(ANSWER_CLAUSE)}$",
+            id="cancel_url",
+        ),
+        pytest.param(
+            None,
+            rf"^CryptoOrder: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+            id="not-an-object",
+        ),
     ],
 )
 def test_an_order_whose_state_or_cancel_url_cant_be_read_raises(
@@ -299,10 +311,14 @@ def test_the_orders_unreadable_pair_raises(client: Client, http: HttpMock, tmp_p
     [
         pytest.param(
             currency_pair("not-a-uuid", "ETH", "USD", "ETH-USD"),
-            r"^CryptoCurrencyPair\.id: expected a hyphenated UUID$",
+            rf"^CryptoCurrencyPair\.id: expected a hyphenated UUID; {re.escape(ANSWER_CLAUSE)}$",
             id="id",
         ),
-        pytest.param(5, r"^CryptoCurrencyPair: expected a JSON object$", id="not-an-object"),
+        pytest.param(
+            5,
+            rf"^CryptoCurrencyPair: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+            id="not-an-object",
+        ),
     ],
 )
 def test_a_pair_whose_id_cant_be_read_raises(

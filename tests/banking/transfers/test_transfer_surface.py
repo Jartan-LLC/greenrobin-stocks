@@ -29,7 +29,7 @@ from tests.banking.transfers.support import (
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docs_build import WITHOUT_DOCS
-from tests.docstring_raises import entries
+from tests.docstring_raises import MAY_HAVE_BEEN_PLACED_FRAGMENT, entries
 
 pytestmark = pytest.mark.unit
 
@@ -63,19 +63,25 @@ TRANSFER_PHRASES = [
     "never sent twice",
     "may have been made",
     "read the bank transfers before calling again",
-    "a read or write timeout",
     "a dropped connection",
     "a 5xx",
     "an unreadable reply",
     "an unreadable reply or an empty one",
-    "every failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the "
-    "transfer may have been made",
-    "a 5xx, a read or write timeout and a dropped connection among them",
     "A success reply with no body, a 204 included, can't be read, nor can one that isn't a JSON "
     "object or holds a value a field can't read; the error's ``body`` is the reply.",
     "an ``AsyncClient`` call cancelled once its request was sent",
     "the ``CancelledError`` carries no note",
 ]
+# A deposit's or withdrawal's whole RequestFailedError entry, on one line as ``entries`` gives it:
+# the warning and the lookup, with the Error handling page's section for the full rules.
+TRANSFER_REQUEST_FAILED = (
+    "A request failed. After some failures, such as a timeout or a 5xx, the transfer may have "
+    "been made: the error then says so, and its ``ref_id`` holds the ``ref_id`` sent. Look for "
+    "the transfer in ``get_bank_transfers()``, by that ``ref_id`` first, before calling again; "
+    "don't rely on Robinhood deduplicating a resent ``ref_id``. The Error handling page gives "
+    "the full rules: https://jartan-llc.github.io/greenrobin-stocks/error-handling.html"
+    f"#{MAY_HAVE_BEEN_PLACED_FRAGMENT}"
+)
 # The bank transfers' dated rule: every copy names the same date, so new live evidence can't leave
 # one copy behind.
 CHECKED_UP_TO = "Robinhood recorded every live bank transfer checked up to 2026-12-08 against the"
@@ -94,7 +100,7 @@ ACCOUNT_PHRASES = [
     "account other than the one asked for (its ``account_id``, or the account segment of its "
     "``account`` URL as sent, ASCII letter case ignored; a null or absent value names none, and "
     "any other value that isn't ASCII counts as another) raises it too, and the transfer may have "
-    "been made: see ``RequestFailedError``.",
+    "been made and its ``ref_id`` holds the one sent: see ``RequestFailedError``.",
 ]
 # The page case before the POST stands first in its entry, before the reply case after it.
 LISTING_PAGE_CASE = (
@@ -198,6 +204,12 @@ def test_the_models_are_exported_from_the_package(model: type):
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
 def test_each_transfer_docstring_states_the_money_warnings(cls: type, name: str, phrase: str):
     assert phrase in flat_doc(getattr(cls, name))
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+@pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
+def test_each_request_failed_entry_warns_the_transfer_may_have_been_made(cls: type, name: str):
+    assert entries(getattr(cls, name))["RequestFailedError"] == TRANSFER_REQUEST_FAILED
 
 
 @pytest.mark.parametrize("phrase", ACCOUNT_PHRASES)
