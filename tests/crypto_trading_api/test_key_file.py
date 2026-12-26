@@ -37,7 +37,7 @@ pytestmark = pytest.mark.unit
 GITIGNORE = Path(__file__).parents[2] / ".gitignore"
 DEFAULT_NAME = "robinhood.crypto-api-keys.json"
 MISSING = (
-    "This client holds no Crypto Trading API keys: call set_crypto_api_keys or "
+    "this client holds no Crypto Trading API keys: call set_crypto_api_keys or "
     "load_crypto_api_keys first"
 )
 PATH_TYPE = "path must be a str, an os.PathLike giving a str, or None, not "

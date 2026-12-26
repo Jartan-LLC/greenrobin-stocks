@@ -41,7 +41,10 @@ def read_keys(model: type[Model], item: JSONValue, *keys: str) -> dict[str, str 
     for key in keys:
         value = getattr(partial, key)
         if value is not None and not isinstance(value, str):
-            msg = f"{model.__name__}.{key} isn't a text field"
+            msg = (
+                f"{model.__name__}.{key} isn't a text field; this is a bug in greenrobin-stocks: "
+                "report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+            )
             raise TypeError(msg)
         values[key] = value
     return values

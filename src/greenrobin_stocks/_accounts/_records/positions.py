@@ -1,10 +1,4 @@
-"""Stock positions as response models, and the routines that read every page of them.
-
-Each read reads one account at a time and checks that every position it builds is of an
-account asked for.
-
-It also holds the methods of both clients that read the positions.
-"""
+"""Stock positions: the model, the routines that read them, and the client methods."""
 
 import datetime
 from collections.abc import Sequence
@@ -46,12 +40,11 @@ def _reasons(value: object) -> list[str]:
 class StockPosition(Model):
     """One stock position of one account: the shares held and what they cost.
 
-    It declares the fields below; every other key is in ``.raw``. Every field but
-    ``account_number``, which the read checks names an account asked, may be ``None`` when Robinhood
-    leaves it out, sends it null or sends an empty string. Quantities and prices are exact
-    ``Decimal`` values, as Robinhood wrote them. These fields came back ``null`` in every live read,
-    so they stay in ``.raw``: ``clearing_interday_close_quantity``,
-    ``clearing_interday_net_proceeds`` and ``clearing_intraday_realized_gain_loss``.
+    Every field but ``account_number``, which the read checks names an account asked, may be
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string, and every other
+    key Robinhood sends is in ``.raw``. These fields came back ``null`` in every live read, so they
+    stay in ``.raw``: ``clearing_interday_close_quantity``, ``clearing_interday_net_proceeds`` and
+    ``clearing_intraday_realized_gain_loss``.
 
     Attributes:
         url: The position's URL.
@@ -91,8 +84,7 @@ class StockPosition(Model):
         ipo_dsp_allocated_quantity: The shares allocated in an IPO's directed share
             program.
         validated_short_quantity: The validated short quantity.
-        avg_cost_affected_reason: Why the average cost was affected: a list of strings, or
-            ``None`` when Robinhood sends null.
+        avg_cost_affected_reason: Robinhood's reasons the average cost was affected.
         has_selectable_lots: Whether the position has tax lots to choose from.
         custom_tax_lot_selection_eligible: Whether tax lots can be chosen when selling.
         is_primary_account: Whether the account is the login's primary account.
@@ -104,8 +96,7 @@ class StockPosition(Model):
             action.
         created_at: When the position was opened.
         updated_at: When the position last changed.
-        fracs_liquidation_placed_at: Robinhood's ``fracs_liquidation_placed_at`` value, a
-            timezone-aware timestamp.
+        fracs_liquidation_placed_at: Robinhood's ``fracs_liquidation_placed_at`` value.
     """
 
     url: str | None = text_field()
@@ -212,8 +203,7 @@ def read_positions(
 ) -> Routine[list[StockPosition]]:
     """Read every page of each asked account's positions, one account at a time, in order.
 
-    Each position built must be of the account its read was for, as ``account_of_read`` checks
-    it.
+    Each position must be of the account its read was for, as ``account_of_read`` checks it.
 
     Args:
         state: The client's state.
@@ -273,26 +263,21 @@ class SyncMethods(SyncCore):
         Zero-quantity positions are included, and every page is read.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             Every position, in the order of the accounts given, each account's records in
             Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
+            ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
+                accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnreadableFieldError: A position holds a value its model can't read; or a listed
-                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``,
-                has an ``account_number`` that isn't a string; or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or a position.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a position is of an account not asked for, or names
                 none.
@@ -310,26 +295,21 @@ class SyncMethods(SyncCore):
         An open position has a non-zero quantity. Every page is read.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             Every open position, in the order of the accounts given, each account's records
             in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
+            ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
+                accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnreadableFieldError: A position holds a value its model can't read; or a listed
-                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``,
-                has an ``account_number`` that isn't a string; or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or a position.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a position is of an account not asked for, or names
                 none.
@@ -351,26 +331,21 @@ class AsyncMethods(AsyncCore):
         Zero-quantity positions are included, and every page is read.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             Every position, in the order of the accounts given, each account's records in
             Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
+            ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
+                accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnreadableFieldError: A position holds a value its model can't read; or a listed
-                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``,
-                has an ``account_number`` that isn't a string; or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or a position.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a position is of an account not asked for, or names
                 none.
@@ -388,26 +363,21 @@ class AsyncMethods(AsyncCore):
         An open position has a non-zero quantity. Every page is read.
 
         Args:
-            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
-                ``None`` reads the default account.
+            account_number: The account or accounts to read; ``None`` reads the default account.
 
         Returns:
             Every open position, in the order of the accounts given, each account's records
             in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
-            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
-                is empty, or a number isn't one the listing holds, or matches two listed numbers
-                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            TypeError: ``account_number`` isn't a ``str`` or a sequence of ``str``; a set raises it
+                too.
+            ValueError: An account number isn't ASCII letters and digits or isn't one of the listed
+                accounts, or the sequence is empty.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
-            UnreadableFieldError: A position holds a value its model can't read; or a listed
-                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``,
-                has an ``account_number`` that isn't a string; or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or a position.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a position is of an account not asked for, or names
                 none.

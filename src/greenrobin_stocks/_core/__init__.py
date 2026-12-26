@@ -82,6 +82,8 @@ from greenrobin_stocks._core.effects import (
     wait,
 )
 from greenrobin_stocks._core.errors import (
+    REPORT_ANSWER,
+    REPORT_BUG,
     GreenrobinStocksError,
     LoginRequiredError,
     RemovedNameError,
@@ -102,6 +104,8 @@ __all__ = [
     "MAX_MESSAGE_BYTES",
     "OMITTED",
     "REMOVED_NAMES",
+    "REPORT_ANSWER",
+    "REPORT_BUG",
     "SWITCHING_PROTOCOLS",
     "AsyncConnection",
     "AsyncCore",

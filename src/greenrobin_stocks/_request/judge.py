@@ -25,6 +25,7 @@ from typing import NoReturn, cast
 
 import httpx2
 
+from greenrobin_stocks._core import REPORT_BUG
 from greenrobin_stocks._core.decode_scope import is_open, pair
 from greenrobin_stocks._request.errors import RequestRefusedError, UnexpectedResponseError
 from greenrobin_stocks._request.values import JSONValue
@@ -124,7 +125,7 @@ def _pair_float(leaf: float, twin: object) -> None:
 
 
 def _disagree() -> NoReturn:
-    msg = "the two decodes of one answer disagree"
+    msg = f"the two decodes of one answer disagree; {REPORT_BUG}"
     raise RuntimeError(msg)
 
 
@@ -183,7 +184,7 @@ def json_result(
             url=url,
             status=response.status_code,
             body=response_body(response),
-            detail="body is not JSON",
+            detail="the body isn't JSON",
         )
     return value
 

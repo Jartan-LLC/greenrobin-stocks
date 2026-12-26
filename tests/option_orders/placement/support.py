@@ -17,6 +17,7 @@ from greenrobin_stocks._accounts._selection.operations import LISTING_PARAMS
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options import OptionTickSchedule
 from tests.conftest import HttpMock
+from tests.docstring_raises import MAY_HAVE_BEEN_PLACED_FRAGMENT
 from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -314,13 +315,17 @@ def sent_ref_id(http: HttpMock) -> str:
     return json.loads(post.request.content)["ref_id"]
 
 
-# The RequestFailedError entry's may-have-been-placed warning, with where to look.
-MAY_HAVE_BEEN_PLACED = [
-    f'carries the note "{placed_note("<ref_id>")}"',
-    "The recent order history is ``get_all_option_orders``, called with the ``account_number`` "
-    "the order was placed with; an order that filled is no longer open, so the open orders "
-    "alone won't show it.",
-]
+# The whole RequestFailedError entry of every option placement, single leg and spread: its
+# may-have-been-placed warning and where to find the order, on one line, as ``entries`` gives it.
+OPTION_PLACEMENT_REQUEST_FAILED = (
+    "A request failed. After some failures, such as a timeout or a 5xx, the order may have been "
+    "placed: the error then says so, and its ``ref_id`` holds the ``ref_id`` sent. Find the order "
+    "in the account it was sent to, as the ``OptionOrder`` with that ``ref_id`` among "
+    "``get_all_option_orders(account_number=...)``, before placing it again; don't rely on "
+    "Robinhood deduplicating a resent ``ref_id``. The Error handling page gives the full rules: "
+    "https://jartan-llc.github.io/greenrobin-stocks/error-handling.html"
+    f"#{MAY_HAVE_BEEN_PLACED_FRAGMENT}"
+)
 # Why a reply to the POST can't be read as an order, as the error message gives it.
 NOT_AN_OBJECT = "OptionOrder: expected a JSON object"
 NO_ID = "it has no id"

@@ -7,6 +7,7 @@ the signature with the fake key's verify key over what the mock received.
 
 import base64
 import json
+import re
 
 import httpx2
 import pytest
@@ -39,6 +40,7 @@ from tests.crypto_trading_api.support import (
 )
 from tests.harness import HarnessRun
 from tests.request.support import RecordingHook
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -195,7 +197,9 @@ def test_a_next_link_back_to_a_page_already_read_raises_before_it_is_sent(
     with pytest.raises(UnexpectedResponseError) as raised:
         pages(keyed(client), PAGED_PATH, params={"limit": "1"})
 
-    assert str(raised.value).endswith(", status 200: next link repeats a page")
+    assert str(raised.value).endswith(
+        f", status 200: the next link leads back to a page already read; {ANSWER_CLAUSE}"
+    )
     assert raised.value.body == back
     assert len(http.calls) == 2
 
@@ -227,13 +231,21 @@ def test_a_signed_request_carries_no_authorization_and_calls_no_hook(
 
 
 @pytest.mark.parametrize(
-    ("reply", "body"),
-    [({"body": REFUSED_TEXT}, REFUSED_TEXT), ({"json": REFUSED_JSON}, REFUSED_JSON)],
+    ("reply", "body", "said"),
+    [
+        ({"body": REFUSED_TEXT}, REFUSED_TEXT, ""),
+        ({"json": REFUSED_JSON}, REFUSED_JSON, ", saying 'refused'"),
+    ],
     ids=["text", "json"],
 )
 @pytest.mark.parametrize("method", ["GET", "POST"])
-def test_a_401_raises_the_keys_refused_error_with_status_and_body(
-    client: Client, http: HttpMock, method: Method, reply: dict[str, object], body: object
+def test_a_401_raises_the_keys_refused_error_with_status_and_body(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    method: Method,
+    reply: dict[str, object],
+    body: object,
+    said: str,
 ):
     http.add(method, ORDERS, status=401, **reply)  # pyright: ignore[reportArgumentType]
 
@@ -249,7 +261,7 @@ def test_a_401_raises_the_keys_refused_error_with_status_and_body(
         401,
         body,
     )
-    assert str(error) == f"{PHRASE}: {method} {error.url}, status 401: {DETAIL}"
+    assert str(error) == f"{PHRASE}: {method} {error.url}, status 401{said}: {DETAIL}"
     assert error.__cause__ is None
     assert error.__context__ is None
     assert len(http.calls) == 1
@@ -367,7 +379,9 @@ def test_without_plain_text_ok_a_200_text_answer_still_raises_unexpected(
 ):
     http.post(OFFICIAL_HOST + CANCEL_PATH, body=SUBMITTED)
 
-    with pytest.raises(UnexpectedResponseError, match="body is not JSON"):
+    with pytest.raises(
+        UnexpectedResponseError, match=rf"the body isn't JSON; {re.escape(ANSWER_CLAUSE)}$"
+    ):
         send(keyed(client), "POST", CANCEL_PATH)
 
 

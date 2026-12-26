@@ -38,7 +38,7 @@ from tests.accounts.records.support import (
 )
 from tests.conftest import HttpMock
 from tests.docstring_raises import raised
-from tests.support import REMOVED, edited
+from tests.support import ANSWER_CLAUSE, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -48,12 +48,12 @@ HELD_ID = "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e"
 OTHER_ID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
 OTHER_SYMBOL = "WXYZ"
 AMBIGUOUS = (
-    "Unexpected answer: GET https://api.robinhood.com/positions/: two positions of one account "
+    "unexpected answer: GET https://api.robinhood.com/positions/: two positions of one account "
     "hold the symbol with different instruments"
 )
 NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/positions/: a position is of an account "
-    "not asked for, or names none"
+    "unexpected answer: GET https://api.robinhood.com/positions/: a position names no account, or "
+    "an account not asked for"
 )
 
 
@@ -164,7 +164,7 @@ def test_two_matching_positions_with_different_instruments_raise_before_the_look
     with pytest.raises(UnexpectedResponseError) as raised_error:
         client.get_tax_lots(SYMBOL, account_number=[FIRST, SECOND])
 
-    assert str(raised_error.value) == AMBIGUOUS
+    assert str(raised_error.value) == f"{AMBIGUOUS}; {ANSWER_CLAUSE}"
     assert raised_error.value.status is None
     assert raised_error.value.body == held
     assert sent(http) == [LISTING_REQUEST, positions_request(FIRST)]
@@ -226,7 +226,7 @@ def test_a_position_of_another_account_raises_before_the_lookup(client: Client, 
     with pytest.raises(UnexpectedResponseError) as raised_error:
         client.get_tax_lots(SYMBOL)
 
-    assert str(raised_error.value) == NOT_ASKED
+    assert str(raised_error.value) == f"{NOT_ASKED}; {ANSWER_CLAUSE}"
     assert raised_error.value.body == stray
     assert sent(http) == [LISTING_REQUEST, positions_request(FIRST)]
 

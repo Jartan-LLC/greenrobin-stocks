@@ -51,6 +51,7 @@ from tests.option_orders.spreads.support import (
 )
 from tests.request.leak_check import leak_check
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -214,7 +215,8 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_after_one_post
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, status, body)
     assert str(error).endswith(
-        f"the reply can't be read as an order ({reason}); {placed_outcome(sent_ref_id(http))}"
+        f"the reply can't be read as an order ({reason}); {ANSWER_CLAUSE}; "
+        f"{placed_outcome(sent_ref_id(http))}"
     )
     if reason not in {NO_ID, NO_BODY}:
         assert type(error.__cause__) is UnreadableFieldError

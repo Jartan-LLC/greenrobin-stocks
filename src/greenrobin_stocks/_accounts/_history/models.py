@@ -59,11 +59,10 @@ def read_epoch_seconds(value: object) -> datetime.datetime:
 class PortfolioHistoricalPoint(Model):
     """One point of the portfolio history: the account's equity at one time.
 
-    Robinhood's portfolio performance chart gives the point, and its amounts are read from
-    the point's ``cursor_data.price_chart_data``. ``.raw`` is the point as received. Every
-    field may be ``None`` when Robinhood leaves it out, sends it null or sends it empty. The
-    Limitations page says how the amounts compared with the account's profile in the reads
-    so far.
+    Its amounts are read from the point's ``cursor_data.price_chart_data``; ``.raw`` is the point
+    as received. Every field may be ``None`` when Robinhood leaves it out, sends it null or sends
+    it empty. The Limitations page says how the amounts compared with the account's profile in
+    the reads so far.
 
     Attributes:
         timestamp: The point's time, in UTC.
@@ -122,9 +121,9 @@ class PortfolioHistoricalSpanSet(Model):
 class PortfolioHistoricalSeries(Model):
     """The portfolio history of one account, read from Robinhood's portfolio performance chart.
 
-    It declares the fields below; every other key of the chart's answer is in ``.raw``, the
-    answer as received. Every field but ``account_number``, which the read checks names the
-    account read, may be ``None`` when Robinhood leaves it out, sends it null or sends it empty.
+    Every field but ``account_number``, which the read checks names the account read, may be
+    ``None`` when Robinhood leaves it out, sends it null or sends it empty; ``.raw`` is the chart's
+    answer as received.
     These fields came back ``null`` or empty in every live read, so they stay in ``.raw``:
     ``benchmark_ids``, ``is_smoothing_enabled``, ``legend_data``, ``line_ordering``,
     ``performance_baseline``, ``title`` and ``weight``. The Limitations page's "Response fields"
@@ -168,9 +167,8 @@ def series_from_answer(
     Each point that is an object is read under the point's field names: its ``timestamp``,
     ``x`` and ``y``, and each amount from the money object of its name in the point's
     ``cursor_data.price_chart_data``, which is the amount's ``.raw``. A missing, null or ``""``
-    ``cursor_data`` or ``price_chart_data`` reads every amount ``None``. The series is read
-    from the answer's keys with ``points`` added, so conversion and its errors are the model
-    base's. Each point's ``.raw`` is then the point as received, and the series' the answer.
+    ``cursor_data`` or ``price_chart_data`` reads every amount ``None``. Each point's ``.raw`` is
+    then the point as received, and the series' the answer.
 
     Args:
         answer: The chart's answer, as received.

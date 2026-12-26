@@ -173,7 +173,7 @@ def test_a_positive_price_in_whole_cents_is_returned_with_its_digits(value: obje
 @pytest.mark.parametrize(("value", "shown"), [(0, "0"), ("-0.35", "-0.35"), ("0.00", "0.00")])
 def test_a_zero_or_negative_price_is_refused(value: object, shown: str):
     with pytest.raises(
-        ValueError, match=exactly(f"limit_price must be a positive price, not {shown}")
+        ValueError, match=exactly(f"limit_price must be greater than zero, not {shown}")
     ) as raised:
         check_price(value, "limit_price")
 

@@ -4,7 +4,8 @@ The API convention page and the error guide quote the notes ``noting_outcome`` a
 can find the text of their traceback there. Each quote is pinned to its constant as the note
 renders it, with the pages' line wrapping collapsed, so rewording a note fails here until the
 pages follow. An order's and a bank transfer's notes end with the ``ref_id`` sent, which the pages
-write as ``{ref_id}``.
+write as ``{ref_id}``, and an official Crypto Trading API order's with the ``client_order_id``
+sent, written ``{client_order_id}``.
 """
 
 from pathlib import Path
@@ -13,6 +14,7 @@ import pytest
 
 from greenrobin_stocks._banking._internal_transfers import routine as internal_transfers
 from greenrobin_stocks._banking._transfers.routines import TRANSFER_OUTCOME
+from greenrobin_stocks._crypto_trading_api.order_errors import placed_outcome
 from greenrobin_stocks._crypto_trading_api.raw_requests import _RAW_POST_OUTCOME
 from greenrobin_stocks._request.entries import (
     CANCEL_OUTCOME,
@@ -28,6 +30,7 @@ ERROR_GUIDE = ROOT / "tests" / "examples" / "pages" / "error-handling.md"
 
 ORDER_NOTE = outcome_with_ref_id(PLACED_OUTCOME, "{ref_id}")
 TRANSFER_NOTE = outcome_with_ref_id(TRANSFER_OUTCOME, "{ref_id}")
+CRYPTO_API_ORDER_NOTE = placed_outcome("{client_order_id}")
 
 QUOTED = {
     CONVENTION_PAGE: (
@@ -36,8 +39,15 @@ QUOTED = {
         internal_transfers.OUTCOME,
         _RAW_POST_OUTCOME,
         CANCEL_OUTCOME,
+        CRYPTO_API_ORDER_NOTE,
     ),
-    ERROR_GUIDE: (ORDER_NOTE, TRANSFER_NOTE, _RAW_POST_OUTCOME, CANCEL_OUTCOME),
+    ERROR_GUIDE: (
+        ORDER_NOTE,
+        TRANSFER_NOTE,
+        _RAW_POST_OUTCOME,
+        CANCEL_OUTCOME,
+        CRYPTO_API_ORDER_NOTE,
+    ),
 }
 
 

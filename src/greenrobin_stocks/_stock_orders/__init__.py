@@ -1,15 +1,9 @@
-"""The stock orders package: stock order placement, queries and cancels.
+"""The stock orders slot: placement, history, open orders, cancels and tax-lot sells.
 
-This package adds stock orders to ``Client``, ``AsyncClient`` and the package exports, and is
-the only place that does. It fills the slot names ``SyncMethods``, ``AsyncMethods``,
-``__all__``, ``construct`` and ``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam``
-states.
-
-The slot is composed from its sub-packages, each with its own mixins, ``__all__`` and
-``CLIENT_DOC``. This module is their only composition: the mixins derive from the
-sub-packages', and ``__all__`` and ``CLIENT_DOC`` merge theirs, in one order. At import, a
-member two sub-packages define, or one defines beside the core base, and a class two of them
-export, fail naming it.
+It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states, merging its sub-packages'
+own in one order. At import, a member two sub-packages define, or one defines beside the core base,
+and a class two of them export, fail naming it.
 
 The sub-packages import the stock-order vocabulary from
 ``greenrobin_stocks._stock_orders._history``, not from here, since this module imports them.

@@ -128,7 +128,7 @@ def _read(source: Path, data: bytes) -> CryptoApiKeys:
         raise ValueError(msg)
     result = check_keys(*texts)
     if isinstance(result, KeyFault):
-        msg = f"{source} holds an unusable {result.name}: {result.reason}"
+        msg = f"{source} holds an unusable {result.name}: it must be {result.reason}"
         raise ValueError(msg)
     return result
 

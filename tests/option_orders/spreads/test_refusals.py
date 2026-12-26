@@ -79,7 +79,7 @@ STAGE_ONE = [
     ("quantity", {"quantity": 0}, ValueError, "quantity"),
     ("quantity-type", {"quantity": 1.0}, TypeError, "quantity"),
     ("price-cents", {"price": "0.355"}, ValueError, "price is 0.355"),
-    ("price-positive", {"price": 0}, ValueError, "price must be a positive price"),
+    ("price-positive", {"price": 0}, ValueError, "price must be greater than zero"),
     ("price-type", {"price": 0.35}, TypeError, "price"),
     ("spread-type", {"spread": "legs"}, TypeError, "spread must be an iterable"),
     ("one-leg", {"spread": contract_legs()[:1]}, ValueError, "at least two legs"),

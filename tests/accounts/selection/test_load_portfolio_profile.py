@@ -34,7 +34,7 @@ from tests.accounts.selection.support import (
     sent,
 )
 from tests.conftest import HttpMock
-from tests.support import LETTERED, LETTERED_LOWER
+from tests.support import ANSWER_CLAUSE, LETTERED, LETTERED_LOWER
 
 pytestmark = pytest.mark.unit
 
@@ -140,7 +140,7 @@ def test_an_unconvertible_amount_raises_naming_portfolio_and_the_field(
     with pytest.raises(UnreadableFieldError) as raised:
         client.load_portfolio_profile()
 
-    assert str(raised.value) == "Portfolio.equity: expected a decimal number"
+    assert str(raised.value) == f"Portfolio.equity: expected a decimal number; {ANSWER_CLAUSE}"
 
 
 # The account asked for

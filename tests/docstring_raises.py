@@ -4,8 +4,13 @@
 safety sentence an entry states, such as "nothing is sent", and reads ``Args`` too;
 ``text_at`` serves a pin whose sentence stands in the docstring or in one entry;
 ``failure_entries`` and ``has_section`` serve the R-6 and R-9 check of
-``tests/test_failure_raises.py``. The ``PLACEMENT_`` entries are the account entries every order
-placement's ``Raises:`` states, pinned by each placement family's docstring tests.
+``tests/test_failure_raises.py``. The ``PLACEMENT_`` entries are the account entries every stock
+order placement's ``Raises:`` states, pinned by the stock placement and tax-lot docstring tests.
+``STOCK_PLACEMENT_REQUEST_FAILED`` is the whole ``RequestFailedError`` entry of every stock order
+placement, the tax-lot sell included. Its may-have-been-placed warning, like the option placement
+docstrings, links the error guide's "When an order may have been placed" section by
+``MAY_HAVE_BEEN_PLACED_FRAGMENT``, the anchor
+``tests/request/test_request_failure_docs.py`` holds to the section's heading.
 """
 
 import builtins
@@ -19,10 +24,10 @@ import greenrobin_stocks
 # The stars let an ``Args`` entry name ``*args`` or ``**kwargs``.
 ENTRY = re.compile(r"^    (\*{0,2}\w+):(.*)$")
 
-# The sentence each placement's ValueError entry ends with, and its other two entries whole.
+# The words each placement's ValueError entry ends with, in the cancels' wording, and its other
+# two entries whole.
 PLACEMENT_UNLISTED_NUMBER = (
-    "``account_number`` isn't one of the listed accounts, or matches two of them only when "
-    "letter case is ignored; no order is sent."
+    "an account number that isn't one of the listed accounts; no order is sent."
 )
 PLACEMENT_UNEXPECTED_RESPONSE = (
     "A page of the account listing isn't a page of results, or links off Robinhood's hosts; "
@@ -32,11 +37,19 @@ PLACEMENT_UNEXPECTED_RESPONSE = (
     "``RequestFailedError``."
 )
 PLACEMENT_UNREADABLE_FIELD = (
-    "A listed entry isn't a JSON object; or a read before the order's POST answered with a "
-    "value a field can't read, such as an ``is_default`` that can't be read (without "
-    "``account_number``), an ``account_number`` that isn't a string (given "
-    "``account_number``), or an account with no URL, no number, a number that isn't ASCII "
-    "letters and digits, or a URL that doesn't name its number; no order is sent."
+    "A read before the order's POST answered with a value that can't be read, such as an "
+    "account with no URL or no number; no order is sent."
+)
+MAY_HAVE_BEEN_PLACED_FRAGMENT = "when-an-order-may-have-been-placed"
+# On one line, as ``entries`` gives it.
+STOCK_PLACEMENT_REQUEST_FAILED = (
+    "A request failed. After some failures, such as a timeout or a 5xx, the order may have been "
+    "placed: the error then says so, and its ``ref_id`` holds the ``ref_id`` sent. Find the order "
+    "in the account it was sent to, with ``find_stock_orders(ref_id=..., account_number=...)``, "
+    "before placing it again; don't rely on Robinhood deduplicating a resent ``ref_id``. The "
+    "Error handling page gives the full rules: "
+    "https://jartan-llc.github.io/greenrobin-stocks/error-handling.html"
+    f"#{MAY_HAVE_BEEN_PLACED_FRAGMENT}"
 )
 
 

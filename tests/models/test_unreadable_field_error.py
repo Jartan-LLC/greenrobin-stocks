@@ -16,6 +16,7 @@ from greenrobin_stocks._models.base import Model, build, id_field, model_field, 
 from greenrobin_stocks._models.model import FieldKind, kind_field, read_field
 from tests.examples.error_handling import is_member
 from tests.models.samples import SampleOrder
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -47,7 +48,7 @@ def test_a_positional_message_raises_type_error():
 def test_the_message_names_the_model_the_field_and_the_expected_kind():
     exc = raised_by(SampleOrder, {"symbol": 5})
 
-    assert str(exc) == "SampleOrder.symbol: expected a string"
+    assert str(exc) == f"SampleOrder.symbol: expected a string; {ANSWER_CLAUSE}"
     assert exc.args == (str(exc),)
 
 
@@ -67,7 +68,7 @@ def test_the_message_names_the_model_the_field_and_the_expected_kind():
 def test_a_nested_failure_gives_the_path_from_the_outer_model(
     payload: dict[str, object], message: str
 ):
-    assert str(raised_by(SampleOrder, payload)) == message
+    assert str(raised_by(SampleOrder, payload)) == f"{message}; {ANSWER_CLAUSE}"
 
 
 # The model and the path, by attribute name, as the message names them
@@ -196,8 +197,8 @@ def test_the_error_holds_the_model_and_the_path_its_message_names(
 ):
     exc = raise_it()
 
-    assert (exc.model, exc.path, str(exc)) == (model, path, message)
-    assert exc.args == (message,)
+    assert (exc.model, exc.path, str(exc)) == (model, path, f"{message}; {ANSWER_CLAUSE}")
+    assert exc.args == (f"{message}; {ANSWER_CLAUSE}",)
 
 
 # Pickling and copying keep the message, the model and the path
@@ -284,7 +285,7 @@ def test_the_value_appears_nowhere_in_the_exception(model: type[Model], payload:
 def test_a_conversion_error_is_named_by_its_kind_and_not_chained():
     exc = raised_by(SampleLeaky, {"code": MARKER})
 
-    assert str(exc) == "SampleLeaky.code: expected a sample code"
+    assert str(exc) == f"SampleLeaky.code: expected a sample code; {ANSWER_CLAUSE}"
 
 
 class SampleCallerError(Exception):

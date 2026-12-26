@@ -149,7 +149,10 @@ def test_a_logged_in_client_runs_guarded_methods_with_synthetic_credentials(
 def test_a_logged_out_client_raises_the_guard_exception_and_sends_nothing(
     logged_out_client: sample_package.Client, http: HttpMock
 ):
-    with pytest.raises(LoginRequiredError, match="get_sample_account can only be called"):
+    with pytest.raises(
+        LoginRequiredError,
+        match=r"^get_sample_account needs a logged-in client: call login\(\) first$",
+    ):
         logged_out_client.get_sample_account()
 
     assert http.calls == []

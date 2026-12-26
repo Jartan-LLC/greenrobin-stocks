@@ -4,6 +4,7 @@ Each operation runs through the harness's ``run_routine``, so on the ``AsyncClie
 the awaiting driver runs it. ``select_price`` sends nothing and runs with no client.
 """
 
+import re
 from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any
@@ -51,6 +52,7 @@ from tests.market_data.lookups.quotes_support import (
     quote,
     quotes,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -103,8 +105,8 @@ def test_read_by_symbols_names_its_field_for_an_item_that_doesnt_match(
 
     with pytest.raises(
         UnexpectedResponseError,
-        match=r"^Unexpected answer: GET https://api\.robinhood\.com/sample/: "
-        r"a result's ticker matches no value sent$",
+        match=r"^unexpected answer: GET https://api\.robinhood\.com/sample/: "
+        rf"a result's ticker matches no value sent; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         run_routine(
             client,
@@ -192,7 +194,9 @@ def test_read_by_symbols_refuses_an_answer_that_isnt_an_object(
 ):
     http.get(SAMPLE_URL, json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=rf": no results list; {re.escape(ANSWER_CLAUSE)}$"
+    ) as raised:
         run_routine(
             client,
             read_by_symbols(
@@ -288,7 +292,8 @@ def test_read_by_symbols_refuses_an_item_naming_a_symbol_of_another_batch(
     http.get(SAMPLE_URL, query={"symbols": "MSFT"}, json=second)
 
     with pytest.raises(
-        UnexpectedResponseError, match=r": a result's ticker matches no value sent$"
+        UnexpectedResponseError,
+        match=rf": a result's ticker matches no value sent; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         run_routine(
             client,
