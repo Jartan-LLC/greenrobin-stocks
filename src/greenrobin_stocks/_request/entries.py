@@ -45,9 +45,6 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
 ) -> Routine[Answer]:
     """Do what ``request`` does, keeping the final status beside the value.
 
-    With ``signed``, the request is sent in the signed mode, for the official Crypto Trading
-    API, as ``signing.py`` states it; ``SigningInput`` says what the mode's signer is given.
-
     Args:
         state: The client's state.
         method: The HTTP method.
@@ -58,8 +55,9 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
         hooked: Whether the session hook runs around this request; a signed request calls
             none, whatever this says.
         headers: This request's own headers, as ``request`` takes them.
-        signed: The signed mode; ``None``, the default, sends the request unsigned, with the
-            client's login unless ``authorized`` is False.
+        signed: The official Crypto Trading API's signed mode, which ``signing.py`` states;
+            ``None`` sends the request unsigned, with the client's login unless ``authorized``
+            is False.
         authorized: Whether the request carries ``Authorization``, as ``request`` takes it.
             A signed request carries none, whatever ``authorized`` is.
         plain_text_ok: Take a 2xx ``text/plain`` body that isn't JSON, an empty one
