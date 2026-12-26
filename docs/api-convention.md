@@ -984,15 +984,15 @@ docstring opens the [API reference](reference.md), where it says what the packag
 
 ### D-10 An internal routine's docstring keeps what its code can't say
 
-A `_`-named helper's docstring keeps only why it exists and its traps. A routine the package
-doesn't export but names without `_` follows D-2 and keeps short `Args:`, `Returns:` and
-`Raises:` sections.
+A `_`-named helper's docstring opens with the summary line D-1 asks for, then keeps only why the
+helper exists and its traps. A routine the package doesn't export but names without `_` follows
+D-2 and keeps short `Args:`, `Returns:` and `Raises:` sections.
 
 **Applies to:** every function, method and class named with a leading `_`, and every routine
 named without `_` that the package doesn't export.
 
-**Reason:** a private helper is read beside its code, which already says what it does; its
-docstring holds what the code can't say. A name without `_` is, by PEP 8's convention, for use
+**Reason:** a private helper is read beside its code, which already shows how it does what its
+summary says; the rest of its docstring holds what the code can't say. A name without `_` is, by PEP 8's convention, for use
 outside its own module, where a caller reads the sections rather than the body.
 
 **Mark:** Review
