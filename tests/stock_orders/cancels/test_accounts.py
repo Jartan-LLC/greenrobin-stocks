@@ -142,8 +142,8 @@ def test_an_open_order_of_an_account_not_asked_for_raises_naming_no_account(
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", ORDERS_URL, None, other)
     assert str(error) == (
-        f"unexpected answer: GET {ORDERS_URL}: an order is of an account not asked for,"
-        f" or names none; {ANSWER_CLAUSE}"
+        f"unexpected answer: GET {ORDERS_URL}: an order names no account, or an account"
+        f" not asked for; {ANSWER_CLAUSE}"
     )
 
 
@@ -200,8 +200,8 @@ def test_cancel_all_with_no_number_refuses_an_open_order_of_another_account(
     error = raised.value
     assert (error.method, error.url, error.body) == ("GET", ORDERS_URL, other)
     assert str(error) == (
-        f"unexpected answer: GET {ORDERS_URL}: an open order is of an account not asked for,"
-        f" or names none; no order was cancelled; {ANSWER_CLAUSE}"
+        f"unexpected answer: GET {ORDERS_URL}: an open order names no account, or an account"
+        f" not asked for; no order was cancelled; {ANSWER_CLAUSE}"
     )
     assert requests(http) == [LISTING_READ, orders_read((A,), bounded=False)]
 
@@ -281,7 +281,9 @@ def test_cancel_all_refuses_a_second_request_answered_with_the_first_ones_open_o
         client.cancel_all_stock_orders(account_number=list(THIRTEEN))
 
     assert raised.value.body == answered[0]
-    assert str(raised.value).endswith(f"or names none; no order was cancelled; {ANSWER_CLAUSE}")
+    assert str(raised.value).endswith(
+        f"or an account not asked for; no order was cancelled; {ANSWER_CLAUSE}"
+    )
     assert requests(http) == [
         LISTING_READ,
         orders_read(THIRTEEN[:12], bounded=False),

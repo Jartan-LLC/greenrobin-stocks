@@ -633,14 +633,14 @@ def test_a_type_of_letters_digits_underscores_and_dashes_is_saved(
             {"account_number": 5},
             TypeError,
             r"^account_number must be a string of ASCII letters and digits, or a sequence "
-            r"of them$",
+            r"of them, not int$",
             id="account-number",
         ),
         pytest.param(
             {"account_number": {ACCOUNT_A}},
             TypeError,
             r"^account_number must be a string of ASCII letters and digits, or a sequence "
-            r"of them$",
+            r"of them, not set$",
             id="account-number-set",
         ),
         pytest.param(
@@ -652,7 +652,7 @@ def test_a_type_of_letters_digits_underscores_and_dashes_is_saved(
         pytest.param(
             {"account_number": ""},
             ValueError,
-            r"^account_number must be a non-empty string of ASCII letters and digits only$",
+            r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
             id="account-number-empty",
         ),
         pytest.param(

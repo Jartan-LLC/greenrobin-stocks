@@ -190,7 +190,7 @@ UNIFIED_ACCOUNTS_URL: Final[str] = "https://bonfire.robinhood.com/accounts/unifi
 def _unanswered(answer: JSONValue, detail: str) -> UnexpectedResponseError:
     """Return the error for an answer that gives no one item for the account asked."""
     return UnexpectedResponseError(
-        method="GET", url=UNIFIED_ACCOUNTS_URL, body=answer, detail=f"the unified-account {detail}"
+        method="GET", url=UNIFIED_ACCOUNTS_URL, body=answer, detail=detail
     )
 
 
@@ -228,7 +228,7 @@ def read_unified_account(state: ClientState, account_number: str | None) -> Rout
     answer = yield from request(state, "GET", UNIFIED_ACCOUNTS_URL)
     results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
-        raise _unanswered(answer, "answer isn't an object holding a results list")
+        raise _unanswered(answer, "the answer isn't an object holding a results list")
     matches = [
         item
         for item in results
@@ -236,9 +236,9 @@ def read_unified_account(state: ClientState, account_number: str | None) -> Rout
         and asked_account_number(found, asked.asked, asked.listed) is not None
     ]
     if not matches:
-        raise _unanswered(answer, "answer holds no item for the account asked")
+        raise _unanswered(answer, "the answer holds no item for the account asked for")
     if len(matches) > 1:
-        raise _unanswered(answer, "answer holds several items for the account asked")
+        raise _unanswered(answer, "the answer holds several items for the account asked for")
     return build(UnifiedAccount, matches[0])
 
 

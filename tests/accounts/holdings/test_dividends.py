@@ -47,8 +47,8 @@ pytestmark = pytest.mark.unit
 
 FIGURES = ("dividend_rate", "first_dividend_amount", "amount_paid_to_date")
 NOT_ASKED = (
-    "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend is of an account "
-    "not asked for, or names none"
+    "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend names no account, or "
+    "an account not asked for"
 )
 
 

@@ -55,7 +55,7 @@ ORDER_READS = [
     pytest.param(("get_selected_tax_lots", "selected"), id="selected"),
     pytest.param(("get_closed_tax_lots", "closed"), id="closed"),
 ]
-NOT_ASKED = "{record} is of an account not asked for, or names none"
+NOT_ASKED = "{record} names no account, or an account not asked for"
 
 
 def lot(kind: str, number: str = SECOND) -> dict[str, Any]:
@@ -233,7 +233,8 @@ def test_a_history_without_lines_is_refused_for_its_shape_before_its_account(
     history.register_history(http, history.OTHER, json=answer)
 
     with pytest.raises(
-        UnexpectedResponseError, match=rf": no lines list; {re.escape(ANSWER_CLAUSE)}$"
+        UnexpectedResponseError,
+        match=rf": the answer holds no lines list; {re.escape(ANSWER_CLAUSE)}$",
     ):
         client.get_historical_portfolio(account_number=history.OTHER)
 

@@ -26,9 +26,9 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._request import install_session_hook
+from tests.banking.bank_reads.support import BANK_ID_MESSAGE
 from tests.banking.support import assert_refused_quietly, watch_logs
 from tests.banking.transfers.support import (
-    BANK_ID_MESSAGE,
     RELATIONSHIP_ID,
     RELATIONSHIP_URL,
     SENT_FAILURES,

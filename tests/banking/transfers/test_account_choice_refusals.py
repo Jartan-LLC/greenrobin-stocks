@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, DefaultAccountError, LoginRequiredError
-from tests.banking.support import assert_refused_quietly, watch_logs
+from tests.banking.support import assert_refused_quietly, places_message, watch_logs, zero_message
 from tests.banking.transfers.listing import (
     CASE_MESSAGE,
     DEFAULT_NOTE,
@@ -41,13 +41,11 @@ from tests.banking.transfers.listing import (
     with_other_individual,
 )
 from tests.banking.transfers.support import (
-    PLACES_MESSAGE,
     RELATIONSHIP_ID,
     RELATIONSHIP_MESSAGE,
     RELATIONSHIP_URL,
     TRANSFER_NAMES,
     TRANSFERS_URL,
-    ZERO_MESSAGE,
     assert_no_banking_record,
     notes,
     transfer_reply,
@@ -57,9 +55,9 @@ from tests.conftest import HttpMock
 pytestmark = pytest.mark.unit
 
 REFUSED_STRINGS = ["", "12-34", "ab cd", "12/34", "1234\n", "١٢٣"]
-REFUSED_TYPES = [123, True, b"123"]
-VALUE_MESSAGE = "account_number must be a non-empty string of ASCII letters and digits only"
-TYPE_MESSAGE = "account_number must be a string of ASCII letters and digits"
+REFUSED_TYPES = [(123, "int"), (True, "bool"), (b"123", "bytes")]
+VALUE_MESSAGE = "account_number must be one or more ASCII letters and digits; the value isn't shown"
+TYPE_MESSAGE = "account_number must be a string of ASCII letters and digits, not {}"
 # Past account_id's 64-character schema limit, so it can't be a listed account's.
 LONG_NUMBER = "A1" * 32 + "B"
 
@@ -94,17 +92,22 @@ def test_a_number_that_is_not_ascii_letters_and_digits_is_refused_before_any_req
     assert_refused_quietly(error, http, caplog)
 
 
-@pytest.mark.parametrize("value", REFUSED_TYPES, ids=repr)
+@pytest.mark.parametrize(("value", "type_name"), REFUSED_TYPES, ids=repr)
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_a_number_that_is_not_a_str_is_refused_with_type_error(
-    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str, value: object
+def test_a_number_that_is_not_a_str_is_refused_with_type_error(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+    value: object,
+    type_name: str,
 ):
     watch_logs(caplog)
 
     with pytest.raises(TypeError) as raised:
         transfer_with_account(client, name, RELATIONSHIP_URL, "100", value)
 
-    assert raised.value.args == (TYPE_MESSAGE,)
+    assert raised.value.args == (TYPE_MESSAGE.format(type_name),)
     assert_refused_quietly(raised.value, http, caplog)
 
 
@@ -126,7 +129,7 @@ def test_a_refused_relationship_is_reported_before_a_refused_number(
 
 @pytest.mark.parametrize(
     ("amount", "message"),
-    [("-5", ZERO_MESSAGE), ("10.005", PLACES_MESSAGE)],
+    [("-5", zero_message("-5")), ("10.005", places_message("10.005"))],
     ids=["zero", "places"],
 )
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

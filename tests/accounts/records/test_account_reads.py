@@ -217,7 +217,9 @@ def test_a_refusal_in_the_second_accounts_read_returns_nothing_and_sends_nothing
     read.answer(http, THIRD, read.records(THIRD))
 
     # WHEN / THEN
-    with pytest.raises(UnexpectedResponseError, match="is of an account not asked for"):
+    with pytest.raises(
+        UnexpectedResponseError, match="names no account, or an account not asked for"
+    ):
         read.call(client, asked)
 
     assert sent(http) == [
