@@ -39,7 +39,7 @@ class SessionSettings:
 
 
 def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
-    r"""Validate the session settings and resolve the file's path.
+    """Validate the session settings and resolve the file's path.
 
     Args:
         settings: The constructor's session settings.
@@ -48,10 +48,9 @@ def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
         The resolved settings.
 
     Raises:
-        TypeError: A setting has a type it doesn't accept; the message names it.
-        ValueError: A setting is outside the range ``CLIENT_DOC`` states, or ``session_name``
-            holds ``/``, ``..`` or the system's path separator (``\`` on Windows); the
-            message names it.
+        TypeError: A setting has the wrong type.
+        ValueError: A setting's value is invalid, such as an ``expires_in`` below 1 or a
+            ``session_name`` holding ``/``.
         RuntimeError: ``session_dir`` names no directory and there is no home directory,
             or starts with a ``~`` or ``~user`` that can't be expanded.
     """
@@ -137,9 +136,9 @@ def check_keep_alive_age(value: object) -> float | None:
 
     Raises:
         TypeError: ``value`` is neither ``None`` nor an ``int`` or ``float`` (a ``bool``
-            counts as neither); the message names the setting and the type.
+            counts as neither).
         ValueError: ``value`` is zero, negative, NaN or infinite, or an ``int`` too large for
-            a ``float``; the message names the setting.
+            a ``float``.
     """
     if value is None:
         return None
@@ -149,7 +148,9 @@ def check_keep_alive_age(value: object) -> float | None:
     try:
         seconds = float(value)
     except OverflowError:
-        raise ValueError(_KEEP_ALIVE_RULE) from None
+        msg = f"{_KEEP_ALIVE_RULE}, not an int too large for a float"
+        raise ValueError(msg) from None
     if not 0 < seconds < math.inf:  # NaN fails both comparisons
-        raise ValueError(_KEEP_ALIVE_RULE)
+        msg = f"{_KEEP_ALIVE_RULE}, not {value!r}"
+        raise ValueError(msg)
     return seconds

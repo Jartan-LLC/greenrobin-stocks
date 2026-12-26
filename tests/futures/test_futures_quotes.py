@@ -6,6 +6,7 @@ on both clients.
 """
 
 import datetime
+import re
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
@@ -44,6 +45,7 @@ from tests.futures.support import (
     sent_requests,
     watch_logs,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -182,7 +184,10 @@ def test_a_404_quote_raises_chained_from_the_refusal(client: Client, http: HttpM
 def test_a_quote_for_another_id_raises_as_malformed(client: Client, http: HttpMock):
     register_quotes(http, CONTRACT_ID, item(quote(SECOND_ID)))
 
-    with pytest.raises(UnexpectedResponseError, match=r": the quotes don't match the ids sent$"):
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": the quotes don't match the ids sent; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.get_futures_quote_by_id(CONTRACT_ID)
 
 
@@ -272,7 +277,10 @@ def test_a_batch_answered_with_an_error_raises_for_the_whole_call(client: Client
 def test_a_batch_answer_not_one_to_one_raises(client: Client, http: HttpMock, items: list[Any]):
     register_quotes(http, f"{CONTRACT_ID},{SECOND_ID}", *items)
 
-    with pytest.raises(UnexpectedResponseError, match=r": the quotes don't match the ids sent$"):
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": the quotes don't match the ids sent; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.get_futures_quotes_by_id([CONTRACT_ID, SECOND_ID])
 
 
@@ -290,7 +298,7 @@ def test_a_batch_answer_not_one_to_one_raises(client: Client, http: HttpMock, it
 def test_a_malformed_quotes_answer_raises(client: Client, http: HttpMock, answer: Any, reason: str):
     http.get(QUOTES_URL, json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=f": {reason}$"):
+    with pytest.raises(UnexpectedResponseError, match=rf": {reason}; {re.escape(ANSWER_CLAUSE)}$"):
         client.get_futures_quotes_by_id([CONTRACT_ID])
 
 

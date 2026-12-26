@@ -183,9 +183,9 @@ STOCK_LISTS = {
     "bounds": "'regular', 'extended', 'trading'",
 }
 CRYPTO_LISTS = {
-    "interval": "minute, 15second, 5minute, 10minute, hour, day, week",
-    "span": "hour, day, week, month, 3month, year, 5year",
-    "bounds": "24_7, extended, regular, trading",
+    "interval": "'minute', '15second', '5minute', '10minute', 'hour', 'day', 'week'",
+    "span": "'hour', 'day', 'week', 'month', '3month', 'year', '5year'",
+    "bounds": "'24_7', 'extended', 'regular', 'trading'",
 }
 OPTION_LISTS = {
     "interval": "'5minute', '10minute', 'hour', 'day', 'week'",
@@ -198,7 +198,7 @@ KEPT_MESSAGES: list[tuple[str, Call, str]] = [
         for name, call in STOCK.items()
     ),
     *(
-        (f"crypto-{name}", call, f"{name} must be one of {CRYPTO_LISTS[name]}; got 'Zz'")
+        (f"crypto-{name}", call, f"{name} must be one of {CRYPTO_LISTS[name]}, not 'Zz'")
         for name, call in CRYPTO.items()
     ),
     *(
@@ -210,7 +210,7 @@ KEPT_MESSAGES: list[tuple[str, Call, str]] = [
         portfolio,
         "span must be one of 'day', 'week', 'month', '3month', 'ytd', 'year', 'all', not 'Zz'",
     ),
-    ("bank-direction", bank, 'direction must be None or "received"'),
+    ("bank-direction", bank, "direction must be None or 'received', not 'Zz'"),
     ("price-price_type", price, "price_type must be 'ask_price', 'bid_price' or None, not 'Zz'"),
     (
         "profitability-type_profit",

@@ -283,7 +283,7 @@ PAIRS = [
     case(
         "order_sell_tax_lot",
         TAX_LOT_CALL,
-        (ValueError, "lots is empty: pass at least one lot"),
+        (ValueError, "lots must not be empty"),
         "lots-limit",
         lots=[],
         limit_price="0",

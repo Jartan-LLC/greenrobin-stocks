@@ -37,7 +37,7 @@ from tests.options.positions.fixtures import (
     sent,
     urls,
 )
-from tests.support import LETTERED_RX, REMOVED, edited
+from tests.support import ANSWER_CLAUSE, LETTERED_RX, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -221,7 +221,7 @@ def test_an_account_number_that_isnt_ascii_letters_and_digits_raises_before_any_
 
     with pytest.raises(
         ValueError,
-        match=r"^account_number must be a non-empty string of ASCII letters and digits only$",
+        match=r"^account_number must be one or more ASCII letters and digits; the value isn't shown$",
     ):
         read(account_number=account)
 
@@ -245,12 +245,12 @@ def numbers() -> Iterator[str]:
         (
             [ACCOUNT_A, "a/b"],
             ValueError,
-            r"account_number\[1\] must be a non-empty string of ASCII letters and digits only$",
+            r"account_number\[1\] must be one or more ASCII letters and digits; the value isn't shown$",
         ),
         (
             (ACCOUNT_A, 5),
             TypeError,
-            r"account_number\[1\] must be a string of ASCII letters and digits$",
+            r"account_number\[1\] must be a string of ASCII letters and digits, not int$",
         ),
     ],
     ids=["int", "bool", "bytes", "set", "generator", "empty-list", "empty-tuple", "entry", "type"],
@@ -324,7 +324,9 @@ def test_a_record_of_another_account_or_naming_none_raises(
 
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", url, None, stray)
-    assert str(error).endswith(f": a {RECORD[url]} is of an account not asked for, or names none")
+    assert str(error).endswith(
+        f": a {RECORD[url]} names no account, or an account not asked for; {ANSWER_CLAUSE}"
+    )
     assert sent(http) == [LISTING_REQUEST, read_of(name, ACCOUNT_A)]
 
 
@@ -361,7 +363,7 @@ def test_two_reads_answered_with_the_same_records_raise_and_never_return_them_tw
 
     assert raised.value.body == records[0]
     assert str(raised.value).endswith(
-        f": a {RECORD[url]} is of an account not asked for, or names none"
+        f": a {RECORD[url]} names no account, or an account not asked for; {ANSWER_CLAUSE}"
     )
     assert sent(http) == [LISTING_REQUEST, read_of(name, ACCOUNT_A), read_of(name, ACCOUNT_B)]
 

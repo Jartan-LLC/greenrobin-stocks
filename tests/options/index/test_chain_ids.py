@@ -28,6 +28,7 @@ from tests.options.index.payloads import (
     page,
     sent,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -129,7 +130,7 @@ def test_an_answer_that_is_not_one_record_for_the_index_is_unexpected(
     with pytest.raises(UnexpectedResponseError) as raised:
         chain_ids(client, "SPX")
 
-    assert str(raised.value).endswith(f"/indexes/: {reason}")
+    assert str(raised.value).endswith(f"/indexes/: {reason}; {ANSWER_CLAUSE}")
     assert (raised.value.status, raised.value.body) == (None, results)
     assert sent(http) == [index_request("SPX")]
 

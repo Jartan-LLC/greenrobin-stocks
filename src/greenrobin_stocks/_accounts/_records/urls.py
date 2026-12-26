@@ -1,8 +1,7 @@
 """The URLs on Robinhood's API host that the account-record reads send their requests to.
 
-Each is a constant, or a builder that puts values in a fixed path: an account number, an
-instrument id or an order id, each checked before it is passed. The unified-account read's
-URL, on another host, is in ``unified_account``.
+The builders take values checked before they are passed. The unified-account read's URL, on
+another host, is in ``unified_account``.
 """
 
 from typing import Literal

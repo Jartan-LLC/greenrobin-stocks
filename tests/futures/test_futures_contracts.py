@@ -53,7 +53,7 @@ from tests.futures.support import (
     watch_logs,
 )
 from tests.harness import build_client, run_routine
-from tests.support import REMOVED, ReprRaises
+from tests.support import ANSWER_CLAUSE, REMOVED, ReprRaises
 
 pytestmark = pytest.mark.unit
 
@@ -301,7 +301,7 @@ def test_a_lookup_answer_that_isnt_an_object_raises_as_malformed(
     http.get(CONTRACT_BY_SYMBOL_URL, json=answer)
     http.get(ID_URL, json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=f": {reason}$"):
+    with pytest.raises(UnexpectedResponseError, match=rf": {reason}; {re.escape(ANSWER_CLAUSE)}$"):
         call(client)
 
 

@@ -1,21 +1,13 @@
-"""The option orders package: option order placement, queries and cancels.
+"""The option orders slot: history, open orders, cancels, single-leg placement and spreads.
 
-The slot adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It
-fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
-``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
+It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states, merging its sub-packages'
+own in one order: ``_history``, ``_cancels``, ``_placement``, ``_spreads``. At import, a member two
+sub-packages define, or one defines beside the core base, and a class two of them export, fail
+naming it.
 
-The slot is composed from its sub-packages, each with its own mixins, ``__all__`` and
-``CLIENT_DOC``: ``_history`` (order history and the shared option-order vocabulary),
-``_cancels`` (open orders and cancels), ``_placement`` (single-leg placement) and ``_spreads``
-(spreads).
-This module is their only composition: the mixins derive from the sub-packages' in that
-order, and ``__all__`` and ``CLIENT_DOC`` merge theirs in the same order. At import, a
-member two sub-packages define, or one defines beside the core base, and a class two of them
-export, fail naming it.
-
-The option-order vocabulary is re-imported here from ``_history``, so that a module outside
-this package imports it from ``greenrobin_stocks._option_orders``. The sub-packages import it
-from ``greenrobin_stocks._option_orders._history`` instead, since this module imports them.
+A module outside this package imports the option-order vocabulary from here; the sub-packages
+import it from ``greenrobin_stocks._option_orders._history``, since this module imports them.
 """
 
 from greenrobin_stocks._core import (

@@ -62,6 +62,10 @@ SUBPROTOCOLS = ("bearer", "sample-access-token")
 BOUND = 30.0
 # A failing case's own limit on waiting for a thread or a task, never reached when it passes.
 LIMIT = 10.0
+BUG_CLAUSE = (
+    "this is a bug in greenrobin-stocks: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
 
 T = TypeVar("T")
 
@@ -1044,10 +1048,14 @@ def test_the_async_driver_refuses_a_clients_connection():
     connection = run_sync(side.state, opened(side.state))
     async_state = peer("async").state
 
-    with pytest.raises(TypeError, match="AsyncClient"):
-        asyncio.run(run_async(async_state, receive_message(connection, BOUND)))
-
-    run_sync(side.state, close_connection(connection, 1000, ""))
+    try:
+        with pytest.raises(TypeError, match="AsyncClient") as raised:
+            asyncio.run(run_async(async_state, receive_message(connection, BOUND)))
+        assert str(raised.value) == (
+            f"the async driver needs a connection an AsyncClient opened; {BUG_CLAUSE}"
+        )
+    finally:
+        run_sync(side.state, close_connection(connection, 1000, ""))
 
 
 def test_the_sync_driver_refuses_an_async_clients_connection():
@@ -1057,8 +1065,11 @@ def test_the_sync_driver_refuses_an_async_clients_connection():
     async def scenario() -> None:
         connection = await run_async(side.state, opened(side.state))
         try:
-            with pytest.raises(TypeError, match="a Client opened"):
+            with pytest.raises(TypeError, match="a Client opened") as raised:
                 run_sync(sync_state, send_message(connection, "x"))
+            assert str(raised.value) == (
+                f"the sync driver needs a connection a Client opened; {BUG_CLAUSE}"
+            )
         finally:
             await run_async(side.state, close_connection(connection, 1000, ""))
 

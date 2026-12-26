@@ -267,7 +267,8 @@ def test_a_time_field_refuses_a_naive_datetime_before_sending(
         client.find_stock_orders(**{keyword: naive})  # pyright: ignore[reportArgumentType] -- refused input
 
     assert str(raised.value) == (
-        f"{keyword} must be a datetime with a time zone, not a naive datetime"
+        f"{keyword} must be a datetime with a time zone, not a naive datetime; the moment a "
+        "naive datetime names depends on the time zone it is read in, so give it a tzinfo"
     )
     assert http.calls == []
 

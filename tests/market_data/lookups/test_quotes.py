@@ -6,6 +6,7 @@ fixtures and synthetic variants of them, and asserts the exact requests sent.
 
 import datetime
 import inspect
+import re
 from decimal import Decimal
 from typing import Any, TypeAlias
 
@@ -52,6 +53,7 @@ from tests.market_data.lookups.quotes_support import (
     quote,
     quotes,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -333,7 +335,7 @@ def test_results_not_one_to_one_with_the_symbols_raise(
     with pytest.raises(UnexpectedResponseError) as raised:
         client.get_quotes(["AAPL", "MSFT"])
 
-    assert str(raised.value).endswith(f"/quotes/: {reason}")
+    assert str(raised.value).endswith(f"/quotes/: {reason}; {ANSWER_CLAUSE}")
     assert (raised.value.status, raised.value.body) == (None, {"results": results})
 
 
@@ -349,7 +351,8 @@ def test_an_answer_that_isnt_an_object_raises(client: Client, http: HttpMock, an
     answer_quotes(http, "AAPL", json=answer)
 
     with pytest.raises(
-        UnexpectedResponseError, match=r": the answer has no results list$"
+        UnexpectedResponseError,
+        match=rf": the answer has no results list; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         client.get_quotes("AAPL")
 

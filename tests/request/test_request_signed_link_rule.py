@@ -4,6 +4,8 @@ The official API's open orders judge their first page's link with the same predi
 importable; the official API's host and prefix are ``_crypto_trading_api.routes``' values.
 """
 
+import re
+
 import httpx2
 import pytest
 
@@ -14,6 +16,7 @@ from greenrobin_stocks._request.entries import Answer
 from greenrobin_stocks._request.pagination import _link_step, _Page
 from greenrobin_stocks._request.signing import SignedMode
 from tests.request.support import API
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -93,7 +96,10 @@ def test_the_signed_link_step_asks_is_signed_link_once_and_its_verdict_decides(
     if verdict:
         assert link_step(link) == _Page(link, None, httpx2.URL(link))
     else:
-        with pytest.raises(UnexpectedResponseError, match=r"next link to .* refused$"):
+        with pytest.raises(
+            UnexpectedResponseError,
+            match=rf"the next link, to .*, isn't one the read follows; {re.escape(ANSWER_CLAUSE)}$",
+        ):
             link_step(link)
     assert asked == [(httpx2.URL(link), SIGNED)]
 

@@ -139,7 +139,7 @@ def select_price(
         ...     select_price(quote, price_type="bid_price")
         ... except IncompleteResponseError as error:
         ...     print(error)
-        Robinhood's answer for 'AAPL' has no bid_price
+        Robinhood's answer for 'AAPL' has no bid_price; Robinhood may have changed its API: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues
 
     Args:
         quote: The quote.

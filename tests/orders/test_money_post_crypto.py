@@ -24,6 +24,7 @@ from tests.crypto.support import (
     register_order_reads,
     sent_requests,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -68,7 +69,9 @@ def test_a_success_reply_with_no_body_raises_after_one_post(
     error = place(client, http, branch)
 
     ref_id = posted_body(http)["ref_id"]
-    assert str(error).endswith(f"(it has no body); {PLACED_OUTCOME}; its ref_id is {ref_id}")
+    assert str(error).endswith(
+        f"(it has no body); {ANSWER_CLAUSE}; {PLACED_OUTCOME}; its ref_id is {ref_id}"
+    )
     assert (error.method, error.url, error.status, error.body) == (
         "POST",
         ORDERS_URL,
@@ -87,7 +90,9 @@ def test_an_empty_object_reply_raises_as_one_with_no_id(
     error = place(client, http, branch)
 
     ref_id = posted_body(http)["ref_id"]
-    assert str(error).endswith(f"(it has no id); {PLACED_OUTCOME}; its ref_id is {ref_id}")
+    assert str(error).endswith(
+        f"(it has no id); {ANSWER_CLAUSE}; {PLACED_OUTCOME}; its ref_id is {ref_id}"
+    )
     assert (error.status, error.body) == (201, {})
     assert posts(http) == [("POST", ORDERS_URL)]
 

@@ -7,10 +7,11 @@ import pytest
 
 from greenrobin_stocks._crypto import reads
 from greenrobin_stocks._orders.ids import check_order_id, is_order_id
+from tests.support import Masked
 
 pytestmark = pytest.mark.unit
 
-VALUE_MESSAGE = "order_id must be one or more ASCII letters, digits or '-'"
+VALUE_MESSAGE = "order_id must be one or more ASCII letters, digits or '-', not {!r}"
 
 NOT_STR = [
     pytest.param(None, "order_id must be a str, not NoneType", id="None"),
@@ -42,14 +43,18 @@ def test_a_non_str_raises_a_type_error_naming_its_type_not_its_value(value: obje
 
 
 @pytest.mark.parametrize("value", REFUSED)
-def test_a_refused_str_raises_the_one_value_error_without_the_value(value: str):
+def test_a_refused_str_raises_the_one_value_error_showing_the_value(value: str):
     with pytest.raises(ValueError, match=r"^order_id must be one or more") as raised:
         check_order_id(value)
 
-    assert str(raised.value) == VALUE_MESSAGE
-    assert repr(value) not in str(raised.value)
-    if value:
-        assert value not in str(raised.value)
+    assert str(raised.value) == VALUE_MESSAGE.format(value)
+
+
+def test_a_refused_str_subclass_shows_its_plain_repr_not_its_own():
+    with pytest.raises(ValueError, match=r"^order_id must be one or more") as raised:
+        check_order_id(Masked("a/b"))
+
+    assert str(raised.value) == VALUE_MESSAGE.format("a/b")
 
 
 @pytest.mark.parametrize("value", ACCEPTED)

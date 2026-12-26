@@ -93,10 +93,10 @@ def test_a_sequence_of_lots_and_a_mapping_that_isnt_a_dict_are_accepted(kind: ty
 
 
 def test_an_empty_list_raises_value_error():
-    with pytest.raises(ValueError, match=r"^lots is empty") as raised:
+    with pytest.raises(ValueError, match=r"^lots must not be empty$") as raised:
         sale([])
 
-    assert str(raised.value) == "lots is empty: pass at least one lot"
+    assert str(raised.value) == "lots must not be empty"
 
 
 @pytest.mark.parametrize(
@@ -138,7 +138,7 @@ def test_an_empty_id_raises_value_error(lot_id: str):
     with pytest.raises(ValueError, match=r"^lots\[1\]") as raised:
         sale([lot("1", LOT_B), lot("1", lot_id)])
 
-    assert str(raised.value) == 'lots[1]["open_lot_id"] is empty after trimming'
+    assert str(raised.value) == 'lots[1]["open_lot_id"] must not be empty or blank'
 
 
 def test_an_id_twice_names_every_position_of_it_and_not_the_id():

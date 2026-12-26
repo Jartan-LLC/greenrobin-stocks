@@ -21,6 +21,7 @@ from tests.request.support import (
     assert_unchained,
     run,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -157,7 +158,10 @@ def test_a_first_page_cursor_that_isnt_a_non_empty_string_is_refused(
 
     assert_unchained(raised.value)
     assert (raised.value.status, raised.value.body) == (200, body)
-    assert str(raised.value) == f"Unexpected answer: GET {ORDERS}, status 200: next cursor refused"
+    assert (
+        str(raised.value)
+        == f"unexpected answer: GET {ORDERS}, status 200: the next cursor isn't a non-empty string; {ANSWER_CLAUSE}"
+    )
     assert CURSOR_VALUE not in str(raised.value)
     assert len(http.calls) == 1
 
@@ -170,7 +174,7 @@ def test_a_later_page_cursor_that_isnt_a_non_empty_string_is_refused(
     http.get(ORDERS, query={**FILTER, "cursor": "c2"}, json=page([2], cursor))
     http.get(ORDERS, json=page([3], None))
 
-    with pytest.raises(UnexpectedResponseError, match="next cursor refused"):
+    with pytest.raises(UnexpectedResponseError, match="the next cursor isn't a non-empty string"):
         read(client)
 
     assert len(http.calls) == 2
@@ -186,7 +190,7 @@ def test_a_next_cursor_repeating_the_one_sent_is_refused(client: Client, http: H
 
     assert (raised.value.status, raised.value.body) == (200, body)
     assert str(raised.value) == (
-        f"Unexpected answer: GET {ORDERS}, status 200: next cursor repeats a page"
+        f"unexpected answer: GET {ORDERS}, status 200: the next cursor leads back to a page already read; {ANSWER_CLAUSE}"
     )
     assert len(http.calls) == 2
 
@@ -203,7 +207,7 @@ def test_a_next_cursor_back_to_an_earlier_page_is_refused(client: Client, http: 
     assert_unchained(raised.value)
     assert (raised.value.status, raised.value.body) == (200, body)
     assert str(raised.value) == (
-        f"Unexpected answer: GET {ORDERS}, status 200: next cursor repeats a page"
+        f"unexpected answer: GET {ORDERS}, status 200: the next cursor leads back to a page already read; {ANSWER_CLAUSE}"
     )
     assert len(http.calls) == 3
 
@@ -237,6 +241,6 @@ def test_a_later_page_without_a_results_list_raises_unexpected(client: Client, h
 
     assert (
         str(raised.value)
-        == f"Unexpected answer: GET {ORDERS}, status 200: page has no results list"
+        == f"unexpected answer: GET {ORDERS}, status 200: the page has no results list; {ANSWER_CLAUSE}"
     )
     assert len(http.calls) == 2

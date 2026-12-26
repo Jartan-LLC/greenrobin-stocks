@@ -10,6 +10,7 @@ import decimal
 import inspect
 import math
 import random
+import re
 from collections.abc import Callable
 from decimal import ROUND_DOWN, Decimal, Inexact, InvalidOperation
 from fractions import Fraction
@@ -30,6 +31,7 @@ from greenrobin_stocks._stock_orders._placement.increments import (
     trailing_stop,
     usable_tick,
 )
+from tests.support import BUG_PATTERN
 
 pytestmark = pytest.mark.unit
 
@@ -61,7 +63,7 @@ def test_places_count_the_value_not_the_written_zeros(text: str, expected: int) 
 
 @pytest.mark.parametrize("text", ["NaN", "Infinity"])
 def test_places_refuses_a_non_finite_value(text: str) -> None:
-    with pytest.raises(ValueError, match="must be finite"):
+    with pytest.raises(ValueError, match=rf"^value must be finite, not {text}; {BUG_PATTERN}$"):
         places(Decimal(text))
 
 
@@ -115,9 +117,15 @@ def test_usable_tick_is_finite_and_greater_than_zero(tick: str, expected: bool) 
 
 @pytest.mark.parametrize("tick", ["0", "-0.05", "NaN"])
 def test_a_tick_that_isnt_positive_raises_rather_than_passing(tick: str) -> None:
-    with pytest.raises(ValueError, match="tick must be"):
+    # Only a library defect passes such a tick: the pipeline refuses Robinhood's first.
+    refusal = (
+        rf"^tick must be greater than zero, not {re.escape(tick)}; "
+        r"this is a bug in greenrobin-stocks: "
+        r"report it at https://github\.com/Jartan-LLC/greenrobin-stocks/issues$"
+    )
+    with pytest.raises(ValueError, match=refusal):
         on_tick(Decimal("10.05"), Decimal(tick))
-    with pytest.raises(ValueError, match="tick must be"):
+    with pytest.raises(ValueError, match=refusal):
         shape_price(Decimal("10.05"), "up", tick=Decimal(tick))
 
 

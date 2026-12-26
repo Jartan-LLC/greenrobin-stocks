@@ -6,6 +6,7 @@ own ``data`` key, or the quote itself. Every case runs on both clients.
 """
 
 import datetime
+import re
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
@@ -38,6 +39,7 @@ from tests.futures.support import (
     sent_requests,
     watch_logs,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -150,7 +152,10 @@ def test_a_left_out_or_null_contract_gets_its_report(client: Client, http: HttpM
 def test_a_batch_answer_not_one_to_one_raises(client: Client, http: HttpMock, items: list[Any]):
     register_quotes(http, f"{CONTRACT_ID},{SECOND_ID}", *items)
 
-    with pytest.raises(UnexpectedResponseError, match=r": the quotes don't match the ids sent$"):
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf": the quotes don't match the ids sent; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         client.get_event_contract_quotes_by_id([CONTRACT_ID, SECOND_ID])
 
 

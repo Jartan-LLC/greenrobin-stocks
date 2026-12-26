@@ -4,10 +4,11 @@ Once an order's POST is sent or tried, the caller can't always tell whether Robi
 it, so every failure from then on carries the client order id the POST sent. Each kind the
 request path raises, and the ``UnexpectedResponseError`` a 2xx answer that isn't a readable
 order raises, is raised as its subclass here: catchable as that kind, as on any request, and
-as ``CryptoApiOrderSentError``, with the kind's message and attributes kept and the id added
-as ``client_order_id``. The message leaves the id out, keeping to what ``docs/logging.md``
-says a request exception's message names: the kind of failure, the method, the redacted URL
-and the status.
+as ``CryptoApiOrderSentError``, with the kind's message, notes and attributes kept and the id
+added as ``client_order_id``. A failure after which the order may have been placed says so as
+an app order's does: a note built from ``CRYPTO_API_PLACED_OUTCOME``, a success answer whose
+body isn't JSON or is nested too deeply to decode included, or, for any other success answer
+that can't be read as the order, such as one with no body or ``{}``, the end of its message.
 """
 
 from collections.abc import Callable
@@ -25,6 +26,24 @@ from greenrobin_stocks._request import (
 
 IncrementField = Literal["asset_increment", "quote_increment"]
 """The trading pair's fields a placement checks a value against."""
+
+# A lowercase clause with no full stop, as ``_request/entries.py``'s outcomes are, so
+# ``noting_outcome`` and ``unreadable_reply`` take ``placed_outcome``'s as they take those.
+CRYPTO_API_PLACED_OUTCOME = (
+    "the order may have been placed, so look for its client_order_id in "
+    "get_all_crypto_api_orders() before placing it again"
+)
+
+
+def placed_outcome(client_order_id: str) -> str:
+    """Return ``CRYPTO_API_PLACED_OUTCOME`` naming the POST's ``client_order_id``, still a clause.
+
+    >>> placed_outcome("1b4e28ba-2fa1-41d2-883f-0016d3cca427")  # doctest: +NORMALIZE_WHITESPACE
+    'the order may have been placed, so look for its client_order_id in
+    get_all_crypto_api_orders() before placing it again; its client_order_id is
+    1b4e28ba-2fa1-41d2-883f-0016d3cca427'
+    """
+    return f"{CRYPTO_API_PLACED_OUTCOME}; its client_order_id is {client_order_id}"
 
 
 class CryptoApiOrderSentError(GreenrobinStocksError):
@@ -53,8 +72,16 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     for an order with the same symbol, side and amount; that list includes the orders placed
     in the Robinhood app or through the library's other crypto order methods.
 
+    After a 4xx answer other than a 408 or 409, a 401 and a 429 included, or a connection that
+    failed before the POST went out, the exception carries no note. After any other failure it
+    carries the note "The order may have been placed, so look for its client_order_id in
+    get_all_crypto_api_orders() before placing it again; its client_order_id is
+    <client_order_id>.", a success answer whose body isn't JSON or is nested too deeply to decode
+    included. Any other success answer that can't be read as the order, such as one with no body
+    or ``{}``, carries no note: its message ends with those words instead.
+
     Attributes:
-        client_order_id: The client order id the POST carried; the message leaves it out.
+        client_order_id: The client order id the POST carried.
     """
 
     client_order_id: str
@@ -70,16 +97,10 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
         self.client_order_id = client_order_id
 
 
-# Said of a 2xx answer that can't be read: Robinhood answered with success.
-_MAY_BE_PLACED = "; the order may have been placed"
-
-
-def _keep_sent(
-    error: CryptoApiOrderSentError, sent: Exception, client_order_id: str, *, note: str = ""
-) -> None:
+def _keep_sent(error: CryptoApiOrderSentError, sent: Exception, client_order_id: str) -> None:
     # The request path's kinds keep no reason attribute, so the kind's message and
-    # attributes are copied rather than rebuilt from its keywords.
-    Exception.__init__(error, f"{sent}{note}")
+    # attributes, its notes included, are copied rather than rebuilt from its keywords.
+    Exception.__init__(error, str(sent))
     vars(error).update(vars(sent))
     error.client_order_id = client_order_id
 
@@ -178,7 +199,8 @@ class CryptoApiOrderUnexpectedResponseError(UnexpectedResponseError, CryptoApiOr
     be read as an order (no JSON object, or a field the model can't read; chained from the
     ``UnreadableFieldError``), or reads as an order with no ``id``, such as ``{}``.
     ``status`` and ``body`` hold the answer. The answer's status was a success, so the
-    message says the order may have been placed.
+    message says the order may have been placed, or, for a body that can't be decoded as JSON,
+    a note does.
     """
 
     def __init__(self, sent: UnexpectedResponseError, *, client_order_id: str) -> None:
@@ -188,7 +210,7 @@ class CryptoApiOrderUnexpectedResponseError(UnexpectedResponseError, CryptoApiOr
             sent: The ``UnexpectedResponseError`` the request path raised.
             client_order_id: The client order id the POST carried.
         """
-        _keep_sent(self, sent, client_order_id, note=_MAY_BE_PLACED)
+        _keep_sent(self, sent, client_order_id)
 
 
 # Each kind a POST or reading its answer raises, with its subclass above, the most specific
@@ -226,4 +248,8 @@ def sent_error(error: Exception, client_order_id: str) -> CryptoApiOrderSentErro
     for kind, subclass in _SUBCLASSES:
         if isinstance(error, kind):
             return subclass(error, client_order_id=client_order_id)
-    raise AssertionError(f"no sent-error subclass for {type(error).__name__}")
+    msg = (
+        f"no sent-error subclass for {type(error).__name__}; this is a bug in "
+        "greenrobin-stocks: report it at https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+    )
+    raise AssertionError(msg)

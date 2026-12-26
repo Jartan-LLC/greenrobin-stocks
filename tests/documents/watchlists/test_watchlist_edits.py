@@ -52,7 +52,7 @@ from tests.documents.watchlists.support import (
     register_quotes,
     watchlist,
 )
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -206,7 +206,10 @@ def test_a_reply_that_is_not_an_object_raises_after_its_post(
     http.post(ITEMS_URL, json=[1])
     edit_replies(http)
 
-    with pytest.raises(UnreadableFieldError, match=r"^WatchlistEdit: expected a JSON object$"):
+    with pytest.raises(
+        UnreadableFieldError,
+        match=rf"^WatchlistEdit: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         edit(client, method, ["AAPL", "MSFT"], name="L")
 
     assert posts(http) == [("POST", ITEMS_URL, edit_body(LIST_1, AAPL_ID, operation))]

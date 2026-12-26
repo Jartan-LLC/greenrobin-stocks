@@ -4,6 +4,7 @@ Every client case runs on ``Client`` and ``AsyncClient`` through the harness. "T
 SPX" is a record listing chains A then B, whose pages carry ``SPX`` and ``SPXW``.
 """
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -47,6 +48,7 @@ from tests.options.index.payloads import (
     search_request,
     sent,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -207,7 +209,10 @@ def test_a_chain_symbol_that_isnt_text_raises_before_the_next_chain_read(
     record["symbol"] = 5
     http.get(OPTION_CHAINS, query={"ids": CHAIN_B}, json=page(record))
 
-    with pytest.raises(UnreadableFieldError, match=r"^OptionChain\.symbol: expected a string$"):
+    with pytest.raises(
+        UnreadableFieldError,
+        match=rf"^OptionChain\.symbol: expected a string; {re.escape(ANSWER_CLAUSE)}$",
+    ):
         METHODS[method](client, "SPX")
     assert sent(http) == [index_request("SPX"), chain_request(CHAIN_B)]
 
@@ -266,7 +271,8 @@ def test_a_listed_chain_missing_from_its_page_is_unexpected(
         METHODS[method](client, "SPX")
 
     assert str(raised.value).endswith(
-        "/options/chains/: the answer doesn't hold exactly one chain of the listed id"
+        "/options/chains/: the answer doesn't hold exactly one chain of the listed id; "
+        + ANSWER_CLAUSE
     )
     assert (raised.value.status, raised.value.body) == (None, answer["results"])
     assert sent(http) == TWO_CHAIN_REQUESTS

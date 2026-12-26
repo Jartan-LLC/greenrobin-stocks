@@ -40,7 +40,7 @@ def check_order_id(value: object) -> str:
     """Check an order id before it goes into a request's path.
 
     The id must be one or more ASCII letters, digits or ``-``, which keeps it one path
-    segment. Neither message holds the value.
+    segment. The ``ValueError``'s message shows the value.
 
     Args:
         value: The caller's order id.
@@ -58,13 +58,16 @@ def check_order_id(value: object) -> str:
     >>> check_order_id("%2e%2e")
     Traceback (most recent call last):
     ...
-    ValueError: order_id must be one or more ASCII letters, digits or '-'
+    ValueError: order_id must be one or more ASCII letters, digits or '-', not '%2e%2e'
     """
     if not isinstance(value, str):
         msg = f"order_id must be a str, not {type(value).__name__}"
         raise TypeError(msg)
     if not is_order_id(value):
-        msg = "order_id must be one or more ASCII letters, digits or '-'"
+        # The base class's own method, so a subclass can't change the message or raise.
+        msg = (
+            f"order_id must be one or more ASCII letters, digits or '-', not {str.__repr__(value)}"
+        )
         raise ValueError(msg)
     return value
 
@@ -73,8 +76,8 @@ def check_ref_id(value: object) -> str:
     """Resolve the ``ref_id`` an order's or a bank transfer's POST carries.
 
     The caller's id must be a UUID written as ``str(uuid.uuid4())`` writes one: lower case,
-    with hyphens, nothing around it. ``None`` draws a fresh UUID4. Neither message holds the
-    value.
+    with hyphens, nothing around it. ``None`` draws a fresh UUID4. The ``ValueError``'s message
+    shows the value.
 
     Args:
         value: The caller's ``ref_id``, or ``None``.
@@ -89,10 +92,11 @@ def check_ref_id(value: object) -> str:
 
     >>> check_ref_id("1b4e28ba-2fa1-41d2-883f-0016d3cca427")
     '1b4e28ba-2fa1-41d2-883f-0016d3cca427'
-    >>> check_ref_id("1B4E28BA-2FA1-41D2-883F-0016D3CCA427")
+    >>> check_ref_id("1B4E28BA-2FA1-41D2-883F-0016D3CCA427")  # doctest: +NORMALIZE_WHITESPACE
     Traceback (most recent call last):
     ...
-    ValueError: ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it
+    ValueError: ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it,
+    not '1B4E28BA-2FA1-41D2-883F-0016D3CCA427'
     """
     if value is None:
         return str(uuid.uuid4())
@@ -104,6 +108,10 @@ def check_ref_id(value: object) -> str:
     except ValueError:
         canonical = False
     if not canonical:
-        msg = "ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it"
+        # str.__repr__, as in check_order_id.
+        msg = (
+            "ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it, "
+            f"not {str.__repr__(value)}"
+        )
         raise ValueError(msg)
     return value

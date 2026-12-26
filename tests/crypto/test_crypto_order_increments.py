@@ -118,8 +118,8 @@ def test_a_limit_price_off_the_increment_is_refused(
 
     with pytest.raises(
         ValueError,
-        match=r"^limit_price 0\.0100005 is not a whole multiple of the pair's price increment "
-        r"0\.000001; it is not rounded$",
+        match=r"^limit_price is 0\.0100005, not a multiple of the pair's price increment "
+        r"0\.000001$",
     ):
         call(client)
 
@@ -162,8 +162,7 @@ def test_a_quantity_off_the_step_is_refused(
 
     with pytest.raises(
         ValueError,
-        match=rf"^{name} 1\.05 is not a whole multiple of the pair's quantity step 0\.1; "
-        r"it is not rounded$",
+        match=rf"^{name} is 1\.05, not a multiple of the pair's quantity step 0\.1$",
     ):
         call(client)
 
@@ -663,7 +662,7 @@ def test_a_bid_below_one_increment_is_refused(
         call(client)
 
     assert caught.value.args == (
-        "cannot place a crypto order for 'DOGE': CryptoQuote.bid_price rounds down to zero "
+        "can't place a crypto order for 'DOGE': CryptoQuote.bid_price rounds down to zero "
         f"at the pair's price increment (pair {DOGE_PAIR_ID})",
     )
     assert sent_requests(http) == QUOTED

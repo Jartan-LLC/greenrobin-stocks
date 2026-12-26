@@ -1,5 +1,6 @@
 """A pair lookup reads only its match key of a listed pair's nested currency, not its siblings."""
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -17,6 +18,7 @@ from tests.crypto.support import (
     pair,
     sent_requests,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -32,12 +34,14 @@ def btc_pair_whose_asset_has(field: str, value: Any) -> dict[str, Any]:
 UNREADABLE_ASSET_SIBLINGS = [
     pytest.param(
         btc_pair_whose_asset_has("id", "not-a-uuid"),
-        r"^CryptoCurrencyPair\.asset_currency\.id: expected a hyphenated UUID$",
+        r"^CryptoCurrencyPair\.asset_currency\.id: expected a hyphenated UUID"
+        f"; {re.escape(ANSWER_CLAUSE)}$",
         id="asset-id-not-a-uuid",
     ),
     pytest.param(
         btc_pair_whose_asset_has("display_code", 5),
-        r"^CryptoCurrencyPair\.asset_currency\.display_code: expected a string$",
+        r"^CryptoCurrencyPair\.asset_currency\.display_code: expected a string"
+        f"; {re.escape(ANSWER_CLAUSE)}$",
         id="asset-display-code-a-number",
     ),
 ]
