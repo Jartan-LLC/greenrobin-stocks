@@ -40,7 +40,7 @@ from tests.accounts.history.support import (
 )
 from tests.conftest import HttpMock
 from tests.request.leak_check import leak_check
-from tests.support import LETTERED
+from tests.support import ANSWER_CLAUSE, LETTERED
 
 pytestmark = pytest.mark.unit
 
@@ -275,27 +275,39 @@ SHAPES = [
     pytest.param([], "the answer isn't an object", id="list"),
     pytest.param("chart", "the answer isn't an object", id="string"),
     pytest.param(5, "the answer isn't an object", id="number"),
-    pytest.param(chart_with(lines=...), "no lines list", id="no-lines"),
-    pytest.param(chart_with(lines=None), "no lines list", id="null-lines"),
-    pytest.param(chart_with(lines={}), "no lines list", id="object-lines"),
-    pytest.param(lines_with(5), "a line that isn't an object", id="line-number"),
-    pytest.param(lines_with(None), "a line that isn't an object", id="line-null"),
-    pytest.param(lines_with(), "no returns line", id="no-line"),
-    pytest.param(lines_with(benchmark_line()), "no returns line", id="other-line-only"),
+    pytest.param(chart_with(lines=...), "the answer holds no lines list", id="no-lines"),
+    pytest.param(chart_with(lines=None), "the answer holds no lines list", id="null-lines"),
+    pytest.param(chart_with(lines={}), "the answer holds no lines list", id="object-lines"),
+    pytest.param(lines_with(5), "a line of the answer isn't an object", id="line-number"),
+    pytest.param(lines_with(None), "a line of the answer isn't an object", id="line-null"),
+    pytest.param(lines_with(), "the answer holds no returns line", id="no-line"),
+    pytest.param(
+        lines_with(benchmark_line()), "the answer holds no returns line", id="other-line-only"
+    ),
     pytest.param(
         lines_with(returns_line(chart()), returns_line(chart())),
-        "more than one returns line",
+        "the answer holds more than one returns line",
         id="two-returns-lines",
     ),
-    pytest.param(returns_with(segments=...), "no segments list", id="no-segments"),
-    pytest.param(returns_with(segments={}), "no segments list", id="object-segments"),
     pytest.param(
-        returns_with(segments=[5]), "a segment without a points list", id="segment-number"
+        returns_with(segments=...), "the returns line holds no segments list", id="no-segments"
     ),
-    pytest.param(returns_with(segments=[{}]), "a segment without a points list", id="no-points"),
+    pytest.param(
+        returns_with(segments={}), "the returns line holds no segments list", id="object-segments"
+    ),
+    pytest.param(
+        returns_with(segments=[5]),
+        "a segment of the returns line holds no points list",
+        id="segment-number",
+    ),
+    pytest.param(
+        returns_with(segments=[{}]),
+        "a segment of the returns line holds no points list",
+        id="no-points",
+    ),
     pytest.param(
         returns_with(segments=[{"points": {}}]),
-        "a segment without a points list",
+        "a segment of the returns line holds no points list",
         id="object-points",
     ),
 ]
@@ -310,7 +322,7 @@ def test_an_answer_of_another_shape_raises_with_the_answer_after_the_chart_reque
 
     assert raised.value.status is None
     assert raised.value.body == answer
-    assert str(raised.value) == f"Unexpected answer: GET {CHART_URL}: {detail}"
+    assert str(raised.value) == f"unexpected answer: GET {CHART_URL}: {detail}; {ANSWER_CLAUSE}"
     assert sent(http) == [LISTING_REQUEST, history_request(OTHER)]
 
 
@@ -359,7 +371,10 @@ def test_a_span_list_without_the_asked_span_raises(client: Client, http: HttpMoc
 
     assert raised.value.status is None
     assert raised.value.body == answer
-    assert str(raised.value) == f"Unexpected answer: GET {CHART_URL}: the span asked isn't listed"
+    assert str(raised.value) == (
+        f"unexpected answer: GET {CHART_URL}: the answer's span list doesn't hold the span asked "
+        f"for; {ANSWER_CLAUSE}"
+    )
     assert sent(http) == [LISTING_REQUEST, history_request(OTHER, query_for(span))]
 
 
@@ -417,7 +432,9 @@ def test_a_span_list_that_isnt_an_object_raises_naming_the_field(
     with pytest.raises(UnreadableFieldError) as raised:
         read_other(client, http, chart_with(spans=spans))
 
-    assert str(raised.value) == "PortfolioHistoricalSeries.spans: expected a JSON object"
+    assert str(raised.value) == (
+        f"PortfolioHistoricalSeries.spans: expected a JSON object; {ANSWER_CLAUSE}"
+    )
 
 
 # A failing chart request raises the request path's exception, once

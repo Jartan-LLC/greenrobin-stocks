@@ -261,7 +261,9 @@ def _check_keys(label: str, leg: Mapping[object, object]) -> None:
             msg = f"{label} has the key {key!r}, renamed {RENAMED_LEG_KEYS[cast('str', key)]!r} in 4.0.0"
             raise ValueError(msg)
         if key not in LEG_KEYS:
-            msg = f"{label} has an unknown key {key!r}; a leg takes {', '.join(LEG_KEYS)}"
+            msg = (
+                f"{label} has an unknown key {key!r}; a leg takes {', '.join(map(repr, LEG_KEYS))}"
+            )
             raise ValueError(msg)
 
 

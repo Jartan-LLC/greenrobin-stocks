@@ -20,7 +20,7 @@ from tests.accounts.records.support import (
     dividends,
 )
 from tests.conftest import HttpMock
-from tests.support import edited, encoded_last
+from tests.support import ANSWER_CLAUSE, edited, encoded_last
 
 pytestmark = pytest.mark.unit
 
@@ -51,8 +51,8 @@ def test_a_dividend_whose_account_segment_fails_the_rule_raises(
         getattr(client, read)(account_number=given)
 
     assert str(raised.value) == (
-        "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't "
-        "an account URL"
+        "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't "
+        f"an account URL; {ANSWER_CLAUSE}"
     )
     assert raised.value.body == stray
     assert raised.value.__context__ is None

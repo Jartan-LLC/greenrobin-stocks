@@ -169,9 +169,15 @@ def test_the_guarded_sample_method_raises_and_sends_nothing_until_logged_in():
     sync_transport, async_transport = Recorder(), Recorder()
     sync, coroutine = sync_client(sync_transport), async_client(async_transport)
 
-    with pytest.raises(LoginRequiredError, match="get_sample_account can only be called"):
+    with pytest.raises(
+        LoginRequiredError,
+        match=r"^get_sample_account needs a logged-in client: call login\(\) first$",
+    ):
         sync.get_sample_account()
-    with pytest.raises(LoginRequiredError, match="get_sample_account can only be called"):
+    with pytest.raises(
+        LoginRequiredError,
+        match=r"^get_sample_account needs a logged-in client: call login\(\) first$",
+    ):
         asyncio.run(coroutine.get_sample_account())
     assert sync_transport.urls == []
     assert async_transport.urls == []

@@ -1,7 +1,6 @@
 """The tax-lot sell's routine: placement's stages, its own form version and the lot fields.
 
-A sale sends what the matching sell sends, in placement's order and nothing else: the account
-read, one instrument GET, one quotes GET and one POST. Nothing is caught.
+A sale sends what the matching sell sends, in placement's order, and nothing else.
 """
 
 from typing import Final

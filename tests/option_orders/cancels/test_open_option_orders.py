@@ -40,6 +40,7 @@ from tests.option_orders.history.fixtures import (
     requests,
 )
 from tests.orders.window_support import WINDOW_CASES
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -197,8 +198,8 @@ def test_an_open_order_of_an_account_not_asked_for_raises(
         other,
     )
     assert str(error) == (
-        f"Unexpected answer: GET {OPTION_ORDERS_URL}: an order is of an account not asked for,"
-        " or names none"
+        f"unexpected answer: GET {OPTION_ORDERS_URL}: an order names no account, or an account"
+        f" not asked for; {ANSWER_CLAUSE}"
     )
 
 
@@ -285,8 +286,8 @@ def test_an_open_order_outside_the_account_given_refuses_the_run_before_any_canc
         other,
     )
     assert str(error) == (
-        f"Unexpected answer: GET {OPTION_ORDERS_URL}: an open order is of an account not asked"
-        " for, or names none; no order was cancelled"
+        f"unexpected answer: GET {OPTION_ORDERS_URL}: an open order names no account, or an"
+        f" account not asked for; no order was cancelled; {ANSWER_CLAUSE}"
     )
     assert requests(http) == [LISTING_REQUEST, ("GET", OPTION_ORDERS_URL, query)]
 
@@ -430,7 +431,9 @@ def test_two_reads_answered_with_the_same_open_orders_refuse_the_run_before_any_
         client.cancel_all_option_orders(account_number=[ACCOUNT_1, ACCOUNT_2])
 
     assert raised.value.body == answered
-    assert str(raised.value).endswith("or names none; no order was cancelled")
+    assert str(raised.value).endswith(
+        f"or an account not asked for; no order was cancelled; {ANSWER_CLAUSE}"
+    )
     assert requests(http) == [
         LISTING_REQUEST,
         ("GET", OPTION_ORDERS_URL, account_query(ACCOUNT_1)),

@@ -34,7 +34,7 @@ from tests.crypto_trading_api.orders_support import (
     keyed,
     serve_pair,
 )
-from tests.support import REMOVED
+from tests.support import ANSWER_CLAUSE, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -347,7 +347,7 @@ def test_a_reply_differing_on_a_field_sent_says_the_order_may_have_been_placed(
     assert (error.status, error.body) == (201, answer)
     assert str(error).endswith(
         f"the reply can't be read as an order (its {path} isn't the one sent); "
-        "the order may have been placed"
+        f"{ANSWER_CLAUSE}; the order may have been placed"
     )
     assert original not in str(error)
     assert other not in str(error)

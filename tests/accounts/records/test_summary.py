@@ -40,7 +40,7 @@ from tests.accounts.records.support import (
     two_account_dividends,
 )
 from tests.conftest import HttpMock
-from tests.support import LETTERED, LETTERED_LOWER, edited
+from tests.support import ANSWER_CLAUSE, LETTERED, LETTERED_LOWER, edited
 
 pytestmark = pytest.mark.unit
 
@@ -63,8 +63,8 @@ def firsts() -> list[dict[str, Any]]:
 
 
 NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend is of an account "
-    "not asked for, or names none"
+    "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend names no account, or "
+    "an account not asked for"
 )
 
 
@@ -115,7 +115,7 @@ def test_a_dividend_of_another_account_raises_in_the_summary(
     with pytest.raises(UnexpectedResponseError) as raised:
         client.build_account_summary()
 
-    assert str(raised.value) == NOT_ASKED
+    assert str(raised.value) == f"{NOT_ASKED}; {ANSWER_CLAUSE}"
     assert raised.value.body == stray
 
 
@@ -149,7 +149,7 @@ def test_a_dividend_of_the_account_listed_in_the_other_letter_case_raises_in_the
     with pytest.raises(UnexpectedResponseError) as raised:
         client.build_account_summary(account_number=LETTERED)
 
-    assert str(raised.value) == NOT_ASKED
+    assert str(raised.value) == f"{NOT_ASKED}; {ANSWER_CLAUSE}"
     assert raised.value.body == stray
 
 
@@ -162,7 +162,9 @@ def test_the_accounts_own_unreadable_dividend_raises(client: Client, http: HttpM
     with pytest.raises(UnreadableFieldError) as raised:
         client.build_account_summary()
 
-    assert str(raised.value) == "Dividend.paid_at: expected a timestamp with a time zone"
+    assert str(raised.value) == (
+        f"Dividend.paid_at: expected a timestamp with a time zone; {ANSWER_CLAUSE}"
+    )
 
 
 def test_an_unattributable_dividend_raises_in_the_summary(client: Client, http: HttpMock):
@@ -176,8 +178,8 @@ def test_an_unattributable_dividend_raises_in_the_summary(client: Client, http: 
         client.build_account_summary()
 
     assert str(raised.value) == (
-        "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't "
-        "an account URL"
+        "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't "
+        f"an account URL; {ANSWER_CLAUSE}"
     )
     assert raised.value.body == stray
 

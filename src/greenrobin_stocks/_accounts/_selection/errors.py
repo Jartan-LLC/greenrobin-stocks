@@ -40,7 +40,7 @@ class DefaultAccountError(GreenrobinStocksError):
         ...     for part in str(error).split("; "):
         ...         print(part)
         (3, 0)
-        No single default account: Robinhood listed 3 account(s) and marked 0 as the default
+        no single default account: Robinhood listed 3 account(s) and marked 0 as the default
         pass account_number to choose one
 
     Attributes:
@@ -58,10 +58,10 @@ class DefaultAccountError(GreenrobinStocksError):
         self.listed = listed
         self.marked = marked
         if listed == 0:
-            message = "No default account: Robinhood lists no account for this login"
+            message = "no default account: Robinhood lists no account for this login"
         else:
             message = (
-                f"No single default account: Robinhood listed {listed} account(s) and marked "
+                f"no single default account: Robinhood listed {listed} account(s) and marked "
                 f"{marked} as the default; pass account_number to choose one"
             )
         super().__init__(message)
@@ -84,7 +84,7 @@ class MultipleProductAccountsError(GreenrobinStocksError):
         ...     for part in str(error).split(", and "):
         ...         print(part)
         ('futures', 2)
-        No single futures account: Robinhood lists 2 futures accounts for this login
+        no single futures account: Robinhood lists 2 futures accounts for this login
         no argument chooses one
 
     Attributes:
@@ -103,6 +103,6 @@ class MultipleProductAccountsError(GreenrobinStocksError):
         self.listed = listed
         noun = ACCOUNT_NOUNS[product]
         super().__init__(
-            f"No single {noun}: Robinhood lists {listed} {noun}s for this login, and no "
+            f"no single {noun}: Robinhood lists {listed} {noun}s for this login, and no "
             "argument chooses one"
         )

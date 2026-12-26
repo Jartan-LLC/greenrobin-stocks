@@ -47,8 +47,7 @@ class TaxLotToSell(TypedDict):
 
     Attributes:
         open_lot_id: The lot's ``open_lot_id`` as ``get_tax_lots`` returns it; sent trimmed.
-        quantity: The number of shares to sell from the lot, greater than zero, as a
-            ``Decimal``, ``str`` or ``int``.
+        quantity: The number of shares to sell from the lot, greater than zero.
     """
 
     open_lot_id: str
@@ -114,7 +113,7 @@ def check_lots(lots: object) -> list[tuple[str, Decimal]]:
         raise TypeError(msg)
     entries = cast("Sequence[object]", lots)
     if not entries:
-        msg = "lots is empty: pass at least one lot"
+        msg = "lots must not be empty"
         raise ValueError(msg)
     checked = [_check_entry(i, entry) for i, entry in enumerate(entries)]
     _check_unique([lot_id for lot_id, _ in checked])
@@ -138,7 +137,7 @@ def _check_entry(i: int, entry: object) -> tuple[str, Decimal]:
         raise TypeError(msg)
     trimmed = lot_id.strip()
     if not trimmed:
-        msg = f'{label}["open_lot_id"] is empty after trimming'
+        msg = f'{label}["open_lot_id"] must not be empty or blank'
         raise ValueError(msg)
     return trimmed, check_positive(fields["quantity"], quantity_label(i))
 

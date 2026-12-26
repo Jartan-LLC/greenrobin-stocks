@@ -5,6 +5,7 @@ the async driver, and asserts every market-data request it sends.
 """
 
 import math
+import re
 from typing import Any
 
 import httpx2
@@ -33,6 +34,7 @@ from tests.options.quotes.fixtures import (
     sent,
     synthetic_id,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -191,7 +193,9 @@ def test_a_null_entry_where_its_option_has_a_named_entry_is_unexpected(
     answer = batch(None, entry(first))
     answer_market_data(http, [first, second], json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r": two entries for one option$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=rf": two entries for one option; {re.escape(ANSWER_CLAUSE)}$"
+    ) as raised:
         read_or_none(client, [first, second])
 
     assert raised.value.body == answer
@@ -256,7 +260,9 @@ def test_two_entries_for_one_option_are_unexpected(client: Client, http: HttpMoc
     answer = batch(entry(first), entry(second), entry(first))
     answer_market_data(http, [first, second], json=answer)
 
-    with pytest.raises(UnexpectedResponseError, match=r": two entries for one option$") as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=rf": two entries for one option; {re.escape(ANSWER_CLAUSE)}$"
+    ) as raised:
         read(client, [first, second])
 
     assert (raised.value.status, raised.value.body) == (None, answer)
@@ -272,7 +278,7 @@ def test_an_answer_without_a_results_list_fails(client: Client, http: HttpMock, 
     with pytest.raises(UnexpectedResponseError) as raised:
         read(client, [asked])
 
-    assert str(raised.value).endswith("/marketdata/options/: no results list")
+    assert str(raised.value).endswith(f"/marketdata/options/: no results list; {ANSWER_CLAUSE}")
     assert (raised.value.status, raised.value.body) == (None, answer)
 
 

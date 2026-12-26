@@ -4,6 +4,7 @@ Each case runs the routine through the harness's ``run_routine``, so ``Client`` 
 ``AsyncClient`` both drive it, and asserts the exact requests sent.
 """
 
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -39,6 +40,7 @@ from tests.market_data.company.fixtures import (
     results,
 )
 from tests.market_data.lookups.fixtures import answer_quotes, quotes_request, sent
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -177,7 +179,8 @@ def test_a_record_naming_no_ref_raises_on_its_instrument(client: Client, http: H
     answer_fundamentals(http, "AAPL,MSFT", json=results(fundamentals("AAPL"), fundamentals("TSLA")))
 
     with pytest.raises(
-        UnexpectedResponseError, match=r": a result's instrument matches no value sent$"
+        UnexpectedResponseError,
+        match=rf": a result's instrument matches no value sent; {re.escape(ANSWER_CLAUSE)}$",
     ):
         run_routine(client, fundamentals_for_refs(client._state, [AAPL, MSFT]))
 

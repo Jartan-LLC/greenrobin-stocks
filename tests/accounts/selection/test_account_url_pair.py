@@ -19,6 +19,7 @@ from greenrobin_stocks._accounts._selection import (
 from greenrobin_stocks._models.base import Model
 from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._request import JSONValue
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -90,7 +91,7 @@ def test_the_reader_raises_the_models_own_message(
     with pytest.raises(UnreadableFieldError) as raised:
         read_field(model, entry, name)
 
-    assert str(raised.value) == expected
+    assert str(raised.value) == f"{expected}; {ANSWER_CLAUSE}"
     assert raised.value.__context__ is None
 
 

@@ -1,8 +1,9 @@
 """The request path, run inside the leak check: no planted value in a record or a message.
 
 Each case plants the synthetic set in the ``Authorization`` header, the URL's path and
-query, the JSON and form payloads and the answers' bodies, then runs inside
-``leak_check(*PLANTED)`` on both clients: the harness's client, which follows redirects,
+query, the JSON and form payloads and the answers' bodies, and the refusal cases plant it, a
+key and an email address in the ``detail`` the message quotes. Each runs inside
+``leak_check(*SWEPT)`` on both clients: the harness's client, which follows redirects,
 and a client on a caller-built httpx2 client, which doesn't. The check sees httpx2's own
 records too, so they prove the record filter on every answered request and hop.
 """
@@ -61,6 +62,20 @@ BODY = {
     "refresh_token": PLANTED_REFRESH_TOKEN,
     "account_number": PLANTED_ACCOUNT_NUMBER,
 }
+# A key-like value and an email address, planted only in a refusal's quoted reason. The
+# address's user part is what the check looks for: it holds no ``@`` or ``.``, and finding it
+# finds any copy of the whole address.
+PLANTED_KEY = "key-4f9c2e71-8a3b-4d6e-9f10-2b7c5a8e3d41"
+PLANTED_EMAIL_USER = "planted-owner"
+SWEPT = (*PLANTED, PLANTED_KEY, PLANTED_EMAIL_USER)
+# Robinhood's reason holding each planted kind, and the reason as the message quotes it.
+REASON = (
+    f"Account {PLANTED_ACCOUNT_NUMBER} token {PLANTED_ACCESS_TOKEN} key {PLANTED_KEY}"
+    f" for {PLANTED_EMAIL_USER}@example.com refused"
+)
+MASKED_REASON = "Account {id} token acc-{id} key key-{id}-{id}-{id}-{id}-{id} for {id} refused"
+DETAIL_BODY = {**BODY, "detail": REASON}
+ERRORS_BODY = {**BODY, "errors": [{"attr": None, "detail": REASON}]}
 TEXT_BODY = f"synthetic page for {PLANTED_ACCOUNT_NUMBER} with {PLANTED_ACCESS_TOKEN}"
 PAYLOAD: dict[str, object] = {
     "password": PLANTED_PASSWORD,
@@ -153,6 +168,30 @@ CASES = [
         RequestRefusedError,
     ),
     Case(
+        "refused-detail",
+        replies(("POST", PLANTED_ACCOUNT_PATH, {"status": 400, "json": DETAIL_BODY})),
+        asking("POST", json=PAYLOAD),
+        RequestRefusedError,
+    ),
+    Case(
+        "refused-errors-detail",
+        replies(("POST", PLANTED_ACCOUNT_PATH, {"status": 400, "json": ERRORS_BODY})),
+        asking("POST", json=PAYLOAD),
+        RequestRefusedError,
+    ),
+    Case(
+        "retry-later-detail",
+        replies(
+            (
+                "GET",
+                PLANTED_ACCOUNT_PATH,
+                {"status": 503, "headers": RETRY_NOW, "json": DETAIL_BODY},
+            )
+        ),
+        asking("GET"),
+        RetryLaterError,
+    ),
+    Case(
         "unexpected",
         replies(("GET", PLANTED_ACCOUNT_PATH, {"body": TEXT_BODY})),
         asking("GET"),
@@ -236,13 +275,15 @@ def httpx2_records(records: list[logging.LogRecord]) -> list[logging.LogRecord]:
 def run_inside_the_check(case: Case, http: HttpMock, run: Callable[[Make], object]) -> None:
     before = logging_state()
     make = planted_session(case, http)
-    with leak_check(*PLANTED) as check:
+    with leak_check(*SWEPT) as check:
         if case.raises is None:
             run(make)
         else:
             with pytest.raises(case.raises) as raised:
                 run(make)
             check.inspect(raised.value)
+            for note in getattr(raised.value, "__notes__", []):
+                check.inspect(note)
 
     # httpx2's record of every answered request and hop was inspected
     assert len(httpx2_records(check.records)) == answered(http)
@@ -318,7 +359,7 @@ def test_a_failure_names_the_redacted_url_and_keeps_its_body(
     make = planted_session(case, http)
     assert case.raises is not None
 
-    with leak_check(*PLANTED) as check:
+    with leak_check(*SWEPT) as check:
         with pytest.raises(case.raises) as raised:
             run_routine(client, make(client._state))
         check.inspect(raised.value)
@@ -329,6 +370,25 @@ def test_a_failure_names_the_redacted_url_and_keeps_its_body(
     assert (exc.__cause__, exc.__context__) == (None, None)
     if exc.status is not None:
         assert PLANTED_ACCOUNT_NUMBER in str(exc.body)
+
+
+# A refusal quotes Robinhood's reason with each planted value shown as ``{id}``, so the sweep
+# above checks a message that holds the quote
+
+
+@pytest.mark.parametrize("body", [DETAIL_BODY, ERRORS_BODY], ids=["detail", "errors-detail"])
+def test_a_refusal_quotes_the_reason_with_each_planted_value_masked(
+    body: dict[str, object], client: Client, http: HttpMock
+):
+    http.post(PLANTED_ACCOUNT_PATH, status=400, json=body)
+
+    with pytest.raises(RequestRefusedError) as raised:
+        run_routine(client, request(client._state, "POST", ASKED))
+
+    assert str(raised.value) == (
+        f"Robinhood refused: POST {REDACTED_PLANTED_ACCOUNT_PATH}, status 400,"
+        f" saying {MASKED_REASON!r}"
+    )
 
 
 # The redaction rule, in the record and in the message

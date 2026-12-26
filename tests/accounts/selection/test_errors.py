@@ -22,17 +22,17 @@ pytestmark = pytest.mark.unit
     [
         (
             "crypto",
-            "No single crypto account: Robinhood lists 2 crypto accounts for this login, and no "
+            "no single crypto account: Robinhood lists 2 crypto accounts for this login, and no "
             "argument chooses one",
         ),
         (
             "futures",
-            "No single futures account: Robinhood lists 3 futures accounts for this login, and "
+            "no single futures account: Robinhood lists 3 futures accounts for this login, and "
             "no argument chooses one",
         ),
         (
             "event contracts",
-            "No single event-contract account: Robinhood lists 2 event-contract accounts for "
+            "no single event-contract account: Robinhood lists 2 event-contract accounts for "
             "this login, and no argument chooses one",
         ),
     ],

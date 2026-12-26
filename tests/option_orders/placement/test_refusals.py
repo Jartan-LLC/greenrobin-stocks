@@ -146,7 +146,7 @@ def test_a_price_zero_or_below_is_refused_and_sends_nothing(  # noqa: PLR0913, P
     client: Client, http: HttpMock, name: str, argument: str, value: object, shown: str
 ):
     with pytest.raises(
-        ValueError, match=exactly(f"{argument} must be a positive price, not {shown}")
+        ValueError, match=exactly(f"{argument} must be greater than zero, not {shown}")
     ):
         refused(client, http, name, **{argument: value})
 

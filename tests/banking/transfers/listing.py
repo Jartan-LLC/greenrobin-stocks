@@ -59,8 +59,8 @@ DEFAULT_UNTYPED_MESSAGE = (
     "IRA; a bank deposit or withdrawal can only use the default account"
 )
 NOT_DEFAULT_MESSAGE = (
-    "account_number names an account other than the default, and a bank deposit or "
-    "withdrawal can only use the default account"
+    "account_number names an account other than the default, the only one a bank deposit or "
+    "withdrawal can use; move cash between your accounts with transfer_funds_between_accounts"
 )
 DEFAULT_NOTE = (
     "A bank deposit or withdrawal can only use the default account, so none can be made "

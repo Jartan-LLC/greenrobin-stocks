@@ -33,6 +33,11 @@ from greenrobin_stocks._core import (
 
 pytestmark = pytest.mark.unit
 
+BUG_CLAUSE = (
+    "this is a bug in greenrobin-stocks: report it at "
+    "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+)
+
 Kind = Literal["sync", "async"]
 KINDS: tuple[Kind, ...] = ("sync", "async")
 
@@ -761,12 +766,15 @@ def run_async_on(state: ClientState, routine: Routine[None]) -> None:
 
 
 @pytest.mark.parametrize(
-    ("kind", "runner"),
-    [("async", run_sync_on), ("sync", run_async_on)],
+    ("kind", "runner", "message"),
+    [
+        ("async", run_sync_on, "the sync driver needs a state on an httpx2.Client"),
+        ("sync", run_async_on, "the async driver needs a state on an httpx2.AsyncClient"),
+    ],
     ids=["run_sync on an async state", "run_async on a sync state"],
 )
 def test_a_driver_refuses_a_state_of_the_other_kind(
-    kind: Kind, runner: Callable[[ClientState, Routine[None]], None]
+    kind: Kind, runner: Callable[[ClientState, Routine[None]], None], message: str
 ):
     sent: list[httpx2.Request] = []
 
@@ -779,6 +787,7 @@ def test_a_driver_refuses_a_state_of_the_other_kind(
     def routine() -> Routine[None]:
         yield from send(state.http.build_request("GET", URL))
 
-    with pytest.raises(TypeError, match="httpx2"):
+    with pytest.raises(TypeError, match="httpx2") as raised:
         runner(state, routine())
+    assert str(raised.value) == f"{message}; {BUG_CLAUSE}"
     assert sent == []

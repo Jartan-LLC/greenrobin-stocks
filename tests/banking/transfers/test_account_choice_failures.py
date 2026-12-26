@@ -23,7 +23,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._banking._transfers.routines import TRANSFER_OUTCOME
 from greenrobin_stocks._request import install_session_hook
-from tests.banking.support import watch_logs
+from tests.banking.support import places_message, watch_logs, zero_message
 from tests.banking.transfers.listing import (
     INDIVIDUAL_NUMBER,
     LISTING_GET,
@@ -34,14 +34,12 @@ from tests.banking.transfers.listing import (
 from tests.banking.transfers.support import (
     ACCEPTED,
     NOT_POSITIVE,
-    PLACES_MESSAGE,
     RELATIONSHIP_URL,
     SENT_FAILURES,
     TOO_PRECISE,
     TRANSFER_NAMES,
     TRANSFERS_URL,
     UNNOTED_FAILURES,
-    ZERO_MESSAGE,
     assert_no_banking_record,
     assert_not_sent_again,
     form,
@@ -85,8 +83,8 @@ def test_an_accepted_amount_is_sent_as_its_plain_string_after_the_listing(
         (True, TypeError, r"^amount "),
         ("abc", ValueError, r"^amount must be a finite decimal number"),
         ("NaN", ValueError, r"^amount must be a finite decimal number"),
-        *((a, ValueError, f"^{re.escape(ZERO_MESSAGE)}$") for a in NOT_POSITIVE),
-        *((a, ValueError, f"^{re.escape(PLACES_MESSAGE)}$") for a in TOO_PRECISE),
+        *((a, ValueError, f"^{re.escape(zero_message(a))}$") for a in NOT_POSITIVE),
+        *((a, ValueError, f"^{re.escape(places_message(a))}$") for a in TOO_PRECISE),
     ],
     ids=repr,
 )
@@ -114,7 +112,7 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context_with_an_
 ):
     caller = decimal.Context(prec=3, rounding=decimal.ROUND_UP, traps=[decimal.Inexact])
     caller.traps[decimal.InvalidOperation] = False
-    expected = (PLACES_MESSAGE,) if amount in TOO_PRECISE else (ZERO_MESSAGE,)
+    expected = (places_message(amount),) if amount in TOO_PRECISE else (zero_message(amount),)
 
     with (
         decimal.localcontext(caller),
@@ -197,7 +195,7 @@ def test_a_timed_out_post_raises_with_the_note_after_the_listing_and_one_post(
         None,
         None,
     )
-    assert str(error) == f"Timed out: POST {TRANSFERS_URL}: ReadTimeout"
+    assert str(error) == f"timed out: POST {TRANSFERS_URL}: no answer came within the timeout"
     assert error.__notes__ == [made_note(sent_ref_id(http))]
     assert error.__cause__ is None
     assert error.__context__ is None

@@ -32,6 +32,7 @@ from tests.banking.bank_reads.support import FIXTURES as BANK_READS_FIXTURES
 from tests.banking.support import package_records
 from tests.conftest import API, Call, HttpMock, sent
 from tests.harness import SYNTHETIC_AUTHORIZATION, run_routine
+from tests.support import ANSWER_CLAUSE
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -42,7 +43,7 @@ MAY_HAVE_BEEN_MADE = "the transfer may have been made: read the bank transfers b
 
 
 def made(ref_id: str) -> str:
-    """The outcome naming the ``ref_id`` sent, which ends a failure's message."""
+    """The outcome naming the ``ref_id`` sent, as a failure's note or message gives it."""
     return f"{MAY_HAVE_BEEN_MADE}; its ref_id is {ref_id}"
 
 
@@ -55,8 +56,9 @@ def made_note(ref_id: str) -> str:
 def another_account(ref_id: str) -> str:
     """The whole message of a 200 reply naming another account, for the ``ref_id`` sent."""
     return (
-        f"Unexpected answer: POST {TRANSFERS_URL}, status 200: the reply can't be read as a "
-        f"BankTransfer (it names an account other than the one asked for); {made(ref_id)}"
+        f"unexpected answer: POST {TRANSFERS_URL}, status 200: the reply can't be read as a "
+        f"BankTransfer (it names an account other than the one asked for); {ANSWER_CLAUSE}; "
+        f"{made(ref_id)}"
     )
 
 
@@ -64,12 +66,10 @@ def another_account(ref_id: str) -> str:
 REPLY_REF_ID = "77777777-7777-4777-8777-777777777777"
 
 RELATIONSHIP_MESSAGE = (
-    "ach_relationship must be the url of a linked bank account (BankAccount.url): "
-    "https://api.robinhood.com/ach/relationships/ then the account's id, then a slash"
+    "ach_relationship must be a linked bank account's url (BankAccount.url), "
+    "https://api.robinhood.com/ach/relationships/<id>/; the value isn't shown"
 )
-BANK_ID_MESSAGE = "bank_id must be a linked bank account's id: ASCII letters, digits and hyphens"
-ZERO_MESSAGE = "amount must be greater than zero"
-PLACES_MESSAGE = "amount takes at most two decimal places as written; the library doesn't round it"
+
 
 # Each transfer method, with the direction it sends.
 TRANSFERS = [
@@ -87,7 +87,7 @@ ACCEPTED = [
     ("1e3", "1000"),
     (Decimal("1E+2"), "100"),
 ]
-NOT_POSITIVE = [0, "0.00", "-0", "-5", Decimal("-0.01")]
+NOT_POSITIVE = [0, "0.00", "-0", "-5", Decimal("-0.01"), "-1E-3"]
 TOO_PRECISE = ["0.001", "10.005", "10.500", Decimal("1E-3")]
 
 READ_URL = f"{API}/user/"

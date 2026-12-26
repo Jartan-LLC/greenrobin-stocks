@@ -30,7 +30,7 @@ from tests.accounts.selection.support import (
     sent,
 )
 from tests.conftest import HttpMock
-from tests.support import edited
+from tests.support import ANSWER_CLAUSE, edited
 
 pytestmark = pytest.mark.unit
 
@@ -186,5 +186,5 @@ def test_an_unconvertible_value_raises_for_the_whole_call(
     with pytest.raises(UnreadableFieldError) as raised:
         client.get_all_accounts()
 
-    assert str(raised.value) == message
+    assert str(raised.value) == f"{message}; {ANSWER_CLAUSE}"
     assert value not in str(raised.value)

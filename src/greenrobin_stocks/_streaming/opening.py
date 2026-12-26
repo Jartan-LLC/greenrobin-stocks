@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from typing import Final, NoReturn, cast
 
 import httpx2
-from httpx2.websockets import HTTPXWSException, WebSocketNetworkError
+from httpx2.websockets import HTTPXWSException
 
 from greenrobin_stocks._core import (
     ClientState,
@@ -60,13 +60,13 @@ from greenrobin_stocks._request import (
     response_body,
 )
 from greenrobin_stocks._streaming import protocol
-from greenrobin_stocks._streaming.errors import UnknownQuoteSymbolsError
+from greenrobin_stocks._streaming.errors import CONNECTION_LOST, UnknownQuoteSymbolsError
 from greenrobin_stocks._streaming.owner import StreamOwner, try_send
 from greenrobin_stocks._streaming.protocol import Kind
 
-EMPTY_SET: Final = "stream_quotes needs at least one symbol; the set is empty"
-NOT_SWITCHED: Final = "the server didn't switch to a WebSocket"
-NO_HANDSHAKE: Final = "the stream didn't open within the read bound"
+EMPTY_SET: Final = "input_symbols must not be empty"
+NOT_SWITCHED: Final = "Robinhood didn't switch the connection to a WebSocket"
+NO_HANDSHAKE: Final = "the stream didn't open within the timeout"
 _TOKEN_PATH: Final = ("data", "data", "token")
 _TOKEN_FIELD: Final = ".".join(_TOKEN_PATH)
 _STREAM_ANSWER: Final = "stream token answer"
@@ -269,9 +269,7 @@ def _next_kind(
     # Raised after the handler, so it doesn't chain httpx2's exception.
     end = protocol.failed_receive(failure, secrets)
     if end is None:
-        raise ConnectionFailedError(
-            method="GET", url=protocol.STREAM_URL, detail=WebSocketNetworkError.__name__
-        )
+        raise ConnectionFailedError(method="GET", url=protocol.STREAM_URL, detail=CONNECTION_LOST)
     raise end
 
 

@@ -47,6 +47,7 @@ from tests.banking.transfers.support import (
 )
 from tests.conftest import UUID, HttpMock
 from tests.request.support import RecordingHook, renew
+from tests.support import ANSWER_CLAUSE, ref_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -69,7 +70,6 @@ VALUE_REFUSED = [
     pytest.param(f"urn:uuid:{CALLER_ID}", id="urn-prefix"),
     pytest.param(f" {CALLER_ID} ", id="whitespace"),
 ]
-VALUE_MESSAGE = "ref_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) writes it"
 
 # Each failure of the POST after which the transfer may have been made.
 NOTED = [
@@ -154,7 +154,7 @@ def test_a_ref_id_not_written_as_uuid4_writes_one_raises_value_error_before_any_
     with pytest.raises(ValueError, match="ref_id") as raised:
         transfer(client, name, ref_id=value)
 
-    assert str(raised.value) == VALUE_MESSAGE
+    assert str(raised.value) == ref_id_refusal(value)
     assert http.calls == []
 
 
@@ -277,7 +277,7 @@ def test_a_failed_listing_read_carries_no_ref_id_and_no_note(
 
 @pytest.mark.parametrize(("reply", "status", "reason"), UNUSABLE)
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_an_unusable_success_reply_ends_its_message_with_the_ref_id(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+def test_an_unusable_success_reply_gives_the_ref_id_before_its_report_clause(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     client: Client, http: HttpMock, name: str, reply: dict[str, Any], status: int, reason: str
 ):
     register_listing(http)
@@ -287,8 +287,8 @@ def test_an_unusable_success_reply_ends_its_message_with_the_ref_id(  # noqa: PL
         transfer(client, name, ref_id=CALLER_ID)
 
     assert str(raised.value) == (
-        f"Unexpected answer: POST {TRANSFERS_URL}, status {status}: the reply can't be read "
-        f"as a BankTransfer ({reason}); {made(CALLER_ID)}"
+        f"unexpected answer: POST {TRANSFERS_URL}, status {status}: the reply can't be read "
+        f"as a BankTransfer ({reason}); {ANSWER_CLAUSE}; {made(CALLER_ID)}"
     )
     assert raised.value.ref_id == CALLER_ID
     assert notes(raised.value) == []
