@@ -197,7 +197,7 @@ def test_a_timed_out_post_raises_with_the_note_after_the_listing_and_one_post(
         None,
         None,
     )
-    assert str(error) == f"Timed out: POST {TRANSFERS_URL}: ReadTimeout"
+    assert str(error) == f"timed out: POST {TRANSFERS_URL}: no answer came within the timeout"
     assert error.__notes__ == [made_note(sent_ref_id(http))]
     assert error.__cause__ is None
     assert error.__context__ is None

@@ -16,6 +16,7 @@ from greenrobin_stocks._models.base import (
 )
 from greenrobin_stocks._models.model import declared_keys, read_field
 from tests.models.samples import SampleExecution, SampleOrder
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -105,7 +106,7 @@ def test_an_unreadable_keyed_value_is_named_by_its_attribute_path(
     with pytest.raises(UnreadableFieldError) as caught:
         build(KeyedOrder, payload)
 
-    assert str(caught.value) == message
+    assert str(caught.value) == f"{message}; {ANSWER_CLAUSE}"
 
 
 # read_field resolves each step's key

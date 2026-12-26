@@ -5,17 +5,12 @@ on another thread sees the session before a change or after it, never a mix. Eve
 logout installs a new value, so a renewal that read a session can tell, with
 ``SessionState.replace_current``, whether that session is still the client's before it acts on it.
 
-``SessionRecord`` and the rules a record built from JSON follows live in ``record``;
-``SessionState.make_current`` sets the ``Authorization`` header a record gives.
 ``same_username`` is the one comparison of usernames, and ``may_use`` the one rule for whose
-session a client may take, for the login and the renewal alike; the checks before a full login
-replaces the file are looser, as ``login``'s module docstring says. ``require_may_use`` and
+session a client may take, for the login and the renewal alike; ``require_may_use`` and
 ``require_no_other_username`` raise for each kind of check, so every site raises alike.
 
 ``Session``'s methods are its only changes: each sets ``synced`` by one rule, and no other
-module sets it. ``RenewalOutcome`` is what ``renewal.renew`` returns, ``Trigger`` who calls it,
-and ``RenewalHold`` the hold it sets. ``SessionState.refused`` marks the pair a request was
-answered 401 with, which ``renewal.before_request`` counts as stale.
+module sets it.
 """
 
 import itertools

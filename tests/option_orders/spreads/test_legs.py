@@ -32,7 +32,9 @@ from tests.option_orders.spreads.support import (
 
 pytestmark = pytest.mark.unit
 
-KEYS_LISTED = "expiration_date, strike, option_type, option_id, effect, action, ratio_quantity"
+KEYS_LISTED = (
+    "'expiration_date', 'strike', 'option_type', 'option_id', 'effect', 'action', 'ratio_quantity'"
+)
 
 
 def order(**arguments: object) -> SpreadSpec:
@@ -414,8 +416,8 @@ def test_a_fractional_ratio_quantity_is_refused_as_a_number_of_contracts():
             ValueError,
             "price is 0.37733, but an option price is a whole number of cents ($0.01)",
         ),
-        (0, ValueError, "price must be a positive price, not 0"),
-        (-1, ValueError, "price must be a positive price, not -1"),
+        (0, ValueError, "price must be greater than zero, not 0"),
+        (-1, ValueError, "price must be greater than zero, not -1"),
     ],
 )
 def test_a_net_price_not_positive_or_off_whole_cents_is_refused(

@@ -1,11 +1,8 @@
 """The keep-alive rule: when a session is due for renewal by its age.
 
-A client built with a keep-alive age renews, before its next call, a session older than that
-age. Age is counted from the record's ``issued_at``, so a session of unknown age (a token
-login's session, or the session file it stored) is never due until a renewal records an
-issue time; a session without a refresh token or a device token can't be refreshed, so it is
-never due either. The rule is plain: it sends nothing and records nothing. The setting's
-check is ``settings.check_keep_alive_age``.
+Age is counted from the record's ``issued_at``, so a session of unknown age (a token login's,
+or the session file it stored) is never due until a renewal records an issue time. The rule
+sends nothing and records nothing.
 """
 
 from greenrobin_stocks._sessions.record import SessionRecord

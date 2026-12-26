@@ -27,7 +27,7 @@ from tests.stock_orders.history.fixtures import (
     page,
     requests,
 )
-from tests.support import LETTERED, edited
+from tests.support import ANSWER_CLAUSE, LETTERED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -181,8 +181,8 @@ def test_a_second_request_answered_with_the_first_ones_orders_raises_and_never_r
 
     assert raised.value.body == first
     assert str(raised.value) == (
-        f"Unexpected answer: GET {ORDERS_URL}: an order is of an account not asked for,"
-        " or names none"
+        f"unexpected answer: GET {ORDERS_URL}: an order is of an account not asked for,"
+        f" or names none; {ANSWER_CLAUSE}"
     )
     assert requests(http) == [
         LISTING_REQUEST,
@@ -335,7 +335,7 @@ def test_an_order_of_an_account_not_asked_for_raises_naming_no_account(
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", ORDERS_URL, None, other)
     assert str(error) == (
-        f"Unexpected answer: GET {ORDERS_URL}: an order is of an account not asked for,"
-        " or names none"
+        f"unexpected answer: GET {ORDERS_URL}: an order is of an account not asked for,"
+        f" or names none; {ANSWER_CLAUSE}"
     )
     assert requests(http) == [LISTING_REQUEST, orders_read(A)]

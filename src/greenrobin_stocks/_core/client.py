@@ -213,7 +213,7 @@ class _LoginReader(_StateOwner):
 
 def _check_login(client: SyncCore | AsyncCore, name: str) -> None:
     if not _LoginReader.logged_in(client):
-        msg = f"{name} can only be called when logged in"
+        msg = f"{name} needs a logged-in client: call login() first"
         raise LoginRequiredError(msg)
 
 

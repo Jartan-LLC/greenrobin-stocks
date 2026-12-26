@@ -39,6 +39,7 @@ from tests.crypto.support import (
     sent_requests,
 )
 from tests.request.support import RecordingHook, renew
+from tests.support import ANSWER_CLAUSE, ref_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -130,7 +131,7 @@ def test_each_order_method_takes_ref_id_last_and_keyword_only(cls: type, name: s
     assert typing.get_type_hints(method)["ref_id"] == str | None
 
 
-# A refused ref_id raises before any request, naming ref_id and not holding the value
+# A refused ref_id raises before any request, with the check's exact message
 
 
 @pytest.mark.parametrize(("value", "error"), REFUSED)
@@ -142,9 +143,7 @@ def test_a_refused_ref_id_raises_naming_it_with_no_request(
         place(client, http, name, ref_id=value)
 
     assert type(raised.value) is error
-    message = str(raised.value)
-    assert message.startswith("ref_id must be ")
-    assert REF_ID not in message.lower()
+    assert str(raised.value) == ref_id_refusal(value)
     assert http.calls == []
 
 
@@ -286,7 +285,9 @@ def test_an_unreadable_success_reply_carries_the_id_and_ends_with_its_outcome(
         place(client, http, name, ref_id=REF_ID)
 
     assert raised.value.ref_id == REF_ID
-    assert str(raised.value).endswith(f"the reply can't be read as an order {reason}; {ID_OUTCOME}")
+    assert str(raised.value).endswith(
+        f"the reply can't be read as an order {reason}; {ANSWER_CLAUSE}; {ID_OUTCOME}"
+    )
     assert notes(raised.value) == []
     assert len(posted_bodies(http)) == 1
 

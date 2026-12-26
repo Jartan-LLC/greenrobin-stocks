@@ -32,6 +32,7 @@ from tests.futures.fixtures.event_contract_payloads import (
     positions_url,
 )
 from tests.futures.support import FAILURES, Failure, on_client, sent_header, sent_requests
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -158,7 +159,9 @@ def test_an_event_contract_account_without_an_id_raises_incomplete_response_erro
     error = raised.value
     assert not isinstance(error, RequestFailedError)
     assert (error.field, error.subject) == ("id", "event-contract account")
-    assert str(error) == "Robinhood's answer for 'event-contract account' has no id"
+    assert (
+        str(error) == f"Robinhood's answer for 'event-contract account' has no id; {ANSWER_CLAUSE}"
+    )
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 

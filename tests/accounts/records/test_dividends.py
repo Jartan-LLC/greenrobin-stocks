@@ -6,6 +6,7 @@ runs through the harness's ``run_routine``, so both drivers run it.
 """
 
 import datetime
+import re
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
@@ -48,7 +49,7 @@ from tests.accounts.records.support import (
 )
 from tests.conftest import HttpMock
 from tests.harness import run_routine
-from tests.support import LETTERED, LETTERED_LOWER, REMOVED, edited
+from tests.support import ANSWER_CLAUSE, LETTERED, LETTERED_LOWER, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -76,11 +77,11 @@ REFUSED = [
     pytest.param(lambda: [FIRST, ""], ValueError, "account_number[1] must be ", id="empty-entry"),
 ]
 NOT_ASKED = (
-    "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend is of an account "
+    "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend is of an account "
     "not asked for, or names none"
 )
 NO_ACCOUNT_URL = (
-    "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't an "
+    "unexpected answer: GET https://api.robinhood.com/dividends/: a dividend's account isn't an "
     "account URL"
 )
 READS = ["get_dividends", "get_total_dividends"]
@@ -199,7 +200,8 @@ def test_a_counted_dividend_with_no_amount_raises_naming_it(
     answer_default(http, [edited(dividends()[0], state=state, amount=amount)])
 
     with pytest.raises(
-        UnreadableFieldError, match=r"^Dividend\.amount: expected a decimal number$"
+        UnreadableFieldError,
+        match=rf"^Dividend\.amount: expected a decimal number; {re.escape(ANSWER_CLAUSE)}$",
     ):
         client.get_total_dividends()
 
@@ -309,7 +311,7 @@ def test_a_dividend_of_an_account_not_asked_for_raises_and_is_never_dropped(  # 
     with pytest.raises(UnexpectedResponseError) as raised:
         getattr(client, read)(account_number=given)
 
-    assert str(raised.value) == NOT_ASKED
+    assert str(raised.value) == f"{NOT_ASKED}; {ANSWER_CLAUSE}"
     assert raised.value.status is None
     assert raised.value.body == stray
     assert sent(http) == [LISTING_REQUEST, dividends_request(FIRST)]
@@ -328,7 +330,7 @@ def test_two_reads_answered_with_the_same_dividends_raise_and_never_count_them_t
     with pytest.raises(UnexpectedResponseError) as raised:
         getattr(client, read)(account_number=[FIRST, SECOND])
 
-    assert str(raised.value) == NOT_ASKED
+    assert str(raised.value) == f"{NOT_ASKED}; {ANSWER_CLAUSE}"
     assert raised.value.body == entries[0]
     assert sent(http) == [LISTING_REQUEST, dividends_request(FIRST), dividends_request(SECOND)]
 
@@ -363,7 +365,7 @@ def test_the_asked_accounts_unreadable_dividend_raises_naming_the_field(  # noqa
     with pytest.raises(UnreadableFieldError) as raised:
         getattr(client, read)(account_number=given)
 
-    assert str(raised.value) == expected
+    assert str(raised.value) == f"{expected}; {ANSWER_CLAUSE}"
 
 
 @pytest.mark.parametrize("read", READS)
@@ -396,7 +398,7 @@ def test_an_unattributable_dividend_raises_on_every_path_whatever_its_account(  
     with pytest.raises(error) as raised:
         getattr(client, read)(account_number=given)
 
-    assert str(raised.value) == expected
+    assert str(raised.value) == f"{expected}; {ANSWER_CLAUSE}"
     assert raised.value.__context__ is None
 
 
@@ -408,7 +410,7 @@ def test_a_dividend_that_isnt_an_object_raises(client: Client, http: HttpMock, r
     with pytest.raises(UnreadableFieldError) as raised:
         getattr(client, read)()
 
-    assert str(raised.value) == "Dividend: expected a JSON object"
+    assert str(raised.value) == f"Dividend: expected a JSON object; {ANSWER_CLAUSE}"
 
 
 # Refusals: the argument's form before anything is sent, the listing's before any dividend
