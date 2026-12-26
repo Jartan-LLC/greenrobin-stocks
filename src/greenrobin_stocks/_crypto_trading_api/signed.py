@@ -1,20 +1,14 @@
 """Signed requests to the official Crypto Trading API: what the reads and orders send through.
 
-``signed_exchange``, ``signed_request`` and ``signed_pages`` send through the request path's
-signed mode, which ``_request/signing.py`` states: each call builds one ``SignedMode`` holding
-its signer, ``SIGNED_PAGE_HOST`` and ``SIGNED_PATH_PREFIX``. The signer adds the headers the
-official API requires: ``x-api-key``, ``x-timestamp`` (whole Unix seconds from the send's
-``now``) and ``x-signature`` (the standard base64 of the Ed25519 signature over the API key,
-the timestamp, the path with its query, the method and the body bytes, joined with no
-separator). The signer reads no clock and keeps nothing between sends. ``sign_caller_request``
-signs a request a caller sends, at the client's clock, sending nothing;
-``signed_post_noting_outcome`` sends a POST that notes a failure Robinhood may have acted on.
+``signed_exchange``, ``signed_request`` and ``signed_pages`` send through the request path's signed
+mode, which ``_request/signing.py`` states. The signer adds the headers the official API requires:
+``x-api-key``, ``x-timestamp`` (whole Unix seconds from the send's ``now``) and ``x-signature`` (the
+standard base64 of the Ed25519 signature over the API key, the timestamp, the path with its query,
+the method and the body bytes, joined with no separator). It reads no clock and keeps nothing
+between sends.
 
 Each entry point takes ``path`` as ``object``: the raw methods pass a caller's value through as
-given, so ``checked_path``'s runtime ``TypeError`` is the guard pyright can't be, and the type
-says so. ``routes`` holds the host and the path rules.
-
-Package-private: in no ``__all__``.
+given, so ``checked_path``'s runtime ``TypeError`` is the guard pyright can't be.
 """
 
 import base64
@@ -226,15 +220,7 @@ def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it b
     json: JSONValue | None,
     plain_text_ok: bool,
 ) -> Routine[Answer]:
-    """Send ``signed_exchange``'s request to ``url``.
-
-    Args:
-        state: The client's state.
-        method: The HTTP method.
-        url: The URL ``checked_url`` built.
-        params: As ``signed_exchange`` takes it.
-        json: As ``signed_exchange`` takes it.
-        plain_text_ok: As ``signed_exchange`` takes it.
+    """Send ``signed_exchange``'s request to ``url``, which ``checked_url`` built.
 
     Raises:
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.

@@ -718,9 +718,9 @@ transport, such as a broken connection, after it may have reached Robinhood. Loo
 
 [`CryptoApiOrderUnexpectedResponseError`](project:#greenrobin_stocks.CryptoApiOrderUnexpectedResponseError)
 derives from `UnexpectedResponseError` and `CryptoApiOrderSentError`. Robinhood answered the
-order's POST with a success status and a body that isn't a readable order, such as `{}`, so the
-order may have been placed. `status` and `body` hold that answer. Look for `client_order_id`
-before placing the order again.
+order's POST with a success status and a body that isn't a readable order, such as `{}`, or holds
+a value other than the one sent, so the order may have been placed. `status` and `body` hold that
+answer. Look for `client_order_id` before placing the order again.
 
 ## Values refused before sending
 
