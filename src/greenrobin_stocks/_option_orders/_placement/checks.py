@@ -101,7 +101,7 @@ def check_price(value: object, name: str) -> Decimal:
     """
     number = check_number(value, name)
     if number <= 0:
-        msg = f"{name} must be a positive price, not {plain_decimal(number)}"
+        msg = f"{name} must be greater than zero, not {plain_decimal(number)}"
         raise ValueError(msg)
     if places(number) > _CENT_PLACES:
         msg = (
