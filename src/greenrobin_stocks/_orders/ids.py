@@ -1,13 +1,10 @@
 """The order-id rule every order area shares: one pattern, its check and its predicate.
 
-Tax lots, stock orders, option orders, app crypto, the official Crypto Trading API and the futures
-cancel check a caller's order id with :func:`check_order_id` before it goes into a request's path.
-Every cancel-all judges an open order's id with :func:`is_order_id`, which raises nothing, in the
-shared run's ``_orders.cancel_all.sort_open_orders``, so no area's model decides what reaches a
-cancel's path.
-
-The stock, option and app crypto order methods and the bank deposit and withdrawal resolve the
-``ref_id`` their POST carries with :func:`check_ref_id`, before their first request.
+An area that takes an order id checks it with :func:`check_order_id` before it goes into a
+request's path. Every cancel-all judges an open order's id with :func:`is_order_id`, which
+raises nothing, in ``_orders.cancel_all.sort_open_orders``, so no area's model decides what
+reaches a cancel's path. The stock, option and app-crypto orders and the bank transfers resolve
+the ``ref_id`` their POST carries with :func:`check_ref_id`, before their first request.
 """
 
 import re

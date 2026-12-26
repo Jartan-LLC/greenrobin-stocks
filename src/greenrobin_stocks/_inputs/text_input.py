@@ -1,7 +1,6 @@
 """The checks on a text a caller passes, such as a list's name or a document type.
 
-Owned by no slot: the watchlists and the document downloads call them. Standard library only,
-as the rest of the package.
+Owned by no slot: the watchlists and the document downloads call them.
 """
 
 

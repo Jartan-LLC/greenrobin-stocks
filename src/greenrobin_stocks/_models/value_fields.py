@@ -48,7 +48,7 @@ def text_field() -> str | None:
     or a list. ``" "`` is present and reads ``" "``.
 
     Returns:
-        The field's declaration, for a class attribute annotated ``str | None``.
+        The field's declaration.
     """
     return kind_field(_TEXT)
 
@@ -71,7 +71,7 @@ def id_field() -> str | None:
     length or a number.
 
     Returns:
-        The field's declaration, for a class attribute annotated ``str | None``.
+        The field's declaration.
 
     Example:
         >>> from greenrobin_stocks._models.base import Model, build, id_field
@@ -108,7 +108,7 @@ def state_field(states: type[_S]) -> _S | None:
             class and field when the model class is defined.
 
     Returns:
-        The field's declaration, for a class attribute annotated ``<states> | None``.
+        The field's declaration.
 
     Example:
         >>> import enum
@@ -152,7 +152,7 @@ def boolean_field() -> bool | None:
     included.
 
     Returns:
-        The field's declaration, for a class attribute annotated ``bool | None``.
+        The field's declaration.
 
     Example:
         >>> from greenrobin_stocks._models.base import Model, build, boolean_field
@@ -182,7 +182,7 @@ def date_field() -> datetime.date | None:
     ``datetime.date | None``, since the field's own name would shadow ``date``.
 
     Returns:
-        The field's declaration, for a class attribute annotated ``datetime.date | None``.
+        The field's declaration.
 
     Example:
         >>> import datetime
@@ -235,8 +235,7 @@ def timestamp_field() -> datetime.datetime | None:
     can't be read (``expected a timestamp with a time zone``).
 
     Returns:
-        The field's declaration, for a class attribute annotated
-        ``datetime.datetime | None``.
+        The field's declaration.
 
     Example:
         >>> import datetime
@@ -266,7 +265,7 @@ def converted_field(convert: Callable[[Any], _T], description: str) -> _T | None
             ``"a list of whole numbers"``.
 
     Returns:
-        The field's declaration, for a class attribute annotated ``<result type> | None``.
+        The field's declaration.
 
     Example:
         >>> from fractions import Fraction

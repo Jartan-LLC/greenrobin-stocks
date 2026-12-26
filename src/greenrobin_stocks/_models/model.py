@@ -106,7 +106,7 @@ def model_field(model: type[_M]) -> _M | None:
         model: The nested model's class, a subclass of ``Model``.
 
     Returns:
-        The field's declaration, for a class attribute annotated ``<model> | None``.
+        The field's declaration.
     """
     return dataclasses.field(default=None, metadata={_KIND: _NestedKind(model, many=False)})
 
@@ -126,7 +126,7 @@ def model_list_field(model: type[_M]) -> list[_M] | None:
         model: The element model's class, a subclass of ``Model``.
 
     Returns:
-        The field's declaration, for a class attribute annotated ``list[<model>] | None``.
+        The field's declaration.
     """
     return dataclasses.field(default=None, metadata={_KIND: _NestedKind(model, many=True)})
 

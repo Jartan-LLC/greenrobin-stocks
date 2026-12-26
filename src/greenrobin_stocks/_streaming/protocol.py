@@ -1,15 +1,11 @@
 """dxLink's messages on Robinhood's quote stream, where their shapes live.
 
-The builders give each message the client sends, as one JSON text. ``read_message``
-decodes a received text, numbers as exact ``Decimal`` and dxLink's bare ``NaN``,
-``Infinity`` and ``-Infinity`` kept as those names, and ``kind_of`` says what a decoded
-message is. ``quote_updates`` turns a ``FEED_DATA`` message into one update per ``Quote``
-event for a subscribed symbol, in order; it logs each other event it drops at DEBUG,
-naming the event's type or symbol only. The stream spells a share class's ``.`` as ``/``
-(``BRK/B``): ``subscription_message`` sends that spelling, and ``quote_updates`` gives each
-update the caller's, through the map ``subscribed_symbols`` builds. ``ended_by`` and
-``failed_receive`` give the ``QuoteStreamEndedError`` an end calls for, Robinhood's own text
-masked (``masked``).
+A received text decodes with its numbers as exact ``Decimal`` and dxLink's bare ``NaN``,
+``Infinity`` and ``-Infinity`` kept as those names. A dropped event is logged at DEBUG naming
+its type or symbol only, and an end's ``reason`` holds Robinhood's own text with the client's
+tokens masked. The stream spells a share class's ``.`` as ``/`` (``BRK/B``):
+``subscription_message`` sends that spelling, and ``quote_updates`` gives each update the caller's.
+
 dxLink's ``ERROR`` types are the one shape kept elsewhere: ``QuoteStreamEndedError`` names
 a refused message's type from its own set in ``errors.py``, and any other as ``UNKNOWN``,
 so that its message never holds Robinhood's text.

@@ -99,7 +99,6 @@ def sort_open_orders(
     history that changes during the read may list an order twice: a named order is kept once,
     since a second cancel would be refused and report a cancelled order as failed, and an
     unnamed record is kept once, judged by its JSON with sorted keys, so it is counted once.
-    Membership is a key lookup, not a list scan.
 
     Args:
         items: The open orders only, each with the accounts its request named.

@@ -87,7 +87,7 @@ def number_field() -> Decimal | None:
     boolean, can't be read (``expected a decimal number``).
 
     Returns:
-        The field's declaration, for a class attribute annotated ``Decimal | None``.
+        The field's declaration.
 
     Example:
         >>> from decimal import Decimal
@@ -113,7 +113,7 @@ def count_field() -> int | None:
     read (``expected a whole number``).
 
     Returns:
-        The field's declaration, for a class attribute annotated ``int | None``.
+        The field's declaration.
 
     Example:
         >>> from greenrobin_stocks._models.base import Model, build, count_field

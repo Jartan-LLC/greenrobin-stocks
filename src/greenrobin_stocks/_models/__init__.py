@@ -1,8 +1,7 @@
-"""The models package: the model base, field conversion and the shared money model.
+"""The models slot: the model base, field conversion and the shared money model.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It fills
-the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
-by the contract ``greenrobin_stocks._core.seam`` states.
+It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
 """
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
