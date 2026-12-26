@@ -10,6 +10,7 @@ out here, apart from the library's own, so a test pins the URL a read sends to.
 import copy
 import json
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,7 +31,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._request.entries import PLACED_OUTCOME
 from tests.conftest import API, NUMMUS, HttpMock
 from tests.shared_fixtures import read_fixture
-from tests.support import edited
+from tests.support import ANSWER_CLAUSE, edited
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -147,37 +148,40 @@ def _btc_pair_with(field: str, value: Any, *, nested: bool = False) -> dict[str,
 UNREADABLE_OTHER_PAIRS: list[Any] = [
     pytest.param(
         _btc_pair_with("min_order_size", "not a number"),
-        r"^CryptoCurrencyPair\.min_order_size: expected a decimal number$",
+        r"^CryptoCurrencyPair\.min_order_size: expected a decimal number"
+        f"; {re.escape(ANSWER_CLAUSE)}$",
         (),
         id="number",
     ),
     pytest.param(
         _btc_pair_with("id", "not-a-uuid"),
-        r"^CryptoCurrencyPair\.id: expected a hyphenated UUID$",
+        rf"^CryptoCurrencyPair\.id: expected a hyphenated UUID; {re.escape(ANSWER_CLAUSE)}$",
         ("id",),
         id="id-not-a-uuid",
     ),
     pytest.param(
         "not a pair",
-        r"^CryptoCurrencyPair: expected a JSON object$",
+        rf"^CryptoCurrencyPair: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
         ("code", "id"),
         id="not-an-object",
     ),
     pytest.param(
         _btc_pair_with("asset_currency", "BTC"),
-        r"^CryptoCurrencyPair\.asset_currency: expected a JSON object$",
+        r"^CryptoCurrencyPair\.asset_currency: expected a JSON object"
+        f"; {re.escape(ANSWER_CLAUSE)}$",
         ("code",),
         id="asset-currency-not-an-object",
     ),
     pytest.param(
         _btc_pair_with("code", 5, nested=True),
-        r"^CryptoCurrencyPair\.asset_currency\.code: expected a string$",
+        r"^CryptoCurrencyPair\.asset_currency\.code: expected a string"
+        f"; {re.escape(ANSWER_CLAUSE)}$",
         ("code",),
         id="code-not-text",
     ),
     pytest.param(
         _btc_pair_with("id", 5),
-        r"^CryptoCurrencyPair\.id: expected a hyphenated UUID$",
+        rf"^CryptoCurrencyPair\.id: expected a hyphenated UUID; {re.escape(ANSWER_CLAUSE)}$",
         ("id",),
         id="id-not-text",
     ),
@@ -568,10 +572,14 @@ FEE_LISTS: list[Any] = [
 # A history item that can't be told closed, with the error it raises: one that isn't an object,
 # and one whose cancel_url is set but isn't text. The open-order reads build it, so it raises.
 NOT_KNOWN_CLOSED: list[Any] = [
-    pytest.param("not an order", r"^CryptoOrder: expected a JSON object$", id="not-an-object"),
+    pytest.param(
+        "not an order",
+        rf"^CryptoOrder: expected a JSON object; {re.escape(ANSWER_CLAUSE)}$",
+        id="not-an-object",
+    ),
     pytest.param(
         {"id": ORDER_ID_C, "cancel_url": 5},
-        r"^CryptoOrder\.cancel_url: expected a string$",
+        rf"^CryptoOrder\.cancel_url: expected a string; {re.escape(ANSWER_CLAUSE)}$",
         id="cancel-url-not-text",
     ),
 ]

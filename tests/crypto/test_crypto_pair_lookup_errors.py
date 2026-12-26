@@ -22,6 +22,7 @@ from tests.crypto.support import (
     register_order_reads,
     sent_requests,
 )
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -76,5 +77,5 @@ def test_a_matched_pair_without_an_id_names_the_code_it_matched(
         lookup(client, SYMBOL)
 
     assert (raised.value.field, raised.value.subject) == ("id", CODE)
-    assert str(raised.value) == "Robinhood's answer for 'BTC' has no id"
+    assert str(raised.value) == f"Robinhood's answer for 'BTC' has no id; {ANSWER_CLAUSE}"
     assert sent_requests(http) == [("GET", PAIRS_URL)]

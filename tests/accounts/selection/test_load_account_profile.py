@@ -36,7 +36,7 @@ from tests.accounts.selection.support import (
 from tests.conftest import HttpMock
 from tests.harness import build_client
 from tests.request.leak_check import leak_check
-from tests.support import LETTERED, LETTERED_LOWER, REMOVED, edited
+from tests.support import ANSWER_CLAUSE, LETTERED, LETTERED_LOWER, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -77,9 +77,9 @@ UNREADABLE = [
 
 def message(listed: int, count: int) -> str:
     if listed == 0:
-        return "No default account: Robinhood lists no account for this login"
+        return "no default account: Robinhood lists no account for this login"
     return (
-        f"No single default account: Robinhood listed {listed} account(s) and marked {count} "
+        f"no single default account: Robinhood listed {listed} account(s) and marked {count} "
         "as the default; pass account_number to choose one"
     )
 
@@ -177,7 +177,7 @@ def test_the_defaults_unreadable_value_raises_naming_the_field(
     with pytest.raises(UnreadableFieldError) as raised:
         client.load_account_profile()
 
-    assert str(raised.value) == expected
+    assert str(raised.value) == f"{expected}; {ANSWER_CLAUSE}"
 
 
 def test_several_marked_with_one_unreadable_raises_the_count_not_the_value(
@@ -205,7 +205,7 @@ def test_an_is_default_that_isnt_a_boolean_raises_on_any_account(
     with pytest.raises(UnreadableFieldError) as raised:
         client.load_account_profile()
 
-    assert str(raised.value) == "Account.is_default: expected true or false"
+    assert str(raised.value) == f"Account.is_default: expected true or false; {ANSWER_CLAUSE}"
     assert sent(http) == [LISTING_REQUEST]
 
 
@@ -216,7 +216,7 @@ def test_a_listing_entry_that_isnt_an_object_raises(client: Client, http: HttpMo
     with pytest.raises(UnreadableFieldError) as raised:
         client.load_account_profile()
 
-    assert str(raised.value) == "Account: expected a JSON object"
+    assert str(raised.value) == f"Account: expected a JSON object; {ANSWER_CLAUSE}"
 
 
 # Neither the message nor any record carries a listed number or URL
@@ -287,7 +287,7 @@ def test_a_given_numbers_unreadable_entry_raises_naming_the_field(client: Client
     with pytest.raises(UnreadableFieldError) as raised:
         client.load_account_profile(account_number=SECOND)
 
-    assert str(raised.value) == "Account.cash: expected a decimal number"
+    assert str(raised.value) == f"Account.cash: expected a decimal number; {ANSWER_CLAUSE}"
 
 
 def test_a_malformed_listing_page_raises_with_nothing_else_sent(client: Client, http: HttpMock):

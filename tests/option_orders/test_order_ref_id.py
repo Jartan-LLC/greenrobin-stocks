@@ -39,6 +39,7 @@ from tests.conftest import HttpMock
 from tests.option_orders.placement import support as placement
 from tests.option_orders.spreads import support as spreads
 from tests.request.support import RecordingHook, renew
+from tests.support import ANSWER_CLAUSE, ref_id_refusal
 
 pytestmark = pytest.mark.unit
 
@@ -178,7 +179,7 @@ def test_each_option_order_method_takes_ref_id_last_and_keyword_only(cls: type, 
     assert typing.get_type_hints(method)["ref_id"] == str | None
 
 
-# A refused ref_id raises before any request, naming ref_id and not holding the value
+# A refused ref_id raises before any request, with the check's exact message
 
 
 @pytest.mark.parametrize(("value", "error"), REFUSED)
@@ -193,10 +194,7 @@ def test_a_refused_ref_id_raises_naming_it_with_no_request(
         call(client, name, ref_id=value)
 
     assert type(raised.value) is error
-    message = str(raised.value)
-    assert message.startswith("ref_id must be ")
-    assert REF_ID not in message.lower()
-    assert REF_ID.replace("-", "") not in message.lower()
+    assert str(raised.value) == ref_id_refusal(value)
     assert http.calls == []
 
 
@@ -305,7 +303,7 @@ def test_a_refusal_or_an_unsent_post_carries_neither_ref_id_nor_note(
 
 @pytest.mark.parametrize(("reply", "reason"), UNREADABLE)
 @pytest.mark.parametrize("name", SEND_PATHS)
-def test_an_unreadable_success_reply_carries_the_id_and_ends_with_its_outcome(
+def test_an_unreadable_success_reply_carries_the_id_then_its_outcome_then_the_report_clause(
     client: Client, http: HttpMock, name: str, reply: dict[str, Any], reason: str
 ):
     with pytest.raises(UnexpectedResponseError) as raised:
@@ -313,7 +311,7 @@ def test_an_unreadable_success_reply_carries_the_id_and_ends_with_its_outcome(
 
     assert type(raised.value) is UnexpectedResponseError
     assert raised.value.ref_id == REF_ID
-    assert str(raised.value).endswith(f"{reason}; {ID_OUTCOME}")
+    assert str(raised.value).endswith(f"{reason}; {ANSWER_CLAUSE}; {ID_OUTCOME}")
     assert notes(raised.value) == []
     assert len(posted_bodies(http)) == 1
 

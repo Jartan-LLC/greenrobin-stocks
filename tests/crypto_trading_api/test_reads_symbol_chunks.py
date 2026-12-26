@@ -28,6 +28,7 @@ from greenrobin_stocks._crypto_trading_api.reads import (
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import PAGE_2, keyed, page, pair, quote
+from tests.support import ANSWER_CLAUSE
 
 pytestmark = pytest.mark.unit
 
@@ -196,7 +197,9 @@ def test_a_result_naming_a_symbol_another_request_sent_raises(
     with pytest.raises(UnexpectedResponseError) as raised:
         read.call(keyed(client), asked)
 
-    assert str(raised.value).endswith(": a result's symbol matches no symbol sent")
+    assert str(raised.value).endswith(
+        f": a result's symbol matches no symbol sent; {ANSWER_CLAUSE}"
+    )
     assert len(http.calls) == 2
 
 

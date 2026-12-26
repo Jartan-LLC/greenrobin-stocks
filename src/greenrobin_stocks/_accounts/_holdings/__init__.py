@@ -1,11 +1,7 @@
 """Holdings: positions joined with their instruments, quotes and fundamentals.
 
-This sub-package holds ``build_holdings`` and ``build_all_holdings`` on ``SyncMethods`` and
-``AsyncMethods``, and the ``StockHolding`` model. It imports the account selection from
-``greenrobin_stocks._accounts._selection`` and the routines it reads positions and
-dividends with from ``greenrobin_stocks._accounts._records``, never from
-``greenrobin_stocks._accounts``, which imports this package. No other sub-package or slot
-consumes anything from here; only the classes in ``__all__`` are exported from the package.
+It imports from ``_selection`` and ``_records``, never from ``greenrobin_stocks._accounts``,
+which imports this package.
 """
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.

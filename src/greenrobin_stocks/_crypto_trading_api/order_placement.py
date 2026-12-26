@@ -33,6 +33,7 @@ from greenrobin_stocks._crypto_trading_api.order_echo import differing_field
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     SENT_KINDS,
     IncrementField,
+    placed_outcome,
     sent_error,
 )
 from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
@@ -47,7 +48,7 @@ from greenrobin_stocks._crypto_trading_api.reads import (
     trading_pairs_for_normalized_symbols,
 )
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
-from greenrobin_stocks._crypto_trading_api.signed import signed_exchange
+from greenrobin_stocks._crypto_trading_api.signed import signed_post_noting_outcome
 from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbol
 from greenrobin_stocks._models.base import UnreadableFieldError, build
@@ -113,7 +114,7 @@ def _checked_client_order_id(value: object) -> str:
         msg = f"client_order_id must be a str or None, not {type(value).__name__}"
         raise TypeError(msg)
     if not value.strip():
-        msg = "client_order_id is empty after trimming"
+        msg = "client_order_id must not be empty or blank"
         raise ValueError(msg)
     if not _is_canonical_uuid(value):
         msg = (
@@ -164,7 +165,7 @@ def _check_increment(  # noqa: PLR0913 -- the symbol twice: as given, for the er
         )
     if not is_multiple(value, increment):
         msg = (
-            f"{name} {plain_decimal(value)} is not a whole multiple of {symbol}'s {field} "
+            f"{name} is {plain_decimal(value)}, not a multiple of {symbol}'s {field} "
             f"{plain_decimal(increment)}"
         )
         raise ValueError(msg)
@@ -195,21 +196,21 @@ def _read_pair(
     raise UnknownCryptoPairError(symbol=str(symbol), _noun="symbol") from refused
 
 
-def _placed_order(answer: Answer, sent: dict[str, JSONValue]) -> CryptoApiOrder:
+def _placed_order(answer: Answer, sent: dict[str, JSONValue], outcome: str) -> CryptoApiOrder:
     """Read the POST's 2xx answer as the order placed, the one ``sent``.
 
     The one place that decides what a success answer that isn't the order sent raises;
-    ``_send`` maps it to the subclass that says the order may have been placed.
+    ``_send`` maps it to the subclass carrying the client order id.
 
-    It reads it with ``reply_record``, with no outcome: the subclass adds it. The order read is
+    It reads it with ``reply_record``, whose messages end with ``outcome``. The order read is
     then compared with ``sent`` by ``differing_field``, on every field both hold.
 
     Raises:
         UnexpectedResponseError: The answer has no body, can't be read as an order (chained
             from the ``UnreadableFieldError``), reads as one with no ``id``, as ``{}`` or a
             gateway's ``{"detail": ...}`` does, or names on a field ``sent`` holds a value
-            other than the one sent, its message naming the field's path and neither value;
-            ``status`` and ``body`` hold it.
+            other than the one sent, its reason naming the field's path and neither value;
+            each message ends with ``outcome``, and ``status`` and ``body`` hold the answer.
     """
     url = OFFICIAL_HOST + PLACEMENT_PATH
     # An id the cancels refuse (``is_order_id``) is still accepted here: the order was
@@ -220,7 +221,7 @@ def _placed_order(answer: Answer, sent: dict[str, JSONValue]) -> CryptoApiOrder:
         lambda order: order.id,
         url=url,
         record="an order",
-        outcome=None,
+        outcome=outcome,
     )
     path = differing_field(order, sent)
     if path is not None:
@@ -229,7 +230,7 @@ def _placed_order(answer: Answer, sent: dict[str, JSONValue]) -> CryptoApiOrder:
             url=url,
             record="an order",
             reason=f"its {path} isn't the one sent",
-            outcome=None,
+            outcome=outcome,
         )
     return order
 
@@ -239,13 +240,20 @@ def _send(
 ) -> Routine[CryptoApiOrder]:
     """Send the order's POST once and read its answer, mapping failures to carry the id.
 
+    A failure Robinhood may have acted on says so with ``placed_outcome``: as a note, a success
+    answer whose body isn't JSON or is nested too deeply to decode included, or at the end of
+    the message for any other success answer that isn't the order sent, such as one with no body.
+
     Raises:
         CryptoApiOrderSentError: The POST or reading its answer failed, or the answer is no
             order, or not the order ``body`` sent, as the subclass of the kind raised.
     """
+    outcome = placed_outcome(client_order_id)
     try:
-        answer = yield from signed_exchange(state, "POST", PLACEMENT_PATH, json=body)
-        return _placed_order(answer, body)
+        answer = yield from signed_post_noting_outcome(
+            state, PLACEMENT_PATH, json=body, outcome=outcome, plain_text_ok=False
+        )
+        return _placed_order(answer, body, outcome)
     except SENT_KINDS as error:
         sent = sent_error(error, client_order_id)
         read_error = error.__cause__ if isinstance(error.__cause__, UnreadableFieldError) else None

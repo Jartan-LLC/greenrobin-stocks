@@ -1,7 +1,4 @@
-"""One account's recent day trades as response models, and the routine that reads them.
-
-It also holds the method of both clients that reads the day trades.
-"""
+"""One account's recent day trades as response models, and the routine that reads them."""
 
 from greenrobin_stocks._accounts._records.urls import day_trades_url
 from greenrobin_stocks._accounts._selection import (
@@ -30,9 +27,9 @@ class DayTrade(Model):
 class DayTradeHistory(Model):
     """One account's recent day trades, stocks and options apart.
 
-    It declares the fields below; every other key is in ``.raw``. Every field but
-    ``account_number``, which the read checks names the account read, may be ``None`` when
-    Robinhood leaves it out, sends it null or sends an empty string.
+    Every field but ``account_number``, which the read checks names the account read, may be
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string, and every other
+    key Robinhood sends is in ``.raw``.
 
     Attributes:
         account_number: The number of the account the day trades are in.
@@ -95,7 +92,7 @@ class SyncMethods(SyncCore):
         """Read one account's recent day trades, stocks and options apart.
 
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The account's recent day trades.
@@ -104,14 +101,10 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
-            UnreadableFieldError: The day-trade record holds a value its model can't read; or a
-                listed entry isn't a JSON object, or, without ``account_number``, has an
-                ``is_default`` other than ``true``, ``false``, ``null`` or ``""``, or, given
-                ``account_number``, has an ``account_number`` that isn't a string; or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or the day-trade record.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or the day-trade record is of another account
                 than the one read, or names none.
@@ -129,7 +122,7 @@ class AsyncMethods(AsyncCore):
         """Read one account's recent day trades, stocks and options apart.
 
         Args:
-            account_number: The account's number, or ``None`` for the default account.
+            account_number: The account's number; ``None`` reads the default account.
 
         Returns:
             The account's recent day trades.
@@ -138,14 +131,10 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
-                the listed accounts, or matches two of them only when letter case is ignored.
-            UnreadableFieldError: The day-trade record holds a value its model can't read; or a
-                listed entry isn't a JSON object, or, without ``account_number``, has an
-                ``is_default`` other than ``true``, ``false``, ``null`` or ``""``, or, given
-                ``account_number``, has an ``account_number`` that isn't a string; or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, or isn't one of the
+                listed accounts.
+            UnreadableFieldError: Robinhood answered with a value a field can't read, in the account
+                listing or the day-trade record.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or the day-trade record is of another account
                 than the one read, or names none.

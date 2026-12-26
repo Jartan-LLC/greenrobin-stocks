@@ -72,7 +72,9 @@ def test_logout_ends_the_login_keeps_the_file_and_sends_nothing(
 def test_logout_when_not_logged_in_raises_the_guard_s_exception(
     logged_out_client: GuardedClient, http: HttpMock
 ) -> None:
-    with pytest.raises(LoginRequiredError, match="logout can only be called when logged in"):
+    with pytest.raises(
+        LoginRequiredError, match=r"logout needs a logged-in client: call login\(\) first"
+    ):
         logged_out_client.logout()
 
     assert http.calls == []

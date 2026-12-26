@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from http import HTTPStatus
 from typing import TypeVar
 
-from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._core import REPORT_ANSWER, ClientState, Routine
 from greenrobin_stocks._models.errors import UnreadableFieldError
 from greenrobin_stocks._request.attempt import attempt
 from greenrobin_stocks._request.errors import RequestFailedError, UnexpectedResponseError, unsent
@@ -45,9 +45,6 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
 ) -> Routine[Answer]:
     """Do what ``request`` does, keeping the final status beside the value.
 
-    With ``signed``, the request is sent in the signed mode, for the official Crypto Trading
-    API, as ``signing.py`` states it; ``SigningInput`` says what the mode's signer is given.
-
     Args:
         state: The client's state.
         method: The HTTP method.
@@ -58,8 +55,9 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
         hooked: Whether the session hook runs around this request; a signed request calls
             none, whatever this says.
         headers: This request's own headers, as ``request`` takes them.
-        signed: The signed mode; ``None``, the default, sends the request unsigned, with the
-            client's login unless ``authorized`` is False.
+        signed: The official Crypto Trading API's signed mode, which ``signing.py`` states;
+            ``None`` sends the request unsigned, with the client's login unless ``authorized``
+            is False.
         authorized: Whether the request carries ``Authorization``, as ``request`` takes it.
             A signed request carries none, whatever ``authorized`` is.
         plain_text_ok: Take a 2xx ``text/plain`` body that isn't JSON, an empty one
@@ -96,7 +94,7 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
 
 
 # Each outcome is a lowercase clause with no full stop, the start of the note: ``noting_outcome``
-# capitalises it and adds one, and ``unreadable_reply`` puts it after a semicolon. An order
+# capitalises it and adds one, and ``unreadable_detail`` puts it after a semicolon. An order
 # placement's POST, and a bank deposit's or withdrawal's, extends its outcome with
 # ``outcome_with_ref_id`` through ``post_with_ref_id``.
 PLACED_OUTCOME = (
@@ -124,6 +122,26 @@ def outcome_with_ref_id(outcome: str, ref_id: str) -> str:
     return f"{outcome}; its ref_id is {ref_id}"
 
 
+def unreadable_detail(record: str, reason: str, outcome: str | None) -> str:
+    """Return the detail of the error for a POST's success reply that can't be read as ``record``.
+
+    Args:
+        record: What the reply should hold, with its article, such as ``"an order"``.
+        reason: Why it can't be read.
+        outcome: What Robinhood may have done and what to read before trying again, ending
+            the message; ``None`` ends the detail at the reason.
+
+    Returns:
+        ``the reply can't be read as <record> (<reason>)``, then with ``outcome`` the report
+        clause and ``<outcome>``, so the clause comes before what the caller must act on.
+
+    >>> unreadable_detail("an order", "it has no id", None)
+    "the reply can't be read as an order (it has no id)"
+    """
+    detail = f"the reply can't be read as {record} ({reason})"
+    return detail if outcome is None else f"{detail}; {REPORT_ANSWER}; {outcome}"
+
+
 def unreadable_reply(
     answer: Answer, *, url: str, record: str, reason: str, outcome: str | None
 ) -> UnexpectedResponseError:
@@ -138,16 +156,14 @@ def unreadable_reply(
             the message; ``None`` ends it at the reason.
 
     Returns:
-        An ``UnexpectedResponseError`` whose detail is ``the reply can't be read as <record>
-        (<reason>); <outcome>``.
+        An ``UnexpectedResponseError`` whose detail ``unreadable_detail`` writes.
     """
-    detail = f"the reply can't be read as {record} ({reason})"
     return UnexpectedResponseError(
         method="POST",
         url=url,
         status=answer.status,
         body=answer.value,
-        detail=detail if outcome is None else f"{detail}; {outcome}",
+        detail=unreadable_detail(record, reason, outcome),
     )
 
 
@@ -191,8 +207,12 @@ def reply_record(  # noqa: PLR0913 -- the reply, how to read it, and the error's
     try:
         built = builder(answer.value)
     except UnreadableFieldError as error:
+        # The unexpected answer holds the same report clause, so it is said once. The suffix is
+        # matched rather than kept apart in a private attribute, which every pickle and copy of
+        # an ``UnreadableFieldError`` would carry for this one caller.
+        reason = str(error).removesuffix(f"; {REPORT_ANSWER}")
         raise unreadable_reply(
-            answer, url=url, record=record, reason=str(error), outcome=outcome
+            answer, url=url, record=record, reason=reason, outcome=outcome
         ) from error
     if not record_id(built):
         raise unreadable_reply(

@@ -11,6 +11,7 @@ a transfer account holding an asked number that can't be read, are refused after
 
 import re
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
 import pytest
@@ -23,7 +24,6 @@ from tests.banking.internal_transfers.support import (
     LISTING_GET,
     OFFERED_DETAIL,
     OFFERED_GET,
-    PLACES_MESSAGE,
     ROTH_NUMBER,
     SAME_MESSAGE,
     SIDES,
@@ -33,7 +33,6 @@ from tests.banking.internal_transfers.support import (
     TRADITIONAL_NUMBER,
     TRANSFER_ACCOUNTS_URL,
     UNLISTED_NUMBER,
-    ZERO_MESSAGE,
     case_message,
     format_message,
     ira_message,
@@ -50,7 +49,7 @@ from tests.banking.internal_transfers.support import (
     unlisted_message,
     untyped_message,
 )
-from tests.banking.support import assert_refused_quietly, watch_logs
+from tests.banking.support import assert_refused_quietly, places_message, watch_logs, zero_message
 from tests.conftest import HttpMock
 
 pytestmark = pytest.mark.unit
@@ -79,10 +78,10 @@ def numbers_of(side: str, number: str) -> tuple[str, str]:
 @pytest.mark.parametrize(
     ("amount", "kind", "message"),
     [
-        (0, ValueError, ZERO_MESSAGE),
-        ("-1", ValueError, ZERO_MESSAGE),
-        ("0.001", ValueError, PLACES_MESSAGE),
-        ("10.500", ValueError, PLACES_MESSAGE),
+        (0, ValueError, zero_message(0)),
+        ("-1", ValueError, zero_message("-1")),
+        ("0.001", ValueError, places_message("0.001")),
+        ("10.500", ValueError, places_message("10.500")),
     ],
     ids=["zero", "negative", "three-places", "trailing-zero"],
 )
@@ -120,8 +119,8 @@ def test_an_amount_the_numeric_rule_refuses_raises_with_nothing_sent(
 @pytest.mark.parametrize(
     ("number", "kind", "message_of"),
     [
-        (930000001, TypeError, type_message),
-        (None, TypeError, type_message),
+        (930000001, TypeError, partial(type_message, type_name="int")),
+        (None, TypeError, partial(type_message, type_name="NoneType")),
         ("", ValueError, format_message),
         ("../orders", ValueError, format_message),
     ],

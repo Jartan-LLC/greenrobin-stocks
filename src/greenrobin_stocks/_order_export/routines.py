@@ -1,17 +1,12 @@
 """The export routines: one per kind of order, each ending in the CSV's one write.
 
-Each is a routine over a client's ``ClientState``, in this order: the input checks and the
-file name, before any effect; the CSV's location, with the checks that its folder exists and
-that nothing but a regular file is at its path, before any request; for the stock and option
-exports, the account listing, which names the accounts to read; for the crypto export, the
-crypto account listing, which refuses a login with several crypto accounts; the order history,
-every page, as Robinhood sent it; the orders it writes, the only ones built, each checked to be
-of an account asked for, the stock export's grouped by account before the lookups; the lookups
-those orders need, only when one is written; the rows, as text in memory; then one
+Each runs in this order: the input checks and the file name, before any effect; the CSV's
+location, with the checks that its folder exists and that nothing but a regular file is at its
+path, before any request; the account listing, or for the crypto export the crypto account
+listing; the order history, every page; the orders it writes, the only ones built, each checked
+to be of an account asked for; the lookups those orders need; the rows, in memory; then one
 ``blocking`` write. Every read precedes the write, so a failed read raises with no file created
-and an existing one untouched. No routine catches, logs or remembers anything.
-
-Which orders are written is decided by ``rows.py``'s rules on each record before it is built.
+and an existing one untouched.
 """
 
 from pathlib import Path
@@ -81,14 +76,10 @@ def stock_export(
     """Write the completed stock orders' CSV under ``dir_path`` and return its absolute path.
 
     Raises:
-        TypeError: An input of the wrong type, ``account_number`` a set or a generator
-            included; nothing is sent.
-        ValueError: ``dir_path`` is empty, ``dir_path`` or ``file_name`` holds a NUL character, a
-            number in ``account_number`` isn't ASCII letters and digits or the sequence is empty,
-            or ``file_name`` would place the file outside it or has no name to put ``.csv`` on,
-            such as ``"."`` or one ending in a separator, and nothing is sent; or,
-            after the listing read, a number isn't one of the listed accounts, or matches two of
-            them only when letter case is ignored.
+        TypeError: An input has the wrong type; nothing is sent.
+        ValueError: An input's value is invalid, and nothing is sent; or, after the listing
+            read, a number isn't one of the listed accounts, or matches two of them only when
+            letter case is ignored.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
         OSError: The CSV's path names a directory (``IsADirectoryError``), a FIFO or another
             file that isn't a regular file, or a file the user can't write; nothing is sent.
@@ -138,14 +129,10 @@ def option_export(
     """Write the completed option orders' CSV under ``dir_path`` and return its absolute path.
 
     Raises:
-        TypeError: An input of the wrong type, ``account_number`` a set or a generator
-            included; nothing is sent.
-        ValueError: ``dir_path`` is empty, ``dir_path`` or ``file_name`` holds a NUL character, a
-            number in ``account_number`` isn't ASCII letters and digits or the sequence is empty,
-            or ``file_name`` would place the file outside it or has no name to put ``.csv`` on,
-            such as ``"."`` or one ending in a separator, and nothing is sent; or,
-            after the listing read, a number isn't one of the listed accounts, or matches two of
-            them only when letter case is ignored.
+        TypeError: An input has the wrong type; nothing is sent.
+        ValueError: An input's value is invalid, and nothing is sent; or, after the listing
+            read, a number isn't one of the listed accounts, or matches two of them only when
+            letter case is ignored.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
         OSError: The CSV's path names a directory (``IsADirectoryError``), a FIFO or another
             file that isn't a regular file, or a file the user can't write; nothing is sent.
@@ -176,10 +163,8 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
     """Write the completed crypto orders' CSV under ``dir_path`` and return its absolute path.
 
     Raises:
-        TypeError: An input of the wrong type; nothing is sent.
-        ValueError: ``dir_path`` is empty, ``dir_path`` or ``file_name`` holds a NUL character,
-            or ``file_name`` would place the file outside it or has no name to put ``.csv`` on,
-            such as ``"."`` or one ending in a separator; nothing is sent.
+        TypeError: An input has the wrong type; nothing is sent.
+        ValueError: An input's value is invalid; nothing is sent.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
         OSError: The CSV's path names a directory (``IsADirectoryError``), a FIFO or another
             file that isn't a regular file, or a file the user can't write; nothing is sent.

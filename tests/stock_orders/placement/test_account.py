@@ -36,7 +36,7 @@ from tests.stock_orders.placement.support import (
     posted,
     requests,
 )
-from tests.support import LETTERED, LETTERED_LOWER
+from tests.support import ANSWER_CLAUSE, LETTERED, LETTERED_LOWER
 
 pytestmark = pytest.mark.unit
 
@@ -166,7 +166,7 @@ READ_BY_THE_PATH = [
         (
             with_field(entries(), 0, is_default="yes"),
             None,
-            "Account.is_default: expected true or false",
+            f"Account.is_default: expected true or false; {ANSWER_CLAUSE}",
         ),
         id="no-number-unreadable-marker",
     ),
@@ -174,7 +174,7 @@ READ_BY_THE_PATH = [
         (
             with_field(entries(), 2, account_number=900000003),
             SECOND,
-            "Account.account_number: expected a string",
+            f"Account.account_number: expected a string; {ANSWER_CLAUSE}",
         ),
         id="number-unreadable-number",
     ),

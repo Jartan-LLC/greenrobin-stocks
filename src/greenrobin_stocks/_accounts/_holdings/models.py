@@ -23,10 +23,10 @@ and ``percentage`` are rounded to 28 significant digits."""
 class StockHolding(Model):
     """One holding of one account: a position joined with its instrument and market data.
 
-    The library computes it from the position, its instrument, its quote and fundamentals,
-    and its own account's portfolio and cash. Its ``.raw`` holds the values under the field
-    names below, numbers as written decimal strings, with no key for an absent value. Every
-    field but ``account_number`` and ``id``, which the library always sets, may be ``None``.
+    The library computes it from the position, its instrument, its quote and fundamentals, and
+    its own account's portfolio and cash. Its ``.raw`` holds the values under the field names,
+    numbers as decimal strings, with no key for an absent value. Every field but
+    ``account_number`` and ``id``, which the library always sets, may be ``None``.
 
     An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
     ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with no
@@ -48,8 +48,7 @@ class StockHolding(Model):
             account's record gives it.
         instrument_state: The instrument's state, such as ``"active"`` or ``"unlisted"``;
             ``"inactive"`` for a delisted stock, and for a holding whose instrument Robinhood
-            doesn't return, which the library writes itself and which then has no ``name``
-            or ``type``.
+            doesn't return, which then has no ``name`` or ``type``.
         name: The instrument's short name, else its full name.
         type: The instrument's kind, such as ``"stock"``.
         id: The instrument's id, lower-cased: the key of a holding keyed by its id.
@@ -69,10 +68,9 @@ class StockHolding(Model):
         pe_ratio: The price-to-earnings ratio, from the fundamentals.
         dividend_rate: The rate of the stock's first dividend in its account, in the order
             Robinhood lists the account's dividends, whatever its state.
-        first_dividend_amount: The amount of that same dividend: one dividend's amount, not
-            a total, which is ``amount_paid_to_date``. "First" is by the order Robinhood lists
-            the account's dividends in, which Robinhood doesn't guarantee, so the first isn't
-            always the latest.
+        first_dividend_amount: The amount of that same dividend, not a total (that is
+            ``amount_paid_to_date``). "First" is by the order Robinhood lists the account's
+            dividends in, so the first isn't always the latest.
         amount_paid_to_date: The exact sum of the stock's paid and reinvested dividends
             in its account.
     """

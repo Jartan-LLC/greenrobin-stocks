@@ -344,7 +344,7 @@ value.
 A read an order step needs that fails, such as the market hours, a quote, the held positions
 or a product's account, skips the step as `skipped, <read> not read, <exception type>, status
 <n>`. Wherever a line names an exception type and its status, an `UnexpectedResponseError`
-adds the library's fixed reason after them, such as `body is not JSON`, and an
+adds the library's fixed reason after them, such as `the body isn't JSON`, and an
 `UnreadableFieldError` the model, the field's path and the kind of value expected, such as
 `CryptoOrder.price: expected a decimal number`; neither shows a value from the answer. The
 read-only option checks place nothing and show no approval screen. <!-- copy xsp-open-order -->Each
