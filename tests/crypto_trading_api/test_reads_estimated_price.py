@@ -200,7 +200,9 @@ def test_an_answer_without_the_entry_raises_unexpected_response(client: Client, 
     with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).get_crypto_api_estimated_price("BTC-USD", "1", "ask")
 
-    assert str(raised.value).endswith(f": not exactly one estimate; {ANSWER_CLAUSE}")
+    assert str(raised.value).endswith(
+        f": the answer doesn't hold exactly one estimate; {ANSWER_CLAUSE}"
+    )
     assert (raised.value.status, raised.value.body) == (None, {"results": []})
 
 
@@ -221,7 +223,7 @@ def test_a_refusal_of_an_unknown_symbol_raises_as_the_request_path_does(
 @pytest.mark.parametrize(
     ("results", "detail"),
     [
-        pytest.param([estimate("1"), estimate("1")], "not exactly one estimate", id="two"),
+        pytest.param([estimate("1"), estimate("1")], "doesn't hold exactly one estimate", id="two"),
         pytest.param([estimate("1", name="ETH-USD")], "isn't for the symbol", id="another-symbol"),
         pytest.param([estimate("1", side="bid")], "isn't for the symbol", id="another-side"),
         pytest.param([estimate("1.0001")], "isn't for the symbol", id="another-quantity"),
@@ -261,7 +263,7 @@ def test_an_answer_without_a_results_list_raises_unexpected_response(
     with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).get_crypto_api_estimated_price("BTC-USD", "1", "ask")
 
-    assert str(raised.value).endswith(f": no results list; {ANSWER_CLAUSE}")
+    assert str(raised.value).endswith(f": the answer has no results list; {ANSWER_CLAUSE}")
     assert (raised.value.status, raised.value.body) == (None, answer)
 
 

@@ -308,12 +308,17 @@ def signed_pages(
 
 
 def signed_post_noting_outcome(
-    state: ClientState, path: object, *, json: JSONValue | None, outcome: str
+    state: ClientState,
+    path: object,
+    *,
+    json: JSONValue | None,
+    outcome: str,
+    plain_text_ok: bool,
 ) -> Routine[Answer]:
     """Send a signed POST as ``signed_exchange`` does; note a failure Robinhood may have acted on.
 
-    A 2xx ``text/plain`` answer that isn't JSON is taken as ``None`` (``plain_text_ok``). The note
-    is ``outcome``, added as ``noting_outcome`` adds it.
+    ``plain_text_ok`` is as ``signed_exchange`` takes it. The note is ``outcome``, added as
+    ``noting_outcome`` adds it.
 
     Raises:
         TypeError: ``path`` isn't a ``str``; nothing is sent.
@@ -325,5 +330,5 @@ def signed_post_noting_outcome(
     # One URL for the send and the note's match: were they built apart, a difference between them
     # would drop the note silently.
     url = checked_url(path)
-    sent = _signed_send(state, "POST", url, params=None, json=json, plain_text_ok=True)
+    sent = _signed_send(state, "POST", url, params=None, json=json, plain_text_ok=plain_text_ok)
     return (yield from noting_outcome(sent, url, outcome))

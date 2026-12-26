@@ -308,10 +308,9 @@ def test_a_blank_symbol_raises_before_any_request(
 ):
     watch_logs(caplog)
 
-    with pytest.raises(ValueError, match=r"^symbol must name a crypto asset, got ") as raised:
+    with pytest.raises(ValueError, match=r"^symbol must not be empty or blank$"):
         lookup(client, symbol)
 
-    assert str(raised.value).endswith(repr(symbol))
     assert http.calls == []
     assert_nothing_logged(caplog)
 

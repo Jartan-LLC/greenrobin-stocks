@@ -18,7 +18,7 @@ class CryptoApiKeysMissingError(GreenrobinStocksError):
     def __init__(self) -> None:
         """Build the exception; its message says which methods give a client keys."""
         super().__init__(
-            "This client holds no Crypto Trading API keys: call set_crypto_api_keys or "
+            "this client holds no Crypto Trading API keys: call set_crypto_api_keys or "
             "load_crypto_api_keys first"
         )
 

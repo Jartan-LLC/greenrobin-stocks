@@ -175,13 +175,13 @@ def _sized_pages(
 def _first_and_following(state: ClientState, first: JSONValue) -> Routine[list[JSONValue]]:
     """Return the first page's results, then those of every page its ``next`` link leads to."""
     if not isinstance(first, dict) or not isinstance(results := first.get("results"), list):
-        raise _unusable(first, "page has no results list")
+        raise _unusable(first, "the page has no results list")
     link = first.get("next")
     if link is None or link == "":
         return results
     path = next_page_path(state, link)
     if path is None:
-        raise _unusable(first, "next link refused")
+        raise _unusable(first, "the next link isn't one the read follows")
     following = yield from signed_pages(state, path)
     return [*results, *following]
 

@@ -216,7 +216,8 @@ def test_a_first_page_without_a_results_list_raises(client: Client, http: HttpMo
     http.get(ORDERS_URL, query=SIZED, json=answer)
 
     with pytest.raises(
-        UnexpectedResponseError, match=rf"page has no results list; {re.escape(ANSWER_CLAUSE)}$"
+        UnexpectedResponseError,
+        match=rf": the page has no results list; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         keyed(client).get_all_open_crypto_api_orders()
 
@@ -269,7 +270,8 @@ def test_a_next_link_off_the_official_paths_is_refused_and_never_sent(
     http.get(ORDERS_URL, query=SIZED, json=page([order()], link))  # pyright: ignore[reportArgumentType]
 
     with pytest.raises(
-        UnexpectedResponseError, match=rf"next link refused; {re.escape(ANSWER_CLAUSE)}$"
+        UnexpectedResponseError,
+        match=rf": the next link isn't one the read follows; {re.escape(ANSWER_CLAUSE)}$",
     ) as raised:
         keyed(client).get_all_open_crypto_api_orders()
 

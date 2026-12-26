@@ -63,9 +63,9 @@ HISTORICALS_RULE = HistoricalsRule(
     intervals=INTERVALS,
     spans=SPANS,
     bounds=BOUNDS,
-    refusal="{name} must be one of {listed}; got {value!r}",
-    quoted=False,
-    day_only="bounds {bounds!r} needs span 'day'; got span {span!r}",
+    refusal="{name} must be one of {listed}, not {value!r}",
+    quoted=True,
+    day_only="bounds={bounds!r} needs span='day', not span={span!r}",
     day_only_bounds=("extended", "trading"),
 )
 
@@ -84,8 +84,8 @@ def checked_crypto_id(crypto_id: object) -> str:
     """Return a caller's ``crypto_id`` unchanged when it can name one pair in a URL path.
 
     The id is held to the order-id rule's pattern (``_orders.ids.is_order_id``), which keeps it
-    one path segment, so a change to that rule changes this check too. Neither message holds
-    the value.
+    one path segment, so a change to that rule changes this check too. The ``ValueError``'s
+    message shows the value.
 
     Raises:
         TypeError: ``crypto_id`` isn't a ``str``.
@@ -96,7 +96,11 @@ def checked_crypto_id(crypto_id: object) -> str:
         msg = f"crypto_id must be a str, not {type(crypto_id).__name__}"
         raise TypeError(msg)
     if not is_order_id(crypto_id):
-        msg = "crypto_id must be one or more ASCII letters, digits or '-'"
+        # The base class's own method, so a subclass can't change the message or raise.
+        msg = (
+            "crypto_id must be one or more ASCII letters, digits or '-', "
+            f"not {str.__repr__(crypto_id)}"
+        )
         raise ValueError(msg)
     return crypto_id
 
@@ -113,7 +117,7 @@ def checked_symbol(symbol: object) -> str:
         raise TypeError(msg)
     normalized = symbol.strip().upper()
     if not normalized:
-        msg = f"symbol must name a crypto asset, got {symbol!r}"
+        msg = "symbol must not be empty or blank"
         raise ValueError(msg)
     return normalized
 
@@ -352,7 +356,7 @@ def read_historicals(
     series = build(CryptoHistoricalSeries, answer)
     if series.data_points is None:
         raise UnexpectedResponseError(
-            method="GET", url=url, body=answer, detail="no data_points list"
+            method="GET", url=url, body=answer, detail="the answer has no data_points list"
         )
     return _set_series_symbol(series)
 

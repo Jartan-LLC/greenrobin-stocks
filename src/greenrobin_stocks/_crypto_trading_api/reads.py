@@ -109,7 +109,7 @@ def _results(answer: JSONValue | None, path: str) -> list[JSONValue]:
     """
     results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
-        raise _unexpected(path, answer, "no results list")
+        raise _unexpected(path, answer, "the answer has no results list")
     return results
 
 
@@ -395,7 +395,9 @@ def _estimated_price(
     answer = yield from signed_request(state, "GET", f"{ESTIMATED_PRICE_PATH}?{query}")
     results = _results(answer, ESTIMATED_PRICE_PATH)
     if len(results) != 1:
-        raise _unexpected(ESTIMATED_PRICE_PATH, answer, "not exactly one estimate")
+        raise _unexpected(
+            ESTIMATED_PRICE_PATH, answer, "the answer doesn't hold exactly one estimate"
+        )
     estimate = build(CryptoApiEstimatedPrice, results[0])
     for field, value in (
         ("symbol", estimate.symbol),
