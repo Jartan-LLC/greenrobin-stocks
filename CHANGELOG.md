@@ -14,6 +14,8 @@ Say what they must do to upgrade, if anything.
 Put a breaking change first under its heading, starting with "Breaking:".
 -->
 
+## [4.0.1] - 2026-12-26
+
 ### Changed
 
 - The README lists what the library can do, area by area, and its quick start is a short program
@@ -1059,7 +1061,8 @@ what to change.
   says. Before, the price was sent as given, and Robinhood refused an off-tick SPX spread at the
   POST (#151)
 
-[Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/compare/v4.0.1...HEAD
+[4.0.1]: https://github.com/Jartan-LLC/greenrobin-stocks/releases/tag/v4.0.1
 [4.0.0]: https://github.com/Jartan-LLC/greenrobin-stocks/releases/tag/v4.0.0
 [migration guide]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html
 [renamed and removed names]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html#renamed-and-removed-names
